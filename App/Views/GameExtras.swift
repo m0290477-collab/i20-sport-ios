@@ -54,12 +54,13 @@ struct CatchUpCard: View {
 
     private var lines: [String] {
         var out: [String] = []
-        if let a = game.away, let h = game.home {
-            out.append("\(a.shortName) \(a.score ?? "") – \(h.score ?? "") \(h.shortName)")
+        // Same order as the header (soccer: home on the left).
+        if let l = game.leftSide, let r = game.rightSide {
+            out.append("\(l.shortName) \(l.score ?? "") – \(r.score ?? "") \(r.shortName)")
         }
         // Scorers (soccer) or scoring plays (others), oldest first.
         if !detail.scorers.isEmpty {
-            for c in [game.away, game.home].compactMap({ $0 }) {
+            for c in [game.leftSide, game.rightSide].compactMap({ $0 }) {
                 if let s = detail.scorers[c.id], !s.isEmpty { out.append("⚽ \(c.abbreviation): " + s.joined(separator: ", ")) }
             }
         }
@@ -81,7 +82,7 @@ struct CatchUpCard: View {
             }
         }
         if let poss = detail.teamStats.first(where: { $0.key == "possessionPct" }) {
-            out.append("\(L.s("Possession")): \(poss.away)% – \(poss.home)%")
+            out.append("\(L.s("Possession")): " + (game.homeFirst ? "\(poss.home)% – \(poss.away)%" : "\(poss.away)% – \(poss.home)%"))
         }
         return out
     }

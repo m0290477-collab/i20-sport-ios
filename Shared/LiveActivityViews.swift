@@ -84,6 +84,7 @@ struct LAGameBody: View {
                         .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
                 }
+                .fixedSize(horizontal: false, vertical: true)   // accent bar as tall as the text, no taller
                 .padding(.top, 2)
             }
         }

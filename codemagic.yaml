@@ -109,8 +109,8 @@ workflows:
               shoot 06c_game_plays 18 -screen game -tab plays
               shoot 06d_game_table 18 -screen game -tab table
               shoot 06e_game_timeline 18 -screen game -tab facts
-              shoot 06f_game_nba 18 -screen game -league basketball/nba
-              shoot 06g_game_nfl 18 -screen game -league football/nfl
+              shoot 06f_game_nba 24 -screen game -league basketball/nba
+              shoot 06g_game_nfl 24 -screen game -league football/nfl
               shoot 07_player 14 -screen player
               shoot 07a_player_ar 14 -screen player -lang ar
               shoot 07b_team 14 -screen team

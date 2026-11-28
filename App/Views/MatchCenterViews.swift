@@ -263,7 +263,7 @@ struct TopStatsCard: View {
             Text(L.s("Top stats")).cardTitle()
             ForEach(stats) { s in
                 let a = Double(s.away) ?? 0, h = Double(s.home) ?? 0
-                StatBar(stat: TeamStat(key: s.key, label: s.title, away: s.away, home: s.home, awayValue: a, homeValue: h), awayColor: awayColor, homeColor: homeColor, flip: flip)
+                StatBar(stat: TeamStat(key: s.key, label: L.s(s.title), away: s.away, home: s.home, awayValue: a, homeValue: h), awayColor: awayColor, homeColor: homeColor, flip: flip)
             }
         }
         .card()

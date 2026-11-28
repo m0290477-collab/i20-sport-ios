@@ -678,13 +678,13 @@ struct PlaysTab: View {
         return HStack(alignment: .top, spacing: 12) {
             Capsule().fill(accent).frame(width: 4)
             VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
+                if team != nil || title != nil || !p.clock.isEmpty { HStack(spacing: 6) {
                     if let team { TeamLogo(url: team.logoURL, size: 16, fallbackText: team.abbreviation) }
                     if let title { Text(title).font(.rounded(15, .bold)).lineLimit(1) }
                     Spacer(minLength: 4)
                     Text(game.sport == .soccer ? p.clock : p.clock + (p.period.map { " · P\($0)" } ?? ""))
                         .font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary).monospacedDigit()
-                }
+                } }
                 Text(p.text).font(.rounded(14, p.isScoring ? .semibold : .regular))
                     .foregroundStyle(.white.opacity(0.88))
                     .fixedSize(horizontal: false, vertical: true)
