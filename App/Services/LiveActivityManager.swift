@@ -13,6 +13,7 @@ import UIKit
 final class LiveActivityManager {
     static let shared = LiveActivityManager()
 
+    @MainActor
     enum PushRelay {
         /// Push-to-update tokens are only requested once the relay reports APNs is configured
         /// (otherwise `pushType: .token` would fail without the push entitlement).

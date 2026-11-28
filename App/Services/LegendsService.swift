@@ -271,14 +271,26 @@ final class LegendsStore {
                 for e in events.prefix(20) {
                     guard let id = e["id"].string,
                           let s = await fetchJSON("https://site.api.espn.com/apis/site/v2/sports/soccer/\(t.league)/summary?event=\(id)") else { continue }
-                    let played = s["rosters"].array.flatMap { $0["roster"].array }.contains { p in
-                        p["athlete"]["id"].string == athlete && (p["starter"].bool == true || p["subbedIn"].bool == true)
+                    var played = false
+                    let rosters: [J] = s["rosters"].array
+                    for team in rosters {
+                        let players: [J] = team["roster"].array
+                        for p in players {
+                            let pid: String? = p["athlete"]["id"].string
+                            let starter: Bool = p["starter"].bool == true
+                            let subbedIn: Bool = p["subbedIn"].bool == true
+                            if pid == athlete && (starter || subbedIn) { played = true; break }
+                        }
+                        if played { break }
                     }
                     if played { apps += 1 }
-                    goals += s["keyEvents"].array.filter { k in
-                        k["scoringPlay"].bool == true && k["participants"][0]["athlete"]["id"].string == athlete
-                            && !(k["type"]["type"].string ?? "").contains("own")
-                    }.count
+                    let keyEvents: [J] = s["keyEvents"].array
+                    for k in keyEvents {
+                        let scoring: Bool = k["scoringPlay"].bool == true
+                        let scorer: String? = k["participants"][0]["athlete"]["id"].string
+                        let kind: String = k["type"]["type"].string ?? ""
+                        if scoring && scorer == athlete && !kind.contains("own") { goals += 1 }
+                    }
                 }
             }
             for k in c.baseKeys ?? [] {
