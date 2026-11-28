@@ -57,18 +57,43 @@ enum DetailTab: String, Hashable {
     }
 }
 
+/// The tab the user picked per game, so live refreshes, paging and re-presentation never jump back
+/// to the first tab.
+@MainActor enum GameTabMemory {
+    static var tabs: [String: DetailTab] = [:]
+}
+
 struct GameDetailView: View {
     @Environment(DataStore.self) private var store
     let game: Game
     let isCurrent: Bool
     /// Set when the page is the root of the full-screen game cover: the header then draws under the
-    /// status bar and pads itself by this inset. Nil when pushed inside another page.
+    /// status bar. Nil when pushed inside another page.
     var topInset: CGFloat? = nil
     var bottomInset: CGFloat = 0
     @Environment(\.dismiss) private var dismiss
-    @State private var tab: DetailTab = .stats
+    @State private var tab: DetailTab
     @State private var collapsed = false
     @State private var pull: CGFloat = 0
+    /// Where the scroll content really starts on screen (frame top + automatic content inset), so the
+    /// header buttons always sit just under the status bar whatever the container does with safe areas.
+    @State private var scrollTop: CGFloat = 0
+    @State private var contentInsetTop: CGFloat = 0
+
+    init(game: Game, isCurrent: Bool, topInset: CGFloat? = nil, bottomInset: CGFloat = 0) {
+        self.game = game
+        self.isCurrent = isCurrent
+        self.topInset = topInset
+        self.bottomInset = bottomInset
+        _tab = State(initialValue: GameTabMemory.tabs[game.id] ?? .stats)
+    }
+
+    /// Top padding of the header: lands the button row 6 pt under the status bar.
+    private var headerTopPad: CGFloat {
+        guard let top = topInset else { return 8 }
+        let pad = top + 6 - scrollTop - contentInsetTop
+        return min(max(pad, 4), top + 6)
+    }
 
     @State private var showTimeMachine = false
     private var mc: MatchCenterData? { MatchCenterStore.shared.data[game.id] }
@@ -114,6 +139,19 @@ struct GameDetailView: View {
         .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 250 } action: { _, v in
             withAnimation(.easeOut(duration: 0.18)) { collapsed = v }
         }
+        .onScrollGeometryChange(for: CGFloat.self) { $0.contentInsets.top.rounded() } action: { _, v in
+            if abs(v - contentInsetTop) >= 1 { contentInsetTop = v }
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY.rounded() } action: { v in
+            // Ignore readings taken while the page is pulled down or mid-presentation.
+            guard pull == 0, v >= -1, v <= (topInset ?? 0) + 120, abs(v - scrollTop) >= 1 else { return }
+            scrollTop = max(0, v)
+        }
+        .onChange(of: tab) { _, t in GameTabMemory.tabs[game.id] = t }
+        .onChange(of: tabs) { _, ts in
+            if !ts.contains(tab) { tab = GameTabMemory.tabs[game.id].flatMap { ts.contains($0) ? $0 : nil } ?? ts.first ?? .stats }
+        }
+
         .overlay(alignment: .top) {
             if collapsed {
                 compactHeader
@@ -168,13 +206,17 @@ struct GameDetailView: View {
                     .accessibilityLabel(L.s("Close"))
                 Spacer()
                 LiveActivityButton(game: g)
-                ShareLink(item: shareText) {
+                ShareLink(item: ScoreCardImage(game: g), preview: SharePreview("i20 Sport", image: Image("BrandMark"))) {
                     Image(systemName: "square.and.arrow.up").font(.system(size: 17, weight: .bold))
                         .frame(width: 44, height: 44)
                         .background(Circle().fill(.ultraThinMaterial))
                         .overlay(Circle().strokeBorder(Color.white.opacity(0.14)))
+                        .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
+                .disabled(hidden)
+                .opacity(hidden ? 0.4 : 1)
+                .accessibilityLabel(L.s("Share score"))
             }
             Text(([LeagueCatalog.league(g.leagueKey)?.name(L.language), GameText.note(g), g.venue].compactMap { $0 }.filter { !$0.isEmpty }).joined(separator: " · "))
                 .font(.rounded(13, .semibold)).foregroundStyle(.white.opacity(0.75)).lineLimit(1).minimumScaleFactor(0.8)
@@ -208,16 +250,9 @@ struct GameDetailView: View {
                 Text(g.eventName ?? g.name).font(.rounded(24, .heavy)).multilineTextAlignment(.center)
                 Text(g.state == .pre ? GameText.dayTime(g.date) : GameText.status(g)).font(.rounded(17, .bold)).foregroundStyle(.white.opacity(0.8))
             }
-            if let b = g.broadcast, !b.isEmpty {
-                Label(L.f("Watch on %@", b), systemImage: "tv").font(.rounded(13, .semibold))
-                    .lineLimit(1).minimumScaleFactor(0.7)
-                    .padding(.horizontal, 14).padding(.vertical, 7)
-                    .background(Capsule().fill(.ultraThinMaterial))
-                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.14)))
-            }
         }
         .padding(.horizontal, 14)
-        .padding(.top, (topInset ?? 0) + 8).padding(.bottom, 8)
+        .padding(.top, headerTopPad).padding(.bottom, 8)
         .background(alignment: .top) { headerBackground.padding(.top, -240) }
         .contentShape(Rectangle())
         .simultaneousGesture(
@@ -383,7 +418,6 @@ extension GameDetailView {
             let hiddenNow = store.scoreHidden(g)
             if FeatureFlags.moments, !hiddenNow, let m = MomentFactory.latest(game: g, detail: detail) { MomentPlayer(game: g, moment: m).id(m.id) }
             if g.state == .post, let d = detail, !hiddenNow { CatchUpCard(game: g, detail: d) }
-            if let clips = detail?.videos, !hiddenNow { ClipsRow(clips: clips) }
             if let m = mc, !m.momentum.isEmpty, !hiddenNow { MomentumChart(points: m.momentum, homeColor: homeColor, awayColor: awayColor) }
             if let m = mc, !hiddenNow, !m.events.isEmpty { FactsTimeline(events: m.events, homeColor: homeColor, awayColor: awayColor) }
             else if !hiddenNow, let d = detail { KeyMomentsCard(game: g, plays: d.plays, homeColor: homeColor, awayColor: awayColor) }
@@ -449,7 +483,8 @@ struct LiveActivityButton: View {
     let game: Game
     @State private var running = false
     var body: some View {
-        if game.sport.isTeamSport, game.state != .post {
+        if game.sport.isTeamSport {
+            let over = game.state == .post || game.state == .postponed
             Button {
                 Task {
                     if running { await LiveActivityManager.shared.end(game.id) }
@@ -467,6 +502,8 @@ struct LiveActivityButton: View {
                     .contentTransition(.symbolEffect(.replace))
             }
             .buttonStyle(.plain)
+            .disabled(over)
+            .opacity(over ? 0.4 : 1)
             .accessibilityLabel(running ? L.s("Stop Live Activity") : L.s("Live Activity"))
             .onAppear { running = LiveActivityManager.shared.isRunning(game.id) }
         }

@@ -361,13 +361,16 @@ struct SkeletonCard: View {
 }
 
 /// Shown when nothing is cached and the network is unreachable.
+/// Says "offline" only when the system reports no network (NWPathMonitor); a failed load while online
+/// is a "couldn't load" state with a retry.
 struct OfflineCard: View {
     var retry: (() -> Void)? = nil
+    private var offline: Bool { Connectivity.shared.isOffline }
     var body: some View {
         VStack(spacing: 12) {
-            Image(systemName: "wifi.slash").font(.system(size: 30, weight: .bold)).foregroundStyle(Theme.secondary)
-            Text(L.s("You're offline")).font(.rounded(20, .heavy))
-            Text(L.s("Scores will appear as soon as you're back online.")).font(.rounded(15, .medium))
+            Image(systemName: offline ? "wifi.slash" : "arrow.clockwise").font(.system(size: 30, weight: .bold)).foregroundStyle(Theme.secondary)
+            Text(offline ? L.s("You're offline") : L.s("Couldn't load games")).font(.rounded(20, .heavy))
+            Text(offline ? L.s("Scores will appear as soon as you're back online.") : L.s("Something went wrong. Try again in a moment.")).font(.rounded(15, .medium))
                 .foregroundStyle(Theme.secondary).multilineTextAlignment(.center)
             if let retry {
                 Button(L.s("Try Again"), action: retry)

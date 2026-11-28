@@ -69,8 +69,7 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Link(L.s("Support"), destination: URL(string: "https://i20i.com")!)
-                    Link(L.s("Privacy Policy"), destination: URL(string: "https://i20i.com/privacy")!)
+                    NavigationLink(L.s("Privacy")) { PrivacyView() }
                     NavigationLink(L.s("Credits & Licenses")) { CreditsView() }
                 } footer: {
                     Text("\(L.s("Version")) \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0")")
@@ -88,6 +87,40 @@ struct SettingsView: View {
             .toolbar(.hidden, for: .navigationBar)
         }
         .preferredColorScheme(.dark)
+        .fontDesign(.rounded)
+    }
+}
+
+/// Privacy summary shown in the app (no web page, no links).
+struct PrivacyView: View {
+    @Environment(\.dismiss) private var dismiss
+    private let points: [(String, String)] = [
+        ("person.crop.circle.badge.xmark", "No account. i20 Sport never asks who you are."),
+        ("hand.raised.fill", "No tracking and no ads. Nothing is shared with advertisers."),
+        ("iphone", "Your teams, leagues and settings stay on this iPhone."),
+        ("antenna.radiowaves.left.and.right", "Scores are fetched from public sports feeds. Requests carry no personal data."),
+        ("bell.badge.fill", "If you turn on alerts or Live Activities, an anonymous device token is used only to deliver them."),
+    ]
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                ForEach(points, id: \.1) { p in
+                    HStack(alignment: .top, spacing: 14) {
+                        Image(systemName: p.0).font(.system(size: 17, weight: .bold)).foregroundStyle(Theme.brand).frame(width: 28)
+                        Text(L.s(p.1)).font(.rounded(16, .medium)).fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
+                    }
+                    .card(padding: 16)
+                }
+            }
+            .padding(16)
+        }
+        .background(Theme.base)
+        .toolbar(.hidden, for: .navigationBar)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            SheetHeader(title: L.s("Privacy"), leading: AnyView(CircleIconButton(systemImage: "chevron.backward", size: 44) { dismiss() }))
+                .background(Theme.base)
+        }
         .fontDesign(.rounded)
     }
 }

@@ -86,7 +86,57 @@ public struct ESPNClient: Sendable {
 
     /// `dates` is "YYYYMMDD" or a range "YYYYMMDD-YYYYMMDD".
     public func scoreboard(_ leagueKey: String, dates: String, onlyIfChanged: Bool = false) async throws -> Scoreboard {
-        let limit = leagueKey.hasPrefix("football/college") || leagueKey.contains("college-basketball") ? "&groups=50&limit=300" : "&limit=300"
+        let parts = dates.split(separator: "-").map(String.init)
+        guard parts.count == 2, parts[0].count == 8, parts[1].count == 8,
+              let fy = Int(parts[0].prefix(4)), let fm = Int(parts[0].dropFirst(4).prefix(2)),
+              let ty = Int(parts[1].prefix(4)), let tm = Int(parts[1].dropFirst(4).prefix(2)) else {
+            return try await scoreboardOne(leagueKey, dates: dates, onlyIfChanged: onlyIfChanged)
+        }
+        // The feed no longer answers day ranges ("YYYYMMDD-YYYYMMDD" → HTTP 400) but still answers whole
+        // months ("YYYYMM"). Fetch every month the range touches and keep only the days asked for.
+        let from = parts[0], to = parts[1]
+        var months: [String] = []
+        var y = fy, m = fm
+        while (y * 100 + m) <= (ty * 100 + tm) && months.count < 8 {
+            months.append(String(format: "%04d%02d", y, m))
+            m += 1; if m > 12 { m = 1; y += 1 }
+        }
+        let results: [(Int, Scoreboard?)] = await withTaskGroup(of: (Int, Scoreboard?).self) { group in
+            for (i, mk) in months.enumerated() {
+                group.addTask { (i, try? await self.scoreboardOne(leagueKey, dates: mk, onlyIfChanged: false, limit: 500)) }
+            }
+            var out: [(Int, Scoreboard?)] = []
+            for await r in group { out.append(r) }
+            return out.sorted { $0.0 < $1.0 }
+        }
+        var boards = results.compactMap(\.1)
+        guard !boards.isEmpty else { throw ClientError.http(0) }
+        // A month that hit the page cap (busy college sports) may be cut short: fetch its days one by one.
+        if boards.contains(where: { $0.games.count >= 500 }) {
+            let cal = Calendar.current
+            var days: [String] = []
+            var d = cal.date(from: DateComponents(year: fy, month: fm, day: Int(from.suffix(2)) ?? 1)) ?? Date()
+            while ESPNDate.dayKey(d) <= to && days.count < 62 { days.append(ESPNDate.dayKey(d)); d = cal.date(byAdding: .day, value: 1, to: d) ?? d.addingTimeInterval(86_400) }
+            let perDay: [Scoreboard] = await withTaskGroup(of: Scoreboard?.self) { group in
+                for dk in days { group.addTask { try? await self.scoreboardOne(leagueKey, dates: dk, onlyIfChanged: false) } }
+                var out: [Scoreboard] = []
+                for await r in group { if let r { out.append(r) } }
+                return out
+            }
+            if !perDay.isEmpty { boards = perDay + [boards[0]] }
+        }
+        var seen = Set<String>()
+        let games = boards.flatMap(\.games).filter { g in
+            let k = ESPNDate.dayKey(g.date)
+            return k >= from && k <= to && seen.insert(g.id).inserted
+        }
+        let first = boards[0]
+        return Scoreboard(games: games.sorted { $0.date < $1.date }, seasonEnd: first.seasonEnd, seasonStart: first.seasonStart, logo: first.logo)
+    }
+
+    /// One request: a single day "YYYYMMDD" or a month "YYYYMM".
+    func scoreboardOne(_ leagueKey: String, dates: String, onlyIfChanged: Bool = false, limit n: Int = 300) async throws -> Scoreboard {
+        let limit = leagueKey.hasPrefix("football/college") || leagueKey.contains("college-basketball") ? "&groups=50&limit=\(n)" : "&limit=\(n)"
         let j = try await get("\(site)/\(leagueKey)/scoreboard?dates=\(dates)\(limit)", onlyIfChanged: onlyIfChanged)
         let league = j["leagues"][0]
         var games: [Game] = []

@@ -65,7 +65,7 @@ struct OnboardingView: View {
                         VStack(alignment: .leading, spacing: 0) {
                             Text(L.s("Welcome to")).font(.rounded(19, .bold)).foregroundStyle(Theme.secondary)
                             HStack(alignment: .firstTextBaseline, spacing: 5) {
-                                Text("i20").font(.system(size: 40, weight: .black, design: .rounded)).foregroundStyle(Theme.brand)
+                                I20Logotype(size: 40)
                                 Text("Sport").font(.system(size: 40, weight: .heavy, design: .rounded))
                             }
                             .environment(\.layoutDirection, .leftToRight)

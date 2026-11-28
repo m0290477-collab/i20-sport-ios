@@ -1,4 +1,3 @@
-import AVKit
 import Charts
 import SwiftUI
 
@@ -311,43 +310,6 @@ struct VoteCard: View {
         }
         .buttonStyle(.plain)
         .disabled(game.state != .pre && !voted)
-    }
-}
-
-// MARK: - Official short clips (≤ 150 s, inline)
-
-struct ClipsRow: View {
-    let clips: [VideoClip]
-    @State private var playing: VideoClip?
-    var body: some View {
-        if !clips.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(L.s("Clips")).font(.rounded(18, .heavy))
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 10) {
-                        ForEach(clips) { c in
-                            Button { if c.mp4 != nil { playing = c } else if let w = c.web { UIApplication.shared.open(w) } } label: {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    ZStack {
-                                        CachedImage(c.thumbnail, contentMode: .fill) { Color.white.opacity(0.08) }
-                                            .frame(width: 200, height: 112).clipped()
-                                        Image(systemName: "play.circle.fill").font(.system(size: 34)).foregroundStyle(.white.opacity(0.9))
-                                    }
-                                    .clipShape(RoundedRectangle(cornerRadius: 12))
-                                    Text(c.title).font(.caption).lineLimit(2).frame(width: 200, alignment: .leading)
-                                    Text("\(c.duration / 60):\(String(format: "%02d", c.duration % 60))").font(.caption2).foregroundStyle(Theme.tertiary)
-                                }
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                }
-            }
-            .card()
-            .sheet(item: $playing) { c in
-                if let u = c.mp4 { VideoPlayer(player: AVPlayer(url: u)).ignoresSafeArea().presentationDetents([.medium, .large]) }
-            }
-        }
     }
 }
 

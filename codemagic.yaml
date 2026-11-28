@@ -101,6 +101,9 @@ workflows:
               shoot 01_onboarding 8 -screen onboarding
               shoot 02_customize 10 -screen customize
               shoot 03_home 14 -screen home
+              shoot 03b_home_upcoming 16 -screen home -day upcoming
+              shoot 03c_myteams_upcoming 16 -screen myteams -day upcoming
+              shoot 03d_menu 12 -screen menu
               shoot 04_league 14 -screen league
               shoot 04b_league_table 16 -screen league -tab table
               shoot 05_nba 12 -screen nba
@@ -110,6 +113,7 @@ workflows:
               shoot 06c_game_plays 18 -screen game -tab plays
               shoot 06d_game_table 18 -screen game -tab table
               shoot 06e_game_timeline 20 -screen game -tab facts -league soccer/eng.1
+              shoot 06i_game_timeline_laliga 22 -screen game -tab facts -league soccer/esp.1
               shoot 06f_game_nba 24 -screen game -league basketball/nba
               shoot 06g_game_nfl 24 -screen game -league football/nfl
               shoot 07_player 14 -screen player
@@ -117,7 +121,9 @@ workflows:
               shoot 07b_team 14 -screen team
               shoot 08_legends 10 -screen legends
               shoot 09_legend 10 -screen legend
+              shoot 09b_legend_timeline 14 -screen legend -tab timeline
               shoot 10_settings 8 -screen settings
+              shoot 10b_credits 10 -screen credits
               shoot 11_home_ar 14 -screen home -lang ar
               shoot 12_game_ar 18 -screen game -lang ar
               shoot 13_empty_offseason 12 -screen empty

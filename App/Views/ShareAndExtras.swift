@@ -1,6 +1,7 @@
 import EventKit
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 import UserNotifications
 
 // MARK: - Share score card (rendered image → system share sheet: Messages, WhatsApp, Instagram/Snapchat Stories…)
@@ -20,7 +21,7 @@ struct ShareCardView: View {
             }
             Text(game.state == .pre ? GameText.dayTime(game.date) : GameText.status(game)).font(.system(size: 36, weight: .bold))
             HStack(spacing: 6) {
-                Text("i20").font(.system(size: 34, weight: .black, design: .rounded)).foregroundStyle(Theme.brand)
+                I20Logotype(size: 34)
                 Text("Sport").font(.system(size: 34, weight: .semibold, design: .rounded))
             }
             .padding(.top, 30)
@@ -42,6 +43,17 @@ struct ShareCardView: View {
             Text(c?.shortName ?? "").font(.system(size: 34, weight: .bold)).lineLimit(1)
         }
         .frame(width: 260)
+    }
+}
+
+/// The score card as a shareable PNG, rendered only when the share sheet asks for it.
+struct ScoreCardImage: Transferable {
+    let game: Game
+    static var transferRepresentation: some TransferRepresentation {
+        DataRepresentation(exportedContentType: .png) { item in
+            let data: Data? = await MainActor.run { ShareCard.render(item.game)?.pngData() }
+            return data ?? Data()
+        }
     }
 }
 
@@ -133,7 +145,7 @@ enum FixtureCalendar {
             e.endDate = g.date.addingTimeInterval(g.sport == .soccer ? 2 * 3600 : 3 * 3600)
             e.timeZone = .current
             e.location = g.venue
-            e.notes = [LeagueCatalog.league(g.leagueKey)?.nameEn, g.broadcast.map { "TV: \($0)" }, "i20 Sport"].compactMap { $0 }.joined(separator: "\n")
+            e.notes = [LeagueCatalog.league(g.leagueKey)?.nameEn, "i20 Sport"].compactMap { $0 }.joined(separator: "\n")
             e.calendar = store.defaultCalendarForNewEvents
             e.url = URL(string: "i20sport://game?league=\(g.leagueKey)&event=\(g.eventId)")
             if (try? store.save(e, span: .thisEvent, commit: false)) != nil { n += 1 }

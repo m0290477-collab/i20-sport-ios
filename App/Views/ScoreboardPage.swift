@@ -23,7 +23,7 @@ struct ScoreboardPage: View {
         ScrollViewReader { proxy in
         ScrollView {
             LazyVStack(spacing: 16, pinnedViews: []) {
-                if store.isOffline, leagues.contains(where: { !store.games($0, day).isEmpty }) { OfflineBanner().transition(.opacity) }
+                if Connectivity.shared.isOffline, leagues.contains(where: { !store.games($0, day).isEmpty }) { OfflineBanner().transition(.opacity) }
                 if case .home = kind, store.prefs.followedLeagues.isEmpty && store.prefs.followedTeams.isEmpty {
                     welcome
                 } else if case .league(let k) = kind, store.isOffseason(k) {
@@ -72,6 +72,9 @@ struct ScoreboardPage: View {
             .padding(.bottom, 48)
         }
         .scrollIndicators(.hidden)
+        #if DEBUG
+        .onAppear { if let d = UserDefaults.standard.string(forKey: "day").flatMap(DayTab.init(rawValue:)) { day = d } }
+        #endif
         .sheet(isPresented: $showWhatIf) { if case .league(let k) = kind { WhatIfView(leagueKey: k) } }
         .refreshable { await store.loadViews(leagues: leagues, day: day, force: true) }
         .task(id: "\(leagues.sorted())|\(day.rawValue)") {
@@ -109,6 +112,8 @@ struct ScoreboardPage: View {
                     EmptyCard(title: L.s("Follow Your Teams"),
                               subtitle: L.s("Keep up with stats, scores, and more for your favorite teams."),
                               buttonTitle: L.s("Choose Teams")) { router.showCustomize = true }
+                } else if day == .upcoming, store.myTeamsGames(day).isEmpty, !store.myTeamLeagues.contains(where: { store.isLoading($0, day) }) {
+                    NextFixtures()
                 } else {
                     list(store.myTeamsGames(day), label: true, leagues: store.myTeamLeagues)
                 }
@@ -126,7 +131,11 @@ struct ScoreboardPage: View {
         let mine = store.myTeamsGames(day)
         if !store.prefs.followedTeams.isEmpty {
             SectionHeader(title: L.s("My Teams"), systemImage: "star.fill") { router.page = .myTeams }
-            list(mine, label: true, compactEmpty: true, leagues: store.myTeamLeagues)
+            if mine.isEmpty, day == .upcoming, !store.myTeamLeagues.contains(where: { store.isLoading($0, day) }) {
+                NextFixtures()
+            } else {
+                list(mine, label: true, compactEmpty: true, leagues: store.myTeamLeagues)
+            }
         }
         ForEach(store.prefs.followedLeagues, id: \.self) { k in
             if let def = LeagueCatalog.league(k) {
@@ -138,7 +147,7 @@ struct ScoreboardPage: View {
                 }
             }
         }
-        if mine.isEmpty && store.prefs.followedLeagues.allSatisfy({ store.games($0, day).isEmpty }) {
+        if mine.isEmpty && store.prefs.followedLeagues.allSatisfy({ store.games($0, day).isEmpty }) && !(day == .upcoming && !store.prefs.followedTeams.isEmpty) {
             let all = store.prefs.followedLeagues + store.myTeamLeagues
             if all.contains(where: { store.isLoading($0, day) }) {
                 skeletonRows
@@ -208,5 +217,61 @@ struct ScoreboardPage: View {
         }
         .frame(maxWidth: .infinity)
         .card(padding: 24, tint: Theme.brand)
+    }
+}
+
+/// Upcoming tab with nothing in the next seven days for the user's teams: say so, then show each
+/// team's next fixture from its season schedule.
+struct NextFixtures: View {
+    @Environment(DataStore.self) private var store
+    @Environment(Router.self) private var router
+    @State private var loaded = false
+
+    private var next: [Game] {
+        let now = Date()
+        var seen = Set<String>()
+        var out: [Game] = []
+        for t in store.prefs.followedTeams {
+            guard let page = store.teamPage(t.leagueKey, t.teamId) else { continue }
+            if let g = page.schedule.first(where: { $0.date > now && $0.state == .pre }), seen.insert(g.id).inserted { out.append(g) }
+        }
+        return out.sorted { $0.date < $1.date }
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            VStack(spacing: 6) {
+                Image(systemName: "calendar.badge.clock").font(.system(size: 22, weight: .semibold)).foregroundStyle(Theme.tertiary)
+                Text(L.s("No upcoming games for your teams this week")).font(.rounded(16, .semibold)).foregroundStyle(Theme.secondary)
+                    .multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 18)
+            let games = next
+            if !games.isEmpty {
+                Text(L.s("Next fixtures")).font(.rounded(13, .bold)).foregroundStyle(Theme.tertiary)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 2)
+                ForEach(Array(games.enumerated()), id: \.element.id) { i, g in
+                    if i > 0 { Rectangle().fill(Theme.hairline).frame(height: 1) }
+                    Button { Haptics.select(); router.open(games, at: g) } label: {
+                        VStack(spacing: 0) {
+                            Text(GameText.shortDate(g.date)).font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary)
+                            GameRow(game: g, showLeagueLabel: true)
+                        }
+                    }
+                    .buttonStyle(PressableRowStyle())
+                }
+            } else if !loaded {
+                SkeletonGameRow()
+            }
+        }
+        .task {
+            await withTaskGroup(of: Void.self) { group in
+                for t in store.prefs.followedTeams.prefix(8) {
+                    group.addTask { await store.loadTeamPage(t.leagueKey, teamId: t.teamId) }
+                }
+            }
+            loaded = true
+        }
     }
 }

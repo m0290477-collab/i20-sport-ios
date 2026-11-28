@@ -203,9 +203,9 @@ struct SourcesFooter: View {
     var body: some View {
         let notes = stats.compactMap { s in s.note.map { "\(s.label): \($0)" } }
         VStack(alignment: .leading, spacing: 6) {
-            ForEach(notes, id: \.self) { Text("• " + $0).font(.caption2).foregroundStyle(Theme.secondary) }
+            ForEach(notes, id: \.self) { Text("• " + $0).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true) }
             let dates = Set(stats.map(\.asOf)).sorted()
-            Text(L.f("as of %@", dates.joined(separator: ", "))).font(.caption2).foregroundStyle(Theme.tertiary)
+            Text(L.f("as of %@", dates.joined(separator: ", "))).font(.rounded(13, .medium)).foregroundStyle(Theme.tertiary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()
@@ -220,6 +220,7 @@ struct LegendProfileView: View {
 
     var body: some View {
         NavigationStack {
+            ScrollViewReader { proxy in
             ScrollView {
                 if let l = store.legends[legendId] {
                     VStack(alignment: .leading, spacing: 16) {
@@ -300,11 +301,20 @@ struct LegendProfileView: View {
                         .card()
 
                         Text(L.s("Timeline")).font(.rounded(18, .heavy))
-                        LegendTimeline(legend: l)
+                        LegendTimeline(legend: l).id("timeline")
                         SourcesFooter(stats: l.stats)
                     }
                     .padding(16)
                 }
+            }
+            #if DEBUG
+            .task {
+                if UserDefaults.standard.string(forKey: "tab") == "timeline" {
+                    try? await Task.sleep(for: .seconds(2))
+                    proxy.scrollTo("timeline", anchor: .top)
+                }
+            }
+            #endif
             }
             .background(Theme.base)
             .toolbar(.hidden, for: .navigationBar)
@@ -331,33 +341,90 @@ struct LegendProfileView: View {
 struct LegendTimeline: View {
     @Environment(LegendsStore.self) private var store
     let legend: Legend
-    @State private var index: Double = 0
+    @State private var index = 0
+    @State private var dragging = false
+    @State private var didInit = false
 
     var body: some View {
         let entries = store.timeline(for: legend)
         if entries.isEmpty { EmptyView() } else {
-            let i = min(Int(index.rounded()), entries.count - 1)
+            let i = min(max(index, 0), entries.count - 1)
             let e = entries[i]
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
+            // Fixed layout: the lines area is as tall as the busiest year, so nothing below moves while scrubbing.
+            let maxLines = max(1, entries.map(\.lines.count).max() ?? 1)
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .firstTextBaseline) {
                     Text(String(e.year)).font(.system(size: 34, weight: .heavy)).fontWidth(.condensed).monospacedDigit()
-                        .contentTransition(.numericText())
+                        .id("y\(i)")
+                        .transition(.opacity)
                     Spacer()
                     Label("\(e.titlesSoFar)", systemImage: "trophy.fill").font(.rounded(18, .heavy)).foregroundStyle(Theme.gold)
-                        .contentTransition(.numericText())
+                        .monospacedDigit()
                 }
-                ForEach(e.lines, id: \.self) { Text($0).font(.subheadline) }
-                Slider(value: $index, in: 0...Double(max(entries.count - 1, 1)), step: 1)
-                    .tint(Theme.gold)
-                    .onChange(of: i) { _, _ in Haptics.select() }
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(e.lines, id: \.self) { Text($0).font(.rounded(15, .medium)).lineLimit(1).minimumScaleFactor(0.8) }
+                }
+                .id("l\(i)")
+                .transition(.opacity)
+                .frame(maxWidth: .infinity, minHeight: CGFloat(maxLines) * 24, alignment: .topLeading)
+                .clipped()
+                ScrubBar(index: $index, count: entries.count, dragging: $dragging)
                 HStack {
                     Text(String(entries.first?.year ?? 0)); Spacer(); Text(String(entries.last?.year ?? 0))
                 }
-                .font(.caption2).foregroundStyle(Theme.tertiary)
+                .font(.rounded(13, .medium)).foregroundStyle(Theme.tertiary).monospacedDigit()
             }
-            .animation(Theme.ease, value: i)
+            // While the finger is down every step is instant (no stacked fades); a tap-step crossfades.
+            .animation(dragging ? nil : .easeInOut(duration: 0.18), value: i)
             .environment(\.layoutDirection, .leftToRight)
             .card()
+            #if DEBUG
+            .onAppear {
+                guard !didInit else { return }
+                didInit = true
+                if UserDefaults.standard.string(forKey: "tab") == "timeline", let k = entries.firstIndex(where: { $0.year == 2021 }) { index = k }
+            }
+            #endif
+        }
+    }
+}
+
+/// Year scrubber: gold fill, round thumb, a tick per step, haptic on every step.
+struct ScrubBar: View {
+    @Binding var index: Int
+    let count: Int
+    @Binding var dragging: Bool
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width - 28
+            let frac = count > 1 ? CGFloat(index) / CGFloat(count - 1) : 0
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.white.opacity(0.12)).frame(height: 6).padding(.horizontal, 14)
+                Capsule().fill(Theme.gold).frame(width: max(6, w * frac + 6), height: 6).padding(.leading, 14)
+                Circle().fill(Color.white).frame(width: 28, height: 28)
+                    .shadow(color: .black.opacity(0.35), radius: 4, y: 1)
+                    .offset(x: w * frac)
+            }
+            .frame(height: 32)
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0)
+                .onChanged { v in
+                    dragging = true
+                    let f = min(max((v.location.x - 14) / max(w, 1), 0), 1)
+                    let n = Int((f * CGFloat(count - 1)).rounded())
+                    if n != index { index = n; Haptics.select() }
+                }
+                .onEnded { _ in dragging = false })
+        }
+        .frame(height: 32)
+        .accessibilityElement()
+        .accessibilityLabel(L.s("Timeline"))
+        .accessibilityAdjustableAction { dir in
+            switch dir {
+            case .increment: index = min(index + 1, count - 1)
+            case .decrement: index = max(index - 1, 0)
+            default: break
+            }
         }
     }
 }
@@ -517,26 +584,41 @@ struct LegendsQuizView: View {
 
 struct CreditsView: View {
     @Environment(LegendsStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
     var body: some View {
-        List {
-            Section {
-                Text(L.s("Legend photos are used under their free licences. Tap a credit to view the licence.")).font(.footnote).foregroundStyle(Theme.secondary)
-            }
-            ForEach(store.all) { l in
-                if let u = URL(string: l.photo.licenseUrl ?? l.photo.page) {
-                    Link(destination: u) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(l.name).font(.subheadline.weight(.semibold))
-                            Text("\(l.photo.author) · \(l.photo.license)").font(.caption).foregroundStyle(Theme.secondary)
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                Text(L.s("Legend photos are used under their free licences. Each photo's author and licence are listed below."))
+                    .font(.rounded(14, .medium)).foregroundStyle(Theme.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .card(padding: 14)
+                    .padding(.bottom, 14)
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(store.all.enumerated()), id: \.element.id) { i, l in
+                        if i > 0 { Rectangle().fill(Theme.hairline).frame(height: 1) }
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(l.name).font(.rounded(16, .semibold))
+                            Text("\(l.photo.author) · \(l.photo.license)").font(.rounded(13, .medium)).foregroundStyle(Theme.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, 10)
                     }
                 }
+                .padding(.horizontal, 16).padding(.vertical, 6)
+                .background(CardBackground(radius: 22))
             }
+            .padding(.horizontal, 16).padding(.bottom, 32)
         }
-        .scrollContentBackground(.hidden)
+        .scrollIndicators(.hidden)
         .background(Theme.base)
-        .navigationTitle(L.s("Credits & Licenses"))
-        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .navigationBar)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            SheetHeader(title: L.s("Credits & Licenses"), leading: AnyView(CircleIconButton(systemImage: "chevron.backward", size: 44) { dismiss() }))
+                .background(Theme.base)
+        }
+        .fontDesign(.rounded)
     }
 }
 

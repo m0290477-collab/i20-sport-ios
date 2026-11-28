@@ -11,6 +11,8 @@ enum Haptics {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { g.impactOccurred(intensity: 0.6) }
     }
     @MainActor static func select() { UISelectionFeedbackGenerator().selectionChanged() }
+    /// Light tick for button presses.
+    @MainActor static func tap() { UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.7) }
 }
 
 /// BGAppRefreshTask: keeps widgets and running Live Activities fresh while the app is closed.

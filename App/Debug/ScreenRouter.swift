@@ -36,6 +36,8 @@ enum ScreenRouter {
         case "legends": router.page = .legends
         case "legend": router.page = .legends; router.legendSheet = "messi"
         case "settings": router.showSettings = true
+        case "credits": router.showCredits = true
+        case "menu": router.showMenu = true
         case "customize": router.showCustomize = true
         case "team": router.teamSheet = TeamRef(leagueKey: "soccer/esp.1", teamId: "86")
         case "player": router.playerSheet = PlayerRef(leagueKey: "basketball/nba", athleteId: "1966", name: "LeBron James")

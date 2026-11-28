@@ -19,6 +19,18 @@ public enum L {
     }
 
     static let ar: [String: String] = [
+        // Build 4
+        "Couldn't load games": "تعذّر تحميل المباريات",
+        "Something went wrong. Try again in a moment.": "حدث خطأ. حاول مرة أخرى بعد قليل.",
+        "No upcoming games for your teams this week": "لا توجد مباريات قادمة لفرقك هذا الأسبوع",
+        "Next fixtures": "المباريات التالية",
+        "Privacy": "الخصوصية", "Share score": "مشاركة النتيجة",
+        "No account. i20 Sport never asks who you are.": "بدون حساب. لا يسألك i20 سبورت عن هويتك أبداً.",
+        "No tracking and no ads. Nothing is shared with advertisers.": "بلا تتبّع وبلا إعلانات. لا يُشارك أي شيء مع المعلنين.",
+        "Your teams, leagues and settings stay on this iPhone.": "فرقك ودورياتك وإعداداتك تبقى على هذا الآيفون.",
+        "Scores are fetched from public sports feeds. Requests carry no personal data.": "تُجلب النتائج من مصادر رياضية عامة، ولا تحمل الطلبات أي بيانات شخصية.",
+        "If you turn on alerts or Live Activities, an anonymous device token is used only to deliver them.": "عند تفعيل التنبيهات أو الأنشطة المباشرة يُستخدم رمز جهاز مجهول لإيصالها فقط.",
+        "Legend photos are used under their free licences. Each photo's author and licence are listed below.": "صور الأساطير مستخدمة وفق تراخيصها المجانية. مؤلف كل صورة وترخيصها مذكوران أدناه.",
         // Navigation
         "Home": "الرئيسية", "My Teams": "فرقي", "Search": "بحث", "Edit": "تعديل", "Settings": "الإعدادات",
         "Legends": "الأساطير", "Done": "تم", "Close": "إغلاق", "Back": "رجوع", "Account": "الحساب",

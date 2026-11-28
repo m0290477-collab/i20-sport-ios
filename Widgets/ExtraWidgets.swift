@@ -138,7 +138,7 @@ struct StandByView: View {
                     }
                     .environment(\.layoutDirection, .leftToRight)
                 }
-            } else { Text("i20").font(.title.weight(.black)) }
+            } else { Text("i20").font(.title.weight(.black)).italic() }
         }
         .widgetURL(entry.game.map(deepLink))
         .containerBackground(for: .widget) { Color.black }
