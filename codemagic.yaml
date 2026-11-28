@@ -50,15 +50,17 @@ workflows:
     max_build_duration: 90
     instance_type: mac_mini_m2
     integrations:
-      app_store_connect: APP_STORE_CONNECT_KEY_NAME   # placeholder: the name of your App Store Connect API key in Codemagic
+      app_store_connect: i20 ASC
     environment:
       xcode: latest
-      groups:
-        - appstore_credentials   # placeholder group: CERTIFICATE_PRIVATE_KEY (+ APPLE_TEAM_ID)
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.i20i.sport
       vars:
         BUNDLE_ID: com.i20i.sport
         WIDGET_BUNDLE_ID: com.i20i.sport.widgets
-        APP_STORE_APPLE_ID: "0000000000"   # placeholder: the numeric Apple ID of the app in App Store Connect
+        APP_STORE_APPLE_ID: "6840343776"
+        APPLE_TEAM_ID: 3ATUP5SK5M
     triggering:
       events: [tag]
       tag_patterns:
@@ -71,12 +73,8 @@ workflows:
           if [ -n "$APPLE_TEAM_ID" ]; then
             sed -i '' "s/DEVELOPMENT_TEAM: \"\"/DEVELOPMENT_TEAM: \"$APPLE_TEAM_ID\"/" project.yml && xcodegen generate --spec project.yml
           fi
-      - name: Fetch signing files (app + widget extension)
+      - name: Use signing profiles (app + widget, managed in Codemagic)
         script: |
-          keychain initialize
-          app-store-connect fetch-signing-files "$BUNDLE_ID" --type IOS_APP_STORE --create
-          app-store-connect fetch-signing-files "$WIDGET_BUNDLE_ID" --type IOS_APP_STORE --create
-          keychain add-certificates
           xcode-project use-profiles
       - name: Increment build number
         script: |
