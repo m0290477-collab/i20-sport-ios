@@ -204,6 +204,10 @@ public struct GameDetail: Codable, Hashable, Sendable {
     public var previousMeetings: [Game]
     public var seriesSummary: String?
     public var scorers: [String: [String]] // teamId -> ["S. Rodríguez 90+2'"]
+    /// Home-team win probability (0…1) after each play, from ESPN `winprobability` (US sports).
+    public var winProbability: [Double]? = nil
+    /// Recent form per team id, newest first: "WDLWW" (soccer `lastFiveGames`).
+    public var form: [String: String]? = nil
 }
 
 // MARK: Teams

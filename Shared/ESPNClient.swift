@@ -317,7 +317,19 @@ public struct ESPNClient: Sendable {
         }
         return GameDetail(game: game, teamStats: teamStats, plays: plays, lineups: lineups, boxScore: box,
                           standings: standings, previousMeetings: previous,
-                          seriesSummary: j["seasonseries"][0]["summary"].string, scorers: scorers)
+                          seriesSummary: j["seasonseries"][0]["summary"].string, scorers: scorers,
+                          winProbability: {
+                              let w = j["winprobability"].array.compactMap { $0["homeWinPercentage"].double }
+                              return w.isEmpty ? nil : w
+                          }(),
+                          form: {
+                              var f: [String: String] = [:]
+                              for t in j["lastFiveGames"].array {
+                                  guard let id = t["team"]["id"].string else { continue }
+                                  f[id] = t["events"].array.compactMap { $0["gameResult"].string }.joined()
+                              }
+                              return f.isEmpty ? nil : f
+                          }())
     }
 
     // MARK: - Standings

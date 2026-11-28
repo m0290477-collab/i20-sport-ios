@@ -85,6 +85,14 @@ public enum L {
         "Disputed": "مختلف عليه", "Documented snapshot": "لقطة موثّقة",
         "Updated live from %@": "يُحدَّث مباشرة من %@",
         "Edge": "الأفضلية",
+        // Extras
+        "Win Probability": "احتمال الفوز", "30-second catch-up": "ملخص في 30 ثانية", "%d lead changes": "تغيّر المتصدر %d مرات",
+        "Possession": "الاستحواذ", "What-if": "ماذا لو", "Simulate results": "حاكِ النتائج", "Reset": "إعادة",
+        "Remaining games": "المباريات المتبقية", "Projected table": "الترتيب المتوقع", "Win": "فوز", "Loss": "خسارة",
+        "Is %@ playing today?": "هل يلعب %@ اليوم؟", "%@ plays today at %@ vs %@.": "%@ يلعب اليوم الساعة %@ ضد %@.",
+        "%@ doesn't play today. Next: %@ vs %@, %@.": "%@ لا يلعب اليوم. المباراة القادمة: %@ ضد %@، %@.",
+        "No upcoming game found for %@.": "لم يتم العثور على مباراة قادمة لـ %@.",
+        "%@: %@ %@ – %@ %@ (%@).": "%@: %@ %@ – %@ %@ (%@).",
         // Widgets
         "Scores": "النتائج", "No games": "لا توجد مباريات", "Next": "التالي",
     ]

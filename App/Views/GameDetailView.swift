@@ -261,6 +261,10 @@ struct StatsTab: View {
 
     var body: some View {
         VStack(spacing: 14) {
+            if game.state == .post, let d = detail, !store.scoreHidden(game) { CatchUpCard(game: game, detail: d) }
+            if let wp = detail?.winProbability, wp.count > 2, !store.scoreHidden(game) {
+                WinProbabilityCard(game: game, values: wp, awayColor: awayColor, homeColor: homeColor)
+            }
             if store.prefs.showOdds, let o = game.odds { OddsCard(game: game, odds: o) }
             if game.sport != .soccer, game.competitors.contains(where: { !$0.linescores.isEmpty }), !store.scoreHidden(game) { linescore }
             if let stats = detail?.teamStats, !stats.isEmpty, !store.scoreHidden(game) {

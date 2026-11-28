@@ -10,6 +10,7 @@ struct ScoreboardPage: View {
     let kind: BoardKind
     @State private var day: DayTab = .today
     @State private var pinnedTitle = false
+    @State private var showWhatIf = false
 
     private var leagues: [String] {
         switch kind {
@@ -43,6 +44,21 @@ struct ScoreboardPage: View {
                             }
                             .buttonStyle(.plain)
                         }
+                        if def.hasStandings && def.sport.isTeamSport {
+                            Button { showWhatIf = true } label: {
+                                HStack {
+                                    Image(systemName: "wand.and.stars").foregroundStyle(Theme.gold)
+                                    VStack(alignment: .leading) {
+                                        Text(L.s("What-if")).font(.headline)
+                                        Text(L.s("Simulate results")).font(.caption).foregroundStyle(Theme.secondary)
+                                    }
+                                    Spacer()
+                                    Image(systemName: "chevron.forward").foregroundStyle(Theme.tertiary)
+                                }
+                                .card()
+                            }
+                            .buttonStyle(.plain)
+                        }
                         if def.hasStandings { StandingsSection(leagueKey: k, highlight: Set(store.prefs.followedTeams.filter { $0.leagueKey == k }.map(\.teamId))) }
                     }
                 }
@@ -59,6 +75,7 @@ struct ScoreboardPage: View {
                     .background(.ultraThinMaterial).transition(.move(edge: .top).combined(with: .opacity))
             }
         }
+        .sheet(isPresented: $showWhatIf) { if case .league(let k) = kind { WhatIfView(leagueKey: k) } }
         .refreshable { await store.loadViews(leagues: leagues, day: day, force: true) }
         .task(id: "\(leagues.sorted())|\(day.rawValue)") {
             await store.loadViews(leagues: leagues, day: day)
