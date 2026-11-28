@@ -89,6 +89,9 @@ public struct Game: Codable, Hashable, Sendable, Identifiable {
     public var broadcast: String?
     public var venue: String?
     public var situation: Situation?
+    /// Raw game clock in seconds and when it was read, so the UI can tick the soccer minute locally between polls.
+    public var clockSeconds: Double? = nil
+    public var fetchedAt: Date? = nil
 
     public var home: Competitor? { competitors.first { $0.homeAway == "home" } ?? competitors.last }
     public var away: Competitor? { competitors.first { $0.homeAway == "away" } ?? competitors.first }
@@ -206,8 +209,19 @@ public struct GameDetail: Codable, Hashable, Sendable {
     public var scorers: [String: [String]] // teamId -> ["S. Rodríguez 90+2'"]
     /// Home-team win probability (0…1) after each play, from ESPN `winprobability` (US sports).
     public var winProbability: [Double]? = nil
+    /// Short official clips listed in the game JSON (≤ 150 s), played inline.
+    public var videos: [VideoClip]? = nil
     /// Recent form per team id, newest first: "WDLWW" (soccer `lastFiveGames`).
     public var form: [String: String]? = nil
+}
+
+public struct VideoClip: Codable, Hashable, Sendable, Identifiable {
+    public var id: String
+    public var title: String
+    public var duration: Int
+    public var thumbnail: URL?
+    public var mp4: URL?
+    public var web: URL?
 }
 
 // MARK: Teams

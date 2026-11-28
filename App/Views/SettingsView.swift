@@ -1,8 +1,11 @@
 import SwiftUI
+import UserNotifications
 
 struct SettingsView: View {
     @Environment(DataStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @AppStorage("i20.wys.on") private var wysOn = false
+    @State private var wysTime = Calendar.current.date(bySettingHour: 7, minute: 30, second: 0, of: Date()) ?? Date()
 
     var body: some View {
         @Bindable var store = store
@@ -22,6 +25,18 @@ struct SettingsView: View {
                     Text(L.s("Scores stay hidden until you tap them. Widgets and Live Activities show “–”."))
                 }
 
+                Section {
+                    Toggle(L.s("While You Slept"), isOn: Binding(get: { wysOn }, set: { on in
+                        wysOn = on
+                        Task {
+                            if on, await GoalAlerts.requestPermission() {
+                                let c = Calendar.current.dateComponents([.hour, .minute], from: wysTime)
+                                WhileYouSlept.schedule(hour: c.hour ?? 7, minute: c.minute ?? 30, body: WhileYouSlept.summary(store))
+                            } else { UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["i20.wys"]) }
+                        }
+                    }))
+                    if wysOn { DatePicker(L.s("Wake-up time"), selection: $wysTime, displayedComponents: .hourAndMinute) }
+                }
                 Section {
                     Toggle(L.s("Goal Haptics"), isOn: $store.prefs.goalHaptics)
                 } footer: { Text(L.s("A tap on your wrist… well, your phone, when someone scores while you watch.")) }
@@ -51,17 +66,14 @@ struct SettingsView: View {
                         Text(L.s("Fractional")).tag(OddsFormat.fractional)
                     }
                     .disabled(!store.prefs.showOdds)
-                } footer: { Text(L.f("Odds provided by %@ via ESPN", "DraftKings")) }
+                }
 
                 Section {
                     Link(L.s("Support"), destination: URL(string: "https://i20i.com")!)
                     Link(L.s("Privacy Policy"), destination: URL(string: "https://i20i.com/privacy")!)
+                    NavigationLink(L.s("Credits & Licenses")) { CreditsView() }
                 } footer: {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(L.s("Data Sources")).fontWeight(.semibold)
-                        Text(L.s("Scores and stats: ESPN public data. Legends: Wikipedia, Wikidata, Wikimedia Commons, NHL and MLB public APIs."))
-                        Text("\(L.s("Version")) \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0")")
-                    }
+                    Text("\(L.s("Version")) \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0")")
                 }
             }
             .scrollContentBackground(.hidden)

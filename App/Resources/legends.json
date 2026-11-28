@@ -51,6 +51,26 @@
    "id": "golf",
    "en": "Golf",
    "ar": "الغولف"
+  },
+  {
+   "id": "athletics",
+   "en": "Athletics",
+   "ar": "ألعاب القوى"
+  },
+  {
+   "id": "swimming",
+   "en": "Swimming",
+   "ar": "السباحة"
+  },
+  {
+   "id": "gymnastics",
+   "en": "Gymnastics",
+   "ar": "الجمباز"
+  },
+  {
+   "id": "cricket",
+   "en": "Cricket",
+   "ar": "الكريكيت"
   }
  ],
  "legends": [
@@ -327,7 +347,8 @@
      }
     ]
    },
-   "espnAthleteId": "45843"
+   "espnAthleteId": "45843",
+   "milestones": []
   },
   {
    "id": "ronaldo",
@@ -606,7 +627,8 @@
      }
     ]
    },
-   "espnAthleteId": "22774"
+   "espnAthleteId": "22774",
+   "milestones": []
   },
   {
    "id": "pele",
@@ -687,7 +709,7 @@
        "url": "https://en.wikipedia.org/w/index.php?oldid=1387328868"
       }
      ],
-     "note": "1,279 in 1,363 games includes exhibition games. League + state-league goals (infobox): 606 in 647.",
+     "note": "1,279 in 1,363 games includes exhibition games. League + state-league goals: 606 in 647.",
      "disputed": true
     },
     {
@@ -765,7 +787,8 @@
      "en": "Youngest World Cup winner (17)",
      "ar": "أصغر فائز بكأس العالم (17 عاماً)"
     }
-   ]
+   ],
+   "milestones": []
   },
   {
    "id": "maradona",
@@ -935,7 +958,8 @@
      "en": "Twice world-record transfer (1982, 1984)",
      "ar": "رقم قياسي عالمي للانتقال مرتين (1982 و1984)"
     }
-   ]
+   ],
+   "milestones": []
   },
   {
    "id": "jordan",
@@ -1094,7 +1118,8 @@
      "en": "Highest career scoring average: 30.1 ppg",
      "ar": "أعلى معدل تهديف في المسيرة: 30.1 نقطة"
     }
-   ]
+   ],
+   "milestones": []
   },
   {
    "id": "lebron",
@@ -1195,7 +1220,7 @@
        "url": "https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes/1966/stats"
       }
      ],
-     "note": "ESPN career totals, regular season."
+     "note": "Regular-season career totals."
     },
     {
      "key": "ppg",
@@ -1286,7 +1311,8 @@
      "AST": "assists"
     },
     "gamesKey": "games"
-   }
+   },
+   "milestones": []
   },
   {
    "id": "kareem",
@@ -1387,7 +1413,7 @@
        "url": "https://en.wikipedia.org/w/index.php?oldid=1388426939"
       }
      ],
-     "note": "Official total 17,440. ESPN lists 12,369 because it only splits offensive/defensive rebounds from 1973–74.",
+     "note": "Official total 17,440. Some records list 12,369 because offensive/defensive rebounds were only split from 1973–74.",
      "disputed": true
     },
     {
@@ -1439,7 +1465,8 @@
      "en": "Record six NBA MVP awards",
      "ar": "رقم قياسي: 6 جوائز أفضل لاعب"
     }
-   ]
+   ],
+   "milestones": []
   },
   {
    "id": "brady",
@@ -1596,7 +1623,8 @@
      "en": "Oldest NFL MVP (40)",
      "ar": "أكبر أفضل لاعب سناً (40)"
     }
-   ]
+   ],
+   "milestones": []
   },
   {
    "id": "manning",
@@ -1747,7 +1775,8 @@
      "en": "First starting QB to win the Super Bowl with two franchises",
      "ar": "أول كوارترباك أساسي يفوز بالسوبر بول مع فريقين"
     }
-   ]
+   ],
+   "milestones": []
   },
   {
    "id": "gretzky",
@@ -1916,7 +1945,8 @@
      "en": "61 NHL records at retirement",
      "ar": "61 رقماً قياسياً عند الاعتزال"
     }
-   ]
+   ],
+   "milestones": []
   },
   {
    "id": "ovechkin",
@@ -2078,7 +2108,8 @@
      "gamesPlayed": "games"
     },
     "playoffPointsKey": "playoffPoints"
-   }
+   },
+   "milestones": []
   },
   {
    "id": "ruth",
@@ -2179,7 +2210,7 @@
        "url": "https://statsapi.mlb.com/api/v1/people/121578/stats?stats=career&group=hitting,pitching"
       }
      ],
-     "note": "Wikipedia 2,214; MLB Stats API 2,213.",
+     "note": "Records differ by one: 2,214 vs 2,213.",
      "disputed": true
     },
     {
@@ -2273,7 +2304,8 @@
      "en": "Led the AL in home runs 12 times",
      "ar": "تصدر الدوري الأمريكي في الضربات الكاملة 12 مرة"
     }
-   ]
+   ],
+   "milestones": []
   },
   {
    "id": "ohtani",
@@ -2513,7 +2545,8 @@
      "era": "era",
      "strikeOuts": "pitchK"
     }
-   }
+   },
+   "milestones": []
   },
   {
    "id": "jones",
@@ -2647,7 +2680,8 @@
      "en": "Record 1,743 days as UFC #1 pound-for-pound",
      "ar": "رقم قياسي: 1743 يوماً في صدارة التصنيف المطلق"
     }
-   ]
+   ],
+   "milestones": []
   },
   {
    "id": "silva",
@@ -2778,7 +2812,8 @@
      "en": "Longest title reign in UFC history (2,457 days)",
      "ar": "أطول فترة احتفاظ باللقب في UFC (2457 يوماً)"
     }
-   ]
+   ],
+   "milestones": []
   },
   {
    "id": "khabib",
@@ -2905,7 +2940,8 @@
      "en": "Undefeated career: 29–0",
      "ar": "مسيرة بلا هزيمة: 29–0"
     }
-   ]
+   ],
+   "milestones": []
   },
   {
    "id": "ali",
@@ -3016,7 +3052,8 @@
      "en": "Beat Sonny Liston for the world title at 22 (1964)",
      "ar": "فاز على سوني ليستون باللقب العالمي بعمر 22 (1964)"
     }
-   ]
+   ],
+   "milestones": []
   },
   {
    "id": "tyson",
@@ -3149,7 +3186,8 @@
      "en": "Won his first 19 fights by knockout",
      "ar": "فاز بأول 19 نزالاً بالضربة القاضية"
     }
-   ]
+   ],
+   "milestones": []
   },
   {
    "id": "mayweather",
@@ -3267,6 +3305,20 @@
       }
      ],
      "snapshot": true
+    },
+    {
+     "key": "h2hMayweather",
+     "labelEn": "Result vs Pacquiao (2015)",
+     "labelAr": "النتيجة ضد باكياو (2015)",
+     "value": 1,
+     "asOf": "2015-05-02",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1387387972"
+      }
+     ],
+     "note": "Won by unanimous decision, 116–112, 116–112, 118–110 (MGM Grand, 2 May 2015)."
     }
    ],
    "records": [
@@ -3278,7 +3330,8 @@
      "en": "26 consecutive world-title wins (tied with Joe Louis)",
      "ar": "26 فوزاً متتالياً في نزالات اللقب العالمي (معادلاً جو لويس)"
     }
-   ]
+   ],
+   "milestones": []
   },
   {
    "id": "hamilton",
@@ -3414,7 +3467,8 @@
      "en": "Most wins (106), poles (105) and podiums (209)",
      "ar": "أكثر انتصارات (106) وأول خط انطلاق (105) ومنصات (209)"
     }
-   ]
+   ],
+   "milestones": []
   },
   {
    "id": "schumacher",
@@ -3553,7 +3607,8 @@
      "en": "13 wins from 18 races in 2004",
      "ar": "13 فوزاً من 18 سباقاً عام 2004"
     }
-   ]
+   ],
+   "milestones": []
   },
   {
    "id": "verstappen",
@@ -3689,7 +3744,8 @@
      "en": "Youngest Grand Prix winner",
      "ar": "أصغر فائز بسباق جائزة كبرى"
     }
-   ]
+   ],
+   "milestones": []
   },
   {
    "id": "djokovic",
@@ -3866,7 +3922,8 @@
      "en": "Only man with a triple Career Grand Slam",
      "ar": "الوحيد بثلاثية الغراند سلام في المسيرة"
     }
-   ]
+   ],
+   "milestones": []
   },
   {
    "id": "nadal",
@@ -4022,7 +4079,8 @@
      "en": "Record 14 French Open titles",
      "ar": "رقم قياسي: 14 لقباً في رولان غاروس"
     }
-   ]
+   ],
+   "milestones": []
   },
   {
    "id": "federer",
@@ -4169,7 +4227,8 @@
      "en": "First man to 20 majors (2018)",
      "ar": "أول رجل يصل إلى 20 لقباً كبيراً (2018)"
     }
-   ]
+   ],
+   "milestones": []
   },
   {
    "id": "woods",
@@ -4292,7 +4351,8 @@
      "en": "Won the 2000 U.S. Open by 15 strokes",
      "ar": "فاز ببطولة أمريكا المفتوحة 2000 بفارق 15 ضربة"
     }
-   ]
+   ],
+   "milestones": []
   },
   {
    "id": "nicklaus",
@@ -4401,6 +4461,2642 @@
     {
      "en": "Record six Masters titles",
      "ar": "رقم قياسي: 6 ألقاب في الماسترز"
+    }
+   ],
+   "milestones": []
+  },
+  {
+   "id": "zidane",
+   "sport": "soccer",
+   "nameEn": "Zinedine Zidane",
+   "nameAr": "زين الدين زيدان",
+   "country": "France",
+   "countryAr": "فرنسا",
+   "born": "1972-06-23",
+   "died": null,
+   "status": "retired",
+   "photo": {
+    "url": "https://upload.wikimedia.org/wikipedia/commons/f/f3/Zinedine_Zidane_by_Tasnim_03.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+    "author": "Hadi Abyar",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Zinedine_Zidane_by_Tasnim_03.jpg"
+   },
+   "wiki": "https://en.wikipedia.org/w/index.php?oldid=1387754871",
+   "bioEn": "French playmaker who won the 1998 World Cup (two goals in the final), Euro 2000 and the 2002 Champions League; 1998 Ballon d'Or.",
+   "bioAr": "صانع ألعاب فرنسي فاز بكأس العالم 1998 (هدفان في النهائي) وأمم أوروبا 2000 ودوري الأبطال 2002؛ الكرة الذهبية 1998.",
+   "career": [
+    {
+     "years": "1989–1992",
+     "team": "Cannes"
+    },
+    {
+     "years": "1992–1996",
+     "team": "Bordeaux"
+    },
+    {
+     "years": "1996–2001",
+     "team": "Juventus"
+    },
+    {
+     "years": "2001–2006",
+     "team": "Real Madrid"
+    },
+    {
+     "years": "1994–2006",
+     "team": "France"
+    }
+   ],
+   "titles": [
+    {
+     "groupEn": "International",
+     "groupAr": "دولية",
+     "items": [
+      {
+       "nameEn": "FIFA World Cup",
+       "nameAr": "كأس العالم",
+       "count": 1,
+       "years": "1998"
+      },
+      {
+       "nameEn": "UEFA European Championship",
+       "nameAr": "كأس أمم أوروبا",
+       "count": 1,
+       "years": "2000"
+      }
+     ]
+    },
+    {
+     "groupEn": "Club",
+     "groupAr": "الأندية",
+     "items": [
+      {
+       "nameEn": "UEFA Champions League",
+       "nameAr": "دوري أبطال أوروبا",
+       "count": 1,
+       "years": "2002"
+      },
+      {
+       "nameEn": "Serie A",
+       "nameAr": "الدوري الإيطالي",
+       "count": 2,
+       "years": "with Juventus"
+      }
+     ]
+    },
+    {
+     "groupEn": "Individual",
+     "groupAr": "فردية",
+     "items": [
+      {
+       "nameEn": "Ballon d'Or",
+       "nameAr": "الكرة الذهبية",
+       "count": 1,
+       "years": "1998"
+      },
+      {
+       "nameEn": "FIFA World Player of the Year",
+       "nameAr": "أفضل لاعب في العالم",
+       "count": 3,
+       "years": "1998, 2000, 2003"
+      },
+      {
+       "nameEn": "World Cup Golden Ball",
+       "nameAr": "الكرة الذهبية لكأس العالم",
+       "count": 1,
+       "years": "2006"
+      }
+     ]
+    }
+   ],
+   "stats": [
+    {
+     "key": "goals",
+     "labelEn": "League goals",
+     "labelAr": "أهداف الدوري",
+     "value": 95,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1387754871"
+      }
+     ],
+     "note": "League only (506 apps)."
+    },
+    {
+     "key": "intlGoals",
+     "labelEn": "International goals",
+     "labelAr": "الأهداف الدولية",
+     "value": 31,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1387754871"
+      }
+     ]
+    },
+    {
+     "key": "intlCaps",
+     "labelEn": "International caps",
+     "labelAr": "المباريات الدولية",
+     "value": 108,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1387754871"
+      }
+     ]
+    },
+    {
+     "key": "ballonDor",
+     "labelEn": "Ballons d'Or",
+     "labelAr": "الكرات الذهبية",
+     "value": 1,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1387754871"
+      }
+     ]
+    },
+    {
+     "key": "worldCups",
+     "labelEn": "World Cups won",
+     "labelAr": "كؤوس العالم",
+     "value": 1,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1387754871"
+      }
+     ]
+    }
+   ],
+   "records": [
+    {
+     "en": "Two headed goals in the 1998 World Cup final",
+     "ar": "هدفان بالرأس في نهائي كأس العالم 1998"
+    }
+   ],
+   "milestones": [
+    {
+     "date": "1998-07-12",
+     "en": "Scores twice in the World Cup final",
+     "ar": "يسجل هدفين في نهائي كأس العالم"
+    },
+    {
+     "date": "2002-05-15",
+     "en": "Volleyed Champions League final winner",
+     "ar": "هدف الفوز الطائر في نهائي دوري الأبطال"
+    }
+   ]
+  },
+  {
+   "id": "cruyff",
+   "sport": "soccer",
+   "nameEn": "Johan Cruyff",
+   "nameAr": "يوهان كرويف",
+   "country": "Netherlands",
+   "countryAr": "هولندا",
+   "born": "1947-04-25",
+   "died": "2016-03-24",
+   "status": "retired",
+   "photo": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cb/Johan_Cruijff_%281974%29.jpg/960px-Johan_Cruijff_%281974%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "author": "Rob Mieremet / Anefo",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "page": "https://commons.wikimedia.org/wiki/File:Johan_Cruijff_(1974).jpg"
+   },
+   "wiki": "https://en.wikipedia.org/w/index.php?oldid=1384321201",
+   "bioEn": "Total Football's leader: three Ballons d'Or and three European Cups with Ajax, then a revolutionary coach at Barcelona.",
+   "bioAr": "قائد الكرة الشاملة: ثلاث كرات ذهبية وثلاث كؤوس أوروبية مع أياكس، ثم مدرب ثوري في برشلونة.",
+   "career": [
+    {
+     "years": "1964–1973",
+     "team": "Ajax"
+    },
+    {
+     "years": "1973–1978",
+     "team": "Barcelona"
+    },
+    {
+     "years": "1979",
+     "team": "Los Angeles Aztecs"
+    },
+    {
+     "years": "1980–1981",
+     "team": "Washington Diplomats"
+    },
+    {
+     "years": "1981",
+     "team": "Levante (loan)"
+    },
+    {
+     "years": "1981–1983",
+     "team": "Ajax"
+    },
+    {
+     "years": "1983–1984",
+     "team": "Feyenoord"
+    },
+    {
+     "years": "1966–1977",
+     "team": "Netherlands"
+    }
+   ],
+   "titles": [
+    {
+     "groupEn": "Club",
+     "groupAr": "الأندية",
+     "items": [
+      {
+       "nameEn": "European Cup",
+       "nameAr": "كأس أوروبا",
+       "count": 3,
+       "years": "with Ajax"
+      },
+      {
+       "nameEn": "Eredivisie",
+       "nameAr": "الدوري الهولندي",
+       "count": 9,
+       "years": "6 + 2 Ajax, 1 Feyenoord"
+      },
+      {
+       "nameEn": "Intercontinental Cup",
+       "nameAr": "كأس الإنتركونتيننتال",
+       "count": 1,
+       "years": ""
+      }
+     ]
+    },
+    {
+     "groupEn": "Individual",
+     "groupAr": "فردية",
+     "items": [
+      {
+       "nameEn": "Ballon d'Or",
+       "nameAr": "الكرة الذهبية",
+       "count": 3,
+       "years": "1971, 1973, 1974"
+      }
+     ]
+    }
+   ],
+   "stats": [
+    {
+     "key": "goals",
+     "labelEn": "League goals",
+     "labelAr": "أهداف الدوري",
+     "value": 294,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1384321201"
+      }
+     ],
+     "note": "League only (518 apps)."
+    },
+    {
+     "key": "intlGoals",
+     "labelEn": "International goals",
+     "labelAr": "الأهداف الدولية",
+     "value": 33,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1384321201"
+      }
+     ]
+    },
+    {
+     "key": "intlCaps",
+     "labelEn": "International caps",
+     "labelAr": "المباريات الدولية",
+     "value": 48,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1384321201"
+      }
+     ]
+    },
+    {
+     "key": "ballonDor",
+     "labelEn": "Ballons d'Or",
+     "labelAr": "الكرات الذهبية",
+     "value": 3,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1384321201"
+      }
+     ]
+    },
+    {
+     "key": "worldCups",
+     "labelEn": "World Cups won",
+     "labelAr": "كؤوس العالم",
+     "value": 0,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1384321201"
+      }
+     ]
+    }
+   ],
+   "records": [
+    {
+     "en": "Three Ballons d'Or (1971, 1973, 1974)",
+     "ar": "ثلاث كرات ذهبية (1971 و1973 و1974)"
+    }
+   ],
+   "milestones": []
+  },
+  {
+   "id": "r9",
+   "sport": "soccer",
+   "nameEn": "Ronaldo Nazário",
+   "nameAr": "رونالدو نازاريو",
+   "country": "Brazil",
+   "countryAr": "البرازيل",
+   "born": "1976-09-18",
+   "died": null,
+   "status": "retired",
+   "photo": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/36/12.12.2025_%E2%80%93_Cerim%C3%B4nia_de_lan%C3%A7amento_do_SBT_News_-_54980664160_%28cropped2%29.jpg/960px-12.12.2025_%E2%80%93_Cerim%C3%B4nia_de_lan%C3%A7amento_do_SBT_News_-_54980664160_%28cropped2%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "author": "Lula Oficial",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:12.12.2025_%E2%80%93_Cerim%C3%B4nia_de_lan%C3%A7amento_do_SBT_News_-_54980664160_(cropped2).jpg"
+   },
+   "wiki": "https://en.wikipedia.org/w/index.php?oldid=1383866847",
+   "bioEn": "'O Fenômeno' — two World Cups (1994, 2002), two Ballons d'Or and the youngest Ballon d'Or winner at 21.",
+   "bioAr": "«الظاهرة» — كأسا عالم (1994 و2002) وكرتان ذهبيتان وأصغر فائز بالكرة الذهبية بعمر 21.",
+   "career": [
+    {
+     "years": "1993–1994",
+     "team": "Cruzeiro"
+    },
+    {
+     "years": "1994–1996",
+     "team": "PSV"
+    },
+    {
+     "years": "1996–1997",
+     "team": "Barcelona"
+    },
+    {
+     "years": "1997–2002",
+     "team": "Inter Milan"
+    },
+    {
+     "years": "2002–2007",
+     "team": "Real Madrid"
+    },
+    {
+     "years": "2007–2008",
+     "team": "AC Milan"
+    },
+    {
+     "years": "2009–2011",
+     "team": "Corinthians"
+    },
+    {
+     "years": "1994–2011",
+     "team": "Brazil"
+    }
+   ],
+   "titles": [
+    {
+     "groupEn": "International",
+     "groupAr": "دولية",
+     "items": [
+      {
+       "nameEn": "FIFA World Cup",
+       "nameAr": "كأس العالم",
+       "count": 2,
+       "years": "1994, 2002"
+      },
+      {
+       "nameEn": "Copa América",
+       "nameAr": "كوبا أمريكا",
+       "count": 2,
+       "years": "1997, 1999"
+      },
+      {
+       "nameEn": "Confederations Cup",
+       "nameAr": "كأس القارات",
+       "count": 1,
+       "years": "1997"
+      }
+     ]
+    },
+    {
+     "groupEn": "Individual",
+     "groupAr": "فردية",
+     "items": [
+      {
+       "nameEn": "Ballon d'Or",
+       "nameAr": "الكرة الذهبية",
+       "count": 2,
+       "years": "1997, 2002"
+      },
+      {
+       "nameEn": "FIFA World Player of the Year",
+       "nameAr": "أفضل لاعب في العالم",
+       "count": 2,
+       "years": "1996, 2002"
+      }
+     ]
+    }
+   ],
+   "stats": [
+    {
+     "key": "goals",
+     "labelEn": "League goals",
+     "labelAr": "أهداف الدوري",
+     "value": 280,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1383866847"
+      }
+     ],
+     "note": "League only (384 apps)."
+    },
+    {
+     "key": "intlGoals",
+     "labelEn": "International goals",
+     "labelAr": "الأهداف الدولية",
+     "value": 62,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1383866847"
+      }
+     ]
+    },
+    {
+     "key": "intlCaps",
+     "labelEn": "International caps",
+     "labelAr": "المباريات الدولية",
+     "value": 98,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1383866847"
+      }
+     ]
+    },
+    {
+     "key": "ballonDor",
+     "labelEn": "Ballons d'Or",
+     "labelAr": "الكرات الذهبية",
+     "value": 2,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1383866847"
+      }
+     ]
+    },
+    {
+     "key": "worldCups",
+     "labelEn": "World Cups won",
+     "labelAr": "كؤوس العالم",
+     "value": 2,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1383866847"
+      }
+     ]
+    },
+    {
+     "key": "wcGoals",
+     "labelEn": "World Cup goals",
+     "labelAr": "أهداف كأس العالم",
+     "value": 15,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1383866847"
+      }
+     ]
+    }
+   ],
+   "records": [
+    {
+     "en": "Youngest Ballon d'Or winner (21)",
+     "ar": "أصغر فائز بالكرة الذهبية (21)"
+    }
+   ],
+   "milestones": []
+  },
+  {
+   "id": "kobe",
+   "sport": "basketball",
+   "nameEn": "Kobe Bryant",
+   "nameAr": "كوبي براينت",
+   "country": "United States",
+   "countryAr": "الولايات المتحدة",
+   "born": "1978-08-23",
+   "died": "2020-01-26",
+   "status": "retired",
+   "photo": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/36/Kobe_Bryant_Dec_2014.jpg/960px-Kobe_Bryant_Dec_2014.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "author": "Keith Allison",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Kobe_Bryant_Dec_2014.jpg"
+   },
+   "wiki": "https://en.wikipedia.org/w/index.php?oldid=1388474202",
+   "bioEn": "Five-time NBA champion in 20 seasons with the Lakers; scored 81 points in one game and was 2008 MVP.",
+   "bioAr": "بطل الدوري 5 مرات في 20 موسماً مع ليكرز؛ سجل 81 نقطة في مباراة واحدة وأفضل لاعب 2008.",
+   "career": [
+    {
+     "years": "1996–2016",
+     "team": "Los Angeles Lakers"
+    }
+   ],
+   "titles": [
+    {
+     "groupEn": "NBA",
+     "groupAr": "الدوري الأمريكي",
+     "items": [
+      {
+       "nameEn": "NBA championship",
+       "nameAr": "بطولة الدوري",
+       "count": 5,
+       "years": "2000, 2001, 2002, 2009, 2010"
+      },
+      {
+       "nameEn": "Finals MVP",
+       "nameAr": "أفضل لاعب في النهائيات",
+       "count": 2,
+       "years": "2009, 2010"
+      },
+      {
+       "nameEn": "NBA MVP",
+       "nameAr": "أفضل لاعب",
+       "count": 1,
+       "years": "2008"
+      },
+      {
+       "nameEn": "All-Star selections",
+       "nameAr": "اختيارات كل النجوم",
+       "count": 18,
+       "years": ""
+      }
+     ]
+    },
+    {
+     "groupEn": "Olympics",
+     "groupAr": "الأولمبياد",
+     "items": [
+      {
+       "nameEn": "Olympic gold",
+       "nameAr": "ذهبية أولمبية",
+       "count": 2,
+       "years": "2008, 2012"
+      }
+     ]
+    }
+   ],
+   "stats": [
+    {
+     "key": "points",
+     "labelEn": "Career points",
+     "labelAr": "النقاط",
+     "value": 33643,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1388474202"
+      },
+      {
+       "name": "ESPN",
+       "url": "https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes/110/stats"
+      }
+     ]
+    },
+    {
+     "key": "ppg",
+     "labelEn": "Points per game",
+     "labelAr": "معدل النقاط",
+     "value": 25.0,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1388474202"
+      },
+      {
+       "name": "ESPN",
+       "url": "https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes/110/stats"
+      }
+     ]
+    },
+    {
+     "key": "rebounds",
+     "labelEn": "Rebounds",
+     "labelAr": "المتابعات",
+     "value": 7047,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1388474202"
+      },
+      {
+       "name": "ESPN",
+       "url": "https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes/110/stats"
+      }
+     ]
+    },
+    {
+     "key": "assists",
+     "labelEn": "Assists",
+     "labelAr": "التمريرات الحاسمة",
+     "value": 6306,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1388474202"
+      },
+      {
+       "name": "ESPN",
+       "url": "https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes/110/stats"
+      }
+     ]
+    },
+    {
+     "key": "games",
+     "labelEn": "Games",
+     "labelAr": "المباريات",
+     "value": 1346,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "ESPN",
+       "url": "https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes/110/stats"
+      }
+     ]
+    },
+    {
+     "key": "titles",
+     "labelEn": "NBA titles",
+     "labelAr": "ألقاب الدوري",
+     "value": 5,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1388474202"
+      }
+     ]
+    }
+   ],
+   "records": [
+    {
+     "en": "81 points vs Toronto (2006)",
+     "ar": "81 نقطة ضد تورونتو (2006)"
+    }
+   ],
+   "milestones": [
+    {
+     "date": "2006-01-22",
+     "en": "Scores 81 points against Toronto",
+     "ar": "يسجل 81 نقطة ضد تورونتو"
+    }
+   ]
+  },
+  {
+   "id": "curry",
+   "sport": "basketball",
+   "nameEn": "Stephen Curry",
+   "nameAr": "ستيفن كاري",
+   "country": "United States",
+   "countryAr": "الولايات المتحدة",
+   "born": "1988-03-14",
+   "died": null,
+   "status": "active",
+   "photo": {
+    "url": "https://upload.wikimedia.org/wikipedia/commons/5/52/Stephen_Curry%2C_Olympic_Games_2024_%28cropped%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+    "author": "Clément Bardot",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Stephen_Curry,_Olympic_Games_2024_(cropped).jpg"
+   },
+   "wiki": "https://en.wikipedia.org/w/index.php?oldid=1387568791",
+   "bioEn": "Golden State's four-time champion and two-time MVP (the first unanimous one); the NBA's greatest three-point shooter.",
+   "bioAr": "بطل غولدن ستايت 4 مرات وأفضل لاعب مرتين (أول فوز بالإجماع)؛ أعظم مسدد للثلاثيات.",
+   "career": [
+    {
+     "years": "2009–",
+     "team": "Golden State Warriors"
+    }
+   ],
+   "titles": [
+    {
+     "groupEn": "NBA",
+     "groupAr": "الدوري الأمريكي",
+     "items": [
+      {
+       "nameEn": "NBA championship",
+       "nameAr": "بطولة الدوري",
+       "count": 4,
+       "years": "2015, 2017, 2018, 2022"
+      },
+      {
+       "nameEn": "NBA MVP",
+       "nameAr": "أفضل لاعب",
+       "count": 2,
+       "years": "2015, 2016"
+      },
+      {
+       "nameEn": "Finals MVP",
+       "nameAr": "أفضل لاعب في النهائيات",
+       "count": 1,
+       "years": "2022"
+      }
+     ]
+    },
+    {
+     "groupEn": "Olympics",
+     "groupAr": "الأولمبياد",
+     "items": [
+      {
+       "nameEn": "Olympic gold",
+       "nameAr": "ذهبية أولمبية",
+       "count": 1,
+       "years": "2024"
+      }
+     ]
+    }
+   ],
+   "stats": [
+    {
+     "key": "points",
+     "labelEn": "Career points",
+     "labelAr": "النقاط",
+     "value": 26806,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "ESPN",
+       "url": "https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes/3975/stats"
+      }
+     ]
+    },
+    {
+     "key": "ppg",
+     "labelEn": "Points per game",
+     "labelAr": "معدل النقاط",
+     "value": 24.8,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "ESPN",
+       "url": "https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes/3975/stats"
+      }
+     ]
+    },
+    {
+     "key": "threes",
+     "labelEn": "Three-pointers made",
+     "labelAr": "الثلاثيات",
+     "value": 4291,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "ESPN",
+       "url": "https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes/3975/stats"
+      }
+     ]
+    },
+    {
+     "key": "rebounds",
+     "labelEn": "Rebounds",
+     "labelAr": "المتابعات",
+     "value": 5010,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "ESPN",
+       "url": "https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes/3975/stats"
+      }
+     ]
+    },
+    {
+     "key": "assists",
+     "labelEn": "Assists",
+     "labelAr": "التمريرات الحاسمة",
+     "value": 6782,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "ESPN",
+       "url": "https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes/3975/stats"
+      }
+     ]
+    },
+    {
+     "key": "games",
+     "labelEn": "Games",
+     "labelAr": "المباريات",
+     "value": 1079,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "ESPN",
+       "url": "https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes/3975/stats"
+      }
+     ]
+    },
+    {
+     "key": "titles",
+     "labelEn": "NBA titles",
+     "labelAr": "ألقاب الدوري",
+     "value": 4,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1387568791"
+      }
+     ]
+    }
+   ],
+   "records": [
+    {
+     "en": "First unanimous NBA MVP (2016)",
+     "ar": "أول أفضل لاعب بالإجماع (2016)"
+    }
+   ],
+   "live": {
+    "provider": "espnNBA",
+    "athleteId": "3975",
+    "map": {
+     "PTS": "points",
+     "REB": "rebounds",
+     "AST": "assists"
+    },
+    "gamesKey": "games"
+   },
+   "milestones": []
+  },
+  {
+   "id": "rice",
+   "sport": "football",
+   "nameEn": "Jerry Rice",
+   "nameAr": "جيري رايس",
+   "country": "United States",
+   "countryAr": "الولايات المتحدة",
+   "born": "1962-10-13",
+   "died": null,
+   "status": "retired",
+   "photo": {
+    "url": "https://upload.wikimedia.org/wikipedia/commons/0/01/Super_Bowl_44_Miami_Florida_NFL_Network_South_Beach_Set_Deon_Sanders_interviews_Jerry_Rice_%284331549867%29_%28cropped%29_-_Jerry_Rice.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+    "author": "Anthony Quintano from Honolulu, HI, United States",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Super_Bowl_44_Miami_Florida_NFL_Network_South_Beach_Set_Deon_Sanders_interviews_Jerry_Rice_(4331549867)_(cropped)_-_Jerry_Rice.jpg"
+   },
+   "wiki": "https://en.wikipedia.org/w/index.php?oldid=1387445760",
+   "bioEn": "The NFL's all-time leader in receptions, receiving yards and receiving touchdowns; three Super Bowls with San Francisco.",
+   "bioAr": "متصدر الدوري تاريخياً في الاستقبالات وياردات الاستقبال وأهداف الاستقبال؛ ثلاثة ألقاب سوبر بول مع سان فرانسيسكو.",
+   "career": [
+    {
+     "years": "1985–2000",
+     "team": "San Francisco 49ers"
+    },
+    {
+     "years": "2001–2004",
+     "team": "Oakland Raiders"
+    },
+    {
+     "years": "2004",
+     "team": "Seattle Seahawks"
+    }
+   ],
+   "titles": [
+    {
+     "groupEn": "NFL",
+     "groupAr": "الدوري",
+     "items": [
+      {
+       "nameEn": "Super Bowl",
+       "nameAr": "السوبر بول",
+       "count": 3,
+       "years": "with the 49ers"
+      }
+     ]
+    }
+   ],
+   "stats": [
+    {
+     "key": "receptions",
+     "labelEn": "Receptions",
+     "labelAr": "الاستقبالات",
+     "value": 1549,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1387445760"
+      }
+     ]
+    },
+    {
+     "key": "recYards",
+     "labelEn": "Receiving yards",
+     "labelAr": "ياردات الاستقبال",
+     "value": 22895,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1387445760"
+      }
+     ]
+    },
+    {
+     "key": "recTD",
+     "labelEn": "Receiving TDs",
+     "labelAr": "أهداف الاستقبال",
+     "value": 197,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1387445760"
+      }
+     ]
+    },
+    {
+     "key": "superBowls",
+     "labelEn": "Super Bowl wins",
+     "labelAr": "ألقاب السوبر بول",
+     "value": 3,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1387445760"
+      }
+     ]
+    }
+   ],
+   "records": [
+    {
+     "en": "22 receiving TDs in the 12-game 1987 season",
+     "ar": "22 هدف استقبال في موسم 1987 المختصر"
+    }
+   ],
+   "milestones": []
+  },
+  {
+   "id": "mahomes",
+   "sport": "football",
+   "nameEn": "Patrick Mahomes",
+   "nameAr": "باتريك ماهومز",
+   "country": "United States",
+   "countryAr": "الولايات المتحدة",
+   "born": "1995-09-17",
+   "died": null,
+   "status": "active",
+   "photo": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/92/Patrick_Mahomes_%2851615475056%29.jpg/960px-Patrick_Mahomes_%2851615475056%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "author": "All-Pro Reels from District of Columbia, USA",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Patrick_Mahomes_(51615475056).jpg"
+   },
+   "wiki": "https://en.wikipedia.org/w/index.php?oldid=1388338205",
+   "bioEn": "Kansas City quarterback: three Super Bowl wins from five appearances and seven straight AFC Championship Games.",
+   "bioAr": "كوارترباك كانساس سيتي: ثلاثة ألقاب سوبر بول من خمس مشاركات وسبع مباريات متتالية في نهائي AFC.",
+   "career": [
+    {
+     "years": "2017–",
+     "team": "Kansas City Chiefs"
+    }
+   ],
+   "titles": [
+    {
+     "groupEn": "NFL",
+     "groupAr": "الدوري",
+     "items": [
+      {
+       "nameEn": "Super Bowl",
+       "nameAr": "السوبر بول",
+       "count": 3,
+       "years": "LIV, LVII, LVIII"
+      },
+      {
+       "nameEn": "Super Bowl appearances",
+       "nameAr": "مشاركات في السوبر بول",
+       "count": 5,
+       "years": ""
+      }
+     ]
+    }
+   ],
+   "stats": [
+    {
+     "key": "passYards",
+     "labelEn": "Passing yards",
+     "labelAr": "ياردات التمرير",
+     "value": 38822,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1388338205"
+      },
+      {
+       "name": "ESPN",
+       "url": "https://site.web.api.espn.com/apis/common/v3/sports/football/nfl/athletes/3139477/stats"
+      }
+     ]
+    },
+    {
+     "key": "passTD",
+     "labelEn": "Passing TDs",
+     "labelAr": "تمريرات الهبوط",
+     "value": 289,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1388338205"
+      },
+      {
+       "name": "ESPN",
+       "url": "https://site.web.api.espn.com/apis/common/v3/sports/football/nfl/athletes/3139477/stats"
+      }
+     ]
+    },
+    {
+     "key": "int",
+     "labelEn": "Interceptions",
+     "labelAr": "الاعتراضات",
+     "value": 89,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1388338205"
+      },
+      {
+       "name": "ESPN",
+       "url": "https://site.web.api.espn.com/apis/common/v3/sports/football/nfl/athletes/3139477/stats"
+      }
+     ]
+    },
+    {
+     "key": "rating",
+     "labelEn": "Passer rating",
+     "labelAr": "تقييم التمرير",
+     "value": 101.1,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1388338205"
+      },
+      {
+       "name": "ESPN",
+       "url": "https://site.web.api.espn.com/apis/common/v3/sports/football/nfl/athletes/3139477/stats"
+      }
+     ]
+    },
+    {
+     "key": "superBowls",
+     "labelEn": "Super Bowl wins",
+     "labelAr": "ألقاب السوبر بول",
+     "value": 3,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1388338205"
+      }
+     ]
+    },
+    {
+     "key": "games",
+     "labelEn": "Games",
+     "labelAr": "المباريات",
+     "value": 137,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "ESPN",
+       "url": "https://site.web.api.espn.com/apis/common/v3/sports/football/nfl/athletes/3139477/stats"
+      }
+     ]
+    }
+   ],
+   "records": [
+    {
+     "en": "Youngest QB to win Super Bowl MVP (LIV)",
+     "ar": "أصغر كوارترباك يفوز بأفضل لاعب في السوبر بول"
+    }
+   ],
+   "live": {
+    "provider": "espnNFL",
+    "athleteId": "3139477",
+    "map": {
+     "YDS": "passYards",
+     "TD": "passTD",
+     "INT": "int",
+     "RTG": "rating",
+     "GP": "games"
+    }
+   },
+   "milestones": []
+  },
+  {
+   "id": "serena",
+   "sport": "tennis",
+   "nameEn": "Serena Williams",
+   "nameAr": "سيرينا ويليامز",
+   "country": "United States",
+   "countryAr": "الولايات المتحدة",
+   "born": "1981-09-26",
+   "died": null,
+   "status": "retired",
+   "photo": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/98/Serena-Smiling-2020.png/960px-Serena-Smiling-2020.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "author": "AndrewHenkelman",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Serena-Smiling-2020.png"
+   },
+   "wiki": "https://en.wikipedia.org/w/index.php?oldid=1388035932",
+   "bioEn": "23 major singles titles — the most in the Open Era — plus 14 major doubles titles with Venus and four Olympic golds.",
+   "bioAr": "23 لقباً كبيراً في الفردي — الأكثر في العصر المفتوح — و14 لقباً في الزوجي مع فينوس وأربع ذهبيات أولمبية.",
+   "career": [
+    {
+     "years": "1995–2022",
+     "team": "WTA Tour"
+    }
+   ],
+   "titles": [
+    {
+     "groupEn": "Grand Slams",
+     "groupAr": "البطولات الكبرى",
+     "items": [
+      {
+       "nameEn": "Australian Open",
+       "nameAr": "أستراليا المفتوحة",
+       "count": 7,
+       "years": ""
+      },
+      {
+       "nameEn": "French Open",
+       "nameAr": "رولان غاروس",
+       "count": 3,
+       "years": "2002, 2013, 2015"
+      },
+      {
+       "nameEn": "Wimbledon",
+       "nameAr": "ويمبلدون",
+       "count": 7,
+       "years": ""
+      },
+      {
+       "nameEn": "US Open",
+       "nameAr": "أمريكا المفتوحة",
+       "count": 6,
+       "years": ""
+      }
+     ]
+    },
+    {
+     "groupEn": "Other",
+     "groupAr": "أخرى",
+     "items": [
+      {
+       "nameEn": "WTA Finals",
+       "nameAr": "نهائيات الموسم",
+       "count": 5,
+       "years": ""
+      },
+      {
+       "nameEn": "Olympic gold",
+       "nameAr": "ذهبية أولمبية",
+       "count": 4,
+       "years": "2012 singles; 2000, 2008, 2012 doubles"
+      }
+     ]
+    }
+   ],
+   "stats": [
+    {
+     "key": "slams",
+     "labelEn": "Grand Slam titles",
+     "labelAr": "البطولات الكبرى",
+     "value": 23,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1388035932"
+      }
+     ]
+    },
+    {
+     "key": "titles",
+     "labelEn": "WTA titles",
+     "labelAr": "ألقاب WTA",
+     "value": 73,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1388035932"
+      }
+     ]
+    },
+    {
+     "key": "wins",
+     "labelEn": "Match wins",
+     "labelAr": "انتصارات المباريات",
+     "value": 858,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1388035932"
+      }
+     ]
+    },
+    {
+     "key": "losses",
+     "labelEn": "Match losses",
+     "labelAr": "الهزائم",
+     "value": 156,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1388035932"
+      }
+     ]
+    },
+    {
+     "key": "weeksNo1",
+     "labelEn": "Weeks at No. 1",
+     "labelAr": "أسابيع في الصدارة",
+     "value": 319,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1388035932"
+      }
+     ]
+    }
+   ],
+   "records": [
+    {
+     "en": "Most Open Era major singles titles (23)",
+     "ar": "أكثر ألقاب كبرى في العصر المفتوح (23)"
+    }
+   ],
+   "milestones": [
+    {
+     "date": "2002-07-08",
+     "en": "First reaches world No. 1",
+     "ar": "تصل إلى صدارة التصنيف العالمي لأول مرة"
+    }
+   ]
+  },
+  {
+   "id": "pacquiao",
+   "sport": "boxing",
+   "nameEn": "Manny Pacquiao",
+   "nameAr": "ماني باكياو",
+   "country": "Philippines",
+   "countryAr": "الفلبين",
+   "born": "1978-12-17",
+   "died": null,
+   "status": "active",
+   "photo": {
+    "url": "https://upload.wikimedia.org/wikipedia/commons/6/69/Former_senator_Manny_Pacquiao_speaks_in_event_%2810-01-2025%29_%28cropped%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+    "author": "Robert Oswald P. Alfiler for the Philippine News Agency (state-owned publication",
+    "license": "Public domain",
+    "licenseUrl": null,
+    "page": "https://commons.wikimedia.org/wiki/File:Former_senator_Manny_Pacquiao_speaks_in_event_(10-01-2025)_(cropped).jpg"
+   },
+   "wiki": "https://en.wikipedia.org/w/index.php?oldid=1388477651",
+   "bioEn": "The only boxer with world titles in four decades and the first with major titles in four of the eight glamour divisions.",
+   "bioAr": "الملاكم الوحيد بألقاب عالمية في أربعة عقود، وأول من حقق ألقاباً كبرى في أربع من الفئات الثماني الكلاسيكية.",
+   "career": [
+    {
+     "years": "1995–",
+     "team": "Professional boxing"
+    }
+   ],
+   "titles": [
+    {
+     "groupEn": "Boxing",
+     "groupAr": "الملاكمة",
+     "items": [
+      {
+       "nameEn": "Welterweight world title reigns",
+       "nameAr": "فترات لقب العالم للوزن الويلتر",
+       "count": 4,
+       "years": "record"
+      }
+     ]
+    }
+   ],
+   "stats": [
+    {
+     "key": "wins",
+     "labelEn": "Wins",
+     "labelAr": "الانتصارات",
+     "value": 62,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1388477651"
+      }
+     ],
+     "snapshot": true
+    },
+    {
+     "key": "losses",
+     "labelEn": "Losses",
+     "labelAr": "الهزائم",
+     "value": 8,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1388477651"
+      }
+     ],
+     "snapshot": true
+    },
+    {
+     "key": "ko",
+     "labelEn": "Wins by KO",
+     "labelAr": "بالضربة القاضية",
+     "value": 39,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1388477651"
+      }
+     ],
+     "snapshot": true
+    },
+    {
+     "key": "draws",
+     "labelEn": "Draws",
+     "labelAr": "التعادلات",
+     "value": 3,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1388477651"
+      }
+     ],
+     "snapshot": true
+    },
+    {
+     "key": "fights",
+     "labelEn": "Total fights",
+     "labelAr": "مجموع النزالات",
+     "value": 73,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1388477651"
+      }
+     ],
+     "snapshot": true
+    },
+    {
+     "key": "h2hMayweather",
+     "labelEn": "Result vs Mayweather (2015)",
+     "labelAr": "النتيجة ضد مايويذر (2015)",
+     "value": 0,
+     "asOf": "2015-05-02",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1387387972"
+      }
+     ],
+     "note": "Lost by unanimous decision, 116–112, 116–112, 118–110 (MGM Grand, 2 May 2015)."
+    }
+   ],
+   "records": [
+    {
+     "en": "World titles across four decades",
+     "ar": "ألقاب عالمية في أربعة عقود"
+    },
+    {
+     "en": "Oldest welterweight world champion (40, 2019)",
+     "ar": "أكبر بطل عالم للوزن الويلتر سناً (40 عاماً، 2019)"
+    }
+   ],
+   "milestones": [
+    {
+     "date": "2015-05-02",
+     "en": "Loses to Mayweather on points in the 'Fight of the Century'",
+     "ar": "يخسر أمام مايويذر بالنقاط في «نزال القرن»"
+    }
+   ]
+  },
+  {
+   "id": "canelo",
+   "sport": "boxing",
+   "nameEn": "Canelo Álvarez",
+   "nameAr": "كانيلو ألفاريز",
+   "country": "Mexico",
+   "countryAr": "المكسيك",
+   "born": "1990-07-18",
+   "died": null,
+   "status": "active",
+   "photo": {
+    "url": "https://upload.wikimedia.org/wikipedia/commons/8/82/Sa%C3%BAl_%C3%81lvarez.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+    "author": "Box Azteca",
+    "license": "CC BY 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Sa%C3%BAl_%C3%81lvarez.png"
+   },
+   "wiki": "https://en.wikipedia.org/w/index.php?oldid=1383739902",
+   "bioEn": "First undisputed super middleweight champion in history (2021), and undisputed again in 2025.",
+   "bioAr": "أول بطل بلا منازع للوزن فوق المتوسط في التاريخ (2021)، وبطل بلا منازع مجدداً عام 2025.",
+   "career": [
+    {
+     "years": "2005–",
+     "team": "Professional boxing"
+    }
+   ],
+   "titles": [
+    {
+     "groupEn": "Boxing",
+     "groupAr": "الملاكمة",
+     "items": [
+      {
+       "nameEn": "Undisputed super middleweight champion",
+       "nameAr": "بطل الوزن فوق المتوسط بلا منازع",
+       "count": 2,
+       "years": "2021, 2025"
+      }
+     ]
+    }
+   ],
+   "stats": [
+    {
+     "key": "wins",
+     "labelEn": "Wins",
+     "labelAr": "الانتصارات",
+     "value": 64,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1383739902"
+      }
+     ],
+     "snapshot": true
+    },
+    {
+     "key": "losses",
+     "labelEn": "Losses",
+     "labelAr": "الهزائم",
+     "value": 3,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1383739902"
+      }
+     ],
+     "snapshot": true
+    },
+    {
+     "key": "ko",
+     "labelEn": "Wins by KO",
+     "labelAr": "بالضربة القاضية",
+     "value": 39,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1383739902"
+      }
+     ],
+     "snapshot": true
+    },
+    {
+     "key": "draws",
+     "labelEn": "Draws",
+     "labelAr": "التعادلات",
+     "value": 2,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1383739902"
+      }
+     ],
+     "snapshot": true
+    },
+    {
+     "key": "fights",
+     "labelEn": "Total fights",
+     "labelAr": "مجموع النزالات",
+     "value": 69,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1383739902"
+      }
+     ],
+     "snapshot": true
+    }
+   ],
+   "records": [
+    {
+     "en": "First undisputed super middleweight champion",
+     "ar": "أول بطل بلا منازع للوزن فوق المتوسط"
+    }
+   ],
+   "milestones": []
+  },
+  {
+   "id": "usyk",
+   "sport": "boxing",
+   "nameEn": "Oleksandr Usyk",
+   "nameAr": "أولكسندر أوسيك",
+   "country": "Ukraine",
+   "countryAr": "أوكرانيا",
+   "born": "1987-01-17",
+   "died": null,
+   "status": "active",
+   "photo": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2f/2022_-_Centre_Stage_EN1_4500_%2852471602047%29_%28cropped%29.jpg/960px-2022_-_Centre_Stage_EN1_4500_%2852471602047%29_%28cropped%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "author": "Web Summit",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "page": "https://commons.wikimedia.org/wiki/File:2022_-_Centre_Stage_EN1_4500_(52471602047)_(cropped).jpg"
+   },
+   "wiki": "https://en.wikipedia.org/w/index.php?oldid=1388451035",
+   "bioEn": "Undefeated: undisputed at cruiserweight (2018) and twice undisputed heavyweight champion (2024, 2025); 2012 Olympic champion.",
+   "bioAr": "لم يُهزم: بطل بلا منازع في الوزن فوق المتوسط الثقيل (2018) ومرتين في الوزن الثقيل (2024 و2025)؛ بطل أولمبي 2012.",
+   "career": [
+    {
+     "years": "2013–",
+     "team": "Professional boxing"
+    }
+   ],
+   "titles": [
+    {
+     "groupEn": "Boxing",
+     "groupAr": "الملاكمة",
+     "items": [
+      {
+       "nameEn": "Undisputed heavyweight champion",
+       "nameAr": "بطل الوزن الثقيل بلا منازع",
+       "count": 2,
+       "years": "2024, 2025"
+      },
+      {
+       "nameEn": "Undisputed cruiserweight champion",
+       "nameAr": "بطل الوزن الطراد بلا منازع",
+       "count": 1,
+       "years": "2018"
+      },
+      {
+       "nameEn": "Olympic gold",
+       "nameAr": "ذهبية أولمبية",
+       "count": 1,
+       "years": "2012"
+      }
+     ]
+    }
+   ],
+   "stats": [
+    {
+     "key": "wins",
+     "labelEn": "Wins",
+     "labelAr": "الانتصارات",
+     "value": 25,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1388451035"
+      }
+     ],
+     "snapshot": true
+    },
+    {
+     "key": "losses",
+     "labelEn": "Losses",
+     "labelAr": "الهزائم",
+     "value": 0,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1388451035"
+      }
+     ],
+     "snapshot": true
+    },
+    {
+     "key": "ko",
+     "labelEn": "Wins by KO",
+     "labelAr": "بالضربة القاضية",
+     "value": 16,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1388451035"
+      }
+     ],
+     "snapshot": true
+    },
+    {
+     "key": "fights",
+     "labelEn": "Total fights",
+     "labelAr": "مجموع النزالات",
+     "value": 25,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1388451035"
+      }
+     ],
+     "snapshot": true
+    }
+   ],
+   "records": [
+    {
+     "en": "Second man to be undisputed heavyweight champion twice (after Ali)",
+     "ar": "ثاني ملاكم يصبح بطل الوزن الثقيل بلا منازع مرتين (بعد علي)"
+    }
+   ],
+   "milestones": []
+  },
+  {
+   "id": "senna",
+   "sport": "racing",
+   "nameEn": "Ayrton Senna",
+   "nameAr": "آيرتون سينا",
+   "country": "Brazil",
+   "countryAr": "البرازيل",
+   "born": "1960-03-21",
+   "died": "1994-05-01",
+   "status": "retired",
+   "photo": {
+    "url": "https://upload.wikimedia.org/wikipedia/commons/9/9f/Ayrton_Senna_Pesawat_RC_Cropped.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+    "author": "File:Ayrton Senna 2.jpg: Instituto Ayrton Senna derivative work: F1fans",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Ayrton_Senna_Pesawat_RC_Cropped.jpg"
+   },
+   "wiki": "https://en.wikipedia.org/w/index.php?oldid=1387630577",
+   "bioEn": "Three-time world champion with McLaren (1988, 1990, 1991), 65 poles and a record six Monaco wins.",
+   "bioAr": "بطل العالم ثلاث مرات مع مكلارين (1988 و1990 و1991)، 65 مركز أول في الانطلاق ورقم قياسي بستة انتصارات في موناكو.",
+   "career": [
+    {
+     "years": "1984",
+     "team": "Toleman"
+    },
+    {
+     "years": "1985–1987",
+     "team": "Lotus"
+    },
+    {
+     "years": "1988–1993",
+     "team": "McLaren"
+    },
+    {
+     "years": "1994",
+     "team": "Williams"
+    }
+   ],
+   "titles": [
+    {
+     "groupEn": "Formula 1",
+     "groupAr": "الفورمولا 1",
+     "items": [
+      {
+       "nameEn": "World Drivers' Championship",
+       "nameAr": "بطولة العالم للسائقين",
+       "count": 3,
+       "years": "1988, 1990, 1991"
+      }
+     ]
+    }
+   ],
+   "stats": [
+    {
+     "key": "titles",
+     "labelEn": "World titles",
+     "labelAr": "ألقاب العالم",
+     "value": 3,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1387630577"
+      }
+     ]
+    },
+    {
+     "key": "wins",
+     "labelEn": "Race wins",
+     "labelAr": "الانتصارات",
+     "value": 41,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1387630577"
+      }
+     ]
+    },
+    {
+     "key": "poles",
+     "labelEn": "Pole positions",
+     "labelAr": "أول خط الانطلاق",
+     "value": 65,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1387630577"
+      }
+     ]
+    },
+    {
+     "key": "podiums",
+     "labelEn": "Podiums",
+     "labelAr": "المنصات",
+     "value": 80,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1387630577"
+      }
+     ]
+    },
+    {
+     "key": "starts",
+     "labelEn": "Starts",
+     "labelAr": "السباقات",
+     "value": 161,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1387630577"
+      }
+     ]
+    },
+    {
+     "key": "fastestLaps",
+     "labelEn": "Fastest laps",
+     "labelAr": "أسرع لفة",
+     "value": 19,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1387630577"
+      }
+     ]
+    }
+   ],
+   "records": [
+    {
+     "en": "Record six Monaco Grand Prix wins",
+     "ar": "رقم قياسي: ستة انتصارات في موناكو"
+    }
+   ],
+   "milestones": []
+  },
+  {
+   "id": "prost",
+   "sport": "racing",
+   "nameEn": "Alain Prost",
+   "nameAr": "آلان بروست",
+   "country": "France",
+   "countryAr": "فرنسا",
+   "born": "1955-02-24",
+   "died": null,
+   "status": "retired",
+   "photo": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/74/Festival_automobile_international_2015_-_Photocall_-_065_%28cropped3%29.jpg/960px-Festival_automobile_international_2015_-_Photocall_-_065_%28cropped3%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "author": "Thesupermat",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Festival_automobile_international_2015_-_Photocall_-_065_(cropped3).jpg"
+   },
+   "wiki": "https://en.wikipedia.org/w/index.php?oldid=1387623568",
+   "bioEn": "'The Professor' — four world titles (1985, 1986, 1989, 1993) and, at his retirement, the record for wins (51).",
+   "bioAr": "«البروفيسور» — أربعة ألقاب عالمية (1985 و1986 و1989 و1993) وصاحب الرقم القياسي للانتصارات (51) عند اعتزاله.",
+   "career": [
+    {
+     "years": "1980",
+     "team": "McLaren"
+    },
+    {
+     "years": "1981–1983",
+     "team": "Renault"
+    },
+    {
+     "years": "1984–1989",
+     "team": "McLaren"
+    },
+    {
+     "years": "1990–1991",
+     "team": "Ferrari"
+    },
+    {
+     "years": "1993",
+     "team": "Williams"
+    }
+   ],
+   "titles": [
+    {
+     "groupEn": "Formula 1",
+     "groupAr": "الفورمولا 1",
+     "items": [
+      {
+       "nameEn": "World Drivers' Championship",
+       "nameAr": "بطولة العالم للسائقين",
+       "count": 4,
+       "years": "1985, 1986, 1989, 1993"
+      }
+     ]
+    }
+   ],
+   "stats": [
+    {
+     "key": "titles",
+     "labelEn": "World titles",
+     "labelAr": "ألقاب العالم",
+     "value": 4,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1387623568"
+      }
+     ]
+    },
+    {
+     "key": "wins",
+     "labelEn": "Race wins",
+     "labelAr": "الانتصارات",
+     "value": 51,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1387623568"
+      }
+     ]
+    },
+    {
+     "key": "poles",
+     "labelEn": "Pole positions",
+     "labelAr": "أول خط الانطلاق",
+     "value": 33,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1387623568"
+      }
+     ]
+    },
+    {
+     "key": "podiums",
+     "labelEn": "Podiums",
+     "labelAr": "المنصات",
+     "value": 106,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1387623568"
+      }
+     ]
+    },
+    {
+     "key": "starts",
+     "labelEn": "Starts",
+     "labelAr": "السباقات",
+     "value": 199,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1387623568"
+      }
+     ]
+    },
+    {
+     "key": "fastestLaps",
+     "labelEn": "Fastest laps",
+     "labelAr": "أسرع لفة",
+     "value": 41,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1387623568"
+      }
+     ]
+    }
+   ],
+   "records": [
+    {
+     "en": "Record 51 wins at retirement (1993)",
+     "ar": "رقم قياسي بـ51 فوزاً عند اعتزاله (1993)"
+    }
+   ],
+   "milestones": []
+  },
+  {
+   "id": "bolt",
+   "sport": "athletics",
+   "nameEn": "Usain Bolt",
+   "nameAr": "يوسين بولت",
+   "country": "Jamaica",
+   "countryAr": "جامايكا",
+   "born": "1986-08-21",
+   "died": null,
+   "status": "retired",
+   "photo": {
+    "url": "https://upload.wikimedia.org/wikipedia/commons/c/c3/Usain_Bolt_smiling_Berlin_2009.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+    "author": "Erik van Leeuwen",
+    "license": "GFDL",
+    "licenseUrl": "http://www.gnu.org/copyleft/fdl.html",
+    "page": "https://commons.wikimedia.org/wiki/File:Usain_Bolt_smiling_Berlin_2009.JPG"
+   },
+   "wiki": "https://en.wikipedia.org/w/index.php?oldid=1387970411",
+   "bioEn": "World record holder at 100 m (9.58) and 200 m (19.19); the only sprinter to win both Olympic titles at three Games.",
+   "bioAr": "صاحب الرقم القياسي العالمي في 100 م (9.58) و200 م (19.19)؛ العداء الوحيد الفائز باللقبين الأولمبيين في ثلاث دورات.",
+   "career": [
+    {
+     "years": "2002–2017",
+     "team": "Racers Track Club / Jamaica"
+    }
+   ],
+   "titles": [
+    {
+     "groupEn": "Major golds",
+     "groupAr": "الذهبيات الكبرى",
+     "items": [
+      {
+       "nameEn": "Olympic gold",
+       "nameAr": "ذهبية أولمبية",
+       "count": 8,
+       "years": "2008, 2012, 2016"
+      },
+      {
+       "nameEn": "World Championships gold",
+       "nameAr": "ذهبية بطولة العالم",
+       "count": 11,
+       "years": ""
+      }
+     ]
+    }
+   ],
+   "stats": [
+    {
+     "key": "olyGold",
+     "labelEn": "Olympic golds",
+     "labelAr": "ذهبيات أولمبية",
+     "value": 8,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1387970411"
+      }
+     ]
+    },
+    {
+     "key": "worldGold",
+     "labelEn": "World Championship golds",
+     "labelAr": "ذهبيات بطولة العالم",
+     "value": 11,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1387970411"
+      }
+     ]
+    },
+    {
+     "key": "majorGold",
+     "labelEn": "Major golds (all listed events)",
+     "labelAr": "مجموع الذهبيات الكبرى",
+     "value": 23,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1387970411"
+      }
+     ],
+     "note": "Total golds at all major championships listed in the medal table."
+    },
+    {
+     "key": "pb100",
+     "labelEn": "100 m best (s)",
+     "labelAr": "أفضل 100 م (ث)",
+     "value": 9.58,
+     "asOf": "2009-08-16",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1387970411"
+      }
+     ]
+    },
+    {
+     "key": "pb200",
+     "labelEn": "200 m best (s)",
+     "labelAr": "أفضل 200 م (ث)",
+     "value": 19.19,
+     "asOf": "2009-08-20",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1387970411"
+      }
+     ]
+    }
+   ],
+   "records": [
+    {
+     "en": "100 m world record 9.58 (2009)",
+     "ar": "الرقم العالمي لسباق 100 م: 9.58 (2009)"
+    },
+    {
+     "en": "200 m world record 19.19 (2009)",
+     "ar": "الرقم العالمي لسباق 200 م: 19.19 (2009)"
+    }
+   ],
+   "milestones": [
+    {
+     "date": "2009-08-16",
+     "en": "Runs 9.58 for the 100 m world record in Berlin",
+     "ar": "يسجل 9.58 رقماً عالمياً في 100 م ببرلين"
+    },
+    {
+     "date": "2009-08-20",
+     "en": "Runs 19.19 for the 200 m world record",
+     "ar": "يسجل 19.19 رقماً عالمياً في 200 م"
+    }
+   ]
+  },
+  {
+   "id": "lewis",
+   "sport": "athletics",
+   "nameEn": "Carl Lewis",
+   "nameAr": "كارل لويس",
+   "country": "United States",
+   "countryAr": "الولايات المتحدة",
+   "born": "1961-07-01",
+   "died": null,
+   "status": "retired",
+   "photo": {
+    "url": "https://upload.wikimedia.org/wikipedia/commons/1/1d/Carl_Lewis_%28cropped%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+    "author": "Bertolinephotos",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Carl_Lewis_(cropped).jpg"
+   },
+   "wiki": "https://en.wikipedia.org/w/index.php?oldid=1388005483",
+   "bioEn": "Nine Olympic golds across sprints and long jump, voted IAAF World Athlete of the Century.",
+   "bioAr": "تسع ذهبيات أولمبية في السرعة والوثب الطويل، واختير رياضي القرن من الاتحاد الدولي لألعاب القوى.",
+   "career": [
+    {
+     "years": "1979–1997",
+     "team": "Santa Monica Track Club / USA"
+    }
+   ],
+   "titles": [
+    {
+     "groupEn": "Major golds",
+     "groupAr": "الذهبيات الكبرى",
+     "items": [
+      {
+       "nameEn": "Olympic gold",
+       "nameAr": "ذهبية أولمبية",
+       "count": 9,
+       "years": "1984–1996"
+      },
+      {
+       "nameEn": "World Championships gold",
+       "nameAr": "ذهبية بطولة العالم",
+       "count": 8,
+       "years": ""
+      }
+     ]
+    }
+   ],
+   "stats": [
+    {
+     "key": "olyGold",
+     "labelEn": "Olympic golds",
+     "labelAr": "ذهبيات أولمبية",
+     "value": 9,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1388005483"
+      }
+     ]
+    },
+    {
+     "key": "worldGold",
+     "labelEn": "World Championship golds",
+     "labelAr": "ذهبيات بطولة العالم",
+     "value": 8,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1388005483"
+      }
+     ]
+    },
+    {
+     "key": "majorGold",
+     "labelEn": "Major golds (all listed events)",
+     "labelAr": "مجموع الذهبيات الكبرى",
+     "value": 22,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1388005483"
+      }
+     ],
+     "note": "Total golds at all major championships listed in the medal table."
+    },
+    {
+     "key": "pb100",
+     "labelEn": "100 m best (s)",
+     "labelAr": "أفضل 100 م (ث)",
+     "value": 9.86,
+     "asOf": "1991-08-25",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1388005483"
+      }
+     ]
+    },
+    {
+     "key": "pb200",
+     "labelEn": "200 m best (s)",
+     "labelAr": "أفضل 200 م (ث)",
+     "value": 19.75,
+     "asOf": "1983-06-19",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1388005483"
+      }
+     ]
+    }
+   ],
+   "records": [
+    {
+     "en": "Won the Olympic long jump four times in a row (1984–1996)",
+     "ar": "فاز بالوثب الطويل الأولمبي أربع مرات متتالية (1984–1996)"
+    }
+   ],
+   "milestones": []
+  },
+  {
+   "id": "phelps",
+   "sport": "swimming",
+   "nameEn": "Michael Phelps",
+   "nameAr": "مايكل فيلبس",
+   "country": "United States",
+   "countryAr": "الولايات المتحدة",
+   "born": "1985-06-30",
+   "died": null,
+   "status": "retired",
+   "photo": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c7/Michael_Phelps_Rio_Olympics_2016.jpg/960px-Michael_Phelps_Rio_Olympics_2016.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "author": "Agência Brasil Fotografias",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Michael_Phelps_Rio_Olympics_2016.jpg"
+   },
+   "wiki": "https://en.wikipedia.org/w/index.php?oldid=1388362055",
+   "bioEn": "The most decorated Olympian ever: 28 medals, 23 of them gold, including eight golds at Beijing 2008.",
+   "bioAr": "أكثر رياضي أولمبي تتويجاً: 28 ميدالية منها 23 ذهبية، بينها ثماني ذهبيات في بكين 2008.",
+   "career": [
+    {
+     "years": "2000–2016",
+     "team": "North Baltimore Aquatic Club / USA"
+    }
+   ],
+   "titles": [
+    {
+     "groupEn": "Olympics",
+     "groupAr": "الأولمبياد",
+     "items": [
+      {
+       "nameEn": "Olympic gold",
+       "nameAr": "ذهبية أولمبية",
+       "count": 23,
+       "years": "2004–2016"
+      },
+      {
+       "nameEn": "Olympic medals",
+       "nameAr": "ميداليات أولمبية",
+       "count": 28,
+       "years": ""
+      }
+     ]
+    },
+    {
+     "groupEn": "World Championships",
+     "groupAr": "بطولة العالم",
+     "items": [
+      {
+       "nameEn": "Long-course world golds",
+       "nameAr": "ذهبيات بطولة العالم",
+       "count": 26,
+       "years": ""
+      }
+     ]
+    }
+   ],
+   "stats": [
+    {
+     "key": "olyGold",
+     "labelEn": "Olympic golds",
+     "labelAr": "ذهبيات أولمبية",
+     "value": 23,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1388362055"
+      }
+     ]
+    },
+    {
+     "key": "olyMedals",
+     "labelEn": "Olympic medals",
+     "labelAr": "ميداليات أولمبية",
+     "value": 28,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1388362055"
+      }
+     ]
+    },
+    {
+     "key": "worldGold",
+     "labelEn": "World Championship golds (LC)",
+     "labelAr": "ذهبيات بطولة العالم",
+     "value": 26,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1388362055"
+      }
+     ]
+    },
+    {
+     "key": "majorGold",
+     "labelEn": "Major golds",
+     "labelAr": "مجموع الذهبيات الكبرى",
+     "value": 66,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1388362055"
+      }
+     ],
+     "note": "Total golds at major championships incl. short course and Pan Pacific."
+    }
+   ],
+   "records": [
+    {
+     "en": "Eight golds at one Games (2008)",
+     "ar": "ثماني ذهبيات في دورة واحدة (2008)"
+    }
+   ],
+   "milestones": []
+  },
+  {
+   "id": "biles",
+   "sport": "gymnastics",
+   "nameEn": "Simone Biles",
+   "nameAr": "سيمون بايلز",
+   "country": "United States",
+   "countryAr": "الولايات المتحدة",
+   "born": "1997-03-14",
+   "died": null,
+   "status": "active",
+   "photo": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f6/Simone_Biles_National_Team_2024.jpg/960px-Simone_Biles_National_Team_2024.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "author": "Ocoudis",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Simone_Biles_National_Team_2024.jpg"
+   },
+   "wiki": "https://en.wikipedia.org/w/index.php?oldid=1388249676",
+   "bioEn": "The most decorated gymnast in history: 11 Olympic and 30 World Championship medals.",
+   "bioAr": "أكثر لاعبة جمباز تتويجاً في التاريخ: 11 ميدالية أولمبية و30 ميدالية في بطولة العالم.",
+   "career": [
+    {
+     "years": "2011–",
+     "team": "World Champions Centre / USA"
+    }
+   ],
+   "titles": [
+    {
+     "groupEn": "Olympics",
+     "groupAr": "الأولمبياد",
+     "items": [
+      {
+       "nameEn": "Olympic gold",
+       "nameAr": "ذهبية أولمبية",
+       "count": 7,
+       "years": "2016, 2024"
+      },
+      {
+       "nameEn": "Olympic medals",
+       "nameAr": "ميداليات أولمبية",
+       "count": 11,
+       "years": ""
+      }
+     ]
+    },
+    {
+     "groupEn": "World Championships",
+     "groupAr": "بطولة العالم",
+     "items": [
+      {
+       "nameEn": "World golds",
+       "nameAr": "ذهبيات بطولة العالم",
+       "count": 23,
+       "years": ""
+      },
+      {
+       "nameEn": "World medals",
+       "nameAr": "ميداليات بطولة العالم",
+       "count": 30,
+       "years": ""
+      }
+     ]
+    }
+   ],
+   "stats": [
+    {
+     "key": "olyGold",
+     "labelEn": "Olympic golds",
+     "labelAr": "ذهبيات أولمبية",
+     "value": 7,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1388249676"
+      }
+     ]
+    },
+    {
+     "key": "olyMedals",
+     "labelEn": "Olympic medals",
+     "labelAr": "ميداليات أولمبية",
+     "value": 11,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1388249676"
+      }
+     ]
+    },
+    {
+     "key": "worldGold",
+     "labelEn": "World Championship golds",
+     "labelAr": "ذهبيات بطولة العالم",
+     "value": 23,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1388249676"
+      }
+     ]
+    },
+    {
+     "key": "worldMedals",
+     "labelEn": "World Championship medals",
+     "labelAr": "ميداليات بطولة العالم",
+     "value": 30,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1388249676"
+      }
+     ]
+    }
+   ],
+   "records": [
+    {
+     "en": "Most World Championship medals (30)",
+     "ar": "أكثر ميداليات في بطولة العالم (30)"
+    }
+   ],
+   "milestones": []
+  },
+  {
+   "id": "tendulkar",
+   "sport": "cricket",
+   "nameEn": "Sachin Tendulkar",
+   "nameAr": "ساشين تيندولكار",
+   "country": "India",
+   "countryAr": "الهند",
+   "born": "1973-04-24",
+   "died": null,
+   "status": "retired",
+   "photo": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3e/The_cricket_legend_Sachin_Tendulkar_at_the_Oval_Maidan_in_Mumbai_During_the_Duke_and_Duchess_of_Cambridge_Visit%2826271019082%29.jpg/960px-The_cricket_legend_Sachin_Tendulkar_at_the_Oval_Maidan_in_Mumbai_During_the_Duke_and_Duchess_of_Cambridge_Visit%2826271019082%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "author": "British High Commission, New Delhi",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+    "page": "https://commons.wikimedia.org/wiki/File:The_cricket_legend_Sachin_Tendulkar_at_the_Oval_Maidan_in_Mumbai_During_the_Duke_and_Duchess_of_Cambridge_Visit(26271019082).jpg"
+   },
+   "wiki": "https://en.wikipedia.org/w/index.php?oldid=1388061023",
+   "bioEn": "International cricket's all-time top run-scorer (34,357) and the only batter with 100 international centuries.",
+   "bioAr": "الهداف التاريخي للكريكيت الدولي (34357 نقطة) واللاعب الوحيد بمئة قرن دولي.",
+   "career": [
+    {
+     "years": "1989–2013",
+     "team": "India"
+    },
+    {
+     "years": "1988–2013",
+     "team": "Mumbai"
+    },
+    {
+     "years": "2008–2013",
+     "team": "Mumbai Indians"
+    }
+   ],
+   "titles": [
+    {
+     "groupEn": "International",
+     "groupAr": "دولية",
+     "items": [
+      {
+       "nameEn": "International centuries",
+       "nameAr": "القرون الدولية",
+       "count": 100,
+       "years": "51 Test + 49 ODI"
+      }
+     ]
+    }
+   ],
+   "stats": [
+    {
+     "key": "intlRuns",
+     "labelEn": "International runs",
+     "labelAr": "النقاط الدولية",
+     "value": 34357,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1388061023"
+      }
+     ]
+    },
+    {
+     "key": "testRuns",
+     "labelEn": "Test runs",
+     "labelAr": "نقاط الاختبار",
+     "value": 15921,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1388061023"
+      }
+     ]
+    },
+    {
+     "key": "odiRuns",
+     "labelEn": "ODI runs",
+     "labelAr": "نقاط ODI",
+     "value": 18426,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1388061023"
+      }
+     ]
+    },
+    {
+     "key": "tons",
+     "labelEn": "International centuries",
+     "labelAr": "القرون الدولية",
+     "value": 100,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1388061023"
+      }
+     ]
+    },
+    {
+     "key": "intlMatches",
+     "labelEn": "International matches",
+     "labelAr": "المباريات الدولية",
+     "value": 664,
+     "asOf": "2026-11-28",
+     "sources": [
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?oldid=1388061023"
+      }
+     ]
+    }
+   ],
+   "records": [
+    {
+     "en": "Only batter with 100 international centuries",
+     "ar": "الوحيد بمئة قرن دولي"
+    }
+   ],
+   "milestones": [
+    {
+     "date": "1989-11-15",
+     "en": "Test debut v Pakistan",
+     "ar": "أول مباراة اختبار ضد باكستان"
+    },
+    {
+     "date": "2013-11-14",
+     "en": "Last Test v West Indies",
+     "ar": "آخر مباراة اختبار ضد جزر الهند الغربية"
     }
    ]
   }
@@ -4865,6 +7561,244 @@
      "labelAr": "الانتصارات الاحترافية",
      "aKey": "proWins",
      "bKey": "proWins",
+     "higherWins": true
+    }
+   ]
+  },
+  {
+   "id": "jordan-kobe",
+   "a": "jordan",
+   "b": "kobe",
+   "titleEn": "Jordan vs Kobe",
+   "titleAr": "جوردن ضد كوبي",
+   "rows": [
+    {
+     "labelEn": "NBA titles",
+     "labelAr": "ألقاب الدوري",
+     "aKey": "titles",
+     "bKey": "titles",
+     "higherWins": true
+    },
+    {
+     "labelEn": "Points per game",
+     "labelAr": "معدل النقاط",
+     "aKey": "ppg",
+     "bKey": "ppg",
+     "higherWins": true
+    },
+    {
+     "labelEn": "Career points",
+     "labelAr": "النقاط",
+     "aKey": "points",
+     "bKey": "points",
+     "higherWins": true
+    },
+    {
+     "labelEn": "Rebounds",
+     "labelAr": "المتابعات",
+     "aKey": "rebounds",
+     "bKey": "rebounds",
+     "higherWins": true
+    },
+    {
+     "labelEn": "Assists",
+     "labelAr": "التمريرات الحاسمة",
+     "aKey": "assists",
+     "bKey": "assists",
+     "higherWins": true
+    }
+   ]
+  },
+  {
+   "id": "mayweather-pacquiao",
+   "a": "mayweather",
+   "b": "pacquiao",
+   "snapshot": true,
+   "titleEn": "Mayweather vs Pacquiao",
+   "titleAr": "مايويذر ضد باكياو",
+   "rows": [
+    {
+     "labelEn": "Their 2015 fight",
+     "labelAr": "نزالهما 2015",
+     "aKey": "h2hMayweather",
+     "bKey": "h2hMayweather",
+     "higherWins": true
+    },
+    {
+     "labelEn": "Wins",
+     "labelAr": "الانتصارات",
+     "aKey": "wins",
+     "bKey": "wins",
+     "higherWins": true
+    },
+    {
+     "labelEn": "Losses",
+     "labelAr": "الهزائم",
+     "aKey": "losses",
+     "bKey": "losses",
+     "higherWins": false
+    },
+    {
+     "labelEn": "KO wins",
+     "labelAr": "بالضربة القاضية",
+     "aKey": "ko",
+     "bKey": "ko",
+     "higherWins": true
+    }
+   ]
+  },
+  {
+   "id": "senna-prost",
+   "a": "senna",
+   "b": "prost",
+   "titleEn": "Senna vs Prost",
+   "titleAr": "سينا ضد بروست",
+   "rows": [
+    {
+     "labelEn": "World titles",
+     "labelAr": "ألقاب العالم",
+     "aKey": "titles",
+     "bKey": "titles",
+     "higherWins": true
+    },
+    {
+     "labelEn": "Wins",
+     "labelAr": "الانتصارات",
+     "aKey": "wins",
+     "bKey": "wins",
+     "higherWins": true
+    },
+    {
+     "labelEn": "Poles",
+     "labelAr": "أول خط الانطلاق",
+     "aKey": "poles",
+     "bKey": "poles",
+     "higherWins": true
+    },
+    {
+     "labelEn": "Podiums",
+     "labelAr": "المنصات",
+     "aKey": "podiums",
+     "bKey": "podiums",
+     "higherWins": true
+    }
+   ]
+  },
+  {
+   "id": "bolt-lewis",
+   "a": "bolt",
+   "b": "lewis",
+   "titleEn": "Bolt vs Lewis",
+   "titleAr": "بولت ضد لويس",
+   "rows": [
+    {
+     "labelEn": "Olympic golds",
+     "labelAr": "ذهبيات أولمبية",
+     "aKey": "olyGold",
+     "bKey": "olyGold",
+     "higherWins": true
+    },
+    {
+     "labelEn": "World Championship golds",
+     "labelAr": "ذهبيات بطولة العالم",
+     "aKey": "worldGold",
+     "bKey": "worldGold",
+     "higherWins": true
+    },
+    {
+     "labelEn": "100 m best",
+     "labelAr": "أفضل 100 م",
+     "aKey": "pb100",
+     "bKey": "pb100",
+     "higherWins": false
+    },
+    {
+     "labelEn": "200 m best",
+     "labelAr": "أفضل 200 م",
+     "aKey": "pb200",
+     "bKey": "pb200",
+     "higherWins": false
+    }
+   ]
+  },
+  {
+   "id": "zidane-cruyff",
+   "a": "zidane",
+   "b": "cruyff",
+   "titleEn": "Zidane vs Cruyff",
+   "titleAr": "زيدان ضد كرويف",
+   "rows": [
+    {
+     "labelEn": "Ballons d'Or",
+     "labelAr": "الكرات الذهبية",
+     "aKey": "ballonDor",
+     "bKey": "ballonDor",
+     "higherWins": true
+    },
+    {
+     "labelEn": "World Cups",
+     "labelAr": "كؤوس العالم",
+     "aKey": "worldCups",
+     "bKey": "worldCups",
+     "higherWins": true
+    },
+    {
+     "labelEn": "International goals",
+     "labelAr": "الأهداف الدولية",
+     "aKey": "intlGoals",
+     "bKey": "intlGoals",
+     "higherWins": true
+    },
+    {
+     "labelEn": "International caps",
+     "labelAr": "المباريات الدولية",
+     "aKey": "intlCaps",
+     "bKey": "intlCaps",
+     "higherWins": true
+    }
+   ]
+  },
+  {
+   "id": "brady-mahomes",
+   "a": "brady",
+   "b": "mahomes",
+   "live": true,
+   "titleEn": "Brady vs Mahomes",
+   "titleAr": "برادي ضد ماهومز",
+   "rows": [
+    {
+     "labelEn": "Super Bowl wins",
+     "labelAr": "السوبر بول",
+     "aKey": "superBowls",
+     "bKey": "superBowls",
+     "higherWins": true
+    },
+    {
+     "labelEn": "Passing yards",
+     "labelAr": "ياردات التمرير",
+     "aKey": "passYards",
+     "bKey": "passYards",
+     "higherWins": true
+    },
+    {
+     "labelEn": "Passing TDs",
+     "labelAr": "تمريرات الهبوط",
+     "aKey": "passTD",
+     "bKey": "passTD",
+     "higherWins": true
+    },
+    {
+     "labelEn": "Interceptions",
+     "labelAr": "الاعتراضات",
+     "aKey": "int",
+     "bKey": "int",
+     "higherWins": false
+    },
+    {
+     "labelEn": "Passer rating",
+     "labelAr": "تقييم التمرير",
+     "aKey": "rating",
+     "bKey": "rating",
      "higherWins": true
     }
    ]

@@ -1,0 +1,16 @@
+name: i20-relay
+services:
+  relay:
+    build: .
+    container_name: i20-relay
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8787:8787"     # loopback only; nginx proxies /i20/
+    env_file: .env
+    volumes:
+      - ./data:/data
+      - ./secrets:/secrets:ro      # put AuthKey_XXXX.p8 here when APNs is enabled
+    mem_limit: 256m
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }

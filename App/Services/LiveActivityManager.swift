@@ -14,8 +14,10 @@ final class LiveActivityManager {
     static let shared = LiveActivityManager()
 
     enum PushRelay {
-        /// nil = no relay (app-driven updates only).
-        static let endpoint: URL? = nil
+        /// Push-to-update tokens are only requested once the relay reports APNs is configured
+        /// (otherwise `pushType: .token` would fail without the push entitlement).
+        static var enabled: Bool { AppGroup.defaults.bool(forKey: "i20.relay.apns") }
+        static var endpoint: URL? { enabled ? RelayClient.shared.base.appendingPathComponent("register/activity") : nil }
     }
 
     private var lastState: [String: GameActivityAttributes.ContentState] = [:]
@@ -96,15 +98,12 @@ final class LiveActivityManager {
     private func observePushToken(_ activity: Activity<GameActivityAttributes>) {
         guard let endpoint = PushRelay.endpoint else { return }
         Task {
+            _ = endpoint
             for await token in activity.pushTokenUpdates {
                 let hex = token.map { String(format: "%02x", $0) }.joined()
-                var req = URLRequest(url: endpoint)
-                req.httpMethod = "POST"
-                req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-                req.httpBody = try? JSONSerialization.data(withJSONObject: [
-                    "token": hex, "gameId": activity.attributes.gameId,
-                    "eventId": activity.attributes.eventId, "league": activity.attributes.leagueKey])
-                _ = try? await URLSession.shared.data(for: req)
+                _ = await RelayClient.shared.post("register/activity", [
+                    "token": hex, "league": activity.attributes.leagueKey, "eventId": activity.attributes.eventId,
+                    "device": RelayClient.shared.deviceId])
             }
         }
     }

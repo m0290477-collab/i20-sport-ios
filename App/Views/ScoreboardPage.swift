@@ -24,6 +24,7 @@ struct ScoreboardPage: View {
         ScrollView {
             LazyVStack(spacing: 14, pinnedViews: []) {
                 if store.isOffline { OfflineBanner().transition(.opacity) }
+                if case .home = kind { WhileYouSleptCard(); OnThisDayCard() }
                 if case .home = kind, store.prefs.followedLeagues.isEmpty && store.prefs.followedTeams.isEmpty {
                     welcome
                 } else if case .league(let k) = kind, store.isOffseason(k) {
@@ -150,6 +151,7 @@ struct ScoreboardPage: View {
 
     private var welcome: some View {
         VStack(spacing: 16) {
+            Image("BrandMark").resizable().frame(width: 84, height: 84).clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
             HStack(spacing: -10) {
                 ForEach(LeagueCatalog.all.prefix(7)) { l in
                     TeamLogo(url: l.logoURL, size: 46).padding(6).background(Circle().fill(Color.white.opacity(0.1)))

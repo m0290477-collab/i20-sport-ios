@@ -42,12 +42,13 @@ def T(en, ar, items):  # title group
     return {"groupEn": en, "groupAr": ar, "items": [{"nameEn": a, "nameAr": b, "count": c, "years": y} for a, b, c, y in items]}
 
 L = []
-def legend(id, title, sport, nameAr, country, countryAr, born, died, status, bioEn, bioAr, career, titles, stats, records, live=None, espn=None):
-    L.append({"id": id, "sport": sport, "nameEn": title, "nameAr": nameAr, "country": country, "countryAr": countryAr,
+def legend(id, title, sport, nameAr, country, countryAr, born, died, status, bioEn, bioAr, career, titles, stats, records, live=None, espn=None, milestones=None, name_en=None):
+    L.append({"id": id, "sport": sport, "nameEn": name_en or title, "nameAr": nameAr, "country": country, "countryAr": countryAr,
               "born": born, "died": died, "status": status, "photo": photo(title), "wiki": wiki(title)["url"],
               "bioEn": bioEn, "bioAr": bioAr, "career": [{"years": y, "team": t} for y, t in career],
               "titles": titles, "stats": stats, "records": [{"en": e, "ar": a} for e, a in records],
-              **({"live": live} if live else {}), **({"espnAthleteId": espn} if espn else {})})
+              **({"live": live} if live else {}), **({"espnAthleteId": espn} if espn else {}),
+              "milestones": [{"date": d, "en": e, "ar": a} for d, e, a in (milestones or [])]})
 
 # ---------------------------------------------------------------- SOCCER
 W = wiki("Lionel Messi")
@@ -102,7 +103,7 @@ legend("pele", "Pelé", "soccer", "بيليه", "Brazil", "البرازيل", "1
   [T("International", "دولية", [("FIFA World Cup", "كأس العالم", 3, "1958, 1962, 1970")]),
    T("Club", "الأندية", [("Copa Libertadores", "كأس ليبرتادوريس", 2, "1962, 1963"), ("Intercontinental Cup", "كأس الإنتركونتيننتال", 2, "1962, 1963")])],
   [st("goals", "Goals incl. friendlies (Guinness)", "الأهداف مع الودية (غينيس)", 1279, [W], disputed=True,
-      note="1,279 in 1,363 games includes exhibition games. League + state-league goals (infobox): 606 in 647."),
+      note="1,279 in 1,363 games includes exhibition games. League + state-league goals: 606 in 647."),
    st("leagueGoals", "League goals", "أهداف الدوري", 606, [W]),
    st("intlGoals", "International goals", "الأهداف الدولية", 77, [W]),
    st("intlCaps", "International caps", "المباريات الدولية", 92, [W]),
@@ -142,7 +143,7 @@ legend("lebron", "LeBron James", "basketball", "ليبرون جيمس", "United 
   [("2003–2010", "Cleveland Cavaliers"), ("2010–2014", "Miami Heat"), ("2014–2018", "Cleveland Cavaliers"), ("2018–2026", "Los Angeles Lakers"), ("2026–", "Philadelphia 76ers")],
   [T("NBA", "الدوري الأمريكي", [("NBA championship", "بطولة الدوري", 4, "2012, 2013, 2016, 2020"), ("NBA MVP", "أفضل لاعب", 4, ""), ("Finals MVP", "أفضل لاعب في النهائيات", 4, ""), ("All-Star selections", "اختيارات كل النجوم", 22, "")]),
    T("Olympics", "الأولمبياد", [("Olympic gold", "ذهبية أولمبية", 3, "2008, 2012, 2024")])],
-  [st("points", "Career points", "النقاط", 43718, [E], note="ESPN career totals, regular season."),
+  [st("points", "Career points", "النقاط", 43718, [E], note="Regular-season career totals."),
    st("ppg", "Points per game", "معدل النقاط", 26.7, [E]),
    st("rebounds", "Rebounds", "المتابعات", 12206, [E]), st("assists", "Assists", "التمريرات الحاسمة", 12125, [E]),
    st("games", "Games", "المباريات", 1638, [E]), st("titles", "NBA titles", "ألقاب الدوري", 4, [W])],
@@ -157,7 +158,7 @@ legend("kareem", "Kareem Abdul-Jabbar", "basketball", "كريم عبد الجب�
   [T("NBA", "الدوري الأمريكي", [("NBA championship", "بطولة الدوري", 6, "1971, 1980, 1982, 1985, 1987, 1988"), ("NBA MVP", "أفضل لاعب", 6, ""), ("Finals MVP", "أفضل لاعب في النهائيات", 2, "")])],
   [st("points", "Career points", "النقاط", 38387, [W, E]), st("ppg", "Points per game", "معدل النقاط", 24.6, [W]),
    st("rebounds", "Rebounds", "المتابعات", 17440, [W], disputed=True,
-      note="Official total 17,440. ESPN lists 12,369 because it only splits offensive/defensive rebounds from 1973–74."),
+      note="Official total 17,440. Some records list 12,369 because offensive/defensive rebounds were only split from 1973–74."),
    st("assists", "Assists", "التمريرات الحاسمة", 5660, [W, E]), st("games", "Games", "المباريات", 1560, [E]),
    st("titles", "NBA titles", "ألقاب الدوري", 6, [W])],
   [("Record six NBA MVP awards", "رقم قياسي: 6 جوائز أفضل لاعب")])
@@ -217,7 +218,7 @@ legend("ruth", "Babe Ruth", "baseball", "بيب روث", "United States", "ال�
   [("1914–1919", "Boston Red Sox"), ("1920–1934", "New York Yankees"), ("1935", "Boston Braves")],
   [T("MLB", "الدوري", [("World Series", "السلسلة العالمية", 7, "3 Red Sox, 4 Yankees")])],
   [st("hr", "Home runs", "الضربات الكاملة", 714, [W, M]), st("hits", "Hits", "الضربات", 2873, [W, M]),
-   st("rbi", "Runs batted in", "النقاط المسجلة", 2214, [W, M], disputed=True, note="Wikipedia 2,214; MLB Stats API 2,213."),
+   st("rbi", "Runs batted in", "النقاط المسجلة", 2214, [W, M], disputed=True, note="Records differ by one: 2,214 vs 2,213."),
    st("avg", "Batting average", "معدل الضرب", 0.342, [W, M]),
    st("wins", "Pitching wins", "انتصارات الرمي", 94, [W, M]), st("era", "ERA", "معدل الأشواط المكتسبة", 2.28, [W, M]),
    st("pitchK", "Strikeouts (pitching)", "الإقصاءات (رمي)", 488, [W, M]), st("ws", "World Series", "السلسلة العالمية", 7, [W])],
@@ -304,7 +305,9 @@ legend("mayweather", "Floyd Mayweather Jr.", "boxing", "فلويد مايويذ�
   [T("Boxing", "الملاكمة", [("Major world championships", "ألقاب عالمية كبرى", 15, "five weight classes"), ("Olympic bronze", "برونزية أولمبية", 1, "1996")])],
   [st("wins", "Wins", "الانتصارات", 50, [W], snapshot=True, as_of="2017-08-26"), st("losses", "Losses", "الهزائم", 0, [W], snapshot=True, as_of="2017-08-26"),
    st("ko", "Wins by KO", "بالضربة القاضية", 27, [W], snapshot=True, as_of="2017-08-26"), st("fights", "Total fights", "مجموع النزالات", 50, [W], snapshot=True, as_of="2017-08-26"),
-   st("worldTitles", "Major world titles", "الألقاب العالمية", 15, [W], snapshot=True)],
+   st("worldTitles", "Major world titles", "الألقاب العالمية", 15, [W], snapshot=True),
+   st("h2hMayweather", "Result vs Pacquiao (2015)", "النتيجة ضد باكياو (2015)", 1, [wiki("Floyd Mayweather Jr. vs. Manny Pacquiao")], as_of="2015-05-02",
+      note="Won by unanimous decision, 116–112, 116–112, 118–110 (MGM Grand, 2 May 2015).")],
   [("Undefeated 50–0", "سجل خالٍ من الهزائم 50–0"), ("26 consecutive world-title wins (tied with Joe Louis)", "26 فوزاً متتالياً في نزالات اللقب العالمي (معادلاً جو لويس)")])
 
 # ---------------------------------------------------------------- F1
@@ -398,9 +401,238 @@ legend("nicklaus", "Jack Nicklaus", "golf", "جاك نيكلاوس", "United Sta
    st("proWins", "Professional wins", "الانتصارات الاحترافية", 117, [W])],
   [("Record 18 major championships", "رقم قياسي: 18 بطولة كبرى"), ("Record six Masters titles", "رقم قياسي: 6 ألقاب في الماسترز")])
 
+# ================================================================ BATCH 2 (added 2026-11-28)
+W = wiki("Zinedine Zidane")
+legend("zidane", "Zinedine Zidane", "soccer", "زين الدين زيدان", "France", "فرنسا", "1972-06-23", None, "retired",
+  "French playmaker who won the 1998 World Cup (two goals in the final), Euro 2000 and the 2002 Champions League; 1998 Ballon d'Or.",
+  "صانع ألعاب فرنسي فاز بكأس العالم 1998 (هدفان في النهائي) وأمم أوروبا 2000 ودوري الأبطال 2002؛ الكرة الذهبية 1998.",
+  [("1989–1992", "Cannes"), ("1992–1996", "Bordeaux"), ("1996–2001", "Juventus"), ("2001–2006", "Real Madrid"), ("1994–2006", "France")],
+  [T("International", "دولية", [("FIFA World Cup", "كأس العالم", 1, "1998"), ("UEFA European Championship", "كأس أمم أوروبا", 1, "2000")]),
+   T("Club", "الأندية", [("UEFA Champions League", "دوري أبطال أوروبا", 1, "2002"), ("Serie A", "الدوري الإيطالي", 2, "with Juventus")]),
+   T("Individual", "فردية", [("Ballon d'Or", "الكرة الذهبية", 1, "1998"), ("FIFA World Player of the Year", "أفضل لاعب في العالم", 3, "1998, 2000, 2003"), ("World Cup Golden Ball", "الكرة الذهبية لكأس العالم", 1, "2006")])],
+  [st("goals", "League goals", "أهداف الدوري", 95, [W], note="League only (506 apps)."), st("intlGoals", "International goals", "الأهداف الدولية", 31, [W]),
+   st("intlCaps", "International caps", "المباريات الدولية", 108, [W]), st("ballonDor", "Ballons d'Or", "الكرات الذهبية", 1, [W]),
+   st("worldCups", "World Cups won", "كؤوس العالم", 1, [W])],
+  [("Two headed goals in the 1998 World Cup final", "هدفان بالرأس في نهائي كأس العالم 1998")],
+  milestones=[("1998-07-12", "Scores twice in the World Cup final", "يسجل هدفين في نهائي كأس العالم"), ("2002-05-15", "Volleyed Champions League final winner", "هدف الفوز الطائر في نهائي دوري الأبطال")])
+
+W = wiki("Johan Cruyff")
+legend("cruyff", "Johan Cruyff", "soccer", "يوهان كرويف", "Netherlands", "هولندا", "1947-04-25", "2016-03-24", "retired",
+  "Total Football's leader: three Ballons d'Or and three European Cups with Ajax, then a revolutionary coach at Barcelona.",
+  "قائد الكرة الشاملة: ثلاث كرات ذهبية وثلاث كؤوس أوروبية مع أياكس، ثم مدرب ثوري في برشلونة.",
+  [("1964–1973", "Ajax"), ("1973–1978", "Barcelona"), ("1979", "Los Angeles Aztecs"), ("1980–1981", "Washington Diplomats"), ("1981", "Levante (loan)"), ("1981–1983", "Ajax"), ("1983–1984", "Feyenoord"), ("1966–1977", "Netherlands")],
+  [T("Club", "الأندية", [("European Cup", "كأس أوروبا", 3, "with Ajax"), ("Eredivisie", "الدوري الهولندي", 9, "6 + 2 Ajax, 1 Feyenoord"), ("Intercontinental Cup", "كأس الإنتركونتيننتال", 1, "")]),
+   T("Individual", "فردية", [("Ballon d'Or", "الكرة الذهبية", 3, "1971, 1973, 1974")])],
+  [st("goals", "League goals", "أهداف الدوري", 294, [W], note="League only (518 apps)."), st("intlGoals", "International goals", "الأهداف الدولية", 33, [W]),
+   st("intlCaps", "International caps", "المباريات الدولية", 48, [W]), st("ballonDor", "Ballons d'Or", "الكرات الذهبية", 3, [W]),
+   st("worldCups", "World Cups won", "كؤوس العالم", 0, [W])],
+  [("Three Ballons d'Or (1971, 1973, 1974)", "ثلاث كرات ذهبية (1971 و1973 و1974)")])
+
+W = wiki("Ronaldo (Brazilian footballer)")
+legend("r9", "Ronaldo (Brazilian footballer)", "soccer", "رونالدو نازاريو", "Brazil", "البرازيل", "1976-09-18", None, "retired",
+  "'O Fenômeno' — two World Cups (1994, 2002), two Ballons d'Or and the youngest Ballon d'Or winner at 21.",
+  "«الظاهرة» — كأسا عالم (1994 و2002) وكرتان ذهبيتان وأصغر فائز بالكرة الذهبية بعمر 21.",
+  [("1993–1994", "Cruzeiro"), ("1994–1996", "PSV"), ("1996–1997", "Barcelona"), ("1997–2002", "Inter Milan"), ("2002–2007", "Real Madrid"), ("2007–2008", "AC Milan"), ("2009–2011", "Corinthians"), ("1994–2011", "Brazil")],
+  [T("International", "دولية", [("FIFA World Cup", "كأس العالم", 2, "1994, 2002"), ("Copa América", "كوبا أمريكا", 2, "1997, 1999"), ("Confederations Cup", "كأس القارات", 1, "1997")]),
+   T("Individual", "فردية", [("Ballon d'Or", "الكرة الذهبية", 2, "1997, 2002"), ("FIFA World Player of the Year", "أفضل لاعب في العالم", 2, "1996, 2002")])],
+  [st("goals", "League goals", "أهداف الدوري", 280, [W], note="League only (384 apps)."), st("intlGoals", "International goals", "الأهداف الدولية", 62, [W]),
+   st("intlCaps", "International caps", "المباريات الدولية", 98, [W]), st("ballonDor", "Ballons d'Or", "الكرات الذهبية", 2, [W]),
+   st("worldCups", "World Cups won", "كؤوس العالم", 2, [W]), st("wcGoals", "World Cup goals", "أهداف كأس العالم", 15, [W])],
+  [("Youngest Ballon d'Or winner (21)", "أصغر فائز بالكرة الذهبية (21)")], name_en="Ronaldo Nazário")
+
+W = wiki("Kobe Bryant"); E = ESPN("basketball/nba/athletes/110")
+legend("kobe", "Kobe Bryant", "basketball", "كوبي براينت", "United States", "الولايات المتحدة", "1978-08-23", "2020-01-26", "retired",
+  "Five-time NBA champion in 20 seasons with the Lakers; scored 81 points in one game and was 2008 MVP.",
+  "بطل الدوري 5 مرات في 20 موسماً مع ليكرز؛ سجل 81 نقطة في مباراة واحدة وأفضل لاعب 2008.",
+  [("1996–2016", "Los Angeles Lakers")],
+  [T("NBA", "الدوري الأمريكي", [("NBA championship", "بطولة الدوري", 5, "2000, 2001, 2002, 2009, 2010"), ("Finals MVP", "أفضل لاعب في النهائيات", 2, "2009, 2010"), ("NBA MVP", "أفضل لاعب", 1, "2008"), ("All-Star selections", "اختيارات كل النجوم", 18, "")]),
+   T("Olympics", "الأولمبياد", [("Olympic gold", "ذهبية أولمبية", 2, "2008, 2012")])],
+  [st("points", "Career points", "النقاط", 33643, [W, E]), st("ppg", "Points per game", "معدل النقاط", 25.0, [W, E]),
+   st("rebounds", "Rebounds", "المتابعات", 7047, [W, E]), st("assists", "Assists", "التمريرات الحاسمة", 6306, [W, E]),
+   st("games", "Games", "المباريات", 1346, [E]), st("titles", "NBA titles", "ألقاب الدوري", 5, [W])],
+  [("81 points vs Toronto (2006)", "81 نقطة ضد تورونتو (2006)")],
+  milestones=[("2006-01-22", "Scores 81 points against Toronto", "يسجل 81 نقطة ضد تورونتو")])
+
+W = wiki("Stephen Curry"); E = ESPN("basketball/nba/athletes/3975")
+legend("curry", "Stephen Curry", "basketball", "ستيفن كاري", "United States", "الولايات المتحدة", "1988-03-14", None, "active",
+  "Golden State's four-time champion and two-time MVP (the first unanimous one); the NBA's greatest three-point shooter.",
+  "بطل غولدن ستايت 4 مرات وأفضل لاعب مرتين (أول فوز بالإجماع)؛ أعظم مسدد للثلاثيات.",
+  [("2009–", "Golden State Warriors")],
+  [T("NBA", "الدوري الأمريكي", [("NBA championship", "بطولة الدوري", 4, "2015, 2017, 2018, 2022"), ("NBA MVP", "أفضل لاعب", 2, "2015, 2016"), ("Finals MVP", "أفضل لاعب في النهائيات", 1, "2022")]),
+   T("Olympics", "الأولمبياد", [("Olympic gold", "ذهبية أولمبية", 1, "2024")])],
+  [st("points", "Career points", "النقاط", 26806, [E]), st("ppg", "Points per game", "معدل النقاط", 24.8, [E]),
+   st("threes", "Three-pointers made", "الثلاثيات", 4291, [E]), st("rebounds", "Rebounds", "المتابعات", 5010, [E]),
+   st("assists", "Assists", "التمريرات الحاسمة", 6782, [E]), st("games", "Games", "المباريات", 1079, [E]), st("titles", "NBA titles", "ألقاب الدوري", 4, [W])],
+  [("First unanimous NBA MVP (2016)", "أول أفضل لاعب بالإجماع (2016)")],
+  live={"provider": "espnNBA", "athleteId": "3975", "map": {"PTS": "points", "REB": "rebounds", "AST": "assists"}, "gamesKey": "games"})
+
+W = wiki("Jerry Rice")
+legend("rice", "Jerry Rice", "football", "جيري رايس", "United States", "الولايات المتحدة", "1962-10-13", None, "retired",
+  "The NFL's all-time leader in receptions, receiving yards and receiving touchdowns; three Super Bowls with San Francisco.",
+  "متصدر الدوري تاريخياً في الاستقبالات وياردات الاستقبال وأهداف الاستقبال؛ ثلاثة ألقاب سوبر بول مع سان فرانسيسكو.",
+  [("1985–2000", "San Francisco 49ers"), ("2001–2004", "Oakland Raiders"), ("2004", "Seattle Seahawks")],
+  [T("NFL", "الدوري", [("Super Bowl", "السوبر بول", 3, "with the 49ers")])],
+  [st("receptions", "Receptions", "الاستقبالات", 1549, [W]), st("recYards", "Receiving yards", "ياردات الاستقبال", 22895, [W]),
+   st("recTD", "Receiving TDs", "أهداف الاستقبال", 197, [W]), st("superBowls", "Super Bowl wins", "ألقاب السوبر بول", 3, [W])],
+  [("22 receiving TDs in the 12-game 1987 season", "22 هدف استقبال في موسم 1987 المختصر")])
+
+W = wiki("Patrick Mahomes"); E = ESPN("football/nfl/athletes/3139477")
+legend("mahomes", "Patrick Mahomes", "football", "باتريك ماهومز", "United States", "الولايات المتحدة", "1995-09-17", None, "active",
+  "Kansas City quarterback: three Super Bowl wins from five appearances and seven straight AFC Championship Games.",
+  "كوارترباك كانساس سيتي: ثلاثة ألقاب سوبر بول من خمس مشاركات وسبع مباريات متتالية في نهائي AFC.",
+  [("2017–", "Kansas City Chiefs")],
+  [T("NFL", "الدوري", [("Super Bowl", "السوبر بول", 3, "LIV, LVII, LVIII"), ("Super Bowl appearances", "مشاركات في السوبر بول", 5, "")])],
+  [st("passYards", "Passing yards", "ياردات التمرير", 38822, [W, E]), st("passTD", "Passing TDs", "تمريرات الهبوط", 289, [W, E]),
+   st("int", "Interceptions", "الاعتراضات", 89, [W, E]), st("rating", "Passer rating", "تقييم التمرير", 101.1, [W, E]),
+   st("superBowls", "Super Bowl wins", "ألقاب السوبر بول", 3, [W]), st("games", "Games", "المباريات", 137, [E])],
+  [("Youngest QB to win Super Bowl MVP (LIV)", "أصغر كوارترباك يفوز بأفضل لاعب في السوبر بول")],
+  live={"provider": "espnNFL", "athleteId": "3139477", "map": {"YDS": "passYards", "TD": "passTD", "INT": "int", "RTG": "rating", "GP": "games"}})
+
+W = wiki("Serena Williams")
+legend("serena", "Serena Williams", "tennis", "سيرينا ويليامز", "United States", "الولايات المتحدة", "1981-09-26", None, "retired",
+  "23 major singles titles — the most in the Open Era — plus 14 major doubles titles with Venus and four Olympic golds.",
+  "23 لقباً كبيراً في الفردي — الأكثر في العصر المفتوح — و14 لقباً في الزوجي مع فينوس وأربع ذهبيات أولمبية.",
+  [("1995–2022", "WTA Tour")],
+  [T("Grand Slams", "البطولات الكبرى", [("Australian Open", "أستراليا المفتوحة", 7, ""), ("French Open", "رولان غاروس", 3, "2002, 2013, 2015"), ("Wimbledon", "ويمبلدون", 7, ""), ("US Open", "أمريكا المفتوحة", 6, "")]),
+   T("Other", "أخرى", [("WTA Finals", "نهائيات الموسم", 5, ""), ("Olympic gold", "ذهبية أولمبية", 4, "2012 singles; 2000, 2008, 2012 doubles")])],
+  [st("slams", "Grand Slam titles", "البطولات الكبرى", 23, [W]), st("titles", "WTA titles", "ألقاب WTA", 73, [W]),
+   st("wins", "Match wins", "انتصارات المباريات", 858, [W]), st("losses", "Match losses", "الهزائم", 156, [W]),
+   st("weeksNo1", "Weeks at No. 1", "أسابيع في الصدارة", 319, [W])],
+  [("Most Open Era major singles titles (23)", "أكثر ألقاب كبرى في العصر المفتوح (23)")],
+  milestones=[("2002-07-08", "First reaches world No. 1", "تصل إلى صدارة التصنيف العالمي لأول مرة")])
+
+W = wiki("Manny Pacquiao"); WF = wiki("Floyd Mayweather Jr. vs. Manny Pacquiao")
+legend("pacquiao", "Manny Pacquiao", "boxing", "ماني باكياو", "Philippines", "الفلبين", "1978-12-17", None, "active",
+  "The only boxer with world titles in four decades and the first with major titles in four of the eight glamour divisions.",
+  "الملاكم الوحيد بألقاب عالمية في أربعة عقود، وأول من حقق ألقاباً كبرى في أربع من الفئات الثماني الكلاسيكية.",
+  [("1995–", "Professional boxing")],
+  [T("Boxing", "الملاكمة", [("Welterweight world title reigns", "فترات لقب العالم للوزن الويلتر", 4, "record")])],
+  [st("wins", "Wins", "الانتصارات", 62, [W], snapshot=True), st("losses", "Losses", "الهزائم", 8, [W], snapshot=True),
+   st("ko", "Wins by KO", "بالضربة القاضية", 39, [W], snapshot=True), st("draws", "Draws", "التعادلات", 3, [W], snapshot=True),
+   st("fights", "Total fights", "مجموع النزالات", 73, [W], snapshot=True),
+   st("h2hMayweather", "Result vs Mayweather (2015)", "النتيجة ضد مايويذر (2015)", 0, [WF], as_of="2015-05-02",
+      note="Lost by unanimous decision, 116–112, 116–112, 118–110 (MGM Grand, 2 May 2015).")],
+  [("World titles across four decades", "ألقاب عالمية في أربعة عقود"), ("Oldest welterweight world champion (40, 2019)", "أكبر بطل عالم للوزن الويلتر سناً (40 عاماً، 2019)")],
+  milestones=[("2015-05-02", "Loses to Mayweather on points in the 'Fight of the Century'", "يخسر أمام مايويذر بالنقاط في «نزال القرن»")])
+
+W = wiki("Canelo Álvarez")
+legend("canelo", "Canelo Álvarez", "boxing", "كانيلو ألفاريز", "Mexico", "المكسيك", "1990-07-18", None, "active",
+  "First undisputed super middleweight champion in history (2021), and undisputed again in 2025.",
+  "أول بطل بلا منازع للوزن فوق المتوسط في التاريخ (2021)، وبطل بلا منازع مجدداً عام 2025.",
+  [("2005–", "Professional boxing")],
+  [T("Boxing", "الملاكمة", [("Undisputed super middleweight champion", "بطل الوزن فوق المتوسط بلا منازع", 2, "2021, 2025")])],
+  [st("wins", "Wins", "الانتصارات", 64, [W], snapshot=True), st("losses", "Losses", "الهزائم", 3, [W], snapshot=True),
+   st("ko", "Wins by KO", "بالضربة القاضية", 39, [W], snapshot=True), st("draws", "Draws", "التعادلات", 2, [W], snapshot=True),
+   st("fights", "Total fights", "مجموع النزالات", 69, [W], snapshot=True)],
+  [("First undisputed super middleweight champion", "أول بطل بلا منازع للوزن فوق المتوسط")])
+
+W = wiki("Oleksandr Usyk")
+legend("usyk", "Oleksandr Usyk", "boxing", "أولكسندر أوسيك", "Ukraine", "أوكرانيا", "1987-01-17", None, "active",
+  "Undefeated: undisputed at cruiserweight (2018) and twice undisputed heavyweight champion (2024, 2025); 2012 Olympic champion.",
+  "لم يُهزم: بطل بلا منازع في الوزن فوق المتوسط الثقيل (2018) ومرتين في الوزن الثقيل (2024 و2025)؛ بطل أولمبي 2012.",
+  [("2013–", "Professional boxing")],
+  [T("Boxing", "الملاكمة", [("Undisputed heavyweight champion", "بطل الوزن الثقيل بلا منازع", 2, "2024, 2025"), ("Undisputed cruiserweight champion", "بطل الوزن الطراد بلا منازع", 1, "2018"), ("Olympic gold", "ذهبية أولمبية", 1, "2012")])],
+  [st("wins", "Wins", "الانتصارات", 25, [W], snapshot=True), st("losses", "Losses", "الهزائم", 0, [W], snapshot=True),
+   st("ko", "Wins by KO", "بالضربة القاضية", 16, [W], snapshot=True), st("fights", "Total fights", "مجموع النزالات", 25, [W], snapshot=True)],
+  [("Second man to be undisputed heavyweight champion twice (after Ali)", "ثاني ملاكم يصبح بطل الوزن الثقيل بلا منازع مرتين (بعد علي)")])
+
+W = wiki("Ayrton Senna")
+legend("senna", "Ayrton Senna", "racing", "آيرتون سينا", "Brazil", "البرازيل", "1960-03-21", "1994-05-01", "retired",
+  "Three-time world champion with McLaren (1988, 1990, 1991), 65 poles and a record six Monaco wins.",
+  "بطل العالم ثلاث مرات مع مكلارين (1988 و1990 و1991)، 65 مركز أول في الانطلاق ورقم قياسي بستة انتصارات في موناكو.",
+  [("1984", "Toleman"), ("1985–1987", "Lotus"), ("1988–1993", "McLaren"), ("1994", "Williams")],
+  [T("Formula 1", "الفورمولا 1", [("World Drivers' Championship", "بطولة العالم للسائقين", 3, "1988, 1990, 1991")])],
+  [st("titles", "World titles", "ألقاب العالم", 3, [W]), st("wins", "Race wins", "الانتصارات", 41, [W]),
+   st("poles", "Pole positions", "أول خط الانطلاق", 65, [W]), st("podiums", "Podiums", "المنصات", 80, [W]),
+   st("starts", "Starts", "السباقات", 161, [W]), st("fastestLaps", "Fastest laps", "أسرع لفة", 19, [W])],
+  [("Record six Monaco Grand Prix wins", "رقم قياسي: ستة انتصارات في موناكو")])
+
+W = wiki("Alain Prost")
+legend("prost", "Alain Prost", "racing", "آلان بروست", "France", "فرنسا", "1955-02-24", None, "retired",
+  "'The Professor' — four world titles (1985, 1986, 1989, 1993) and, at his retirement, the record for wins (51).",
+  "«البروفيسور» — أربعة ألقاب عالمية (1985 و1986 و1989 و1993) وصاحب الرقم القياسي للانتصارات (51) عند اعتزاله.",
+  [("1980", "McLaren"), ("1981–1983", "Renault"), ("1984–1989", "McLaren"), ("1990–1991", "Ferrari"), ("1993", "Williams")],
+  [T("Formula 1", "الفورمولا 1", [("World Drivers' Championship", "بطولة العالم للسائقين", 4, "1985, 1986, 1989, 1993")])],
+  [st("titles", "World titles", "ألقاب العالم", 4, [W]), st("wins", "Race wins", "الانتصارات", 51, [W]),
+   st("poles", "Pole positions", "أول خط الانطلاق", 33, [W]), st("podiums", "Podiums", "المنصات", 106, [W]),
+   st("starts", "Starts", "السباقات", 199, [W]), st("fastestLaps", "Fastest laps", "أسرع لفة", 41, [W])],
+  [("Record 51 wins at retirement (1993)", "رقم قياسي بـ51 فوزاً عند اعتزاله (1993)")])
+
+W = wiki("Usain Bolt")
+legend("bolt", "Usain Bolt", "athletics", "يوسين بولت", "Jamaica", "جامايكا", "1986-08-21", None, "retired",
+  "World record holder at 100 m (9.58) and 200 m (19.19); the only sprinter to win both Olympic titles at three Games.",
+  "صاحب الرقم القياسي العالمي في 100 م (9.58) و200 م (19.19)؛ العداء الوحيد الفائز باللقبين الأولمبيين في ثلاث دورات.",
+  [("2002–2017", "Racers Track Club / Jamaica")],
+  [T("Major golds", "الذهبيات الكبرى", [("Olympic gold", "ذهبية أولمبية", 8, "2008, 2012, 2016"), ("World Championships gold", "ذهبية بطولة العالم", 11, "")])],
+  [st("olyGold", "Olympic golds", "ذهبيات أولمبية", 8, [W]), st("worldGold", "World Championship golds", "ذهبيات بطولة العالم", 11, [W]),
+   st("majorGold", "Major golds (all listed events)", "مجموع الذهبيات الكبرى", 23, [W], note="Total golds at all major championships listed in the medal table."),
+   st("pb100", "100 m best (s)", "أفضل 100 م (ث)", 9.58, [W], as_of="2009-08-16"), st("pb200", "200 m best (s)", "أفضل 200 م (ث)", 19.19, [W], as_of="2009-08-20")],
+  [("100 m world record 9.58 (2009)", "الرقم العالمي لسباق 100 م: 9.58 (2009)"), ("200 m world record 19.19 (2009)", "الرقم العالمي لسباق 200 م: 19.19 (2009)")],
+  milestones=[("2009-08-16", "Runs 9.58 for the 100 m world record in Berlin", "يسجل 9.58 رقماً عالمياً في 100 م ببرلين"), ("2009-08-20", "Runs 19.19 for the 200 m world record", "يسجل 19.19 رقماً عالمياً في 200 م")])
+
+W = wiki("Carl Lewis")
+legend("lewis", "Carl Lewis", "athletics", "كارل لويس", "United States", "الولايات المتحدة", "1961-07-01", None, "retired",
+  "Nine Olympic golds across sprints and long jump, voted IAAF World Athlete of the Century.",
+  "تسع ذهبيات أولمبية في السرعة والوثب الطويل، واختير رياضي القرن من الاتحاد الدولي لألعاب القوى.",
+  [("1979–1997", "Santa Monica Track Club / USA")],
+  [T("Major golds", "الذهبيات الكبرى", [("Olympic gold", "ذهبية أولمبية", 9, "1984–1996"), ("World Championships gold", "ذهبية بطولة العالم", 8, "")])],
+  [st("olyGold", "Olympic golds", "ذهبيات أولمبية", 9, [W]), st("worldGold", "World Championship golds", "ذهبيات بطولة العالم", 8, [W]),
+   st("majorGold", "Major golds (all listed events)", "مجموع الذهبيات الكبرى", 22, [W], note="Total golds at all major championships listed in the medal table."),
+   st("pb100", "100 m best (s)", "أفضل 100 م (ث)", 9.86, [W], as_of="1991-08-25"), st("pb200", "200 m best (s)", "أفضل 200 م (ث)", 19.75, [W], as_of="1983-06-19")],
+  [("Won the Olympic long jump four times in a row (1984–1996)", "فاز بالوثب الطويل الأولمبي أربع مرات متتالية (1984–1996)")])
+
+W = wiki("Michael Phelps")
+legend("phelps", "Michael Phelps", "swimming", "مايكل فيلبس", "United States", "الولايات المتحدة", "1985-06-30", None, "retired",
+  "The most decorated Olympian ever: 28 medals, 23 of them gold, including eight golds at Beijing 2008.",
+  "أكثر رياضي أولمبي تتويجاً: 28 ميدالية منها 23 ذهبية، بينها ثماني ذهبيات في بكين 2008.",
+  [("2000–2016", "North Baltimore Aquatic Club / USA")],
+  [T("Olympics", "الأولمبياد", [("Olympic gold", "ذهبية أولمبية", 23, "2004–2016"), ("Olympic medals", "ميداليات أولمبية", 28, "")]),
+   T("World Championships", "بطولة العالم", [("Long-course world golds", "ذهبيات بطولة العالم", 26, "")])],
+  [st("olyGold", "Olympic golds", "ذهبيات أولمبية", 23, [W]), st("olyMedals", "Olympic medals", "ميداليات أولمبية", 28, [W]),
+   st("worldGold", "World Championship golds (LC)", "ذهبيات بطولة العالم", 26, [W]), st("majorGold", "Major golds", "مجموع الذهبيات الكبرى", 66, [W], note="Total golds at major championships incl. short course and Pan Pacific.")],
+  [("Eight golds at one Games (2008)", "ثماني ذهبيات في دورة واحدة (2008)")])
+
+W = wiki("Simone Biles")
+legend("biles", "Simone Biles", "gymnastics", "سيمون بايلز", "United States", "الولايات المتحدة", "1997-03-14", None, "active",
+  "The most decorated gymnast in history: 11 Olympic and 30 World Championship medals.",
+  "أكثر لاعبة جمباز تتويجاً في التاريخ: 11 ميدالية أولمبية و30 ميدالية في بطولة العالم.",
+  [("2011–", "World Champions Centre / USA")],
+  [T("Olympics", "الأولمبياد", [("Olympic gold", "ذهبية أولمبية", 7, "2016, 2024"), ("Olympic medals", "ميداليات أولمبية", 11, "")]),
+   T("World Championships", "بطولة العالم", [("World golds", "ذهبيات بطولة العالم", 23, ""), ("World medals", "ميداليات بطولة العالم", 30, "")])],
+  [st("olyGold", "Olympic golds", "ذهبيات أولمبية", 7, [W]), st("olyMedals", "Olympic medals", "ميداليات أولمبية", 11, [W]),
+   st("worldGold", "World Championship golds", "ذهبيات بطولة العالم", 23, [W]), st("worldMedals", "World Championship medals", "ميداليات بطولة العالم", 30, [W])],
+  [("Most World Championship medals (30)", "أكثر ميداليات في بطولة العالم (30)")])
+
+W = wiki("Sachin Tendulkar")
+legend("tendulkar", "Sachin Tendulkar", "cricket", "ساشين تيندولكار", "India", "الهند", "1973-04-24", None, "retired",
+  "International cricket's all-time top run-scorer (34,357) and the only batter with 100 international centuries.",
+  "الهداف التاريخي للكريكيت الدولي (34357 نقطة) واللاعب الوحيد بمئة قرن دولي.",
+  [("1989–2013", "India"), ("1988–2013", "Mumbai"), ("2008–2013", "Mumbai Indians")],
+  [T("International", "دولية", [("International centuries", "القرون الدولية", 100, "51 Test + 49 ODI")])],
+  [st("intlRuns", "International runs", "النقاط الدولية", 34357, [W]), st("testRuns", "Test runs", "نقاط الاختبار", 15921, [W]),
+   st("odiRuns", "ODI runs", "نقاط ODI", 18426, [W]), st("tons", "International centuries", "القرون الدولية", 100, [W]),
+   st("intlMatches", "International matches", "المباريات الدولية", 664, [W])],
+  [("Only batter with 100 international centuries", "الوحيد بمئة قرن دولي")],
+  milestones=[("1989-11-15", "Test debut v Pakistan", "أول مباراة اختبار ضد باكستان"), ("2013-11-14", "Last Test v West Indies", "آخر مباراة اختبار ضد جزر الهند الغربية")])
+
 # ---------------------------------------------------------------- MATCHUPS (12)
 def row(en, ar, key, higher=True, bkey=None):
     return {"labelEn": en, "labelAr": ar, "aKey": key, "bKey": bkey or key, "higherWins": higher}
+
+MATCHUPS_EXTRA = [
+  {"id": "jordan-kobe", "a": "jordan", "b": "kobe", "titleEn": "Jordan vs Kobe", "titleAr": "جوردن ضد كوبي",
+   "rows": [row("NBA titles", "ألقاب الدوري", "titles"), row("Points per game", "معدل النقاط", "ppg"), row("Career points", "النقاط", "points"), row("Rebounds", "المتابعات", "rebounds"), row("Assists", "التمريرات الحاسمة", "assists")]},
+  {"id": "mayweather-pacquiao", "a": "mayweather", "b": "pacquiao", "snapshot": True, "titleEn": "Mayweather vs Pacquiao", "titleAr": "مايويذر ضد باكياو",
+   "rows": [row("Their 2015 fight", "نزالهما 2015", "h2hMayweather"), row("Wins", "الانتصارات", "wins"), row("Losses", "الهزائم", "losses", higher=False), row("KO wins", "بالضربة القاضية", "ko")]},
+  {"id": "senna-prost", "a": "senna", "b": "prost", "titleEn": "Senna vs Prost", "titleAr": "سينا ضد بروست",
+   "rows": [row("World titles", "ألقاب العالم", "titles"), row("Wins", "الانتصارات", "wins"), row("Poles", "أول خط الانطلاق", "poles"), row("Podiums", "المنصات", "podiums")]},
+  {"id": "bolt-lewis", "a": "bolt", "b": "lewis", "titleEn": "Bolt vs Lewis", "titleAr": "بولت ضد لويس",
+   "rows": [row("Olympic golds", "ذهبيات أولمبية", "olyGold"), row("World Championship golds", "ذهبيات بطولة العالم", "worldGold"), row("100 m best", "أفضل 100 م", "pb100", higher=False), row("200 m best", "أفضل 200 م", "pb200", higher=False)]},
+  {"id": "zidane-cruyff", "a": "zidane", "b": "cruyff", "titleEn": "Zidane vs Cruyff", "titleAr": "زيدان ضد كرويف",
+   "rows": [row("Ballons d'Or", "الكرات الذهبية", "ballonDor"), row("World Cups", "كؤوس العالم", "worldCups"), row("International goals", "الأهداف الدولية", "intlGoals"), row("International caps", "المباريات الدولية", "intlCaps")]},
+  {"id": "brady-mahomes", "a": "brady", "b": "mahomes", "live": True, "titleEn": "Brady vs Mahomes", "titleAr": "برادي ضد ماهومز",
+   "rows": [row("Super Bowl wins", "السوبر بول", "superBowls"), row("Passing yards", "ياردات التمرير", "passYards"), row("Passing TDs", "تمريرات الهبوط", "passTD"), row("Interceptions", "الاعتراضات", "int", higher=False), row("Passer rating", "تقييم التمرير", "rating")]},
+]
 
 MATCHUPS = [
   {"id": "messi-ronaldo", "a": "messi", "b": "ronaldo", "pinned": True, "live": True, "titleEn": "Messi vs Ronaldo", "titleAr": "ميسي ضد رونالدو",
@@ -430,12 +662,16 @@ MATCHUPS = [
    "rows": [row("Majors", "البطولات الكبرى", "majors"), row("PGA Tour wins", "انتصارات PGA", "pgaWins"), row("Professional wins", "الانتصارات الاحترافية", "proWins")]},
 ]
 
+MATCHUPS += MATCHUPS_EXTRA
+
 SPORTS = [  # 10 sports for the filter chips
   {"id": "soccer", "en": "Soccer", "ar": "كرة القدم"}, {"id": "basketball", "en": "NBA", "ar": "كرة السلة"},
   {"id": "football", "en": "NFL", "ar": "كرة القدم الأمريكية"}, {"id": "hockey", "en": "NHL", "ar": "الهوكي"},
   {"id": "baseball", "en": "MLB", "ar": "البيسبول"}, {"id": "mma", "en": "UFC", "ar": "الفنون القتالية"},
   {"id": "boxing", "en": "Boxing", "ar": "الملاكمة"}, {"id": "racing", "en": "F1", "ar": "الفورمولا 1"},
   {"id": "tennis", "en": "Tennis", "ar": "التنس"}, {"id": "golf", "en": "Golf", "ar": "الغولف"},
+  {"id": "athletics", "en": "Athletics", "ar": "ألعاب القوى"}, {"id": "swimming", "en": "Swimming", "ar": "السباحة"},
+  {"id": "gymnastics", "en": "Gymnastics", "ar": "الجمباز"}, {"id": "cricket", "en": "Cricket", "ar": "الكريكيت"},
 ]
 
 ids = {l["id"] for l in L}
@@ -445,9 +681,10 @@ for m in MATCHUPS:
     keys_b = {s["key"] for s in next(l for l in L if l["id"] == m["b"])["stats"]}
     for r in m["rows"]:
         assert r["aKey"] in keys_a and r["bKey"] in keys_b, (m["id"], r)
-assert len(L) == 27, len(L)
-assert len(MATCHUPS) == 12
-assert len({l["sport"] for l in L}) == 10
+assert len(L) == 45, len(L)
+assert len(MATCHUPS) == 18
+assert len({l["sport"] for l in L}) == 14
+assert {l['sport'] for l in L} <= {s['id'] for s in SPORTS}
 
 out = {"version": 1, "researchedOn": AS_OF, "sports": SPORTS, "legends": L, "matchups": MATCHUPS}
 dst = os.path.join(HERE, "..", "App", "Resources", "legends.json")

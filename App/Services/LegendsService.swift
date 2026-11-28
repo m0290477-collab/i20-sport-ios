@@ -57,6 +57,7 @@ struct TitleItem: Codable, Hashable { var nameEn: String; var nameAr: String; va
 struct TitleGroup: Codable, Hashable { var groupEn: String; var groupAr: String; var items: [TitleItem] }
 struct CareerStep: Codable, Hashable { var years: String; var team: String }
 struct RecordLine: Codable, Hashable { var en: String; var ar: String }
+struct Milestone: Codable, Hashable { var date: String; var en: String; var ar: String; var text: String { L.isArabic ? ar : en } }
 
 struct LiveConfig: Codable, Hashable {
     var provider: String                  // nhl | mlb | espnNBA | espnSoccer
@@ -93,6 +94,7 @@ struct Legend: Codable, Hashable, Identifiable {
     var records: [RecordLine]
     var live: LiveConfig?
     var espnAthleteId: String?
+    var milestones: [Milestone]? = nil
 
     var name: String { L.isArabic ? nameAr : nameEn }
     var bio: String { L.isArabic ? bioAr : bioEn }
@@ -248,6 +250,14 @@ final class LegendsStore {
                     if let p = labels.firstIndex(of: "PTS"), p < totals.count, let ppg = Double(totals[p]) { out["ppg"] = ppg }
                 }
             }
+        case "espnNFL":
+            guard let id = c.athleteId,
+                  let j = await fetchJSON("https://site.web.api.espn.com/apis/common/v3/sports/football/nfl/athletes/\(id)/stats") else { return nil }
+            let cat = j["categories"][0]
+            let labels = cat["labels"].array.compactMap(\.string), totals = cat["totals"].array.compactMap(\.string)
+            for (src, dst) in c.map ?? [:] {
+                if let i = labels.firstIndex(of: src), i < totals.count, let v = Double(totals[i].replacingOccurrences(of: ",", with: "")) { out[dst] = v }
+            }
         case "espnSoccer":
             guard let athlete = l.espnAthleteId, let since = c.since.flatMap(ESPNDate.parse) else { return nil }
             var goals = 0, apps = 0
@@ -276,6 +286,80 @@ final class LegendsStore {
                 out[k] = base + Double(k == "apps" ? apps : goals)
             }
         default: return nil
+        }
+        return out
+    }
+
+    // MARK: legend extras
+
+    /// Dated events for "On this day" and the timeline: birthdays, deaths and curated milestones.
+    struct DatedEvent: Identifiable, Hashable { var id: String { legendId + date + text }; let legendId: String; let date: String; let text: String; let kind: String }
+
+    func events(for l: Legend) -> [DatedEvent] {
+        var out = [DatedEvent(legendId: l.id, date: l.born, text: L.f("%@ is born", l.name), kind: "born")]
+        if let d = l.died { out.append(DatedEvent(legendId: l.id, date: d, text: L.f("%@ dies", l.name), kind: "died")) }
+        out += (l.milestones ?? []).map { DatedEvent(legendId: l.id, date: $0.date, text: $0.text, kind: "milestone") }
+        return out
+    }
+
+    /// Events whose month-day is today (user's calendar).
+    func onThisDay(_ date: Date = Date()) -> [DatedEvent] {
+        let c = Calendar.current.dateComponents([.month, .day], from: date)
+        let md = String(format: "-%02d-%02d", c.month ?? 1, c.day ?? 1)
+        return all.flatMap(events(for:)).filter { $0.date.count == 10 && $0.date.hasSuffix(md) }
+    }
+
+    /// Year-by-year timeline: career moves and title years parsed from the data.
+    struct YearEntry: Identifiable, Hashable { var id: Int { year }; let year: Int; var lines: [String]; var titlesSoFar: Int }
+
+    func timeline(for l: Legend) -> [YearEntry] {
+        var byYear: [Int: [String]] = [:]
+        func years(_ s: String) -> [Int] {
+            let r = try? NSRegularExpression(pattern: "(18|19|20)\\d{2}")
+            return (r?.matches(in: s, range: NSRange(s.startIndex..., in: s)) ?? []).compactMap { Range($0.range, in: s).flatMap { Int(s[$0]) } }
+        }
+        for c in l.career { if let y = years(c.years).first { byYear[y, default: []].append("→ \(c.team)") } }
+        var titleYears: [Int: Int] = [:]
+        for g in l.titles { for t in g.items {
+            let ys = years(t.years)
+            for y in Set(ys) where y > 1850 { titleYears[y, default: 0] += 1; byYear[y, default: []].append("🏆 " + (L.isArabic ? t.nameAr : t.nameEn)) }
+        } }
+        for m in l.milestones ?? [] { if let y = Int(m.date.prefix(4)) { byYear[y, default: []].append("★ " + m.text) } }
+        if let y = Int(l.born.prefix(4)) { byYear[y, default: []].insert(L.s("Born"), at: 0) }
+        if let d = l.died, let y = Int(d.prefix(4)) { byYear[y, default: []].append(L.s("Died")) }
+        var running = 0
+        return byYear.keys.sorted().map { y in running += titleYears[y] ?? 0; return YearEntry(year: y, lines: byYear[y] ?? [], titlesSoFar: running) }
+    }
+
+    /// Ad-hoc comparison of any two legends of the same sport: rows are the stat keys they share.
+    func customMatchup(_ a: Legend, _ b: Legend) -> Matchup {
+        let lowerWins: Set<String> = ["losses", "int", "era", "pb100", "pb200"]
+        let keys = a.stats.map(\.key).filter { k in b.stat(k) != nil }
+        return Matchup(id: "custom-\(a.id)-\(b.id)", a: a.id, b: b.id, pinned: false, live: nil, snapshot: nil,
+                       titleEn: "\(a.nameEn) vs \(b.nameEn)", titleAr: "\(a.nameAr) ضد \(b.nameAr)",
+                       rows: keys.compactMap { k in
+                           guard let s = a.stat(k) else { return nil }
+                           return MatchupRow(labelEn: s.labelEn, labelAr: s.labelAr, aKey: k, bKey: k, higherWins: !lowerWins.contains(k))
+                       })
+    }
+
+    /// Fun, no-money quiz generated only from the bundled figures: "Who has more X?".
+    struct QuizQuestion: Identifiable { let id = UUID(); let prompt: String; let options: [Legend]; let answerId: String; let detail: String }
+
+    func quiz(count: Int = 10) -> [QuizQuestion] {
+        var out: [QuizQuestion] = []
+        let pool = (file?.matchups ?? []).shuffled()
+        for m in pool {
+            guard let a = legends[m.a], let b = legends[m.b] else { continue }
+            for r in m.rows.shuffled() {
+                guard let w = winner(r, m), let sa = a.stat(r.aKey), let sb = b.stat(r.bKey) else { continue }
+                let label = L.isArabic ? r.labelAr : r.labelEn
+                out.append(QuizQuestion(prompt: L.f(r.higherWins ? "Who has more: %@?" : "Who has fewer: %@?", label),
+                                        options: [a, b].shuffled(), answerId: w ? a.id : b.id,
+                                        detail: "\(a.name) \(sa.display) · \(b.name) \(sb.display)"))
+                break
+            }
+            if out.count >= count { break }
         }
         return out
     }

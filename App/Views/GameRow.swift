@@ -75,7 +75,7 @@ struct GameRow: View {
     private var center: some View {
         VStack(spacing: 3) {
             HStack(spacing: 4) {
-                if game.isLive { Circle().fill(Color.red).frame(width: 6, height: 6) }
+                if game.isLive { Circle().fill(Theme.live).frame(width: 6, height: 6) }
                 Text(GameText.status(game))
                     .font(.system(size: 15, weight: game.state == .pre ? .bold : .semibold))
                     .foregroundStyle(game.isLive ? .white : (game.state == .pre ? .white : Theme.secondary))
@@ -95,7 +95,7 @@ struct GameRow: View {
                 Text(game.note ?? game.eventName ?? game.name).font(.caption.weight(.semibold)).foregroundStyle(Theme.tertiary).lineLimit(1)
                 Spacer()
                 HStack(spacing: 4) {
-                    if game.isLive { Circle().fill(Color.red).frame(width: 6, height: 6) }
+                    if game.isLive { Circle().fill(Theme.live).frame(width: 6, height: 6) }
                     Text(game.state == .pre ? GameText.dayTime(game.date) : GameText.status(game))
                         .font(.caption.weight(.semibold)).foregroundStyle(Theme.secondary)
                 }

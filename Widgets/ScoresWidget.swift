@@ -108,7 +108,7 @@ struct ScoresWidgetView: View {
                 Image(systemName: "star.fill").font(.caption2).foregroundStyle(.yellow)
                 Text(entry.title).font(.caption.weight(.bold)).lineLimit(1)
                 Spacer()
-                Text("i20").font(.caption2.weight(.black)).foregroundStyle(.green)
+                Image("BrandMark").resizable().frame(width: 14, height: 14).clipShape(RoundedRectangle(cornerRadius: 3))
             }
             if entry.games.isEmpty {
                 Spacer()

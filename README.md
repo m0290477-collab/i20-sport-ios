@@ -76,9 +76,22 @@ Regenerate after editing figures: `python3 Scripts/gen_legends.py` (asserts 27 l
    - Codemagic → environment group `appstore_credentials`: `CERTIFICATE_PRIVATE_KEY` (an RSA private key for the distribution certificate) and `APPLE_TEAM_ID`.
    - Push a tag `v1.0.0` → signed IPA → TestFlight.
 
+## Live updates (how fast, honestly)
+
+- **Foreground, direct**: lists poll every ~5 s while something is live (60 s otherwise), the open live game page every ~2 s, both with ±15 % jitter and exponential back-off on errors/429, paused in the background. Identical responses are skipped without decoding (the feed sends no ETag; its CDN caches 5–8 s, so that is the real freshness floor). Soccer minute ticks locally between polls.
+- **Relay (deployed)**: `server/` runs on the owner's VPS at `https://srv.irqus.com/i20/` (Docker stack `i20-relay`, loopback-only, nginx `/i20/`). It polls centrally every 1.5 s for live leagues and pushes `changed` events over SSE; the app refreshes just that league/game immediately and relaxes its own list polling to 15 s while connected. If the relay is down the app falls back to direct polling automatically. Health: `https://srv.irqus.com/i20/health`.
+- **Background / Lock Screen**: without APNs, widgets and Live Activities only update when iOS grants background time (typically every 15+ min). The relay already contains the APNs sender (Live Activity push-to-update + goal alerts); it is **off** until the `.p8` key is configured (see server/README.md). The app then also needs the Push Notifications capability (`aps-environment`) in the App ID + entitlements.
+
+## Feature list (v1)
+
+Scores · game sheet (Facts / Commentary / Lineup / Table / Stats / H2H for soccer; Stats / Play-by-Play / Box Score / Series / Table for US sports) · ratings on the pitch with event icons + legend, player of the match, injured & suspended with expected return, predicted lineup label, momentum graph, shot map with xG, top stats (soccer match-centre data via the relay) · win probability · 30-second catch-up · instant animated moment cards (shareable as MP4) · full-time stats recap · official short clips listed in the game JSON (≤150 s, inline) · community "Who will win?" vote (relay, one per device) · watch-party emoji bursts (relay) · stream-delay sync with "goal just happened on my TV" calibration · Time Machine replay (1×/10×/60×) · live table during the matchday · what-if simulator · team pages (schedule, results, roster, calendar export, goal alerts, spoiler mode, Live Activity auto-start) · player pages (bio, injury status, season/career, last 10, splits, awards, compare) · spoiler mode · Arabic/English RTL · Siri/Shortcuts · widgets (scores S/M/L, countdown, StandBy/Lock Screen) · Control Center control · Live Activities + Dynamic Island · While You Slept morning card + notification · share image cards · Legends (45 legends, 14 sports, 18 head-to-heads, timeline slider, on this day, custom compare, quiz) · Credits & Licenses screen.
+
+The UI shows no data-provider names. Photo credits required by the free licences are in Settings → Credits & Licenses.
+
 ## Known limits / next steps
 
+- Not built in v1 (stubbed/omitted): watchOS app + complication, iPad multi-game split view, predictions/bracket game with friends, Legend DNA, i20 Wrapped, player radar charts and heatmaps (no free per-player attribute/heatmap data wired), team of the week / league top-scorer tables, trend sentences ("unbeaten in 8"), market values (only present in the match-centre JSON; not shown), direct Instagram Stories deep link (needs a Facebook App ID; the system share sheet works), Sofascore data, YouTube highlights (dropped by owner).
+- The match-centre data comes from an unofficial public JSON through the relay; it can change or be blocked. The app degrades to the basic game data.
+
+
 See the hand-off notes in the repo's first commit message and the list below:
-- Live Activities update while the app runs and via background refresh; iOS throttles background refresh, so for truly real-time Lock Screen updates add a free push relay (Cloudflare Worker / Firebase free tier) and set `LiveActivityManager.PushRelay.endpoint`.
-- Bracket view groups knockout games by ESPN round labels (ESPN has no public bracket endpoint); it is a list-by-round, not a drawn tree.
-- F1 / tennis / golf / UFC pages show events, sessions and results lists; no live lap charts, strike maps or hole-by-hole cards yet.

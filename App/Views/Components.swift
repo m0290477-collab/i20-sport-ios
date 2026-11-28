@@ -9,7 +9,8 @@ enum Theme {
     static let secondary = Color.white.opacity(0.55)
     static let tertiary = Color.white.opacity(0.35)
     static let gold = Color(red: 0.95, green: 0.77, blue: 0.29)
-    static let brand = Color(red: 0.0, green: 0.72, blue: 0.45)   // i20 green
+    static let brand = Color(red: 0.0, green: 0.816, blue: 0.518)  // emerald #00D084
+    static let live = Color(red: 1.0, green: 0.231, blue: 0.188)   // live red #FF3B30
 }
 
 struct ScoreFont: ViewModifier {

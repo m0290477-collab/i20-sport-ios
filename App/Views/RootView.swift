@@ -152,7 +152,8 @@ struct RootView: View {
 /// Own wordmark ("i20" heavy + "Sport" light). Not Apple's.
 struct Wordmark: View {
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 3) {
+        HStack(alignment: .center, spacing: 6) {
+            Image("BrandMark").resizable().frame(width: 30, height: 30).clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
             Text("i20").font(.system(size: 30, weight: .black, design: .rounded)).foregroundStyle(Theme.brand)
             Text("Sport").font(.system(size: 30, weight: .semibold, design: .rounded))
         }

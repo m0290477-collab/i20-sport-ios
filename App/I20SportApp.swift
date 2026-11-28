@@ -27,7 +27,9 @@ struct I20SportApp: App {
                 }
         }
         .onChange(of: phase) { _, p in
-            if p == .background { BackgroundRefresh.schedule() }
+            store.isForeground = (p == .active)
+            if p == .background { BackgroundRefresh.schedule(); RelayClient.shared.disconnect() }
+            if p == .active { RelayClient.shared.connect(store: store) }
         }
     }
 

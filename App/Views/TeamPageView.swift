@@ -139,8 +139,13 @@ struct TeamPageView: View {
     private var roster: some View {
         VStack(spacing: 0) {
             ForEach(page?.roster ?? []) { p in
+                NavigationLink(value: PlayerRef(leagueKey: ref.leagueKey, athleteId: p.id, name: p.name)) {
                 HStack(spacing: 12) {
-                    PlayerDot(urls: [p.headshotURL].compactMap { $0 }, number: p.jersey ?? "", color: color, size: 36)
+                    if ref.leagueKey.hasPrefix("soccer") {
+                        PlayerFaceAsync(name: p.name, number: p.jersey ?? "", color: color, size: 36, espn: p.headshotURL)
+                    } else {
+                        PlayerDot(urls: [p.headshotURL].compactMap { $0 }, number: p.jersey ?? "", color: color, size: 36)
+                    }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(p.name).font(.subheadline.weight(.semibold))
                         Text([p.position, p.nationality].compactMap { $0 }.joined(separator: " · ")).font(.caption).foregroundStyle(Theme.tertiary)
@@ -149,6 +154,9 @@ struct TeamPageView: View {
                     if let j = p.jersey { Text("#\(j)").font(.subheadline.weight(.bold)).foregroundStyle(Theme.secondary) }
                     if let a = p.age { Text(L.f("age %d", a)).font(.caption).foregroundStyle(Theme.tertiary) }
                 }
+                .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
                 .padding(.vertical, 8)
                 Divider().overlay(Theme.hairline)
             }

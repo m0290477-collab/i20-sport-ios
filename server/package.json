@@ -1,0 +1,10 @@
+{
+  "name": "i20-relay",
+  "version": "1.0.0",
+  "private": true,
+  "description": "i20 Sport relay: central live polling, SSE fan-out, APNs (optional), votes, watch-party reactions, match-centre proxy. Zero dependencies.",
+  "main": "relay.js",
+  "type": "commonjs",
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node relay.js", "test": "node test.js" }
+}

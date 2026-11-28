@@ -24,23 +24,37 @@ public struct ESPNClient: Sendable {
         self.session = URLSession(configuration: cfg)
     }
 
-    public enum ClientError: Error { case badURL, http(Int) }
+    public enum ClientError: Error, Equatable { case badURL, http(Int), notModified }
+
+    /// Remembers a hash of the last body per URL. ESPN sends no ETag (only Cache-Control max-age 5–8 s),
+    /// so "conditional" polling is done client-side: identical bodies are not decoded or re-rendered.
+    actor ResponseMemo {
+        private var hashes: [String: Int] = [:]
+        func same(_ url: String, _ data: Data) -> Bool {
+            var h = Hasher(); h.combine(data); let v = h.finalize()
+            defer { hashes[url] = v }
+            return hashes[url] == v
+        }
+    }
+    static let memo = ResponseMemo()
 
     /// GET with one retry after a short back-off (flaky cellular, 5xx).
-    func get(_ s: String) async throws -> J {
-        do { return try await getOnce(s) } catch {
+    func get(_ s: String, onlyIfChanged: Bool = false) async throws -> J {
+        do { return try await getOnce(s, onlyIfChanged: onlyIfChanged) } catch {
             if (error as? ClientError).map({ if case .http(let c) = $0 { return c < 500 } else { return true } }) == true { throw error }
             try await Task.sleep(nanoseconds: 700_000_000)
-            return try await getOnce(s)
+            return try await getOnce(s, onlyIfChanged: onlyIfChanged)
         }
     }
 
-    private func getOnce(_ s: String) async throws -> J {
+    private func getOnce(_ s: String, onlyIfChanged: Bool) async throws -> J {
         guard let url = URL(string: s) else { throw ClientError.badURL }
         var req = URLRequest(url: url)
         req.setValue("application/json", forHTTPHeaderField: "Accept")
         let (data, resp) = try await session.data(for: req)
+        if let h = resp as? HTTPURLResponse, h.statusCode == 304 { throw ClientError.notModified }
         if let h = resp as? HTTPURLResponse, !(200..<300).contains(h.statusCode) { throw ClientError.http(h.statusCode) }
+        if onlyIfChanged, await Self.memo.same(s, data) { throw ClientError.notModified }
         return try J(data: data)
     }
 
@@ -54,9 +68,9 @@ public struct ESPNClient: Sendable {
     }
 
     /// `dates` is "YYYYMMDD" or a range "YYYYMMDD-YYYYMMDD".
-    public func scoreboard(_ leagueKey: String, dates: String) async throws -> Scoreboard {
+    public func scoreboard(_ leagueKey: String, dates: String, onlyIfChanged: Bool = false) async throws -> Scoreboard {
         let limit = leagueKey.hasPrefix("football/college") || leagueKey.contains("college-basketball") ? "&groups=50&limit=300" : "&limit=300"
-        let j = try await get("\(site)/\(leagueKey)/scoreboard?dates=\(dates)\(limit)")
+        let j = try await get("\(site)/\(leagueKey)/scoreboard?dates=\(dates)\(limit)", onlyIfChanged: onlyIfChanged)
         let league = j["leagues"][0]
         var games: [Game] = []
         for e in j["events"].array { games += Self.games(fromEvent: e, leagueKey: leagueKey) }
@@ -150,7 +164,9 @@ public struct ESPNClient: Sendable {
             period: status["period"].int,
             competitors: competitors, odds: odds, broadcast: broadcast,
             venue: c["venue"]["fullName"].string ?? e["venue"]["displayName"].string,
-            situation: situation)
+            situation: situation,
+            clockSeconds: status["clock"].double,
+            fetchedAt: Date())
     }
 
     /// "Kimi Antonelli" -> "ANT" (F1 / tennis style three-letter code).
@@ -161,8 +177,8 @@ public struct ESPNClient: Sendable {
 
     // MARK: - Summary (game page)
 
-    public func summary(_ leagueKey: String, eventId: String, base: Game?) async throws -> GameDetail {
-        let j = try await get("\(site)/\(leagueKey)/summary?event=\(eventId)")
+    public func summary(_ leagueKey: String, eventId: String, base: Game?, onlyIfChanged: Bool = false) async throws -> GameDetail {
+        let j = try await get("\(site)/\(leagueKey)/summary?event=\(eventId)", onlyIfChanged: onlyIfChanged)
         let header = j["header"]
         guard var game = Self.games(fromEvent: header, leagueKey: leagueKey).first ?? base else { throw ClientError.http(0) }
         if let base {
@@ -330,6 +346,16 @@ public struct ESPNClient: Sendable {
                           winProbability: {
                               let w = j["winprobability"].array.compactMap { $0["homeWinPercentage"].double }
                               return w.isEmpty ? nil : w
+                          }(),
+                          videos: {
+                              let v: [VideoClip] = j["videos"].array.compactMap { x in
+                                  guard let id = x["id"].string, let d = x["duration"].int, d <= 150 else { return nil }
+                                  return VideoClip(id: id, title: x["headline"].string ?? "", duration: d,
+                                                   thumbnail: x["thumbnail"].url,
+                                                   mp4: x["links"]["mobile"]["source"]["href"].url ?? x["links"]["source"]["HD"]["href"].url ?? x["links"]["source"]["href"].url,
+                                                   web: x["links"]["web"]["href"].url)
+                              }
+                              return v.isEmpty ? nil : v
                           }(),
                           form: {
                               var f: [String: String] = [:]

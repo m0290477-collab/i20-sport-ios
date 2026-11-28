@@ -24,10 +24,10 @@ struct LineupTab: View {
                     let color = l.teamId == game.home?.id ? homeColor : awayColor
                     VStack(alignment: .leading, spacing: 8) {
                         Text(L.s("Starting Lineup")).font(.headline)
-                        PitchView(lineup: l, color: color)
+                        PitchView(lineup: l, color: color, leagueKey: game.leagueKey)
                     }
                     .card()
-                    BenchList(lineup: l, color: color)
+                    BenchList(lineup: l, color: color, leagueKey: game.leagueKey)
                 }
             }
         }
@@ -41,6 +41,7 @@ struct LineupTab: View {
 struct PitchView: View {
     let lineup: Lineup
     let color: Color
+    var leagueKey: String = ""
 
     static func depth(_ p: String) -> Int {
         let s = p.uppercased()
@@ -87,7 +88,10 @@ struct PitchView: View {
             VStack(spacing: 0) {
                 ForEach(Array(lines.reversed().enumerated()), id: \.offset) { _, line in
                     HStack(spacing: 0) {
-                        ForEach(line) { p in PlayerOnPitch(player: p, color: color).frame(maxWidth: .infinity) }
+                        ForEach(line) { p in
+                            NavigationLink(value: PlayerRef(leagueKey: leagueKey, athleteId: p.id, name: p.name)) { PlayerOnPitch(player: p, color: color) }
+                                .buttonStyle(.plain).frame(maxWidth: .infinity)
+                        }
                     }
                     .frame(maxHeight: .infinity)
                 }
@@ -147,6 +151,7 @@ struct PitchMarkings: Shape {
 struct BenchList: View {
     let lineup: Lineup
     let color: Color
+    var leagueKey: String = ""
     var body: some View {
         let subsIn = lineup.bench.filter(\.subbedIn)
         let unused = lineup.bench.filter { !$0.subbedIn }
@@ -162,7 +167,11 @@ struct BenchList: View {
         .card()
     }
     private func row(_ p: LineupPlayer) -> some View {
+        NavigationLink(value: PlayerRef(leagueKey: leagueKey, athleteId: p.id, name: p.name)) { rowContent(p) }.buttonStyle(.plain)
+    }
+    private func rowContent(_ p: LineupPlayer) -> some View {
         HStack(spacing: 10) {
+            PlayerFaceAsync(name: p.name, number: p.jersey, color: color, size: 28, espn: p.headshotURL)
             Text(p.jersey).font(.subheadline.weight(.bold)).frame(width: 26).foregroundStyle(Theme.secondary)
             Text(p.shortName).font(.subheadline)
             if let r = p.replacedName { Text("↔ \(r)").font(.caption).foregroundStyle(Theme.tertiary).lineLimit(1) }

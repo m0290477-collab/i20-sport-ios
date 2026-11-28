@@ -81,7 +81,10 @@ struct LockScreenGame: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            Text(attrs.leagueName).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+            HStack(spacing: 4) {
+                Image("BrandMark").resizable().frame(width: 12, height: 12).clipShape(RoundedRectangle(cornerRadius: 3))
+                Text(attrs.leagueName).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+            }
             HStack {
                 team(attrs.awayAbbr, attrs.awayLogoFile)
                 Spacer()
@@ -121,6 +124,9 @@ struct LockScreenGame: View {
 struct I20WidgetsBundle: WidgetBundle {
     var body: some Widget {
         ScoresWidget()
+        CountdownWidget()
+        StandByScoreWidget()
         GameLiveActivity()
+        ScoreControl()
     }
 }

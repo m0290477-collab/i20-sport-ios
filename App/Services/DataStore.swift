@@ -62,6 +62,10 @@ final class DataStore {
     @ObservationIgnored private let cache = DiskCache.shared
     @ObservationIgnored private var fetchedAt: [String: Date] = [:]
     @ObservationIgnored private var inFlight: [String: Task<Void, Never>] = [:]
+    /// Foreground only: polling pauses while the app is in the background.
+    @ObservationIgnored var isForeground = true
+    /// Consecutive failures / 429s → exponential back-off (capped at 60 s).
+    @ObservationIgnored private var failures = 0
 
     init() {
         prefs = UserPrefs.load()
@@ -73,7 +77,7 @@ final class DataStore {
     private func sbKey(_ league: String, _ day: DayTab) -> String { "\(league)|\(day.dates)" }
 
     private func ttl(for sb: ESPNClient.Scoreboard?, day: DayTab) -> TimeInterval {
-        if sb?.games.contains(where: \.isLive) == true { return 10 }
+        if sb?.games.contains(where: \.isLive) == true { return 4 }
         switch day {
         case .today: return 60
         case .yesterday: return 1800
@@ -123,13 +127,16 @@ final class DataStore {
         }
         let age = Date().timeIntervalSince(fetchedAt[key] ?? .distantPast)
         guard force || age > ttl(for: scoreboards[key], day: day) else { return }
+        let polling = scoreboards[key] != nil
         await coalesce(key) { [api, cache] in
             do {
-                let fresh = try await api.scoreboard(league, dates: day.dates)
-                await MainActor.run { self.apply(fresh, key: key) }
+                let fresh = try await api.scoreboard(league, dates: day.dates, onlyIfChanged: polling)
+                await MainActor.run { self.apply(fresh, key: key); self.failures = 0 }
                 await cache.write(fresh, key: "sb|" + key)
+            } catch ESPNClient.ClientError.notModified {
+                await MainActor.run { self.fetchedAt[key] = Date(); self.failures = 0; self.isOffline = false }
             } catch {
-                await MainActor.run { _ = self.failed.insert(key); self.isOffline = true }
+                await MainActor.run { _ = self.failed.insert(key); self.isOffline = true; self.failures += 1 }
             }
         }
     }
@@ -178,10 +185,15 @@ final class DataStore {
         if details[game.id] == nil, let disk = await cache.read(GameDetail.self, key: key) {
             details[game.id] = disk.value; fetchedAt[key] = disk.savedAt
         }
-        let maxAge: TimeInterval = game.isLive ? 10 : (game.state == .post ? 3600 : 300)
+        let maxAge: TimeInterval = game.isLive ? 1.5 : (game.state == .post ? 3600 : 300)
         guard force || Date().timeIntervalSince(fetchedAt[key] ?? .distantPast) > maxAge else { return }
+        let polling = details[game.id] != nil
         await coalesce(key) { [api, cache] in
-            guard let d = try? await api.summary(game.leagueKey, eventId: game.eventId, base: game) else { return }
+            let d: GameDetail
+            do { d = try await api.summary(game.leagueKey, eventId: game.eventId, base: game, onlyIfChanged: polling) }
+            catch ESPNClient.ClientError.notModified { await MainActor.run { self.fetchedAt[key] = Date(); self.failures = 0 }; return }
+            catch { await MainActor.run { self.failures += 1 }; return }
+            await MainActor.run { self.failures = 0 }
             await MainActor.run {
                 if let old = self.details[game.id],
                    old.game.competitors.map({ $0.score ?? "" }) != d.game.competitors.map({ $0.score ?? "" }) {
@@ -220,6 +232,7 @@ final class DataStore {
     }
 
     func teamPage(_ league: String, _ teamId: String) -> TeamPage? { teamPages[league + "#" + teamId] }
+    var teamPagesSnapshot: [String: TeamPage] { teamPages }
 
     /// Runs `work` once per key at a time; concurrent callers await the same task.
     private func coalesce(_ key: String, _ work: @escaping @Sendable () async -> Void) async {
@@ -232,13 +245,35 @@ final class DataStore {
 
     // MARK: - Live polling (only while a screen is visible and something is live)
 
-    /// Call from a view's `.task`. Polls every 12 s while any of `leagues` has a live game today.
+    /// Next poll delay: `base` seconds ±15 % jitter, doubled per consecutive failure (429/5xx/offline), max 60 s.
+    /// With the relay connected, list polling relaxes to 15 s because the relay pings us on every change.
+    func pollDelay(base: Double) -> Duration {
+        var b = base
+        if RelayClient.shared.isConnected && base < 15 { b = 15 }
+        b = min(60, b * pow(2, Double(min(failures, 5))))
+        return .milliseconds(Int(b * Double.random(in: 0.85...1.15) * 1000))
+    }
+
+    /// Call from a view's `.task`. Lists poll every ~5 s while something is live, ~60 s otherwise,
+    /// only for what is on screen, and never in the background.
     func pollLive(leagues: [String]) async {
         while !Task.isCancelled {
-            try? await Task.sleep(for: .seconds(12))
-            let live = leagues.filter { games($0, .today).contains(where: \.isLive) }
-            guard !live.isEmpty else { continue }
-            await loadViews(leagues: live, day: .today)
+            let anyLive = leagues.contains { games($0, .today).contains(where: \.isLive) }
+            try? await Task.sleep(for: pollDelay(base: anyLive ? 5 : 60))
+            guard isForeground, !Task.isCancelled else { continue }
+            let targets = anyLive ? leagues.filter { games($0, .today).contains(where: \.isLive) } : leagues
+            await loadViews(leagues: targets, day: .today, force: true)
+        }
+    }
+
+    /// The open game page: every ~2 s while live (jitter + back-off), stops when it ends.
+    func pollGame(_ game: Game) async {
+        while !Task.isCancelled {
+            let live = (details[game.id]?.game ?? game).isLive
+            guard live else { return }
+            try? await Task.sleep(for: pollDelay(base: RelayClient.shared.isConnected ? 2 : 2))
+            guard isForeground, !Task.isCancelled else { continue }
+            await loadDetail(game, force: true)
         }
     }
 

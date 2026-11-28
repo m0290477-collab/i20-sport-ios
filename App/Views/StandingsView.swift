@@ -12,7 +12,11 @@ struct StandingsSection: View {
     var body: some View {
         let list = tables ?? store.standings[leagueKey] ?? []
         VStack(spacing: 14) {
-            ForEach(list) { t in StandingsCard(table: t, leagueKey: leagueKey, highlight: highlight, pushTeams: pushTeams) }
+            let live = store.games(leagueKey, .today).filter(\.isLive)
+            ForEach(list) { t in
+                StandingsCard(table: LiveTable.adjust(t, live: live, leagueKey: leagueKey), leagueKey: leagueKey, highlight: highlight,
+                              pushTeams: pushTeams, isLive: !live.isEmpty && leagueKey.hasPrefix("soccer"))
+            }
         }
         .task(id: leagueKey) { if tables == nil { await store.loadStandings(leagueKey) } }
     }
@@ -24,10 +28,18 @@ struct StandingsCard: View {
     let leagueKey: String
     let highlight: Set<String>
     var pushTeams = false
+    var isLive = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(table.name).font(.headline).padding(.bottom, 10)
+            HStack {
+                Text(table.name).font(.headline)
+                if isLive {
+                    Text(L.s("LIVE")).font(.caption2.weight(.heavy)).padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(Capsule().fill(Theme.live)).foregroundStyle(.white)
+                }
+            }
+            .padding(.bottom, 10)
             header
             ForEach(Array(table.rows.enumerated()), id: \.element.id) { i, r in
                 // Dashed divider where the zone changes (e.g. after 4th: Champions League).
@@ -168,7 +180,47 @@ struct SheetNav<Content: View>: View {
         NavigationStack {
             content()
                 .navigationDestination(for: TeamRef.self) { TeamPageView(ref: $0) }
+                .navigationDestination(for: PlayerRef.self) { PlayerPageView(ref: $0) }
                 .navigationDestination(for: Game.self) { g in GameDetailView(game: g, isCurrent: true).background(Theme.base) }
         }
+    }
+}
+
+/// Live table: applies the current score of every live soccer match as a provisional result and re-sorts,
+/// so the table moves during the matchday. Rows keep their original rank for the movement arrows.
+enum LiveTable {
+    static func adjust(_ t: StandingsTable, live: [Game], leagueKey: String) -> StandingsTable {
+        guard leagueKey.hasPrefix("soccer"), !live.isEmpty,
+              let gp = t.columns.firstIndex(of: "GP"), let pts = t.columns.firstIndex(of: "PTS") else { return t }
+        let w = t.columns.firstIndex(of: "W"), d = t.columns.firstIndex(of: "D") ?? t.columns.firstIndex(of: "T"),
+            l = t.columns.firstIndex(of: "L"), gd = t.columns.firstIndex(of: "GD")
+        var rows = t.rows
+        func bump(_ id: String, _ i: Int?, _ by: Int) {
+            guard let i, let r = rows.firstIndex(where: { $0.teamId == id }) else { return }
+            let v = Int(rows[r].values[i].replacingOccurrences(of: "+", with: "")) ?? 0
+            let n = v + by
+            rows[r].values[i] = i == gd && n > 0 ? "+\(n)" : "\(n)"
+        }
+        for g in live {
+            guard let a = g.away, let h = g.home, let sa = Int(a.score ?? ""), let sh = Int(h.score ?? "") else { continue }
+            for c in [a, h] { bump(c.id, gp, 1) }
+            bump(h.id, gd, sh - sa); bump(a.id, gd, sa - sh)
+            if sh == sa { bump(h.id, d, 1); bump(a.id, d, 1); bump(h.id, pts, 1); bump(a.id, pts, 1) }
+            else { let (win, lose) = sh > sa ? (h.id, a.id) : (a.id, h.id); bump(win, w, 1); bump(win, pts, 3); bump(lose, l, 1) }
+        }
+        rows.sort { x, y in
+            let px = Int(x.values[pts]) ?? 0, py = Int(y.values[pts]) ?? 0
+            if px != py { return px > py }
+            let gx = gd.flatMap { Int(x.values[$0].replacingOccurrences(of: "+", with: "")) } ?? 0
+            let gy = gd.flatMap { Int(y.values[$0].replacingOccurrences(of: "+", with: "")) } ?? 0
+            return gx > gy
+        }
+        for i in rows.indices {
+            rows[i].rank = i + 1
+            let z = t.zones.first { $0.ranks.contains(i + 1) }
+            rows[i].zoneColorHex = z?.colorHex; rows[i].zoneName = z?.name
+        }
+        var out = t; out.rows = rows
+        return out
     }
 }

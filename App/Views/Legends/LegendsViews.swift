@@ -7,13 +7,21 @@ struct LegendsHomeView: View {
     @State private var sport: String? = nil
     @State private var selectedLegend: Legend?
     @State private var selectedMatchup: Matchup?
+    @State private var showCompare = false
+    @State private var showQuiz = false
 
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 16) {
+                OnThisDayCard()
+                HStack(spacing: 10) {
+                    Button { showCompare = true } label: { Label(L.s("Compare"), systemImage: "arrow.left.arrow.right").frame(maxWidth: .infinity).card(padding: 12) }
+                    Button { showQuiz = true } label: { Label(L.s("Legends Quiz"), systemImage: "questionmark.bubble").frame(maxWidth: .infinity).card(padding: 12) }
+                }
+                .buttonStyle(.plain).font(.subheadline.weight(.semibold))
                 if let pinned = legends.matchups.first(where: { $0.pinned == true }) {
                     HStack(spacing: 6) {
-                        Circle().fill(Color.red).frame(width: 7, height: 7)
+                        Circle().fill(Theme.live).frame(width: 7, height: 7)
                         Text(L.s("Live pair")).font(.caption.weight(.bold)).foregroundStyle(Theme.secondary)
                     }
                     MatchupCard(matchup: pinned, large: true).onTapGesture { selectedMatchup = pinned }
@@ -49,6 +57,8 @@ struct LegendsHomeView: View {
         .task { await legends.refreshLive() }
         .sheet(item: $selectedLegend) { l in LegendProfileView(legendId: l.id) }
         .sheet(item: $selectedMatchup) { m in MatchupDetailView(matchup: m) }
+        .sheet(isPresented: $showCompare) { CustomCompareView() }
+        .sheet(isPresented: $showQuiz) { LegendsQuizView() }
     }
 
     private func chip(_ id: String?, _ title: String) -> some View {
@@ -138,7 +148,7 @@ struct MatchupRowView: View {
     }
     private func value(_ s: LegendStat?, win: Bool) -> some View {
         HStack(spacing: 3) {
-            if s?.liveFrom != nil { Circle().fill(Color.red).frame(width: 5, height: 5) }
+            if s?.liveFrom != nil { Circle().fill(Theme.live).frame(width: 5, height: 5) }
             Text(s?.display ?? "–").font(.system(size: 18, weight: .heavy)).fontWidth(.condensed).monospacedDigit()
                 .foregroundStyle(win ? Theme.gold : .white)
             if s?.disputed == true { Image(systemName: "asterisk").font(.system(size: 8)).foregroundStyle(Theme.tertiary) }
@@ -191,13 +201,8 @@ struct SourcesFooter: View {
     let stats: [LegendStat]
     var body: some View {
         let notes = stats.compactMap { s in s.note.map { "\(s.label): \($0)" } }
-        let sources = Dictionary(stats.flatMap(\.sources).map { ($0.url, $0) }, uniquingKeysWith: { a, _ in a }).values.sorted { $0.name < $1.name }
         VStack(alignment: .leading, spacing: 6) {
-            Text(L.s("Sources")).font(.caption.weight(.bold))
             ForEach(notes, id: \.self) { Text("• " + $0).font(.caption2).foregroundStyle(Theme.secondary) }
-            ForEach(sources, id: \.url) { s in
-                if let u = URL(string: s.url) { Link(s.name, destination: u).font(.caption2) }
-            }
             let dates = Set(stats.map(\.asOf)).sorted()
             Text(L.f("as of %@", dates.joined(separator: ", "))).font(.caption2).foregroundStyle(Theme.tertiary)
         }
@@ -210,6 +215,7 @@ struct LegendProfileView: View {
     @Environment(LegendsStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     let legendId: String
+    @State private var showCredits = false
 
     var body: some View {
         NavigationStack {
@@ -220,9 +226,9 @@ struct LegendProfileView: View {
                             LegendFace(legend: l, size: 150, ring: nil)
                             Text(l.name).font(.title.weight(.bold))
                             Text(L.isArabic ? l.countryAr : l.country).font(.subheadline).foregroundStyle(Theme.secondary)
-                            // Small free-licence credit, as Wikimedia requires.
-                            Link("\(L.s("Photo")): \(l.photo.author) · \(l.photo.license)", destination: URL(string: l.photo.page)!)
-                                .font(.caption2).foregroundStyle(Theme.tertiary)
+                            // Photo credit lives in Settings → Credits & Licenses (licence requirement).
+                            Button { showCredits = true } label: { Image(systemName: "info.circle").font(.caption2).foregroundStyle(Theme.tertiary) }
+                                .accessibilityLabel(L.s("Credits & Licenses"))
                         }
                         .frame(maxWidth: .infinity)
 
@@ -240,7 +246,7 @@ struct LegendProfileView: View {
                                 VStack(alignment: .leading, spacing: 4) {
                                     HStack(spacing: 4) {
                                         Text(s.display).font(.system(size: 26, weight: .heavy)).fontWidth(.condensed).monospacedDigit()
-                                        if s.liveFrom != nil { Circle().fill(Color.red).frame(width: 6, height: 6) }
+                                        if s.liveFrom != nil { Circle().fill(Theme.live).frame(width: 6, height: 6) }
                                     }
                                     Text(s.label).font(.caption).foregroundStyle(Theme.secondary)
                                     Text(s.snapshot == true ? L.s("Documented snapshot") + " · " + s.asOf : L.f("as of %@", s.asOf))
@@ -287,12 +293,9 @@ struct LegendProfileView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .card()
 
-                        if let p = l.live?.provider {
-                            Text(L.f("Updated live from %@", p == "nhl" ? "NHL API" : p == "mlb" ? "MLB Stats API" : "ESPN"))
-                                .font(.caption2).foregroundStyle(Theme.tertiary)
-                        }
+                        Text(L.s("Timeline")).font(.headline)
+                        LegendTimeline(legend: l)
                         SourcesFooter(stats: l.stats)
-                        if let u = URL(string: l.wiki) { Link("Wikipedia", destination: u).font(.caption) }
                     }
                     .padding(16)
                 }
@@ -300,6 +303,7 @@ struct LegendProfileView: View {
             .background(Theme.base)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(L.s("Done")) { dismiss() } } }
+            .sheet(isPresented: $showCredits) { NavigationStack { CreditsView() } }
         }
         .preferredColorScheme(.dark)
     }
@@ -310,5 +314,215 @@ struct LegendProfileView: View {
             Text(v).font(.subheadline.weight(.semibold)).monospacedDigit()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+// MARK: - Timeline slider (year by year)
+
+struct LegendTimeline: View {
+    @Environment(LegendsStore.self) private var store
+    let legend: Legend
+    @State private var index: Double = 0
+
+    var body: some View {
+        let entries = store.timeline(for: legend)
+        if entries.isEmpty { EmptyView() } else {
+            let i = min(Int(index.rounded()), entries.count - 1)
+            let e = entries[i]
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text(String(e.year)).font(.system(size: 34, weight: .heavy)).fontWidth(.condensed).monospacedDigit()
+                        .contentTransition(.numericText())
+                    Spacer()
+                    Label("\(e.titlesSoFar)", systemImage: "trophy.fill").font(.headline).foregroundStyle(Theme.gold)
+                        .contentTransition(.numericText())
+                }
+                ForEach(e.lines, id: \.self) { Text($0).font(.subheadline) }
+                Slider(value: $index, in: 0...Double(max(entries.count - 1, 1)), step: 1)
+                    .tint(Theme.gold)
+                    .onChange(of: i) { _, _ in Haptics.select() }
+                HStack {
+                    Text(String(entries.first?.year ?? 0)); Spacer(); Text(String(entries.last?.year ?? 0))
+                }
+                .font(.caption2).foregroundStyle(Theme.tertiary)
+            }
+            .animation(.snappy, value: i)
+            .environment(\.layoutDirection, .leftToRight)
+            .card()
+        }
+    }
+}
+
+// MARK: - On this day
+
+struct OnThisDayCard: View {
+    @Environment(LegendsStore.self) private var store
+    @State private var open: Legend?
+    var body: some View {
+        let events = store.onThisDay()
+        if !events.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Label(L.s("On this day"), systemImage: "calendar").font(.headline).foregroundStyle(Theme.gold)
+                ForEach(events.prefix(3)) { e in
+                    if let l = store.legends[e.legendId] {
+                        Button { open = l } label: {
+                            HStack(spacing: 10) {
+                                LegendFace(legend: l, size: 40, ring: nil)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(e.text).font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading)
+                                    Text(String(e.date.prefix(4))).font(.caption).foregroundStyle(Theme.tertiary)
+                                }
+                                Spacer()
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            .card()
+            .sheet(item: $open) { LegendProfileView(legendId: $0.id) }
+        }
+    }
+}
+
+// MARK: - Custom compare
+
+struct CustomCompareView: View {
+    @Environment(LegendsStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State private var a: String = "messi"
+    @State private var b: String = "ronaldo"
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 14) {
+                    HStack {
+                        picker($a, exclude: b, sport: nil)
+                        Text("VS").font(.headline.weight(.black)).foregroundStyle(Theme.tertiary)
+                        picker($b, exclude: a, sport: store.legends[a]?.sport)
+                    }
+                    if let la = store.legends[a], let lb = store.legends[b], la.sport == lb.sport {
+                        MatchupCard(matchup: store.customMatchup(la, lb), large: true)
+                    }
+                }
+                .padding(14)
+            }
+            .background(Theme.base)
+            .navigationTitle(L.s("Compare"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(L.s("Done")) { dismiss() } } }
+            .onChange(of: a) { _, new in
+                // Keep both picks in the same sport.
+                if store.legends[b]?.sport != store.legends[new]?.sport {
+                    b = store.all.first { $0.sport == store.legends[new]?.sport && $0.id != new }?.id ?? b
+                }
+            }
+        }
+        .preferredColorScheme(.dark)
+    }
+
+    private func picker(_ sel: Binding<String>, exclude: String, sport: String?) -> some View {
+        Menu {
+            ForEach(store.all.filter { $0.id != exclude && (sport == nil || $0.sport == sport) }) { l in
+                Button(l.name) { sel.wrappedValue = l.id }
+            }
+        } label: {
+            VStack(spacing: 6) {
+                if let l = store.legends[sel.wrappedValue] { LegendFace(legend: l, size: 70, ring: nil); Text(l.name).font(.caption.weight(.semibold)).lineLimit(1) }
+                Image(systemName: "chevron.up.chevron.down").font(.caption2).foregroundStyle(Theme.tertiary)
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+// MARK: - Quiz (no money, just fun)
+
+struct LegendsQuizView: View {
+    @Environment(LegendsStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State private var questions: [LegendsStore.QuizQuestion] = []
+    @State private var index = 0
+    @State private var score = 0
+    @State private var picked: String?
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 18) {
+                if index < questions.count {
+                    let q = questions[index]
+                    Text("\(index + 1) / \(questions.count)").font(.caption).foregroundStyle(Theme.tertiary)
+                    Text(q.prompt).font(.title3.weight(.bold)).multilineTextAlignment(.center)
+                    HStack(spacing: 16) {
+                        ForEach(q.options) { l in
+                            Button {
+                                guard picked == nil else { return }
+                                picked = l.id
+                                if l.id == q.answerId { score += 1; UINotificationFeedbackGenerator().notificationOccurred(.success) }
+                                else { UINotificationFeedbackGenerator().notificationOccurred(.error) }
+                            } label: {
+                                VStack(spacing: 8) {
+                                    LegendFace(legend: l, size: 110, ring: picked == nil ? nil : l.id == q.answerId)
+                                    Text(l.name).font(.subheadline.weight(.semibold)).lineLimit(1)
+                                }
+                                .opacity(picked == nil || l.id == q.answerId ? 1 : 0.4)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    if picked != nil {
+                        Text(q.detail).font(.subheadline).foregroundStyle(Theme.secondary).transition(.opacity)
+                        Button(L.s("Next")) { withAnimation(.snappy) { picked = nil; index += 1 } }
+                            .font(.headline).foregroundStyle(.black).padding(.horizontal, 28).padding(.vertical, 10).background(Capsule().fill(.white))
+                    }
+                } else if !questions.isEmpty {
+                    Image(systemName: "crown.fill").font(.system(size: 50)).foregroundStyle(Theme.gold)
+                    Text("\(score) / \(questions.count)").font(.system(size: 48, weight: .heavy)).monospacedDigit()
+                    Button(L.s("Play again")) { start() }
+                        .font(.headline).foregroundStyle(.black).padding(.horizontal, 28).padding(.vertical, 10).background(Capsule().fill(.white))
+                }
+                Spacer()
+            }
+            .padding(20)
+            .animation(.snappy, value: picked)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Theme.base)
+            .navigationTitle(L.s("Legends Quiz"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(L.s("Done")) { dismiss() } } }
+            .onAppear { if questions.isEmpty { start() } }
+        }
+        .preferredColorScheme(.dark)
+    }
+
+    private func start() { questions = store.quiz(count: 10); index = 0; score = 0; picked = nil }
+}
+
+// MARK: - Credits & Licenses (photo credits required by the free licences)
+
+struct CreditsView: View {
+    @Environment(LegendsStore.self) private var store
+    var body: some View {
+        List {
+            Section {
+                Text(L.s("Legend photos are used under their free licences. Tap a credit to view the licence.")).font(.footnote).foregroundStyle(Theme.secondary)
+            }
+            ForEach(store.all) { l in
+                if let u = URL(string: l.photo.licenseUrl ?? l.photo.page) {
+                    Link(destination: u) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(l.name).font(.subheadline.weight(.semibold))
+                            Text("\(l.photo.author) · \(l.photo.license)").font(.caption).foregroundStyle(Theme.secondary)
+                        }
+                    }
+                }
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(Theme.base)
+        .navigationTitle(L.s("Credits & Licenses"))
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
