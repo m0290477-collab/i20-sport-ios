@@ -1,0 +1,175 @@
+import SwiftUI
+
+/// Soccer lineup on a pitch, positioned by formation, with bench and substitutions.
+struct LineupTab: View {
+    let game: Game
+    let lineups: [Lineup]
+    let awayColor: Color
+    let homeColor: Color
+    @State private var teamId = ""
+
+    var body: some View {
+        VStack(spacing: 12) {
+            if lineups.isEmpty {
+                EmptyCard(title: L.s("No lineup yet")).card()
+            } else {
+                Picker("", selection: $teamId) {
+                    ForEach(lineups, id: \.teamId) { l in
+                        let c = game.competitors.first { $0.id == l.teamId }
+                        Text("\(c?.abbreviation ?? "") \(l.formation ?? "")").tag(l.teamId)
+                    }
+                }
+                .pickerStyle(.segmented)
+                if let l = lineups.first(where: { $0.teamId == teamId }) ?? lineups.first {
+                    let color = l.teamId == game.home?.id ? homeColor : awayColor
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(L.s("Starting Lineup")).font(.headline)
+                        PitchView(lineup: l, color: color)
+                    }
+                    .card()
+                    BenchList(lineup: l, color: color)
+                }
+            }
+        }
+        .onAppear { if teamId.isEmpty { teamId = lineups.first?.teamId ?? "" } }
+    }
+}
+
+/// Lays out starters line by line: GK at the bottom, forwards at the top.
+/// ESPN gives each starter a position code (G, CD-L, LB, DM, CM-R, AM, LW, CF…); we sort by depth
+/// then side, and cut the lines with the formation string (4-2-3-1 → [1,4,2,3,1]).
+struct PitchView: View {
+    let lineup: Lineup
+    let color: Color
+
+    static func depth(_ p: String) -> Int {
+        let s = p.uppercased()
+        if s == "G" || s == "GK" { return 0 }
+        if s.hasPrefix("DM") { return 2 }
+        if s.hasPrefix("CD") || s.hasPrefix("CB") || s == "LB" || s == "RB" || s.hasPrefix("D") || s.hasSuffix("WB") { return 1 }
+        if s.hasPrefix("CM") || s == "LM" || s == "RM" || s.hasPrefix("M") { return 3 }
+        if s.hasPrefix("AM") { return 4 }
+        return 5 // F, CF, LW, RW, ST, SS
+    }
+    /// 0 wide left (LB, LM, LW) · 1 left-centre (CD-L) · 2 centre · 3 right-centre · 4 wide right.
+    static func side(_ p: String) -> Int {
+        let s = p.uppercased()
+        if s.hasSuffix("-L") { return 1 }
+        if s.hasSuffix("-R") { return 3 }
+        if s.hasPrefix("L") { return 0 }
+        if s.hasPrefix("R") { return 4 }
+        return 2
+    }
+
+    private var lines: [[LineupPlayer]] {
+        let starters = lineup.starters.sorted {
+            (Self.depth($0.position), Self.side($0.position), $0.formationPlace) < (Self.depth($1.position), Self.side($1.position), $1.formationPlace)
+        }
+        var counts = (lineup.formation ?? "").split(separator: "-").compactMap { Int($0) }
+        if counts.reduce(0, +) != starters.count - 1 { counts = [] }
+        guard !starters.isEmpty else { return [] }
+        if counts.isEmpty {
+            return Dictionary(grouping: starters, by: { Self.depth($0.position) }).sorted { $0.key < $1.key }.map(\.value)
+        }
+        var out: [[LineupPlayer]] = [[starters[0]]]
+        var i = 1
+        for n in counts where i < starters.count {
+            out.append(Array(starters[i..<min(i + n, starters.count)]))
+            i += n
+        }
+        return out
+    }
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 16).fill(LinearGradient(colors: [Color(red: 0.10, green: 0.36, blue: 0.20), Color(red: 0.07, green: 0.28, blue: 0.16)], startPoint: .top, endPoint: .bottom))
+            PitchMarkings().stroke(Color.white.opacity(0.22), lineWidth: 1.2)
+            VStack(spacing: 0) {
+                ForEach(Array(lines.reversed().enumerated()), id: \.offset) { _, line in
+                    HStack(spacing: 0) {
+                        ForEach(line) { p in PlayerOnPitch(player: p, color: color).frame(maxWidth: .infinity) }
+                    }
+                    .frame(maxHeight: .infinity)
+                }
+            }
+            .padding(.vertical, 10)
+        }
+        .frame(height: 470)
+        .environment(\.layoutDirection, .leftToRight) // a left-back stays on the left in Arabic too
+    }
+}
+
+struct PlayerOnPitch: View {
+    let player: LineupPlayer
+    let color: Color
+    @State private var urls: [URL] = []
+
+    var body: some View {
+        VStack(spacing: 2) {
+            ZStack(alignment: .topTrailing) {
+                PlayerDot(urls: urls, number: player.jersey, color: color, size: 40)
+                HStack(spacing: 1) {
+                    if player.yellowCard { RoundedRectangle(cornerRadius: 1).fill(.yellow).frame(width: 6, height: 9) }
+                    if player.redCard { RoundedRectangle(cornerRadius: 1).fill(.red).frame(width: 6, height: 9) }
+                }
+                .offset(x: 4, y: -2)
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if player.subbedOut { Image(systemName: "arrow.down").font(.system(size: 9, weight: .heavy)).foregroundStyle(.red).padding(2).background(Circle().fill(.black.opacity(0.6))) }
+            }
+            .overlay(alignment: .bottomLeading) {
+                if player.goals > 0 { Text(String(repeating: "⚽", count: min(player.goals, 3))).font(.system(size: 9)) }
+            }
+            Text("\(player.jersey) \(player.shortName.split(separator: " ").last.map(String.init) ?? player.shortName)")
+                .font(.system(size: 10, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+            if player.position.uppercased().hasPrefix("G") {
+                Text("GK").font(.system(size: 8, weight: .bold)).foregroundStyle(.white.opacity(0.7))
+            }
+        }
+        .task(id: player.id) { urls = await PlayerPhotos.shared.urls(name: player.name, espn: player.headshotURL) }
+    }
+}
+
+struct PitchMarkings: Shape {
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        let inset = r.insetBy(dx: 10, dy: 10)
+        p.addRoundedRect(in: inset, cornerSize: CGSize(width: 6, height: 6))
+        p.move(to: CGPoint(x: inset.minX, y: inset.midY)); p.addLine(to: CGPoint(x: inset.maxX, y: inset.midY))
+        p.addEllipse(in: CGRect(x: inset.midX - 40, y: inset.midY - 40, width: 80, height: 80))
+        let boxW = inset.width * 0.55, boxH = inset.height * 0.13
+        p.addRect(CGRect(x: inset.midX - boxW / 2, y: inset.minY, width: boxW, height: boxH))
+        p.addRect(CGRect(x: inset.midX - boxW / 2, y: inset.maxY - boxH, width: boxW, height: boxH))
+        return p
+    }
+}
+
+struct BenchList: View {
+    let lineup: Lineup
+    let color: Color
+    var body: some View {
+        let subsIn = lineup.bench.filter(\.subbedIn)
+        let unused = lineup.bench.filter { !$0.subbedIn }
+        VStack(alignment: .leading, spacing: 8) {
+            if !subsIn.isEmpty {
+                Text(L.s("Subs")).font(.headline)
+                ForEach(subsIn) { p in row(p) }
+                Divider().overlay(Theme.hairline)
+            }
+            Text(L.s("Bench")).font(.headline)
+            ForEach(unused) { p in row(p) }
+        }
+        .card()
+    }
+    private func row(_ p: LineupPlayer) -> some View {
+        HStack(spacing: 10) {
+            Text(p.jersey).font(.subheadline.weight(.bold)).frame(width: 26).foregroundStyle(Theme.secondary)
+            Text(p.shortName).font(.subheadline)
+            if let r = p.replacedName { Text("↔ \(r)").font(.caption).foregroundStyle(Theme.tertiary).lineLimit(1) }
+            Spacer()
+            if p.subbedIn, let m = p.subMinute {
+                Label(m, systemImage: "arrow.up").font(.caption.weight(.semibold)).foregroundStyle(.green)
+            }
+        }
+    }
+}

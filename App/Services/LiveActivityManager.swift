@@ -1,0 +1,111 @@
+import ActivityKit
+import Foundation
+import UIKit
+
+/// Starts, updates and ends game Live Activities.
+///
+/// Update path today: the app polls ESPN while open and BGAppRefreshTask refreshes in the
+/// background; every fresh scoreboard calls `sync`. There is no paid push server.
+/// Future: set `PushRelay.endpoint` to a free relay (e.g. a Cloudflare Worker) and activities
+/// are requested with `pushType: .token`; the token is posted to the relay which then sends
+/// ActivityKit pushes using the same `GameActivityAttributes.ContentState` JSON.
+@MainActor
+final class LiveActivityManager {
+    static let shared = LiveActivityManager()
+
+    enum PushRelay {
+        /// nil = no relay (app-driven updates only).
+        static let endpoint: URL? = nil
+    }
+
+    private var lastState: [String: GameActivityAttributes.ContentState] = [:]
+
+    var enabled: Bool { ActivityAuthorizationInfo().areActivitiesEnabled }
+
+    func activity(for gameId: String) -> Activity<GameActivityAttributes>? {
+        Activity<GameActivityAttributes>.activities.first { $0.attributes.gameId == gameId }
+    }
+
+    func isRunning(_ gameId: String) -> Bool { activity(for: gameId) != nil }
+
+    func state(for g: Game, hidden: Bool, lastPlay: Play? = nil) -> GameActivityAttributes.ContentState {
+        .init(awayScore: g.state == .pre ? "" : (g.away?.score ?? "0"),
+              homeScore: g.state == .pre ? "" : (g.home?.score ?? "0"),
+              status: g.state == .pre ? GameText.time(g.date) : GameText.status(g),
+              isLive: g.isLive, isFinal: g.state == .post,
+              lastPlay: hidden ? nil : (lastPlay?.text ?? g.situation?.lastPlay),
+              lastPlayTeamIsHome: lastPlay?.teamId.map { $0 == g.home?.id },
+              hidden: hidden, updatedAt: Date())
+    }
+
+    func start(_ g: Game, store: DataStore) async {
+        guard enabled, activity(for: g.id) == nil, let home = g.home, let away = g.away else { return }
+        async let al = LogoStore.ensure(away.logoURL)
+        async let hl = LogoStore.ensure(home.logoURL)
+        let attrs = GameActivityAttributes(
+            gameId: g.id, eventId: g.eventId, leagueKey: g.leagueKey,
+            leagueName: LeagueCatalog.league(g.leagueKey)?.name(L.language) ?? "",
+            awayAbbr: away.abbreviation, homeAbbr: home.abbreviation,
+            awayColorHex: TeamColor.usable(away.colorHex, away.altColorHex),
+            homeColorHex: TeamColor.usable(home.colorHex, home.altColorHex),
+            awayLogoFile: await al, homeLogoFile: await hl)
+        let st = state(for: g, hidden: store.scoreHidden(g))
+        do {
+            let content = ActivityContent(state: st, staleDate: Date().addingTimeInterval(15 * 60))
+            let act = try Activity.request(attributes: attrs, content: content,
+                                           pushType: PushRelay.endpoint == nil ? nil : .token)
+            lastState[g.id] = st
+            if PushRelay.endpoint != nil { observePushToken(act) }
+        } catch {
+            // Too many activities, or the user turned them off in Settings.
+        }
+    }
+
+    func end(_ gameId: String) async {
+        guard let a = activity(for: gameId) else { return }
+        await a.end(nil, dismissalPolicy: .immediate)
+        lastState[gameId] = nil
+    }
+
+    /// Called with every fresh scoreboard: updates running activities, ends finished ones
+    /// and auto-starts games of teams/leagues the user switched on in Settings.
+    func sync(with games: [Game], store: DataStore) {
+        let prefs = store.prefs
+        for g in games {
+            if let a = activity(for: g.id) {
+                let st = state(for: g, hidden: store.scoreHidden(g))
+                guard st.awayScore != lastState[g.id]?.awayScore || st.homeScore != lastState[g.id]?.homeScore
+                        || st.status != lastState[g.id]?.status || st.hidden != lastState[g.id]?.hidden else { continue }
+                lastState[g.id] = st
+                Task {
+                    if g.state == .post {
+                        await a.end(ActivityContent(state: st, staleDate: nil), dismissalPolicy: .after(Date().addingTimeInterval(30 * 60)))
+                    } else {
+                        await a.update(ActivityContent(state: st, staleDate: Date().addingTimeInterval(15 * 60)))
+                    }
+                }
+            } else {
+                let auto = prefs.liveActivityLeagues.contains(g.leagueKey)
+                    || g.competitors.contains { prefs.liveActivityTeams.contains(g.leagueKey + "#" + $0.id) }
+                let soon = g.state == .live || (g.state == .pre && g.date.timeIntervalSinceNow < 30 * 60)
+                if auto, soon, g.sport.isTeamSport { Task { await start(g, store: store) } }
+            }
+        }
+    }
+
+    private func observePushToken(_ activity: Activity<GameActivityAttributes>) {
+        guard let endpoint = PushRelay.endpoint else { return }
+        Task {
+            for await token in activity.pushTokenUpdates {
+                let hex = token.map { String(format: "%02x", $0) }.joined()
+                var req = URLRequest(url: endpoint)
+                req.httpMethod = "POST"
+                req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+                req.httpBody = try? JSONSerialization.data(withJSONObject: [
+                    "token": hex, "gameId": activity.attributes.gameId,
+                    "eventId": activity.attributes.eventId, "league": activity.attributes.leagueKey])
+                _ = try? await URLSession.shared.data(for: req)
+            }
+        }
+    }
+}

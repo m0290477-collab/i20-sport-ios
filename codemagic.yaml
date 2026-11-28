@@ -1,0 +1,94 @@
+# Codemagic CI for i20 Sport (iOS). No secrets live in this file.
+#
+# Workflows
+#   1. ios-simulator  – unsigned build for the iOS Simulator. Runs on every push. Needs nothing.
+#   2. ios-release    – signed App Store build + upload to TestFlight. Needs the environment group
+#                       "appstore_credentials" (see README → "Signing in Codemagic").
+
+definitions:
+  xcodegen: &xcodegen
+    name: Generate Xcode project (XcodeGen)
+    script: |
+      brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+      xcodegen generate --spec project.yml
+
+workflows:
+  ios-simulator:
+    name: i20 Sport – Simulator build (unsigned)
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      xcode: latest
+    triggering:
+      events: [push, pull_request]
+      branch_patterns:
+        - pattern: "*"
+          include: true
+    scripts:
+      - *xcodegen
+      - name: Build for simulator
+        script: |
+          set -o pipefail
+          xcodebuild \
+            -project I20Sport.xcodeproj \
+            -scheme I20Sport \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build | xcpretty || exit 1
+      - name: Zip simulator app
+        script: |
+          cd build/Build/Products/Debug-iphonesimulator && zip -qr "$CM_BUILD_DIR/I20Sport-simulator.zip" I20Sport.app
+    artifacts:
+      - I20Sport-simulator.zip
+      - build/Logs/**/*.xcactivitylog
+
+  ios-release:
+    name: i20 Sport – App Store / TestFlight (signed)
+    max_build_duration: 90
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: APP_STORE_CONNECT_KEY_NAME   # placeholder: the name of your App Store Connect API key in Codemagic
+    environment:
+      xcode: latest
+      groups:
+        - appstore_credentials   # placeholder group: CERTIFICATE_PRIVATE_KEY (+ APPLE_TEAM_ID)
+      vars:
+        BUNDLE_ID: com.i20i.sport
+        WIDGET_BUNDLE_ID: com.i20i.sport.widgets
+        APP_STORE_APPLE_ID: "0000000000"   # placeholder: the numeric Apple ID of the app in App Store Connect
+    triggering:
+      events: [tag]
+      tag_patterns:
+        - pattern: "v*"
+          include: true
+    scripts:
+      - *xcodegen
+      - name: Set team id
+        script: |
+          if [ -n "$APPLE_TEAM_ID" ]; then
+            sed -i '' "s/DEVELOPMENT_TEAM: \"\"/DEVELOPMENT_TEAM: \"$APPLE_TEAM_ID\"/" project.yml && xcodegen generate --spec project.yml
+          fi
+      - name: Fetch signing files (app + widget extension)
+        script: |
+          keychain initialize
+          app-store-connect fetch-signing-files "$BUNDLE_ID" --type IOS_APP_STORE --create
+          app-store-connect fetch-signing-files "$WIDGET_BUNDLE_ID" --type IOS_APP_STORE --create
+          keychain add-certificates
+          xcode-project use-profiles
+      - name: Increment build number
+        script: |
+          LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" || echo 0)
+          agvtool new-version -all $((LATEST + 1))
+      - name: Build IPA
+        script: |
+          xcode-project build-ipa --project I20Sport.xcodeproj --scheme I20Sport
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true

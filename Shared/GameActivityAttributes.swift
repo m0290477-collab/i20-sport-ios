@@ -1,0 +1,51 @@
+#if canImport(ActivityKit)
+import ActivityKit
+import Foundation
+
+/// Live Activity / Dynamic Island payload for one game. Shared by the app (which starts and
+/// updates it) and the widget extension (which draws it).
+///
+/// Updates today come from the app itself (foreground polling + background refresh), because
+/// there is no paid push server. The ContentState is kept small and Codable so a free push
+/// relay can later send the exact same JSON as an ActivityKit push ("content-state").
+public struct GameActivityAttributes: ActivityAttributes {
+    public struct ContentState: Codable, Hashable {
+        public var awayScore: String
+        public var homeScore: String
+        public var status: String          // "76'", "Q3 4:12", "Final"
+        public var isLive: Bool
+        public var isFinal: Bool
+        public var lastPlay: String?
+        public var lastPlayTeamIsHome: Bool?
+        public var hidden: Bool            // spoiler mode: show "–"
+        public var updatedAt: Date
+
+        public init(awayScore: String, homeScore: String, status: String, isLive: Bool, isFinal: Bool,
+                    lastPlay: String?, lastPlayTeamIsHome: Bool?, hidden: Bool, updatedAt: Date) {
+            self.awayScore = awayScore; self.homeScore = homeScore; self.status = status
+            self.isLive = isLive; self.isFinal = isFinal; self.lastPlay = lastPlay
+            self.lastPlayTeamIsHome = lastPlayTeamIsHome; self.hidden = hidden; self.updatedAt = updatedAt
+        }
+    }
+
+    public var gameId: String
+    public var eventId: String
+    public var leagueKey: String
+    public var leagueName: String
+    public var awayAbbr: String
+    public var homeAbbr: String
+    public var awayColorHex: String
+    public var homeColorHex: String
+    /// File names inside the App Group "logos" folder (Live Activities cannot download images).
+    public var awayLogoFile: String?
+    public var homeLogoFile: String?
+
+    public init(gameId: String, eventId: String, leagueKey: String, leagueName: String,
+                awayAbbr: String, homeAbbr: String, awayColorHex: String, homeColorHex: String,
+                awayLogoFile: String?, homeLogoFile: String?) {
+        self.gameId = gameId; self.eventId = eventId; self.leagueKey = leagueKey; self.leagueName = leagueName
+        self.awayAbbr = awayAbbr; self.homeAbbr = homeAbbr; self.awayColorHex = awayColorHex
+        self.homeColorHex = homeColorHex; self.awayLogoFile = awayLogoFile; self.homeLogoFile = homeLogoFile
+    }
+}
+#endif

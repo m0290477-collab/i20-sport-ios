@@ -1,0 +1,91 @@
+import Foundation
+
+/// In-app localisation (English + Arabic). Kept in code so the in-app language switch works
+/// instantly without restarting, and the widget extension shares the same table.
+/// `L.s("Today")` returns the Arabic string when the app language resolves to Arabic.
+public enum L {
+    nonisolated(unsafe) public static var language: AppLanguage = UserPrefs.load().language.resolved
+
+    public static var isArabic: Bool { language.resolved == .arabic }
+
+    public static func s(_ key: String) -> String {
+        guard isArabic else { return key }
+        return ar[key] ?? key
+    }
+
+    /// Format with arguments: L.f("%d games", 3)
+    public static func f(_ key: String, _ args: CVarArg...) -> String {
+        String(format: s(key), locale: language.locale, arguments: args)
+    }
+
+    static let ar: [String: String] = [
+        // Navigation
+        "Home": "الرئيسية", "My Teams": "فرقي", "Search": "بحث", "Edit": "تعديل", "Settings": "الإعدادات",
+        "Legends": "الأساطير", "Done": "تم", "Close": "إغلاق", "Back": "رجوع", "Account": "الحساب",
+        "Offseason": "خارج الموسم",
+        // Day control
+        "Yesterday": "أمس", "Today": "اليوم", "Upcoming": "القادمة",
+        "No Events Today": "لا توجد مباريات اليوم", "No Events Yesterday": "لا توجد مباريات أمس",
+        "No Upcoming Events": "لا توجد مباريات قادمة",
+        "%@ Returns Next Season": "%@ يعود الموسم القادم",
+        "Follow Your Teams": "تابع فرقك",
+        "Keep up with stats, scores, and more for your favorite teams.": "تابع النتائج والإحصائيات وأكثر لفرقك المفضلة.",
+        "Choose Teams": "اختر الفرق",
+        "Edit or Add Favorites": "عدّل أو أضف المفضلة",
+        // Onboarding
+        "Welcome to i20 Sport": "أهلاً بك في i20 سبورت",
+        "Real-time scores, stats, lineups and legends for the teams you care about most.": "نتائج مباشرة وإحصائيات وتشكيلات وأساطير للفرق التي تهمك.",
+        "Continue": "متابعة", "Get Started": "ابدأ",
+        "Choose the teams and leagues you want to follow.": "اختر الفرق والدوريات التي تريد متابعتها.",
+        "Featured Games": "مباريات مميزة",
+        "Customize Your Sports": "خصّص رياضاتك",
+        "Edit this list anytime. Drag to reorder.": "عدّل هذه القائمة في أي وقت. اسحب لإعادة الترتيب.",
+        "My Leagues": "دورياتي", "More to Follow": "المزيد للمتابعة", "Teams": "الفرق", "Leagues": "الدوريات",
+        "Teams, Leagues, and More": "فرق ودوريات والمزيد",
+        // Game
+        "Final": "انتهت", "Live": "مباشر", "Half": "استراحة", "Postponed": "مؤجلة", "Starting Soon": "تبدأ قريباً",
+        "Stats": "إحصائيات", "Play-By-Play": "لحظة بلحظة", "Lineup": "التشكيلة", "Table": "الترتيب",
+        "Series": "السلسلة", "Box Score": "النتيجة التفصيلية", "Results": "النتائج", "Schedule": "الجدول",
+        "Standings": "الترتيب", "Bracket": "شجرة البطولة",
+        "All Plays": "كل اللقطات", "Key Plays": "أبرز اللقطات",
+        "Team Stats": "إحصائيات الفريقين", "Betting Odds": "احتمالات المراهنات",
+        "Moneyline": "الفوز المباشر", "Spread": "الفارق", "Total": "المجموع", "Draw": "تعادل",
+        "Odds provided by %@ via ESPN": "الاحتمالات مقدّمة من %@ عبر ESPN",
+        "Starting Lineup": "التشكيلة الأساسية", "Bench": "الاحتياط", "Subs": "التبديلات",
+        "Starters": "الأساسيون", "Previous Matches": "المباريات السابقة",
+        "Tap to reveal": "اضغط للإظهار", "Score hidden": "النتيجة مخفية",
+        "Follow": "متابعة", "Following": "متابَع", "Share": "مشاركة",
+        "Live Activity": "النشاط المباشر", "Stop Live Activity": "إيقاف النشاط المباشر",
+        "Watch on %@": "شاهد على %@",
+        "No lineup yet": "لم تُعلن التشكيلة بعد", "No plays yet": "لا توجد لقطات بعد",
+        "No stats yet": "لا توجد إحصائيات بعد",
+        // Team page
+        "Roster": "قائمة اللاعبين", "Position": "المركز", "Age": "العمر",
+        "Spoiler Mode": "وضع منع الحرق", "Hide scores for this team": "أخفِ نتائج هذا الفريق",
+        // Settings
+        "Show Betting Odds": "إظهار احتمالات المراهنات", "Odds Type": "نوع الاحتمالات",
+        "American": "أمريكي", "Decimal": "عشري", "Fractional": "كسري",
+        "Language": "اللغة", "System": "النظام", "English": "English", "Arabic": "العربية",
+        "Hide All Scores": "إخفاء كل النتائج",
+        "Scores stay hidden until you tap them. Widgets and Live Activities show “–”.": "تبقى النتائج مخفية حتى تضغط عليها. الأدوات والأنشطة المباشرة تعرض «–».",
+        "Live Activities": "الأنشطة المباشرة",
+        "Start automatically for these teams and leagues.": "تبدأ تلقائياً لهذه الفرق والدوريات.",
+        "Goal Haptics": "اهتزاز عند الهدف",
+        "A tap on your wrist… well, your phone, when someone scores while you watch.": "اهتزاز خفيف عندما يُسجَّل هدف أثناء مشاهدتك.",
+        "Support": "الدعم", "Privacy Policy": "سياسة الخصوصية", "Data Sources": "مصادر البيانات",
+        "Scores and stats: ESPN public data. Legends: Wikipedia, Wikidata, Wikimedia Commons, NHL and MLB public APIs.": "النتائج والإحصائيات: بيانات ESPN العامة. الأساطير: ويكيبيديا وويكي بيانات وويكيميديا كومنز وواجهات NHL وMLB العامة.",
+        "Version": "الإصدار",
+        // Search
+        "Browse Sports": "تصفح الرياضات", "Games": "المباريات", "No results": "لا نتائج",
+        // Legends
+        "Head to Head": "وجهاً لوجه", "All Legends": "كل الأساطير", "Profile": "الملف",
+        "Career": "المسيرة", "Titles": "الألقاب", "Records": "الأرقام القياسية", "Key Numbers": "أرقام رئيسية",
+        "Born": "الميلاد", "Died": "الوفاة", "age %d": "العمر %d", "as of %@": "حتى %@",
+        "Live pair": "ثنائي مباشر", "Sources": "المصادر", "Photo": "الصورة",
+        "Disputed": "مختلف عليه", "Documented snapshot": "لقطة موثّقة",
+        "Updated live from %@": "يُحدَّث مباشرة من %@",
+        "Edge": "الأفضلية",
+        // Widgets
+        "Scores": "النتائج", "No games": "لا توجد مباريات", "Next": "التالي",
+    ]
+}

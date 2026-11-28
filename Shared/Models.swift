@@ -1,0 +1,250 @@
+import Foundation
+
+// MARK: - App-domain models (independent of ESPN's raw JSON).
+// Everything here is Codable so it can be cached on disk and shared with the widget extension.
+
+public enum Sport: String, Codable, CaseIterable, Sendable {
+    case soccer, basketball, football, hockey, baseball, mma, racing, tennis, golf
+
+    /// True for sports where a "game" is two teams with a score.
+    public var isTeamSport: Bool {
+        switch self {
+        case .soccer, .basketball, .football, .hockey, .baseball: return true
+        case .mma, .racing, .tennis, .golf: return false
+        }
+    }
+}
+
+public enum GameState: String, Codable, Sendable {
+    case pre, live = "in", post, postponed, unknown
+}
+
+public struct Competitor: Codable, Hashable, Sendable, Identifiable {
+    public var id: String
+    public var name: String            // "Leeds United" / "Kimi Antonelli"
+    public var shortName: String       // "Leeds" / "K. Antonelli"
+    public var abbreviation: String    // "LEE"
+    public var logoURL: URL?           // team logo or country flag
+    public var headshotURL: URL?
+    public var colorHex: String?       // "1d428a"
+    public var altColorHex: String?
+    public var homeAway: String?       // "home" | "away"
+    public var score: String?
+    public var isWinner: Bool?
+    public var record: String?         // "4-5-2"
+    public var seed: String?
+    public var order: Int?
+    public var linescores: [String]
+    public var isAthlete: Bool
+
+    public init(id: String, name: String, shortName: String, abbreviation: String, logoURL: URL? = nil,
+                headshotURL: URL? = nil, colorHex: String? = nil, altColorHex: String? = nil, homeAway: String? = nil,
+                score: String? = nil, isWinner: Bool? = nil, record: String? = nil, seed: String? = nil,
+                order: Int? = nil, linescores: [String] = [], isAthlete: Bool = false) {
+        self.id = id; self.name = name; self.shortName = shortName; self.abbreviation = abbreviation
+        self.logoURL = logoURL; self.headshotURL = headshotURL; self.colorHex = colorHex; self.altColorHex = altColorHex
+        self.homeAway = homeAway; self.score = score; self.isWinner = isWinner; self.record = record; self.seed = seed
+        self.order = order; self.linescores = linescores; self.isAthlete = isAthlete
+    }
+}
+
+public struct OddsLine: Codable, Hashable, Sendable {
+    public var provider: String?
+    public var details: String?        // "LEE -205"
+    public var overUnder: Double?
+    public var homeMoneyline: Int?
+    public var awayMoneyline: Int?
+    public var drawMoneyline: Int?
+    public var homeSpread: String?     // "-1.5"
+    public var awaySpread: String?
+}
+
+public struct Situation: Codable, Hashable, Sendable {
+    public var downDistance: String?   // "2nd & 7 at IND 26"
+    public var possessionTeamId: String?
+    public var balls: Int?
+    public var strikes: Int?
+    public var outs: Int?
+    public var onFirst: Bool?
+    public var onSecond: Bool?
+    public var onThird: Bool?
+    public var lastPlay: String?
+}
+
+public struct Game: Codable, Hashable, Sendable, Identifiable {
+    public var id: String              // competition id (unique within ESPN)
+    public var eventId: String
+    public var leagueKey: String       // "soccer/eng.1"
+    public var date: Date
+    public var name: String            // "Coventry City at Leeds United"
+    public var eventName: String?      // "UFC Fight Night: ..." for multi-match events
+    public var note: String?           // "East RD 1 · Match 2", weight class, session
+    public var state: GameState
+    public var statusDetail: String    // "Final", "76'", "2nd 2:22", "Sat 10:00 AM"
+    public var shortDetail: String
+    public var clock: String?
+    public var period: Int?
+    public var competitors: [Competitor]
+    public var odds: OddsLine?
+    public var broadcast: String?
+    public var venue: String?
+    public var situation: Situation?
+
+    public var home: Competitor? { competitors.first { $0.homeAway == "home" } ?? competitors.last }
+    public var away: Competitor? { competitors.first { $0.homeAway == "away" } ?? competitors.first }
+    public var isLive: Bool { state == .live }
+    public var sport: Sport { Sport(rawValue: String(leagueKey.split(separator: "/").first ?? "")) ?? .soccer }
+    public var involvedTeamIds: [String] { competitors.map(\.id) }
+}
+
+// MARK: Standings
+
+public struct StandingsTable: Codable, Hashable, Sendable, Identifiable {
+    public var id: String
+    public var name: String
+    public var columns: [String]       // e.g. ["GP","W","D","L","GD","PTS"]
+    public var rows: [StandingsRow]
+    public var zones: [StandingsZone]  // legend
+}
+
+public struct StandingsRow: Codable, Hashable, Sendable, Identifiable {
+    public var id: String { teamId }
+    public var teamId: String
+    public var rank: Int
+    public var name: String
+    public var abbreviation: String
+    public var logoURL: URL?
+    public var values: [String]        // aligned with table.columns
+    public var zoneColorHex: String?
+    public var zoneName: String?
+    public var clincher: String?       // "x", "y", "z", "e"
+}
+
+public struct StandingsZone: Codable, Hashable, Sendable {
+    public var name: String
+    public var colorHex: String
+    public var ranks: [Int]
+    public var label: String {         // "1-4: Champions League"
+        guard let lo = ranks.min(), let hi = ranks.max() else { return name }
+        return lo == hi ? "\(lo): \(name)" : "\(lo)-\(hi): \(name)"
+    }
+}
+
+// MARK: Game detail (summary endpoint)
+
+public struct TeamStat: Codable, Hashable, Sendable, Identifiable {
+    public var id: String { key }
+    public var key: String
+    public var label: String
+    public var away: String
+    public var home: String
+    public var awayValue: Double
+    public var homeValue: Double
+}
+
+public struct Play: Codable, Hashable, Sendable, Identifiable {
+    public var id: String
+    public var text: String
+    public var clock: String
+    public var period: Int?
+    public var teamId: String?
+    public var isScoring: Bool
+    public var isKey: Bool
+    public var awayScore: Int?
+    public var homeScore: Int?
+}
+
+public struct LineupPlayer: Codable, Hashable, Sendable, Identifiable {
+    public var id: String
+    public var name: String
+    public var shortName: String
+    public var jersey: String
+    public var position: String        // "G", "CD-L", "SUB"
+    public var formationPlace: Int     // 1..11 for starters, 0 for bench
+    public var starter: Bool
+    public var subbedIn: Bool
+    public var subbedOut: Bool
+    public var subMinute: String?
+    public var replacedName: String?   // for subs: "for I. Fray"
+    public var yellowCard: Bool
+    public var redCard: Bool
+    public var goals: Int
+    public var headshotURL: URL?
+}
+
+public struct Lineup: Codable, Hashable, Sendable {
+    public var teamId: String
+    public var formation: String?
+    public var players: [LineupPlayer]
+    public var starters: [LineupPlayer] { players.filter(\.starter).sorted { $0.formationPlace < $1.formationPlace } }
+    public var bench: [LineupPlayer] { players.filter { !$0.starter } }
+}
+
+public struct BoxScoreTable: Codable, Hashable, Sendable, Identifiable {
+    public var id: String { teamId + title }
+    public var teamId: String
+    public var title: String           // "Starters" / "Bench" / "Passing"
+    public var labels: [String]
+    public var rows: [BoxScoreRow]
+}
+
+public struct BoxScoreRow: Codable, Hashable, Sendable, Identifiable {
+    public var id: String
+    public var name: String
+    public var values: [String]
+}
+
+public struct GameDetail: Codable, Hashable, Sendable {
+    public var game: Game
+    public var teamStats: [TeamStat]
+    public var plays: [Play]
+    public var lineups: [Lineup]
+    public var boxScore: [BoxScoreTable]
+    public var standings: [StandingsTable]
+    public var previousMeetings: [Game]
+    public var seriesSummary: String?
+    public var scorers: [String: [String]] // teamId -> ["S. Rodríguez 90+2'"]
+}
+
+// MARK: Teams
+
+public struct TeamInfo: Codable, Hashable, Sendable, Identifiable {
+    public var id: String
+    public var leagueKey: String
+    public var name: String
+    public var shortName: String
+    public var abbreviation: String
+    public var logoURL: URL?
+    public var colorHex: String?
+    public var altColorHex: String?
+    public var standingSummary: String?
+    public var record: String?
+}
+
+public struct RosterPlayer: Codable, Hashable, Sendable, Identifiable {
+    public var id: String
+    public var name: String
+    public var jersey: String?
+    public var position: String?
+    public var age: Int?
+    public var headshotURL: URL?
+    public var nationality: String?
+}
+
+public struct TeamPage: Codable, Hashable, Sendable {
+    public var team: TeamInfo
+    public var schedule: [Game]        // full season, sorted by date
+    public var roster: [RosterPlayer]
+}
+
+// MARK: Follows
+
+public struct FollowedTeam: Codable, Hashable, Sendable, Identifiable {
+    public var id: String { leagueKey + "#" + teamId }
+    public var teamId: String
+    public var leagueKey: String
+    public var name: String
+    public var abbreviation: String
+    public var logoURL: URL?
+    public var colorHex: String?
+}

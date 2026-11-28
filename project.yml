@@ -1,0 +1,69 @@
+name: I20Sport
+options:
+  bundleIdPrefix: com.i20i
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+settings:
+  base:
+    SWIFT_VERSION: "5.10"
+    SWIFT_STRICT_CONCURRENCY: minimal
+    DEVELOPMENT_TEAM: ""            # set in Xcode or via Codemagic ($APPLE_TEAM_ID)
+    CODE_SIGN_STYLE: Automatic
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    VERSIONING_SYSTEM: apple-generic
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+
+targets:
+  I20Sport:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+      - path: Shared
+    resources: []
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.i20i.sport
+        PRODUCT_NAME: I20Sport
+        INFOPLIST_KEY_CFBundleDisplayName: "i20 Sport"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        CODE_SIGN_ENTITLEMENTS: Config/I20Sport.entitlements
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: Config/App-Info.plist
+    dependencies:
+      - target: I20Widgets
+        embed: true
+        codeSign: true
+
+  I20Widgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Widgets
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.i20i.sport.widgets
+        PRODUCT_NAME: I20Widgets
+        CODE_SIGN_ENTITLEMENTS: Config/I20Widgets.entitlements
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: Config/Widgets-Info.plist
+        SKIP_INSTALL: YES
+
+schemes:
+  I20Sport:
+    build:
+      targets:
+        I20Sport: all
+        I20Widgets: all
+    run:
+      config: Debug
+    archive:
+      config: Release

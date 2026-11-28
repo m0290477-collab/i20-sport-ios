@@ -1,0 +1,450 @@
+import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+
+/// ESPN public site API client. No key, no account. All endpoints verified against live
+/// responses on 2026-11-28 (see README "Data sources").
+public struct ESPNClient: Sendable {
+    public static let shared = ESPNClient()
+
+    private let site = "https://site.api.espn.com/apis/site/v2/sports"
+    private let siteV2 = "https://site.api.espn.com/apis/v2/sports"
+    private let session: URLSession
+
+    public init(session: URLSession? = nil) {
+        if let session { self.session = session; return }
+        let cfg = URLSessionConfiguration.default
+        cfg.timeoutIntervalForRequest = 12
+        cfg.requestCachePolicy = .reloadIgnoringLocalCacheData   // our own DiskCache does caching
+        cfg.httpMaximumConnectionsPerHost = 6
+        #if !os(Linux)
+        cfg.waitsForConnectivity = false
+        #endif
+        self.session = URLSession(configuration: cfg)
+    }
+
+    public enum ClientError: Error { case badURL, http(Int) }
+
+    func get(_ s: String) async throws -> J {
+        guard let url = URL(string: s) else { throw ClientError.badURL }
+        var req = URLRequest(url: url)
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
+        let (data, resp) = try await session.data(for: req)
+        if let h = resp as? HTTPURLResponse, !(200..<300).contains(h.statusCode) { throw ClientError.http(h.statusCode) }
+        return try J(data: data)
+    }
+
+    // MARK: - Scoreboard
+
+    public struct Scoreboard: Codable, Sendable {
+        public var games: [Game]
+        public var seasonEnd: Date?
+        public var seasonStart: Date?
+        public var logo: URL?
+    }
+
+    /// `dates` is "YYYYMMDD" or a range "YYYYMMDD-YYYYMMDD".
+    public func scoreboard(_ leagueKey: String, dates: String) async throws -> Scoreboard {
+        let limit = leagueKey.hasPrefix("football/college") || leagueKey.contains("college-basketball") ? "&groups=50&limit=300" : "&limit=300"
+        let j = try await get("\(site)/\(leagueKey)/scoreboard?dates=\(dates)\(limit)")
+        let league = j["leagues"][0]
+        var games: [Game] = []
+        for e in j["events"].array { games += Self.games(fromEvent: e, leagueKey: leagueKey) }
+        return Scoreboard(games: games.sorted { $0.date < $1.date },
+                          seasonEnd: ESPNDate.parse(league["season"]["endDate"].string),
+                          seasonStart: ESPNDate.parse(league["season"]["startDate"].string),
+                          logo: league["logos"][0]["href"].url)
+    }
+
+    // MARK: - Event → Game mapping
+
+    static func games(fromEvent e: J, leagueKey: String) -> [Game] {
+        var comps = e["competitions"].array
+        // Tennis nests matches under groupings (men's singles, women's singles...).
+        for g in e["groupings"].array { comps += g["competitions"].array }
+        let multi = comps.count > 1
+        return comps.compactMap { c in game(c, event: e, leagueKey: leagueKey, multi: multi) }
+    }
+
+    static func game(_ c: J, event e: J, leagueKey: String, multi: Bool) -> Game? {
+        guard let id = c["id"].string ?? e["id"].string else { return nil }
+        let status = c["status"].exists ? c["status"] : e["status"]
+        let type = status["type"]
+        let stateRaw = type["state"].string ?? "pre"
+        var state = GameState(rawValue: stateRaw) ?? .unknown
+        if (type["name"].string ?? "").contains("POSTPONED") || (type["name"].string ?? "").contains("CANCELED") { state = .postponed }
+
+        let competitors: [Competitor] = c["competitors"].array.map { x in
+            let t = x["team"].exists ? x["team"] : x["athlete"]
+            let isAthlete = !x["team"].exists
+            let logo = t["logo"].url ?? t["logos"][0]["href"].url ?? t["flag"]["href"].url
+            let headshot = t["headshot"]["href"].url ?? t["headshot"].url
+            let record = x["records"][0]["summary"].string ?? x["record"][0]["displayValue"].string ?? x["record"].string
+            let seed = x["curatedRank"]["current"].int.flatMap { $0 < 99 ? String($0) : nil } ?? x["seed"].string
+            let lines = x["linescores"].array.compactMap { $0["displayValue"].string ?? $0["value"].string }
+            return Competitor(
+                id: x["id"].string ?? t["id"].string ?? UUID().uuidString,
+                name: t["displayName"].string ?? t["fullName"].string ?? t["name"].string ?? "",
+                shortName: t["shortDisplayName"].string ?? t["shortName"].string ?? t["displayName"].string ?? "",
+                abbreviation: t["abbreviation"].string ?? Self.athleteAbbrev(t["displayName"].string ?? t["shortName"].string ?? ""),
+                logoURL: logo, headshotURL: headshot,
+                colorHex: t["color"].string, altColorHex: t["alternateColor"].string,
+                homeAway: x["homeAway"].string,
+                score: x["score"].displayValue,
+                isWinner: x["winner"].bool,
+                record: record, seed: seed, order: x["order"].int,
+                linescores: lines, isAthlete: isAthlete)
+        }
+        .sorted { ($0.homeAway == "away" ? 0 : 1, $0.order ?? 0) < ($1.homeAway == "away" ? 0 : 1, $1.order ?? 0) }
+
+        var note = c["notes"][0]["headline"].string ?? c["altGameNote"].string
+        if note == nil, multi { note = c["type"]["abbreviation"].string ?? c["type"]["text"].string }
+
+        let o = c["odds"][0]
+        var odds: OddsLine?
+        if o.exists {
+            func ml(_ side: String) -> Int? {
+                o["moneyline"][side]["close"]["odds"].int ?? o["moneyline"][side]["open"]["odds"].int
+                    ?? o[side + "TeamOdds"]["moneyLine"].int
+            }
+            odds = OddsLine(provider: o["provider"]["displayName"].string ?? o["provider"]["name"].string,
+                            details: o["details"].string,
+                            overUnder: o["overUnder"].double,
+                            homeMoneyline: ml("home"), awayMoneyline: ml("away"),
+                            drawMoneyline: o["drawOdds"]["moneyLine"].int,
+                            homeSpread: o["pointSpread"]["home"]["close"]["line"].string,
+                            awaySpread: o["pointSpread"]["away"]["close"]["line"].string)
+        }
+
+        let s = c["situation"]
+        let situation: Situation? = s.exists ? Situation(
+            downDistance: s["downDistanceText"].string ?? s["shortDownDistanceText"].string,
+            possessionTeamId: s["possession"].string,
+            balls: s["balls"].int, strikes: s["strikes"].int, outs: s["outs"].int,
+            onFirst: s["onFirst"].bool, onSecond: s["onSecond"].bool, onThird: s["onThird"].bool,
+            lastPlay: s["lastPlay"]["text"].string) : nil
+
+        let broadcast = c["broadcast"].string ?? c["broadcasts"][0]["names"][0].string
+            ?? c["geoBroadcasts"][0]["media"]["shortName"].string
+
+        return Game(
+            id: id, eventId: e["id"].string ?? id, leagueKey: leagueKey,
+            date: ESPNDate.parse(c["date"].string ?? c["startDate"].string ?? e["date"].string) ?? Date(),
+            name: e["name"].string ?? "",
+            eventName: multi ? e["name"].string : nil,
+            note: note,
+            state: state,
+            statusDetail: type["detail"].string ?? type["description"].string ?? "",
+            shortDetail: type["shortDetail"].string ?? type["detail"].string ?? "",
+            clock: status["displayClock"].string,
+            period: status["period"].int,
+            competitors: competitors, odds: odds, broadcast: broadcast,
+            venue: c["venue"]["fullName"].string ?? e["venue"]["displayName"].string,
+            situation: situation)
+    }
+
+    /// "Kimi Antonelli" -> "ANT" (F1 / tennis style three-letter code).
+    static func athleteAbbrev(_ name: String) -> String {
+        let last = name.split(separator: " ").last.map(String.init) ?? name
+        return String(last.folding(options: .diacriticInsensitive, locale: nil).prefix(3)).uppercased()
+    }
+
+    // MARK: - Summary (game page)
+
+    public func summary(_ leagueKey: String, eventId: String, base: Game?) async throws -> GameDetail {
+        let j = try await get("\(site)/\(leagueKey)/summary?event=\(eventId)")
+        let header = j["header"]
+        guard var game = Self.games(fromEvent: header, leagueKey: leagueKey).first ?? base else { throw ClientError.http(0) }
+        if let base {
+            // Header lacks some fields the scoreboard has (odds, broadcast); keep them.
+            if game.odds == nil { game.odds = base.odds }
+            if game.broadcast == nil { game.broadcast = base.broadcast }
+            if game.note == nil { game.note = base.note }
+            if game.situation == nil { game.situation = base.situation }
+        }
+        if game.odds == nil, j["pickcenter"][0].exists {
+            let p = j["pickcenter"][0]
+            game.odds = OddsLine(provider: p["provider"]["name"].string, details: p["details"].string,
+                                 overUnder: p["overUnder"].double,
+                                 homeMoneyline: p["homeTeamOdds"]["moneyLine"].int,
+                                 awayMoneyline: p["awayTeamOdds"]["moneyLine"].int,
+                                 drawMoneyline: p["drawOdds"]["moneyLine"].int,
+                                 homeSpread: p["spread"].double.map { String(format: "%+.1f", $0) },
+                                 awaySpread: p["spread"].double.map { String(format: "%+.1f", -$0) })
+        }
+        let homeId = game.home?.id, awayId = game.away?.id
+
+        // Team stats (paired bars)
+        var teamStats: [TeamStat] = []
+        let bt = j["boxscore"]["teams"].array
+        let homeT = bt.first { $0["homeAway"].string == "home" || $0["team"]["id"].string == homeId }
+        let awayT = bt.first { $0["homeAway"].string == "away" || $0["team"]["id"].string == awayId }
+        if let homeT, let awayT {
+            let a = Dictionary(awayT["statistics"].array.map { ($0["name"].string ?? "", $0) }, uniquingKeysWith: { x, _ in x })
+            for h in homeT["statistics"].array {
+                guard let key = h["name"].string, let av = a[key] else { continue }
+                let hd = h["displayValue"].string ?? "", ad = av["displayValue"].string ?? ""
+                let hv = Double(hd.split(separator: "-").first ?? "") ?? h["value"].double ?? 0
+                let avv = Double(ad.split(separator: "-").first ?? "") ?? av["value"].double ?? 0
+                teamStats.append(TeamStat(key: key, label: h["label"].string ?? h["abbreviation"].string ?? key,
+                                          away: ad, home: hd, awayValue: avv, homeValue: hv))
+            }
+        }
+
+        // Plays
+        var plays: [Play] = []
+        func play(_ p: J, key: Bool) -> Play {
+            Play(id: p["id"].string ?? UUID().uuidString,
+                 text: p["text"].string ?? p["shortText"].string ?? "",
+                 clock: p["clock"]["displayValue"].string ?? p["time"]["displayValue"].string ?? "",
+                 period: p["period"]["number"].int,
+                 teamId: p["team"]["id"].string,
+                 isScoring: p["scoringPlay"].bool ?? false,
+                 isKey: key || (p["scoringPlay"].bool ?? false) || (p["priority"].bool ?? false),
+                 awayScore: p["awayScore"].int, homeScore: p["homeScore"].int)
+        }
+        if j["plays"].exists {
+            plays = j["plays"].array.map { play($0, key: false) }
+        } else if j["drives"]["previous"].exists {
+            for d in j["drives"]["previous"].array {
+                let teamId = d["team"]["id"].string
+                for p in d["plays"].array { var x = play(p, key: false); x.teamId = x.teamId ?? teamId; plays.append(x) }
+            }
+        } else if j["keyEvents"].exists || j["commentary"].exists {
+            // Soccer: commentary is the full feed, keyEvents the highlights.
+            let names: [String: String] = Dictionary(game.competitors.map { ($0.name, $0.id) }, uniquingKeysWith: { a, _ in a })
+            let keyIds = Set(j["keyEvents"].array.compactMap { $0["id"].string })
+            let commentary = j["commentary"].array
+            if commentary.isEmpty {
+                plays = j["keyEvents"].array.map { play($0, key: true) }
+            } else {
+                plays = commentary.map { c in
+                    let p = c["play"]
+                    let teamName = p["team"]["displayName"].string
+                    return Play(id: p["id"].string ?? "c\(c["sequence"].int ?? 0)",
+                                text: c["text"].string ?? p["text"].string ?? "",
+                                clock: c["time"]["displayValue"].string ?? "",
+                                period: p["period"]["number"].int,
+                                teamId: p["team"]["id"].string ?? teamName.flatMap { names[$0] },
+                                isScoring: p["scoringPlay"].bool ?? false,
+                                isKey: keyIds.contains(p["id"].string ?? "-"),
+                                awayScore: nil, homeScore: nil)
+                }
+                // Keep key events that commentary missed.
+                let have = Set(plays.map(\.id))
+                plays += j["keyEvents"].array.filter { !have.contains($0["id"].string ?? "") }.map { play($0, key: true) }
+            }
+        }
+        if let s = j["scoringPlays"].array.first, s.exists {
+            let ids = Set(j["scoringPlays"].array.compactMap { $0["id"].string })
+            plays = plays.map { var p = $0; if ids.contains(p.id) { p.isKey = true; p.isScoring = true }; return p }
+        }
+        plays.reverse() // newest first
+
+        // Scorers (soccer header line)
+        var scorers: [String: [String]] = [:]
+        for k in j["keyEvents"].array where k["scoringPlay"].bool == true {
+            guard let tid = k["team"]["id"].string else { continue }
+            let who = k["participants"][0]["athlete"]["displayName"].string ?? ""
+            let short = who.split(separator: " ").count > 1 ? "\(who.prefix(1)). \(who.split(separator: " ").dropFirst().joined(separator: " "))" : who
+            scorers[tid, default: []].append("\(short) \(k["clock"]["displayValue"].string ?? "")")
+        }
+
+        // Lineups (soccer)
+        let lineups: [Lineup] = j["rosters"].array.map { r in
+            let players: [LineupPlayer] = r["roster"].array.map { p in
+                let a = p["athlete"]
+                let events = p["plays"].array
+                let sub = events.first { $0["substitution"].bool == true }
+                let replaced = (p["subbedInFor"]["athlete"]["displayName"].string)
+                return LineupPlayer(
+                    id: a["id"].string ?? UUID().uuidString,
+                    name: a["displayName"].string ?? "",
+                    shortName: a["shortName"].string ?? a["displayName"].string ?? "",
+                    jersey: p["jersey"].string ?? "",
+                    position: p["position"]["abbreviation"].string ?? "",
+                    formationPlace: p["formationPlace"].int ?? 0,
+                    starter: p["starter"].bool ?? false,
+                    subbedIn: p["subbedIn"].bool ?? false,
+                    subbedOut: p["subbedOut"].bool ?? false,
+                    subMinute: sub?["clock"]["displayValue"].string,
+                    replacedName: replaced,
+                    yellowCard: events.contains { $0["yellowCard"].bool == true },
+                    redCard: events.contains { $0["redCard"].bool == true },
+                    goals: events.filter { $0["scoringPlay"].bool == true && $0["ownGoal"].bool != true }.count,
+                    headshotURL: a["headshot"]["href"].url)
+            }
+            return Lineup(teamId: r["team"]["id"].string ?? "", formation: r["formation"].string, players: players)
+        }
+
+        // Box score (US sports)
+        var box: [BoxScoreTable] = []
+        for team in j["boxscore"]["players"].array {
+            let tid = team["team"]["id"].string ?? ""
+            for group in team["statistics"].array {
+                let labels = group["labels"].array.compactMap(\.string)
+                let athletes = group["athletes"].array
+                func rows(_ list: [J]) -> [BoxScoreRow] {
+                    list.map { a in
+                        BoxScoreRow(id: a["athlete"]["id"].string ?? UUID().uuidString,
+                                    name: a["athlete"]["shortName"].string ?? a["athlete"]["displayName"].string ?? "",
+                                    values: a["stats"].array.compactMap(\.string))
+                    }.filter { !$0.values.isEmpty }
+                }
+                let title = group["name"].string?.capitalized ?? ""
+                if leagueKey.hasPrefix("basketball") {
+                    let st = athletes.filter { $0["starter"].bool == true }
+                    let bn = athletes.filter { $0["starter"].bool != true }
+                    box.append(BoxScoreTable(teamId: tid, title: "Starters", labels: labels, rows: rows(st)))
+                    box.append(BoxScoreTable(teamId: tid, title: "Bench", labels: labels, rows: rows(bn)))
+                } else {
+                    box.append(BoxScoreTable(teamId: tid, title: title, labels: labels, rows: rows(athletes)))
+                }
+            }
+        }
+
+        // Standings embedded in summary
+        let standings = Self.standingsTables(fromGroups: j["standings"]["groups"].array, leagueKey: leagueKey, embedded: true)
+
+        // Previous meetings / series
+        var previous: [Game] = []
+        for ev in j["seasonseries"][0]["events"].array {
+            if var g = Self.game(ev, event: ev, leagueKey: leagueKey, multi: false), g.id != game.id {
+                if g.state == .unknown { g.state = ev["statusType"]["state"].string.flatMap(GameState.init(rawValue:)) ?? .post }
+                previous.append(g)
+            }
+        }
+        return GameDetail(game: game, teamStats: teamStats, plays: plays, lineups: lineups, boxScore: box,
+                          standings: standings, previousMeetings: previous,
+                          seriesSummary: j["seasonseries"][0]["summary"].string, scorers: scorers)
+    }
+
+    // MARK: - Standings
+
+    public func standings(_ leagueKey: String) async throws -> [StandingsTable] {
+        let j = try await get("\(siteV2)/\(leagueKey)/standings")
+        var groups: [J] = []
+        func collect(_ n: J) {
+            if n["standings"]["entries"].exists { groups.append(n) }
+            for c in n["children"].array { collect(c) }
+        }
+        collect(j)
+        return Self.standingsTables(fromGroups: groups, leagueKey: leagueKey, embedded: false)
+    }
+
+    /// Column choice per sport, matching the reference layout (spec §11).
+    static func columns(for leagueKey: String) -> [String] {
+        switch leagueKey.split(separator: "/").first {
+        case "soccer": return leagueKey == "soccer/usa.1" ? ["GP", "W", "L", "T", "GD", "PTS"] : ["GP", "W", "D", "L", "GD", "P"]
+        case "basketball": return ["W", "L", "PCT", "GB"]
+        case "hockey": return ["GP", "W", "L", "OTL", "PTS"]
+        case "football": return ["W", "L", "T", "PCT"]
+        case "baseball": return ["W", "L", "PCT", "GB"]
+        default: return ["W", "L"]
+        }
+    }
+
+    static func standingsTables(fromGroups groups: [J], leagueKey: String, embedded: Bool) -> [StandingsTable] {
+        let wanted = columns(for: leagueKey)
+        return groups.enumerated().compactMap { idx, g in
+            let entries = g["standings"]["entries"].array
+            guard !entries.isEmpty else { return nil }
+            var zones: [String: StandingsZone] = [:]
+            var rows: [StandingsRow] = entries.enumerated().map { i, e in
+                var stats: [String: String] = [:]
+                for s in e["stats"].array {
+                    let ab = s["abbreviation"].string ?? s["shortDisplayName"].string ?? s["name"].string ?? ""
+                    // Soccer "T" (ties) is reported as "D" by ESPN; MLS shows it as T.
+                    stats[ab] = s["displayValue"].string ?? s["value"].string
+                    if ab == "D" { stats["T"] = stats["T"] ?? stats["D"] }
+                    if ab == "P" { stats["PTS"] = stats["PTS"] ?? stats["P"] }
+                    if ab == "OTL" || s["name"].string == "otLosses" { stats["OTL"] = s["displayValue"].string }
+                }
+                let team = e["team"]
+                let name = team["shortDisplayName"].string ?? team["displayName"].string ?? team.string ?? ""
+                let rank = Int(stats["R"] ?? "") ?? e["note"]["rank"].int ?? (i + 1)
+                let noteColor = e["note"]["color"].string?.replacingOccurrences(of: "##", with: "#")
+                let noteName = e["note"]["description"].string
+                if let c = noteColor, let n = noteName {
+                    zones[n, default: StandingsZone(name: n, colorHex: c, ranks: [])].ranks.append(rank)
+                }
+                return StandingsRow(
+                    teamId: team["id"].string ?? e["id"].string ?? "\(i)",
+                    rank: rank, name: name,
+                    abbreviation: team["abbreviation"].string ?? String(name.prefix(3)).uppercased(),
+                    logoURL: team["logos"][0]["href"].url ?? e["logo"][0]["href"].url,
+                    values: wanted.map { stats[$0] ?? "–" },
+                    zoneColorHex: noteColor, zoneName: noteName,
+                    clincher: stats["CLINCH"].flatMap { $0.isEmpty || $0 == "-" ? nil : $0 })
+            }
+            if leagueKey.hasPrefix("soccer") {
+                rows.sort { $0.rank < $1.rank }
+            } else {
+                // US leagues: ESPN lists entries in no useful order; sort by seed, then points, then win%.
+                let seeds = entries.map { e in e["stats"].array.first { $0["abbreviation"].string == "SEED" }?["value"].double }
+                let keyed = zip(rows, seeds).map { ($0, $1) }
+                let ptsIdx = wanted.firstIndex(of: "PTS"), pctIdx = wanted.firstIndex(of: "PCT")
+                func num(_ r: StandingsRow, _ i: Int?) -> Double { i.flatMap { Double(r.values[$0]) } ?? 0 }
+                rows = keyed.sorted { a, b in
+                    if let sa = a.1, let sb = b.1, sa != sb { return sa < sb }
+                    if ptsIdx != nil, num(a.0, ptsIdx) != num(b.0, ptsIdx) { return num(a.0, ptsIdx) > num(b.0, ptsIdx) }
+                    return num(a.0, pctIdx) > num(b.0, pctIdx)
+                }.map(\.0)
+                for i in rows.indices { rows[i].rank = i + 1 }
+            }
+            let name = g["name"].string ?? g["header"].string ?? (embedded ? "Standings" : "Table \(idx + 1)")
+            return StandingsTable(id: "\(leagueKey)#\(idx)#\(name)", name: name,
+                                  columns: wanted.map { $0 == "P" ? "PTS" : $0 }, rows: rows,
+                                  zones: zones.values.sorted { ($0.ranks.min() ?? 0) < ($1.ranks.min() ?? 0) })
+        }
+    }
+
+    // MARK: - Teams
+
+    public func teams(_ leagueKey: String) async throws -> [TeamInfo] {
+        let j = try await get("\(site)/\(leagueKey)/teams?limit=500")
+        return j["sports"][0]["leagues"][0]["teams"].array.map { Self.team($0["team"], leagueKey: leagueKey) }
+            .sorted { $0.name < $1.name }
+    }
+
+    static func team(_ t: J, leagueKey: String) -> TeamInfo {
+        TeamInfo(id: t["id"].string ?? "", leagueKey: leagueKey,
+                 name: t["displayName"].string ?? "", shortName: t["shortDisplayName"].string ?? t["displayName"].string ?? "",
+                 abbreviation: t["abbreviation"].string ?? "",
+                 logoURL: t["logos"][0]["href"].url ?? t["logo"].url,
+                 colorHex: t["color"].string, altColorHex: t["alternateColor"].string,
+                 standingSummary: t["standingSummary"].string,
+                 record: t["record"]["items"][0]["summary"].string)
+    }
+
+    public func teamPage(_ leagueKey: String, teamId: String) async throws -> TeamPage {
+        async let infoJ = get("\(site)/\(leagueKey)/teams/\(teamId)")
+        async let schedJ = get("\(site)/\(leagueKey)/teams/\(teamId)/schedule")
+        async let rosterJ = get("\(site)/\(leagueKey)/teams/\(teamId)/roster")
+        // Soccer schedule returns results only; fixtures need ?fixture=true.
+        async let fixturesJ: J? = leagueKey.hasPrefix("soccer") ? try? get("\(site)/\(leagueKey)/teams/\(teamId)/schedule?fixture=true") : nil
+        let info = Self.team((try await infoJ)["team"], leagueKey: leagueKey)
+        var sched = (try? await schedJ)?["events"].array.flatMap { Self.games(fromEvent: $0, leagueKey: leagueKey) } ?? []
+        if let fx = await fixturesJ {
+            let have = Set(sched.map(\.id))
+            sched += fx["events"].array.flatMap { Self.games(fromEvent: $0, leagueKey: leagueKey) }.filter { !have.contains($0.id) }
+        }
+        var roster: [RosterPlayer] = []
+        if let r = try? await rosterJ {
+            var athletes = r["athletes"].array
+            // NFL/MLB/NHL group athletes by position: [{position, items:[...]}]
+            if athletes.first?["items"].exists == true { athletes = athletes.flatMap { $0["items"].array } }
+            roster = athletes.map { a in
+                RosterPlayer(id: a["id"].string ?? UUID().uuidString,
+                             name: a["displayName"].string ?? a["fullName"].string ?? "",
+                             jersey: a["jersey"].string,
+                             position: a["position"]["abbreviation"].string ?? a["position"]["displayName"].string,
+                             age: a["age"].int,
+                             headshotURL: a["headshot"]["href"].url,
+                             nationality: a["citizenship"].string ?? a["flag"]["alt"].string)
+            }
+        }
+        return TeamPage(team: info, schedule: sched.sorted { $0.date < $1.date }, roster: roster)
+    }
+}

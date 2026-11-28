@@ -1,0 +1,9 @@
+*.xcodeproj/
+!*.xcodeproj/project.xcworkspace/xcshareddata/
+xcuserdata/
+DerivedData/
+build/
+.DS_Store
+*.ipa
+*.dSYM.zip
+Scripts/__pycache__/
