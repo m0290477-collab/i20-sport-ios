@@ -122,7 +122,8 @@ struct RootView: View {
                 } label: {
                     HStack(spacing: 10) {
                         pageIcon(router.page, size: 24)
-                        Text(router.page.title).font(.rounded(18, .bold)).lineLimit(1).minimumScaleFactor(0.7)
+                        Text(router.page.title).font(.rounded(18, .bold)).lineLimit(1).minimumScaleFactor(0.8)
+                            .frame(maxWidth: 170)
                         Image(systemName: "line.3.horizontal").font(.system(size: 17, weight: .bold))
                     }
                     .padding(.horizontal, 16).padding(.vertical, 11)
@@ -131,6 +132,7 @@ struct RootView: View {
                     .matchedGeometryEffect(id: "menu", in: menuNS)
                 }
                 .buttonStyle(.plain)
+                .layoutPriority(1)
                 .accessibilityLabel(L.s("Edit or Add Favorites"))
             }
         }
@@ -169,7 +171,7 @@ struct Wordmark: View {
             Text("i20").font(.system(size: 34, weight: .black, design: .rounded)).foregroundStyle(Theme.brand)
             Text("Sport").font(.system(size: 34, weight: .heavy, design: .rounded))
         }
-        .lineLimit(1).minimumScaleFactor(0.8)
+        .lineLimit(1).minimumScaleFactor(0.55)
         .environment(\.layoutDirection, .leftToRight)
         .accessibilityLabel("i20 Sport")
     }

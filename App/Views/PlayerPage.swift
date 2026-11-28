@@ -111,7 +111,7 @@ struct PlayerPageView: View {
             .padding(12)
         }
         .background(Theme.base)
-        .navigationBarTitleDisplayMode(.inline)
+        .pageChrome()
         .task {
             p = await PlayerService.load(ref); loaded = true
             photoURLs = ref.leagueKey.hasPrefix("soccer") ? await PlayerPhotos.shared.urls(name: p?.name ?? ref.name, espn: p?.headshot) : [p?.headshot].compactMap { $0 }
@@ -124,10 +124,11 @@ struct PlayerPageView: View {
             CachedImage(urls: photoURLs, contentMode: .fill) {
                 Circle().fill(Theme.card).overlay(Text(monogram).font(.largeTitle.weight(.bold)))
             }
-            .frame(width: 120, height: 120).clipShape(Circle())
+            .frame(width: 128, height: 128).clipShape(Circle())
+            .padding(.top, 30)
             .overlay(Circle().stroke(Color.white.opacity(0.2)))
             .overlay(alignment: .bottomTrailing) { if let f = p?.flag { TeamLogo(url: f, size: 26) } }
-            Text(p?.name ?? ref.name).font(.title2.weight(.bold))
+            Text(p?.name ?? ref.name).font(.rounded(30, .heavy)).multilineTextAlignment(.center)
             HStack(spacing: 6) {
                 if let j = p?.jersey { Text("#\(j)").fontWeight(.bold) }
                 if let pos = p?.position { Text(pos) }
@@ -217,9 +218,11 @@ struct PlayerCompareView: View {
                 .environment(\.layoutDirection, .leftToRight)
             }
             .background(Theme.base)
-            .navigationTitle(L.s("Compare"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(L.s("Done")) { dismiss() } } }
+            .toolbar(.hidden, for: .navigationBar)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                SheetHeader(title: L.s("Compare"), trailing: AnyView(CircleIconButton(systemImage: "xmark", size: 44) { dismiss() }))
+            }
+            .fontDesign(.rounded)
             .task {
                 a = await PlayerService.load(left)
                 // Candidates: rosters of followed teams in the same league + cached team pages.

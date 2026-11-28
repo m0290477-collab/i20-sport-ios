@@ -187,9 +187,11 @@ struct MatchupDetailView: View {
                 .environment(\.layoutDirection, .leftToRight)
             }
             .background(Theme.base)
-            .navigationTitle(matchup.title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(L.s("Done")) { dismiss() } } }
+            .toolbar(.hidden, for: .navigationBar)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                SheetHeader(title: matchup.title, trailing: AnyView(CircleIconButton(systemImage: "xmark", size: 44) { dismiss() }))
+            }
+            .fontDesign(.rounded)
             .sheet(item: $profile) { LegendProfileView(legendId: $0.id) }
         }
         .preferredColorScheme(.dark)
@@ -301,8 +303,11 @@ struct LegendProfileView: View {
                 }
             }
             .background(Theme.base)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(L.s("Done")) { dismiss() } } }
+            .toolbar(.hidden, for: .navigationBar)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                SheetHeader(title: "", trailing: AnyView(CircleIconButton(systemImage: "xmark", size: 44) { dismiss() }))
+            }
+            .fontDesign(.rounded)
             .sheet(isPresented: $showCredits) { NavigationStack { CreditsView() } }
         }
         .preferredColorScheme(.dark)
@@ -409,9 +414,11 @@ struct CustomCompareView: View {
                 .padding(14)
             }
             .background(Theme.base)
-            .navigationTitle(L.s("Compare"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(L.s("Done")) { dismiss() } } }
+            .toolbar(.hidden, for: .navigationBar)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                SheetHeader(title: L.s("Compare"), trailing: AnyView(CircleIconButton(systemImage: "xmark", size: 44) { dismiss() }))
+            }
+            .fontDesign(.rounded)
             .onChange(of: a) { _, new in
                 // Keep both picks in the same sport.
                 if store.legends[b]?.sport != store.legends[new]?.sport {
@@ -489,9 +496,11 @@ struct LegendsQuizView: View {
             .animation(.snappy, value: picked)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Theme.base)
-            .navigationTitle(L.s("Legends Quiz"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(L.s("Done")) { dismiss() } } }
+            .toolbar(.hidden, for: .navigationBar)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                SheetHeader(title: L.s("Legends Quiz"), trailing: AnyView(CircleIconButton(systemImage: "xmark", size: 44) { dismiss() }))
+            }
+            .fontDesign(.rounded)
             .onAppear { if questions.isEmpty { start() } }
         }
         .preferredColorScheme(.dark)

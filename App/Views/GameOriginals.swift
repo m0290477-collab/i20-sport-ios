@@ -289,9 +289,11 @@ struct TimeMachineView: View {
             .padding(16)
             .environment(\.layoutDirection, .leftToRight)
             .background(Theme.base)
-            .navigationTitle(L.s("Time Machine"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(L.s("Done")) { dismiss() } } }
+            .toolbar(.hidden, for: .navigationBar)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                SheetHeader(title: L.s("Time Machine"), trailing: AnyView(CircleIconButton(systemImage: "xmark", size: 44) { dismiss() }))
+            }
+            .fontDesign(.rounded)
             .task(id: running) {
                 // 1× = one game minute per real minute.
                 while running && !Task.isCancelled && minute < maxMinute {

@@ -129,11 +129,22 @@ struct TeamLogo: View {
     var size: CGFloat = 36
     var fallbackText: String = ""
     var body: some View {
-        CachedImage(url) {
+        CachedImage(urls: TeamLogo.candidates(url)) {
             Circle().fill(Color.white.opacity(0.12))
-                .overlay(Text(fallbackText.prefix(3)).font(.system(size: size * 0.3, weight: .bold)).foregroundStyle(.white.opacity(0.8)))
+                .overlay(Text(fallbackText.prefix(3)).font(.system(size: size * 0.3, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(0.8)))
         }
         .frame(width: size, height: size)
+    }
+
+    /// ESPN publishes a "-dark" variant of most crests (light ink for dark backgrounds). Try it first.
+    static func candidates(_ url: URL?) -> [URL] {
+        guard let url else { return [] }
+        let s = url.absoluteString
+        if s.contains("espncdn.com/i/"), s.contains("/500/"),
+           let dark = URL(string: s.replacingOccurrences(of: "/500/", with: "/500-dark/")) {
+            return [dark, url]
+        }
+        return [url]
     }
 }
 
@@ -315,4 +326,23 @@ struct BasesView: View {
     func base(_ on: Bool) -> some View {
         Rectangle().fill(on ? Color.yellow : Color.white.opacity(0.25)).frame(width: 8, height: 8).rotationEffect(.degrees(45))
     }
+}
+
+/// Hides the default navigation bar and adds a round back / close button instead.
+struct PageChrome: ViewModifier {
+    @Environment(\.dismiss) private var dismiss
+    var icon: String = "chevron.backward"
+    func body(content: Content) -> some View {
+        content
+            .toolbar(.hidden, for: .navigationBar)
+            .overlay(alignment: .topLeading) {
+                CircleIconButton(systemImage: icon, size: 44) { dismiss() }
+                    .padding(.leading, 14).padding(.top, 6)
+            }
+            .fontDesign(.rounded)
+    }
+}
+
+extension View {
+    func pageChrome(icon: String = "chevron.backward") -> some View { modifier(PageChrome(icon: icon)) }
 }

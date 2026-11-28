@@ -42,11 +42,8 @@ struct TeamPageView: View {
             }
             .padding(.bottom, 40)
         }
-        .background(LinearGradient(colors: [color.opacity(0.9), Theme.base, Theme.base], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) { Button(L.s("Done")) { dismiss() } }
-        }
+        .background(ScreenBackground(tint: color))
+        .pageChrome()
         .task { await store.loadTeamPage(ref.leagueKey, teamId: ref.teamId) }
         .refreshable { await store.loadTeamPage(ref.leagueKey, teamId: ref.teamId, force: true) }
         .preferredColorScheme(.dark)
@@ -54,8 +51,9 @@ struct TeamPageView: View {
 
     private var header: some View {
         VStack(spacing: 10) {
-            TeamLogo(url: page?.team.logoURL, size: 88, fallbackText: page?.team.abbreviation ?? "")
-            Text(page?.team.name ?? " ").font(.title2.weight(.bold))
+            TeamLogo(url: page?.team.logoURL, size: 96, fallbackText: page?.team.abbreviation ?? "")
+                .padding(.top, 36)
+            Text(page?.team.name ?? " ").font(.rounded(30, .heavy)).multilineTextAlignment(.center)
             if let s = page?.team.standingSummary { Text(s).font(.subheadline).foregroundStyle(.white.opacity(0.75)) }
             if let r = page?.team.record { Text(r).font(.caption).foregroundStyle(.white.opacity(0.6)) }
             HStack(spacing: 10) {

@@ -53,6 +53,18 @@ public enum GameText {
         return nil
     }
 
+    /// The game's note, unless it only repeats the league name ("English Premier League", "LALIGA").
+    public static func note(_ g: Game) -> String? {
+        guard let n = g.note?.trimmingCharacters(in: .whitespaces), !n.isEmpty else { return nil }
+        let low = n.lowercased()
+        if let def = LeagueCatalog.league(g.leagueKey) {
+            for name in [def.nameEn, def.shortEn, def.nameAr] where !name.isEmpty {
+                if low.contains(name.lowercased()) { return nil }
+            }
+        }
+        return n
+    }
+
     /// Loser's score is dimmed on final games.
     public static func isLoser(_ c: Competitor, in g: Game) -> Bool {
         guard g.state == .post else { return false }

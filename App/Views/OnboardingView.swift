@@ -34,7 +34,7 @@ struct OnboardingView: View {
     }
 
     private var welcome: some View {
-        GeometryReader { geo in
+        Group {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 0) {
                     // League crests cloud
@@ -45,7 +45,7 @@ struct OnboardingView: View {
                                     let big = row == 0 && i == 2
                                     TeamLogo(url: l.logoURL, size: big ? 50 : 34)
                                         .frame(width: big ? 78 : 52, height: big ? 78 : 52)
-                                        .background(Circle().fill(Color.black.opacity(0.45)))
+                                        .background(Circle().fill(Color.black.opacity(0.55)))
                                         .overlay(Circle().strokeBorder(big ? Theme.brand : Color.white.opacity(0.08), lineWidth: big ? 3 : 1))
                                         .scaleEffect(appeared ? 1 : 0.6)
                                         .opacity(appeared ? 1 : 0)
@@ -55,8 +55,8 @@ struct OnboardingView: View {
                         }
                     }
                     .frame(maxWidth: .infinity)
-                    .padding(.top, 36)
-                    .padding(.bottom, 36)
+                    .padding(.top, 18)
+                    .padding(.bottom, 26)
 
                     HStack(spacing: 14) {
                         Image("BrandMark").resizable().scaledToFit()
@@ -75,11 +75,11 @@ struct OnboardingView: View {
                     .padding(.bottom, 18)
 
                     Text(L.s("Fast, simple scores for the teams and leagues you love. No news. No noise."))
-                        .font(.rounded(21, .semibold)).foregroundStyle(.white.opacity(0.72))
+                        .font(.rounded(19, .semibold)).foregroundStyle(.white.opacity(0.72))
                         .fixedSize(horizontal: false, vertical: true)
-                        .padding(.bottom, 26)
+                        .padding(.bottom, 22)
 
-                    VStack(alignment: .leading, spacing: 20) {
+                    VStack(alignment: .leading, spacing: 16) {
                         feature("bolt.fill", L.s("Real-time scores"), L.s("Live clock, scorers and stats in seconds."))
                         feature("rectangle.inset.filled", L.s("Live Activities"), L.s("Your games on the Lock Screen and Dynamic Island."))
                         feature("eye.slash.fill", L.s("Spoiler mode"), L.s("Hide scores until you choose to see them."))
@@ -87,7 +87,7 @@ struct OnboardingView: View {
                     }
                 }
                 .padding(.horizontal, 24)
-                .frame(minHeight: geo.size.height - 120, alignment: .top)
+                .padding(.bottom, 24)
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 VStack(spacing: 14) {
@@ -105,7 +105,7 @@ struct OnboardingView: View {
                     .buttonStyle(.plain)
                 }
                 .padding(.horizontal, 24).padding(.top, 12).padding(.bottom, 10)
-                .background(LinearGradient(colors: [.clear, .black.opacity(0.9), .black], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
+                .background(Color.black.ignoresSafeArea())
             }
         }
         .background {
@@ -121,7 +121,7 @@ struct OnboardingView: View {
     private func feature(_ icon: String, _ title: String, _ text: String) -> some View {
         HStack(alignment: .center, spacing: 16) {
             Image(systemName: icon).font(.system(size: 20, weight: .bold)).foregroundStyle(Theme.brand)
-                .frame(width: 52, height: 52)
+                .frame(width: 48, height: 48)
                 .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(0.09)))
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.rounded(19, .heavy))

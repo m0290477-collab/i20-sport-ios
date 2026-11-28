@@ -33,7 +33,7 @@ struct ScoreboardPage: View {
                 } else {
                     gamesCard
                     if case .league(let k) = kind, let def = LeagueCatalog.league(k) {
-                        if def.hasBracket {
+                        if def.hasBracket && BracketSeason.isActive(k) {
                             Button { router.bracketLeague = k } label: {
                                 HStack(spacing: 12) {
                                     Image(systemName: "trophy.fill").font(.system(size: 18, weight: .bold)).foregroundStyle(Theme.gold)

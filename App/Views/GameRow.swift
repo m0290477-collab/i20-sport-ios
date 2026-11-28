@@ -18,8 +18,8 @@ struct GameRow: View {
 
     private var teamRow: some View {
         VStack(spacing: 4) {
-            if showLeagueLabel || game.note != nil {
-                Text([showLeagueLabel ? LeagueCatalog.league(game.leagueKey)?.name(L.language) : nil, game.note]
+            if showLeagueLabel || GameText.note(game) != nil {
+                Text([showLeagueLabel ? LeagueCatalog.league(game.leagueKey)?.name(L.language) : nil, GameText.note(game)]
                         .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(.rounded(13, .bold)).foregroundStyle(Theme.tertiary).lineLimit(1)
             }
@@ -30,6 +30,7 @@ struct GameRow: View {
                 scoreOrRecord(game.home).frame(maxWidth: .infinity)
                 team(game.home)
             }
+            .environment(\.layoutDirection, .leftToRight)   // away · score | status | score · home, same in Arabic
         }
         .padding(.vertical, 14)
         .contentShape(Rectangle())
