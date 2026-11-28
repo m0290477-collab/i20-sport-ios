@@ -39,7 +39,7 @@ struct SearchView: View {
                 .background(Capsule().fill(Color.white.opacity(0.1)))
 
                 if q.isEmpty {
-                    Text(L.s("Browse Sports")).font(.headline)
+                    Text(L.s("Browse Sports")).font(.rounded(18, .heavy))
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: 3), spacing: 18) {
                         ForEach(LeagueCatalog.all) { l in
                             Button { open(l) } label: {
@@ -56,7 +56,7 @@ struct SearchView: View {
                     }
                 } else {
                     if !gameResults.isEmpty {
-                        Text(L.s("Games")).font(.headline)
+                        Text(L.s("Games")).font(.rounded(18, .heavy))
                         VStack(spacing: 0) {
                             ForEach(gameResults) { g in
                                 Button { router.open(gameResults, at: g) } label: { GameRow(game: g, showLeagueLabel: true) }.buttonStyle(.plain)
@@ -66,7 +66,7 @@ struct SearchView: View {
                         .card()
                     }
                     if !teamResults.isEmpty {
-                        Text(L.s("Teams")).font(.headline)
+                        Text(L.s("Teams")).font(.rounded(18, .heavy))
                         VStack(spacing: 0) {
                             ForEach(teamResults) { t in
                                 HStack(spacing: 12) {
@@ -95,7 +95,7 @@ struct SearchView: View {
                         .card()
                     }
                     if !leagueResults.isEmpty {
-                        Text(L.s("Leagues")).font(.headline)
+                        Text(L.s("Leagues")).font(.rounded(18, .heavy))
                         VStack(spacing: 0) {
                             ForEach(leagueResults) { l in
                                 HStack(spacing: 12) {

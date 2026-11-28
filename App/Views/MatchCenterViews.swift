@@ -155,7 +155,7 @@ struct UnavailableGrid: View {
     var body: some View {
         if !players.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
-                Text(title).font(.headline)
+                Text(title).font(.rounded(18, .heavy))
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
                     ForEach(players) { p in
                         HStack(spacing: 8) {
@@ -188,7 +188,7 @@ struct MomentumChart: View {
     let awayColor: Color
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(L.s("Match momentum")).font(.headline)
+            Text(L.s("Match momentum")).font(.rounded(18, .heavy))
             Chart {
                 ForEach(Array(points.enumerated()), id: \.offset) { _, p in
                     BarMark(x: .value("Min", p.0), y: .value("Momentum", p.1))
@@ -213,7 +213,7 @@ struct ShotMapView: View {
     @State private var selected: MCShot?
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(L.s("Shot map")).font(.headline)
+            Text(L.s("Shot map")).font(.rounded(18, .heavy))
             GeometryReader { geo in
                 // Pitch coordinates are 0…105 × 0…68 (attacking right); home left→right, away mirrored.
                 ZStack {
@@ -259,7 +259,7 @@ struct TopStatsCard: View {
     let awayColor: Color
     var body: some View {
         VStack(spacing: 12) {
-            Text(L.s("Top stats")).font(.headline).frame(maxWidth: .infinity, alignment: .leading)
+            Text(L.s("Top stats")).font(.rounded(18, .heavy)).frame(maxWidth: .infinity, alignment: .leading)
             ForEach(stats) { s in
                 let a = Double(s.away) ?? 0, h = Double(s.home) ?? 0
                 StatBar(stat: TeamStat(key: s.key, label: s.title, away: s.away, home: s.home, awayValue: a, homeValue: h), awayColor: awayColor, homeColor: homeColor)
@@ -276,7 +276,7 @@ struct VoteCard: View {
     @State private var tally: VoteTally?
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(L.s("Who will win?")).font(.headline)
+            Text(L.s("Who will win?")).font(.rounded(18, .heavy))
             HStack(spacing: 8) {
                 option("away", game.away?.abbreviation ?? "1")
                 if game.sport == .soccer { option("draw", L.s("Draw")) }
@@ -321,7 +321,7 @@ struct ClipsRow: View {
     var body: some View {
         if !clips.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
-                Text(L.s("Clips")).font(.headline)
+                Text(L.s("Clips")).font(.rounded(18, .heavy))
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 10) {
                         ForEach(clips) { c in

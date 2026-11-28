@@ -41,10 +41,10 @@ enum DetailTab: String, Hashable {
     case facts, stats, plays, lineup, box, table, series, results, h2h
     var title: String {
         switch self {
-        case .facts: L.s("Facts")
+        case .facts: L.s("Timeline")
         case .h2h: L.s("H2H")
         case .stats: L.s("Stats")
-        case .plays: L.s("Commentary")
+        case .plays: L.s("Plays")
         case .lineup: L.s("Lineup")
         case .box: L.s("Box Score")
         case .table: L.s("Table")
@@ -58,7 +58,8 @@ struct GameDetailView: View {
     @Environment(DataStore.self) private var store
     let game: Game
     let isCurrent: Bool
-    @State private var tab: DetailTab = .facts
+    @Environment(\.dismiss) private var dismiss
+    @State private var tab: DetailTab = .stats
     @State private var collapsed = false
 
     @State private var showTimeMachine = false
@@ -80,27 +81,28 @@ struct GameDetailView: View {
     private var tabs: [DetailTab] {
         guard g.sport.isTeamSport else { return [.results] }
         switch g.sport {
-        case .soccer: return [.facts, .plays, .lineup, .table, .stats, .h2h]
-        case .basketball: return (detail?.previousMeetings.isEmpty == false ? [.facts, .stats, .plays, .box, .series, .table] : [.facts, .stats, .plays, .box, .table])
-        default: return [.facts, .stats, .plays, .box, .table]
+        case .soccer: return g.state == .pre ? [.lineup, .table, .h2h, .stats] : [.stats, .lineup, .plays, .table, .facts, .h2h]
+        case .basketball: return (detail?.previousMeetings.isEmpty == false ? [.stats, .box, .plays, .series, .table] : [.stats, .box, .plays, .table])
+        default: return [.stats, .box, .plays, .table]
         }
     }
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 14) {
+            VStack(spacing: 16) {
                 header
                 PillTabs(items: tabs, selection: $tab) { $0.title }
                 content.padding(.horizontal, 12)
+                    .animation(Theme.spring, value: tab)
             }
-            .padding(.bottom, 40)
+            .padding(.bottom, 48)
         }
         .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > 170 } action: { _, v in
             withAnimation(.easeOut(duration: 0.18)) { collapsed = v }
         }
         .overlay(alignment: .top) { if collapsed { compactHeader.transition(.move(edge: .top).combined(with: .opacity)) } }
         .background(Theme.base)
-        .overlay { ReactionOverlay() }
+        .fontDesign(.rounded)
         .sheet(isPresented: $showTimeMachine) { if let d = rawDetail { TimeMachineView(game: rawG, detail: d) } }
         .onChange(of: rawG) { _, new in StreamDelay.shared.record(new, rawDetail) }
         .task(id: isCurrent) {
@@ -126,69 +128,100 @@ struct GameDetailView: View {
     // MARK: header
 
     private var header: some View {
-        VStack(spacing: 10) {
-            HStack {
-                Text(([LeagueCatalog.league(g.leagueKey)?.name(L.language), g.note].compactMap { $0 }).joined(separator: " · "))
-                    .font(.caption.weight(.semibold)).foregroundStyle(.white.opacity(0.75)).lineLimit(1)
+        VStack(spacing: 12) {
+            HStack(spacing: 10) {
+                CircleIconButton(systemImage: "chevron.down", size: 44) { dismiss() }
                 Spacer()
                 LiveActivityButton(game: g)
-                ShareCardButton(game: g, hidden: hidden)
                 ShareLink(item: shareText) {
-                    Image(systemName: "square.and.arrow.up").font(.subheadline.weight(.semibold))
-                        .frame(width: 34, height: 34).background(Circle().fill(.white.opacity(0.15)))
+                    Image(systemName: "square.and.arrow.up").font(.system(size: 17, weight: .bold))
+                        .frame(width: 44, height: 44)
+                        .background(Circle().fill(.ultraThinMaterial))
+                        .overlay(Circle().strokeBorder(Color.white.opacity(0.14)))
                 }
+                .buttonStyle(.plain)
             }
+            Text(([LeagueCatalog.league(g.leagueKey)?.name(L.language), g.note, g.venue].compactMap { $0 }.filter { !$0.isEmpty }).joined(separator: " · "))
+                .font(.rounded(15, .bold)).foregroundStyle(.white.opacity(0.75)).lineLimit(1).minimumScaleFactor(0.7)
+                .padding(.horizontal, 8)
             if g.sport.isTeamSport, g.competitors.count == 2 {
-                HStack(alignment: .center) {
+                HStack(alignment: .top, spacing: 0) {
                     bigSide(g.away)
-                    VStack(spacing: 4) {
-                        HStack(spacing: 4) {
-                            if g.isLive { Circle().fill(Theme.live).frame(width: 7, height: 7) }
-                            Text(g.state == .pre ? GameText.dayTime(g.date) : GameText.status(g))
-                                .font(.headline).multilineTextAlignment(.center)
+                    VStack(spacing: 6) {
+                        if g.isLive {
+                            LivePill(text: GameText.status(g), size: 24)
+                        } else {
+                            Text(g.state == .pre ? GameText.time(g.date) : GameText.status(g))
+                                .font(.rounded(g.state == .pre ? 24 : 20, .heavy)).multilineTextAlignment(.center)
+                                .lineLimit(1).minimumScaleFactor(0.6)
+                            if g.state == .pre {
+                                Text(GameText.shortDate(g.date)).font(.rounded(15, .semibold)).foregroundStyle(.white.opacity(0.7))
+                            }
                         }
                         if let sub = GameText.subStatus(g, showOdds: store.prefs.showOdds, format: store.prefs.oddsFormat) {
-                            Text(sub).font(.caption).foregroundStyle(.white.opacity(0.7))
+                            Text(sub).font(.rounded(15, .semibold)).foregroundStyle(.white.opacity(0.7)).lineLimit(1).minimumScaleFactor(0.7)
                         }
                         if g.isLive, g.sport == .baseball, let s = g.situation { BasesView(s: s) }
                     }
-                    .frame(width: 110)
+                    .frame(width: 104)
+                    .padding(.top, g.state == .pre ? 26 : 30)
                     bigSide(g.home)
                 }
                 scorersLine
             } else {
-                Text(g.eventName ?? g.name).font(.title3.weight(.bold)).multilineTextAlignment(.center)
-                Text(g.state == .pre ? GameText.dayTime(g.date) : GameText.status(g)).font(.subheadline).foregroundStyle(.white.opacity(0.8))
+                Text(g.eventName ?? g.name).font(.rounded(24, .heavy)).multilineTextAlignment(.center)
+                Text(g.state == .pre ? GameText.dayTime(g.date) : GameText.status(g)).font(.rounded(17, .bold)).foregroundStyle(.white.opacity(0.8))
             }
-            if let b = g.broadcast {
-                Label(L.f("Watch on %@", b), systemImage: "tv").font(.caption.weight(.semibold))
-                    .padding(.horizontal, 12).padding(.vertical, 6)
-                    .background(Capsule().fill(.white.opacity(0.14)))
+            if let b = g.broadcast, !b.isEmpty {
+                Label(L.f("Watch on %@", b), systemImage: "tv").font(.rounded(15, .bold))
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                    .padding(.horizontal, 16).padding(.vertical, 9)
+                    .background(Capsule().fill(.ultraThinMaterial))
+                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.14)))
             }
-            if let v = g.venue { Text(v).font(.caption2).foregroundStyle(.white.opacity(0.6)) }
         }
-        .padding(16)
-        .padding(.top, 12)
-        .background(
-            LinearGradient(colors: [awayColor, awayColor.opacity(0.6), homeColor.opacity(0.6), homeColor],
-                           startPoint: .topLeading, endPoint: .bottomTrailing)
-                .overlay(LinearGradient(colors: [.clear, Theme.base], startPoint: .center, endPoint: .bottom))
-        )
+        .padding(.horizontal, 14)
+        .padding(.top, 14).padding(.bottom, 8)
+        .background(alignment: .top) { headerBackground }
+    }
+
+    /// Team-colour wash: away colour on the left, home on the right, soft stripes, fading into black.
+    private var headerBackground: some View {
+        ZStack {
+            LinearGradient(colors: [awayColor, awayColor.opacity(0.75), homeColor.opacity(0.75), homeColor],
+                           startPoint: .leading, endPoint: .trailing)
+            HStack(spacing: 0) {
+                ForEach(0..<10, id: \.self) { i in
+                    Rectangle().fill(Color.black.opacity(i % 2 == 0 ? 0.0 : 0.10))
+                }
+            }
+            LinearGradient(stops: [.init(color: .black.opacity(0.10), location: 0),
+                                   .init(color: .black.opacity(0.35), location: 0.6),
+                                   .init(color: .black, location: 1)],
+                           startPoint: .top, endPoint: .bottom)
+        }
+        .padding(.bottom, -60)
+        .ignoresSafeArea(edges: .top)
     }
 
     private func bigSide(_ c: Competitor?) -> some View {
-        VStack(spacing: 6) {
+        VStack(spacing: 8) {
             if let c {
-                TeamLogo(url: c.logoURL, size: 60, fallbackText: c.abbreviation)
-                Text((c.seed.map { $0 + " " } ?? "") + c.shortName).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
-                if g.state == .pre {
-                    Text(c.record ?? "").font(.caption).foregroundStyle(.white.opacity(0.7))
+                if g.state == .pre || g.state == .postponed {
+                    TeamLogo(url: c.logoURL, size: 76, fallbackText: c.abbreviation).padding(.top, 6)
                 } else {
-                    SpoilerScore(text: c.score ?? "0", hidden: hidden, size: 56, dim: GameText.isLoser(c, in: g)) { store.revealed.insert(g.id) }
+                    SpoilerScore(text: c.score ?? "0", hidden: hidden, size: 84, dim: GameText.isLoser(c, in: g)) { store.revealed.insert(g.id) }
+                        .frame(height: 92)
+                    TeamLogo(url: c.logoURL, size: 60, fallbackText: c.abbreviation)
+                }
+                Text((c.seed.map { $0 + " " } ?? "") + c.shortName).font(.rounded(21, .heavy)).lineLimit(1).minimumScaleFactor(0.6)
+                if let r = c.record, !r.isEmpty {
+                    Text(r).font(.rounded(16, .bold)).foregroundStyle(.white.opacity(0.7)).monospacedDigit()
                 }
             }
         }
         .frame(maxWidth: .infinity)
+        .shadow(color: .black.opacity(0.25), radius: 8, y: 2)
     }
 
     @ViewBuilder
@@ -199,19 +232,21 @@ struct GameDetailView: View {
                 Image(systemName: "soccerball").font(.caption2).foregroundStyle(.white.opacity(0.6))
                 Text((d.scorers[g.home?.id ?? ""] ?? []).joined(separator: "\n")).frame(maxWidth: .infinity)
             }
-            .font(.caption2).foregroundStyle(.white.opacity(0.8))
+            .font(.rounded(13, .semibold)).foregroundStyle(.white.opacity(0.85))
         }
     }
 
     private var compactHeader: some View {
         HStack(spacing: 10) {
-            TeamLogo(url: g.away?.logoURL, size: 24)
-            if g.state != .pre { SpoilerScore(text: g.away?.score ?? "0", hidden: hidden, size: 22) { store.revealed.insert(g.id) } }
+            TeamLogo(url: g.away?.logoURL, size: 28)
+            if g.state != .pre { SpoilerScore(text: g.away?.score ?? "0", hidden: hidden, size: 26) { store.revealed.insert(g.id) } }
             Spacer()
-            Text(g.state == .pre ? L.s("Starting Soon") : GameText.status(g)).font(.subheadline.weight(.semibold))
+            if g.isLive { LivePill(text: GameText.status(g), size: 16) } else {
+                Text(g.state == .pre ? GameText.time(g.date) : GameText.status(g)).font(.rounded(16, .heavy))
+            }
             Spacer()
-            if g.state != .pre { SpoilerScore(text: g.home?.score ?? "0", hidden: hidden, size: 22) { store.revealed.insert(g.id) } }
-            TeamLogo(url: g.home?.logoURL, size: 24)
+            if g.state != .pre { SpoilerScore(text: g.home?.score ?? "0", hidden: hidden, size: 26) { store.revealed.insert(g.id) } }
+            TeamLogo(url: g.home?.logoURL, size: 28)
         }
         .padding(.horizontal, 16).padding(.vertical, 10)
         .background(.ultraThinMaterial)
@@ -269,25 +304,25 @@ extension GameDetailView {
     var factsTab: some View {
         VStack(spacing: 14) {
             let hiddenNow = store.scoreHidden(g)
-            if !hiddenNow, let m = MomentFactory.latest(game: g, detail: detail) { MomentPlayer(game: g, moment: m).id(m.id) }
+            if FeatureFlags.moments, !hiddenNow, let m = MomentFactory.latest(game: g, detail: detail) { MomentPlayer(game: g, moment: m).id(m.id) }
             if g.state == .post, let d = detail, !hiddenNow { CatchUpCard(game: g, detail: d) }
             if g.state == .post, let s = detail?.teamStats, !s.isEmpty, !hiddenNow { StatsRecap(game: g, stats: s, awayColor: awayColor, homeColor: homeColor) }
             if let clips = detail?.videos, !hiddenNow { ClipsRow(clips: clips) }
             if let m = mc, !m.momentum.isEmpty, !hiddenNow { MomentumChart(points: m.momentum, homeColor: homeColor, awayColor: awayColor) }
             if let m = mc, !hiddenNow { FactsTimeline(events: m.events, homeColor: homeColor, awayColor: awayColor) }
             if let wp = detail?.winProbability, wp.count > 2, !hiddenNow { WinProbabilityCard(game: g, values: wp, awayColor: awayColor, homeColor: homeColor) }
-            VoteCard(game: g)
+            if FeatureFlags.votes { VoteCard(game: g) }
             if let m = mc {
                 UnavailableGrid(title: (m.home?.name ?? "") + " · " + L.s("Injured and suspended"), players: m.home?.unavailable ?? [], color: homeColor)
                 UnavailableGrid(title: (m.away?.name ?? "") + " · " + L.s("Injured and suspended"), players: m.away?.unavailable ?? [], color: awayColor)
             }
-            if g.state != .post { WatchPartyBar() }
-            if g.isLive { StreamDelayControl(game: g) }
-            if g.state == .post, rawDetail != nil {
+            if FeatureFlags.watchParty, g.state != .post { WatchPartyBar() }
+            if FeatureFlags.streamDelay, g.isLive { StreamDelayControl(game: g) }
+            if FeatureFlags.timeMachine, g.state == .post, rawDetail != nil {
                 Button { showTimeMachine = true } label: {
                     Label(L.s("Time Machine"), systemImage: "clock.arrow.circlepath").frame(maxWidth: .infinity).card(padding: 12)
                 }
-                .buttonStyle(.plain).font(.headline)
+                .buttonStyle(.plain).font(.rounded(18, .heavy))
             }
         }
     }
@@ -313,7 +348,7 @@ struct RatedLineupTab: View {
             if side.lineupType == "predicted" { Text(L.s("Predicted lineup")).font(.caption.weight(.bold)).foregroundStyle(Theme.gold) }
             RatedPitch(side: side, color: color, potm: potm).card(padding: 8)
             VStack(alignment: .leading, spacing: 8) {
-                Text(L.s("Bench")).font(.headline)
+                Text(L.s("Bench")).font(.rounded(18, .heavy))
                 ForEach(side.subs) { p in
                     HStack(spacing: 10) {
                         PlayerFaceAsync(name: p.name, number: p.number, color: color, size: 30)
@@ -348,10 +383,15 @@ struct LiveActivityButton: View {
                     Haptics.select()
                 }
             } label: {
-                Image(systemName: running ? "bell.and.waves.left.and.right.fill" : "bell.badge")
-                    .font(.subheadline.weight(.semibold))
-                    .frame(width: 34, height: 34).background(Circle().fill(.white.opacity(running ? 0.35 : 0.15)))
+                Image(systemName: "rectangle.inset.filled")
+                    .font(.system(size: 17, weight: .bold))
+                    .foregroundStyle(running ? Color.black : Color.white)
+                    .frame(width: 44, height: 44)
+                    .background(Circle().fill(running ? AnyShapeStyle(Color.white) : AnyShapeStyle(.ultraThinMaterial)))
+                    .overlay(Circle().strokeBorder(Color.white.opacity(running ? 0 : 0.14)))
+                    .contentTransition(.symbolEffect(.replace))
             }
+            .buttonStyle(.plain)
             .accessibilityLabel(running ? L.s("Stop Live Activity") : L.s("Live Activity"))
             .onAppear { running = LiveActivityManager.shared.isRunning(game.id) }
         }
@@ -374,7 +414,7 @@ struct StatsTab: View {
             if game.sport != .soccer, game.competitors.contains(where: { !$0.linescores.isEmpty }), !store.scoreHidden(game) { linescore }
             if let stats = detail?.teamStats, !stats.isEmpty, !store.scoreHidden(game) {
                 VStack(spacing: 14) {
-                    Text(L.s("Team Stats")).font(.headline).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(L.s("Team Stats")).cardTitle()
                     ForEach(stats.prefix(14)) { s in StatBar(stat: s, awayColor: awayColor, homeColor: homeColor) }
                 }
                 .card()
@@ -417,11 +457,11 @@ struct StatBar: View {
         let total = max(stat.awayValue + stat.homeValue, 0.0001)
         VStack(spacing: 6) {
             HStack {
-                Text(stat.away).font(.subheadline.weight(.bold)).monospacedDigit()
-                Spacer()
-                Text(stat.label).font(.caption).foregroundStyle(Theme.secondary)
-                Spacer()
-                Text(stat.home).font(.subheadline.weight(.bold)).monospacedDigit()
+                Text(stat.away).font(.rounded(24, .heavy)).monospacedDigit().contentTransition(.numericText())
+                Spacer(minLength: 6)
+                Text(stat.label).font(.rounded(16, .semibold)).foregroundStyle(Theme.secondary).lineLimit(1).minimumScaleFactor(0.7)
+                Spacer(minLength: 6)
+                Text(stat.home).font(.rounded(24, .heavy)).monospacedDigit().contentTransition(.numericText())
             }
             GeometryReader { geo in
                 HStack(spacing: 4) {
@@ -442,7 +482,7 @@ struct OddsCard: View {
     var body: some View {
         let f = store.prefs.oddsFormat
         VStack(alignment: .leading, spacing: 10) {
-            Text(L.s("Betting Odds")).font(.headline)
+            Text(L.s("Betting Odds")).font(.rounded(18, .heavy))
             HStack {
                 Text("").frame(maxWidth: .infinity, alignment: .leading)
                 if game.sport != .soccer { Text(L.s("Spread")).frame(width: 70) }
@@ -543,7 +583,7 @@ struct BoxScoreTab: View {
             if mine.isEmpty { EmptyCard(title: L.s("No stats yet")).card() }
             ForEach(mine) { t in
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(t.title == "Starters" ? L.s("Starters") : t.title == "Bench" ? L.s("Bench") : t.title).font(.headline)
+                    Text(t.title == "Starters" ? L.s("Starters") : t.title == "Bench" ? L.s("Bench") : t.title).font(.rounded(18, .heavy))
                     ScrollView(.horizontal, showsIndicators: false) {
                         Grid(alignment: .trailing, horizontalSpacing: 12, verticalSpacing: 8) {
                             GridRow {
@@ -579,7 +619,7 @@ struct SeriesTab: View {
     let detail: GameDetail?
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if let s = detail?.seriesSummary { Text(s).font(.headline) }
+            if let s = detail?.seriesSummary { Text(s).font(.rounded(18, .heavy)) }
             Text(L.s("Previous Matches")).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.secondary)
             ForEach(detail?.previousMeetings ?? []) { m in
                 NavigationLink(value: m) { GameRow(game: m) }.buttonStyle(.plain)

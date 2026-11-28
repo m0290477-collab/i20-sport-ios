@@ -13,7 +13,7 @@ struct WinProbabilityCard: View {
         let last = values.last ?? 0.5
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text(L.s("Win Probability")).font(.headline)
+                Text(L.s("Win Probability")).font(.rounded(18, .heavy))
                 Spacer()
                 Text("\(game.home?.abbreviation ?? "") \(Int((last * 100).rounded()))%")
                     .font(.subheadline.weight(.bold)).monospacedDigit().foregroundStyle(homeColor)
@@ -88,7 +88,7 @@ struct CatchUpCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label(L.s("30-second catch-up"), systemImage: "stopwatch").font(.headline)
+            Label(L.s("30-second catch-up"), systemImage: "stopwatch").font(.rounded(18, .heavy))
             ForEach(lines, id: \.self) { Text($0).font(.subheadline).fixedSize(horizontal: false, vertical: true) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

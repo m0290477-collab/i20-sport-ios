@@ -76,7 +76,7 @@ struct HeadToHeadCard: View {
     let detail: GameDetail
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(L.s("Head to Head")).font(.headline)
+            Text(L.s("Head to Head")).font(.rounded(18, .heavy))
             if let s = detail.seriesSummary { Text(s).font(.subheadline).foregroundStyle(Theme.secondary) }
             if let form = detail.form {
                 ForEach([game.away, game.home].compactMap { $0 }) { c in

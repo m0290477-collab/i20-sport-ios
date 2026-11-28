@@ -3,29 +3,122 @@ import SwiftUI
 // MARK: - Theme
 
 enum Theme {
-    static let base = Color(red: 0.04, green: 0.04, blue: 0.05)
-    static let card = Color.white.opacity(0.07)
-    static let hairline = Color.white.opacity(0.10)
-    static let secondary = Color.white.opacity(0.55)
-    static let tertiary = Color.white.opacity(0.35)
-    static let gold = Color(red: 0.95, green: 0.77, blue: 0.29)
+    static let base = Color.black
+    static let card = Color(white: 0.11).opacity(0.78)
+    static let cardStroke = Color.white.opacity(0.07)
+    static let hairline = Color.white.opacity(0.09)
+    static let secondary = Color.white.opacity(0.60)
+    static let tertiary = Color.white.opacity(0.38)
+    static let gold = Color(red: 1.0, green: 0.80, blue: 0.20)
     static let brand = Color(red: 0.0, green: 0.816, blue: 0.518)  // emerald #00D084
     static let live = Color(red: 1.0, green: 0.231, blue: 0.188)   // live red #FF3B30
+    static let spring = Animation.spring(response: 0.42, dampingFraction: 0.78)
+}
+
+extension Font {
+    /// Rounded system face used everywhere (heavy weights for numbers and titles).
+    static func rounded(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
+        .system(size: size, weight: weight, design: .rounded)
+    }
 }
 
 struct ScoreFont: ViewModifier {
     var size: CGFloat
     func body(content: Content) -> some View {
-        content.font(.system(size: size, weight: .heavy)).fontWidth(.condensed).monospacedDigit()
+        content.font(.system(size: size, weight: .heavy, design: .rounded)).monospacedDigit()
+    }
+}
+
+/// Translucent dark card with an optional soft tint wash from the top.
+struct CardBackground: View {
+    var tint: Color? = nil
+    var radius: CGFloat = 26
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        ZStack {
+            shape.fill(.ultraThinMaterial).environment(\.colorScheme, .dark)
+            shape.fill(Theme.card)
+            if let tint {
+                shape.fill(LinearGradient(colors: [tint.opacity(0.30), tint.opacity(0.08), .clear],
+                                          startPoint: .top, endPoint: .bottom))
+            }
+        }
+        .overlay(shape.strokeBorder(Theme.cardStroke, lineWidth: 1))
     }
 }
 
 extension View {
     func scoreFont(_ size: CGFloat) -> some View { modifier(ScoreFont(size: size)) }
 
-    func card(padding: CGFloat = 14) -> some View {
+    func card(padding: CGFloat = 16, tint: Color? = nil) -> some View {
         self.padding(padding)
-            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Theme.card))
+            .background(CardBackground(tint: tint))
+    }
+
+    /// Small uppercase-free section caption used inside cards.
+    func cardTitle() -> some View {
+        self.font(.rounded(19, .bold)).frame(maxWidth: .infinity, alignment: .center)
+    }
+}
+
+/// Round glass icon button used in custom headers (close, back, share, settings).
+struct CircleIconButton: View {
+    let systemImage: String
+    var filled: Bool = false
+    var size: CGFloat = 40
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.system(size: size * 0.4, weight: .bold))
+                .foregroundStyle(filled ? Color.black : Color.white)
+                .frame(width: size, height: size)
+                .background(Circle().fill(filled ? AnyShapeStyle(Color.white) : AnyShapeStyle(.ultraThinMaterial)))
+                .overlay(Circle().strokeBorder(Color.white.opacity(filled ? 0 : 0.14)))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// Custom sheet header: big centred title with a round close button (no default nav bar).
+struct SheetHeader: View {
+    let title: String
+    var subtitle: String? = nil
+    var leading: AnyView? = nil
+    var trailing: AnyView? = nil
+    var body: some View {
+        VStack(spacing: 6) {
+            ZStack {
+                Text(title).font(.rounded(22, .heavy)).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 56)
+                HStack {
+                    if let leading { leading }
+                    Spacer()
+                    if let trailing { trailing }
+                }
+            }
+            if let subtitle {
+                Text(subtitle).font(.rounded(15, .medium)).foregroundStyle(Theme.secondary)
+                    .multilineTextAlignment(.center).padding(.horizontal, 24)
+            }
+        }
+        .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 10)
+    }
+}
+
+/// Pulsing red live pill: dot + minute / period.
+struct LivePill: View {
+    let text: String
+    var size: CGFloat = 17
+    @State private var pulse = false
+    var body: some View {
+        HStack(spacing: 5) {
+            Circle().fill(Theme.live).frame(width: size * 0.45, height: size * 0.45)
+                .shadow(color: Theme.live.opacity(0.9), radius: pulse ? 5 : 1)
+                .opacity(pulse ? 1 : 0.65)
+            Text(text).font(.rounded(size, .heavy)).foregroundStyle(Theme.live).monospacedDigit()
+                .lineLimit(1).minimumScaleFactor(0.6)
+        }
+        .onAppear { withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { pulse = true } }
     }
 }
 
@@ -67,19 +160,22 @@ struct TextSegments<T: Hashable>: View {
     @Binding var selection: T
     let title: (T) -> String
     var body: some View {
-        HStack(spacing: 18) {
+        HStack(spacing: 0) {
             ForEach(items, id: \.self) { item in
                 Button {
-                    withAnimation(.snappy) { selection = item }
+                    withAnimation(Theme.spring) { selection = item }
                     Haptics.select()
                 } label: {
                     Text(title(item))
-                        .font(.system(size: 17, weight: item == selection ? .bold : .medium))
+                        .font(.rounded(18, item == selection ? .heavy : .semibold))
                         .foregroundStyle(item == selection ? .white : Theme.tertiary)
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
-            Spacer(minLength: 0)
         }
     }
 }
@@ -89,23 +185,32 @@ struct PillTabs<T: Hashable>: View {
     let items: [T]
     @Binding var selection: T
     let title: (T) -> String
+    @Namespace private var ns
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
+            HStack(spacing: 2) {
                 ForEach(items, id: \.self) { item in
                     Button {
-                        withAnimation(.snappy) { selection = item }
+                        withAnimation(Theme.spring) { selection = item }
                         Haptics.select()
                     } label: {
                         Text(title(item))
-                            .font(.subheadline.weight(.semibold))
-                            .padding(.horizontal, 14).padding(.vertical, 8)
-                            .foregroundStyle(item == selection ? .black : .white)
-                            .background(Capsule().fill(item == selection ? Color.white : Color.white.opacity(0.12)))
+                            .font(.rounded(16, .bold))
+                            .padding(.horizontal, 18).padding(.vertical, 10)
+                            .foregroundStyle(item == selection ? .black : .white.opacity(0.8))
+                            .background {
+                                if item == selection {
+                                    Capsule().fill(Color.white).matchedGeometryEffect(id: "pill", in: ns)
+                                }
+                            }
+                            .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
                 }
             }
+            .padding(4)
+            .background(Capsule().fill(.ultraThinMaterial))
+            .overlay(Capsule().strokeBorder(Color.white.opacity(0.08)))
             .padding(.horizontal, 16)
         }
     }
@@ -118,12 +223,12 @@ struct EmptyCard: View {
     var action: (() -> Void)? = nil
     var body: some View {
         VStack(spacing: 10) {
-            Text(title).font(.title3.weight(.bold))
-            if let subtitle { Text(subtitle).font(.subheadline).foregroundStyle(Theme.secondary).multilineTextAlignment(.center) }
+            Text(title).font(.rounded(20, .bold)).multilineTextAlignment(.center)
+            if let subtitle { Text(subtitle).font(.rounded(15, .medium)).foregroundStyle(Theme.secondary).multilineTextAlignment(.center) }
             if let buttonTitle, let action {
                 Button(buttonTitle, action: action)
-                    .font(.headline).foregroundStyle(.black)
-                    .padding(.horizontal, 22).padding(.vertical, 10)
+                    .font(.rounded(17, .bold)).foregroundStyle(.black)
+                    .padding(.horizontal, 26).padding(.vertical, 12)
                     .background(Capsule().fill(.white))
                     .padding(.top, 4)
             }
@@ -140,13 +245,14 @@ struct SectionHeader: View {
     var action: (() -> Void)? = nil
     var body: some View {
         Button { action?() } label: {
-            HStack(spacing: 8) {
-                if let systemImage { Image(systemName: systemImage).foregroundStyle(Theme.gold) }
-                if let logo { TeamLogo(url: logo, size: 20) }
-                Text(title).font(.headline)
-                if action != nil { Image(systemName: "chevron.forward").font(.caption.weight(.bold)).foregroundStyle(Theme.tertiary) }
+            HStack(spacing: 10) {
+                if let systemImage { Image(systemName: systemImage).font(.system(size: 17, weight: .bold)).foregroundStyle(Theme.gold) }
+                if let logo { TeamLogo(url: logo, size: 28) }
+                Text(title).font(.rounded(21, .heavy)).lineLimit(1)
+                if action != nil { Image(systemName: "chevron.forward").font(.system(size: 15, weight: .heavy)).foregroundStyle(Theme.tertiary) }
                 Spacer()
             }
+            .padding(.top, 14).padding(.bottom, 2)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -161,20 +267,30 @@ struct SpoilerScore: View {
     var size: CGFloat = 30
     var dim: Bool = false
     var reveal: () -> Void
+    @State private var bump = false
     var body: some View {
         if hidden {
-            Button(action: { withAnimation(.snappy) { reveal() } }) {
-                RoundedRectangle(cornerRadius: 6).fill(Color.white.opacity(0.16))
-                    .frame(width: size * 0.9, height: size * 0.85)
-                    .overlay(Image(systemName: "eye.slash").font(.system(size: size * 0.35)).foregroundStyle(.white.opacity(0.7)))
+            Button(action: { withAnimation(Theme.spring) { reveal() } }) {
+                RoundedRectangle(cornerRadius: size * 0.22, style: .continuous).fill(Color.white.opacity(0.14))
+                    .frame(width: size * 0.95, height: size * 0.9)
+                    .overlay(Image(systemName: "eye.slash.fill").font(.system(size: size * 0.32, weight: .bold)).foregroundStyle(.white.opacity(0.7)))
                     .accessibilityLabel(L.s("Tap to reveal"))
             }
             .buttonStyle(.plain)
         } else {
             Text(text)
                 .scoreFont(size)
-                .foregroundStyle(dim ? Color.white.opacity(0.4) : .white)
+                .foregroundStyle(dim ? Color.white.opacity(0.42) : .white)
+                .lineLimit(1).minimumScaleFactor(0.5)
                 .contentTransition(.numericText())
+                .scaleEffect(bump ? 1.22 : 1)
+                .animation(Theme.spring, value: text)
+                .onChange(of: text) { _, _ in
+                    withAnimation(.spring(response: 0.22, dampingFraction: 0.5)) { bump = true }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) {
+                        withAnimation(.spring(response: 0.45, dampingFraction: 0.7)) { bump = false }
+                    }
+                }
         }
     }
 }

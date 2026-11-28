@@ -25,7 +25,7 @@ struct SettingsView: View {
                     Text(L.s("Scores stay hidden until you tap them. Widgets and Live Activities show “–”."))
                 }
 
-                Section {
+                if FeatureFlags.whileYouSlept { Section {
                     Toggle(L.s("While You Slept"), isOn: Binding(get: { wysOn }, set: { on in
                         wysOn = on
                         Task {
@@ -36,24 +36,24 @@ struct SettingsView: View {
                         }
                     }))
                     if wysOn { DatePicker(L.s("Wake-up time"), selection: $wysTime, displayedComponents: .hourAndMinute) }
-                }
+                } }
                 Section {
                     Toggle(L.s("Goal Haptics"), isOn: $store.prefs.goalHaptics)
-                } footer: { Text(L.s("A tap on your wrist… well, your phone, when someone scores while you watch.")) }
+                } footer: { Text(L.s("A firm tap when someone scores in the game you are watching.")) }
 
                 Section {
                     ForEach(store.prefs.followedTeams) { t in
                         Toggle(isOn: Binding(
                             get: { store.prefs.liveActivityTeams.contains(t.id) },
                             set: { on in if on { store.prefs.liveActivityTeams.insert(t.id) } else { store.prefs.liveActivityTeams.remove(t.id) } })) {
-                            HStack { TeamLogo(url: t.logoURL, size: 22); Text(t.name) }
+                            HStack(spacing: 12) { TeamLogo(url: t.logoURL, size: 28); Text(t.name).font(.rounded(17, .semibold)) }
                         }
                     }
                     ForEach(store.prefs.followedLeagues, id: \.self) { k in
                         Toggle(isOn: Binding(
                             get: { store.prefs.liveActivityLeagues.contains(k) },
                             set: { on in if on { store.prefs.liveActivityLeagues.insert(k) } else { store.prefs.liveActivityLeagues.remove(k) } })) {
-                            HStack { TeamLogo(url: LeagueCatalog.league(k)?.logoURL, size: 22); Text(LeagueCatalog.league(k)?.name(L.language) ?? k) }
+                            HStack(spacing: 12) { TeamLogo(url: LeagueCatalog.league(k)?.logoURL, size: 28); Text(LeagueCatalog.league(k)?.name(L.language) ?? k).font(.rounded(17, .semibold)) }
                         }
                     }
                 } header: { Text(L.s("Live Activities")) } footer: { Text(L.s("Start automatically for these teams and leagues.")) }
@@ -77,11 +77,17 @@ struct SettingsView: View {
                 }
             }
             .scrollContentBackground(.hidden)
+            .listSectionSpacing(22)
+            .tint(Theme.brand)
             .background(Theme.base)
-            .navigationTitle(L.s("Settings"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { dismiss() } label: { Image(systemName: "checkmark").fontWeight(.bold) } } }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                SheetHeader(title: L.s("Settings"),
+                            leading: AnyView(CircleIconButton(systemImage: "xmark", size: 44) { dismiss() }))
+                    .background(Theme.base)
+            }
+            .toolbar(.hidden, for: .navigationBar)
         }
         .preferredColorScheme(.dark)
+        .fontDesign(.rounded)
     }
 }

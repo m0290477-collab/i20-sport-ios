@@ -23,7 +23,13 @@ struct I20SportApp: App {
                 .id(store.prefs.language)      // rebuild every string when the language changes
                 .onOpenURL(perform: handle)
                 .task {
-                    if !store.prefs.onboarded { router.showCustomize = true }   // first launch: pick teams
+                    #if DEBUG
+                    if let screen = ScreenRouter.requested {
+                        await ScreenRouter.apply(screen, store: store, router: router)
+                        return
+                    }
+                    #endif
+                    if !store.prefs.onboarded { router.showOnboarding = true }   // first launch: welcome, then pick teams
                 }
         }
         .onChange(of: phase) { _, p in

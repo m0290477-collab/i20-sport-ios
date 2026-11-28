@@ -56,7 +56,7 @@ struct MomentCardView: View {
                 TeamLogo(url: (moment.scoringHome ? game.home : game.away)?.logoURL, size: 90)
                     .opacity(min(1, max(0, t * 3 - 0.5)))
                 Text(moment.player).font(.title2.weight(.bold)).opacity(min(1, max(0, t * 3 - 1)))
-                Text(moment.detail).font(.headline).foregroundStyle(.white.opacity(0.8)).opacity(min(1, max(0, t * 3 - 1.2)))
+                Text(moment.detail).font(.rounded(18, .heavy)).foregroundStyle(.white.opacity(0.8)).opacity(min(1, max(0, t * 3 - 1.2)))
                 HStack(spacing: 18) {
                     TeamLogo(url: game.away?.logoURL, size: 36)
                     Text("\(moment.awayScore) – \(moment.homeScore)").font(.system(size: 48, weight: .heavy)).fontWidth(.condensed).monospacedDigit()
@@ -161,7 +161,7 @@ struct StatsRecap: View {
     @State private var shown = 0
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label(L.s("Stats recap"), systemImage: "sparkles").font(.headline)
+            Label(L.s("Stats recap"), systemImage: "sparkles").font(.rounded(18, .heavy))
             ForEach(Array(stats.prefix(6).enumerated()), id: \.offset) { i, s in
                 StatBar(stat: s, awayColor: awayColor, homeColor: homeColor)
                     .opacity(i < shown ? 1 : 0).offset(x: i < shown ? 0 : 30)
@@ -169,9 +169,9 @@ struct StatsRecap: View {
         }
         .card()
         .task {
-            for i in 1...min(6, stats.count) { try? await Task.sleep(for: .milliseconds(350)); withAnimation(.spring) { shown = i } }
+            for i in stride(from: 1, through: min(6, stats.count), by: 1) { try? await Task.sleep(for: .milliseconds(350)); withAnimation(.spring) { shown = i } }
         }
-        .onTapGesture { shown = 0; Task { for i in 1...min(6, stats.count) { try? await Task.sleep(for: .milliseconds(300)); withAnimation(.spring) { shown = i } } } }
+        .onTapGesture { shown = 0; Task { for i in stride(from: 1, through: min(6, stats.count), by: 1) { try? await Task.sleep(for: .milliseconds(300)); withAnimation(.spring) { shown = i } } } }
     }
 }
 
@@ -217,7 +217,7 @@ struct StreamDelayControl: View {
     @Bindable var delay = StreamDelay.shared
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label(L.s("Stream delay"), systemImage: "tv.and.mediabox").font(.headline)
+            Label(L.s("Stream delay"), systemImage: "tv.and.mediabox").font(.rounded(18, .heavy))
             HStack {
                 Slider(value: Binding(get: { delay.delay(game.id) }, set: { delay.delays[game.id] = $0 }), in: 0...120, step: 1)
                 Text("\(Int(delay.delay(game.id))) s").monospacedDigit().frame(width: 50)
@@ -272,7 +272,7 @@ struct TimeMachineView: View {
                 Slider(value: $minute, in: 0...maxMinute).tint(Theme.brand)
                 Picker("", selection: $speed) { Text("1×").tag(1.0); Text("10×").tag(10.0); Text("60×").tag(60.0) }.pickerStyle(.segmented)
                 Button { running.toggle() } label: { Label(running ? L.s("Pause") : L.s("Play"), systemImage: running ? "pause.fill" : "play.fill") }
-                    .font(.headline).foregroundStyle(.black).padding(.horizontal, 26).padding(.vertical, 10).background(Capsule().fill(.white))
+                    .font(.rounded(18, .heavy)).foregroundStyle(.black).padding(.horizontal, 26).padding(.vertical, 10).background(Capsule().fill(.white))
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 8) {
                         ForEach(ordered.reversed().prefix(40)) { p in
@@ -314,7 +314,7 @@ struct WatchPartyBar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label(L.s("Watch Party"), systemImage: "person.3.fill").font(.headline)
+            Label(L.s("Watch Party"), systemImage: "person.3.fill").font(.rounded(18, .heavy))
             if let code = party.code {
                 HStack {
                     Text(code).font(.title3.weight(.heavy)).monospaced()
@@ -391,7 +391,7 @@ struct WhileYouSleptCard: View {
         let text = WhileYouSlept.summary(store)
         if hour >= 5 && hour < 12, !store.prefs.followedTeams.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
-                Label(L.s("While You Slept"), systemImage: "moon.zzz.fill").font(.headline).foregroundStyle(Theme.gold)
+                Label(L.s("While You Slept"), systemImage: "moon.zzz.fill").font(.rounded(18, .heavy)).foregroundStyle(Theme.gold)
                 Text(text).font(.subheadline)
             }
             .frame(maxWidth: .infinity, alignment: .leading)

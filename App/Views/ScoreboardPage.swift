@@ -22,36 +22,35 @@ struct ScoreboardPage: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(spacing: 14, pinnedViews: []) {
+            LazyVStack(spacing: 16, pinnedViews: []) {
                 if store.isOffline { OfflineBanner().transition(.opacity) }
-                if case .home = kind { WhileYouSleptCard(); OnThisDayCard() }
                 if case .home = kind, store.prefs.followedLeagues.isEmpty && store.prefs.followedTeams.isEmpty {
                     welcome
                 } else if case .league(let k) = kind, store.isOffseason(k) {
                     EmptyCard(title: L.f("%@ Returns Next Season", LeagueCatalog.league(k)?.name(L.language) ?? ""))
-                        .card()
+                        .card(tint: tint)
                     if LeagueCatalog.league(k)?.hasStandings == true { StandingsSection(leagueKey: k, highlight: []) }
                 } else {
                     gamesCard
                     if case .league(let k) = kind, let def = LeagueCatalog.league(k) {
                         if def.hasBracket {
                             Button { router.bracketLeague = k } label: {
-                                HStack {
-                                    Image(systemName: "trophy.fill").foregroundStyle(Theme.gold)
-                                    Text(L.s("Bracket")).font(.headline)
+                                HStack(spacing: 12) {
+                                    Image(systemName: "trophy.fill").font(.system(size: 18, weight: .bold)).foregroundStyle(Theme.gold)
+                                    Text(L.s("Bracket")).font(.rounded(19, .heavy))
                                     Spacer()
-                                    Image(systemName: "chevron.forward").foregroundStyle(Theme.tertiary)
+                                    Image(systemName: "chevron.forward").font(.system(size: 15, weight: .heavy)).foregroundStyle(Theme.tertiary)
                                 }
-                                .card()
+                                .card(padding: 18, tint: tint)
                             }
                             .buttonStyle(.plain)
                         }
-                        if def.hasStandings && def.sport.isTeamSport {
+                        if FeatureFlags.whatIf && def.hasStandings && def.sport.isTeamSport {
                             Button { showWhatIf = true } label: {
                                 HStack {
                                     Image(systemName: "wand.and.stars").foregroundStyle(Theme.gold)
                                     VStack(alignment: .leading) {
-                                        Text(L.s("What-if")).font(.headline)
+                                        Text(L.s("What-if")).font(.rounded(18, .heavy))
                                         Text(L.s("Simulate results")).font(.caption).foregroundStyle(Theme.secondary)
                                     }
                                     Spacer()
@@ -65,15 +64,16 @@ struct ScoreboardPage: View {
                     }
                 }
             }
-            .padding(.horizontal, 12)
-            .padding(.bottom, 40)
+            .padding(.horizontal, 10)
+            .padding(.top, 4)
+            .padding(.bottom, 48)
         }
         .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > 40 } action: { _, v in
             withAnimation(.easeOut(duration: 0.2)) { pinnedTitle = v }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             if pinnedTitle {
-                Text(day.title).font(.headline).frame(maxWidth: .infinity).padding(.vertical, 6)
+                Text(day.title).font(.rounded(16, .heavy)).frame(maxWidth: .infinity).padding(.vertical, 8)
                     .background(.ultraThinMaterial).transition(.move(edge: .top).combined(with: .opacity))
             }
         }
@@ -87,10 +87,18 @@ struct ScoreboardPage: View {
 
     // MARK: games card
 
+    private var tint: Color {
+        switch kind {
+        case .league(let k): Color(hex: LeagueCatalog.league(k)?.colorHex ?? "333333")
+        default: Theme.brand
+        }
+    }
+
     private var gamesCard: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 0) {
             TextSegments(items: DayTab.allCases, selection: $day) { $0.title }
-                .padding(.bottom, 8)
+                .padding(.horizontal, -14)
+            Rectangle().fill(Theme.hairline).frame(height: 1).padding(.horizontal, -14).padding(.bottom, 4)
             switch kind {
             case .home:
                 homeSections
@@ -106,7 +114,9 @@ struct ScoreboardPage: View {
                 list(store.games(k, day), label: false)
             }
         }
-        .card()
+        .padding(.horizontal, 14).padding(.bottom, 8)
+        .background(CardBackground(tint: tint, radius: 30))
+        .animation(Theme.spring, value: day)
     }
 
     @ViewBuilder
@@ -120,14 +130,14 @@ struct ScoreboardPage: View {
             if let def = LeagueCatalog.league(k) {
                 let games = store.games(k, day)
                 if !games.isEmpty {
-                    Divider().overlay(Theme.hairline).padding(.vertical, 4)
+                    Rectangle().fill(Theme.hairline).frame(height: 1).padding(.top, 4)
                     SectionHeader(title: def.name(L.language), logo: store.scoreboard(k, day)?.logo ?? def.logoURL) { router.page = .league(k) }
                     list(games, label: false)
                 }
             }
         }
         if mine.isEmpty && store.prefs.followedLeagues.allSatisfy({ store.games($0, day).isEmpty }) {
-            Text(day.emptyText).font(.headline).foregroundStyle(Theme.secondary).frame(maxWidth: .infinity).padding(.vertical, 24)
+            Text(day.emptyText).font(.rounded(18, .bold)).foregroundStyle(Theme.secondary).frame(maxWidth: .infinity).padding(.vertical, 36)
         }
     }
 
@@ -135,11 +145,11 @@ struct ScoreboardPage: View {
     private func list(_ games: [Game], label: Bool, compactEmpty: Bool = false) -> some View {
         if games.isEmpty {
             if !compactEmpty {
-                Text(day.emptyText).font(.headline).foregroundStyle(Theme.secondary).frame(maxWidth: .infinity).padding(.vertical, 24)
+                Text(day.emptyText).font(.rounded(18, .bold)).foregroundStyle(Theme.secondary).frame(maxWidth: .infinity).padding(.vertical, 36)
             }
         } else {
             ForEach(Array(games.enumerated()), id: \.element.id) { i, g in
-                if i > 0 { Divider().overlay(Theme.hairline) }
+                if i > 0 { Rectangle().fill(Theme.hairline).frame(height: 1) }
                 Button { router.open(games, at: g) } label: { GameRow(game: g, showLeagueLabel: label) }
                     .buttonStyle(.plain)
                     .sensoryFeedback(.impact(weight: .heavy), trigger: store.scoreTick[g.id] ?? 0) { _, _ in store.prefs.goalHaptics }
@@ -157,13 +167,13 @@ struct ScoreboardPage: View {
                     TeamLogo(url: l.logoURL, size: 46).padding(6).background(Circle().fill(Color.white.opacity(0.1)))
                 }
             }
-            Text(L.s("Choose the teams and leagues you want to follow.")).font(.title3.weight(.semibold)).multilineTextAlignment(.center)
+            Text(L.s("Choose the teams and leagues you want to follow.")).font(.rounded(20, .bold)).multilineTextAlignment(.center)
             Button(L.s("Get Started")) { router.showCustomize = true }
-                .font(.headline).foregroundStyle(.black)
+                .font(.rounded(17, .bold)).foregroundStyle(.black)
                 .padding(.horizontal, 28).padding(.vertical, 12)
                 .background(Capsule().fill(.white))
         }
         .frame(maxWidth: .infinity)
-        .card(padding: 24)
+        .card(padding: 24, tint: Theme.brand)
     }
 }

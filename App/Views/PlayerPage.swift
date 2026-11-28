@@ -97,13 +97,13 @@ struct PlayerPageView: View {
                     if let s = p.splits { table(L.s("Splits"), s) }
                     if !p.awards.isEmpty {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text(L.s("Awards")).font(.headline)
+                            Text(L.s("Awards")).font(.rounded(18, .heavy))
                             ForEach(p.awards, id: \.0) { a in HStack { Text(a.1).font(.subheadline.weight(.bold)).frame(width: 36, alignment: .leading); Text(a.0).font(.subheadline) } }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading).card()
                     }
                     Button { compare = ref } label: { Label(L.s("Compare with…"), systemImage: "arrow.left.arrow.right").frame(maxWidth: .infinity).card(padding: 12) }
-                        .buttonStyle(.plain).font(.headline)
+                        .buttonStyle(.plain).font(.rounded(18, .heavy))
                 } else if loaded {
                     EmptyCard(title: L.s("No stats yet")).card()
                 } else { ProgressView().padding(40) }
@@ -156,7 +156,7 @@ struct PlayerPageView: View {
 
     private func table(_ title: String, _ t: StatTable) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.headline)
+            Text(title).font(.rounded(18, .heavy))
             ScrollView(.horizontal, showsIndicators: false) {
                 Grid(alignment: .trailing, horizontalSpacing: 12, verticalSpacing: 8) {
                     GridRow { Text("").gridColumnAlignment(.leading); ForEach(t.labels, id: \.self) { Text($0) } }
@@ -192,7 +192,7 @@ struct PlayerCompareView: View {
             ScrollView {
                 VStack(spacing: 14) {
                     if let right, let a, let b, let sa = a.seasons?.rows.first, let sb = b.seasons?.rows.first {
-                        HStack { Text(a.name).font(.headline); Spacer(); Text(b.name).font(.headline) }
+                        HStack { Text(a.name).font(.rounded(18, .heavy)); Spacer(); Text(b.name).font(.rounded(18, .heavy)) }
                         ForEach(Array((a.seasons?.labels ?? []).enumerated()), id: \.offset) { i, label in
                             let va = sa.1[safe: i] ?? "–", vb = (b.seasons?.labels.firstIndex(of: label)).flatMap { sb.1[safe: $0] } ?? "–"
                             let da = Double(va) ?? 0, db = Double(vb) ?? 0

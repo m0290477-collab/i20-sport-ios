@@ -23,7 +23,7 @@ struct LineupTab: View {
                 if let l = lineups.first(where: { $0.teamId == teamId }) ?? lineups.first {
                     let color = l.teamId == game.home?.id ? homeColor : awayColor
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(L.s("Starting Lineup")).font(.headline)
+                        Text(L.s("Starting Lineup")).font(.rounded(18, .heavy))
                         PitchView(lineup: l, color: color, leagueKey: game.leagueKey)
                     }
                     .card()
@@ -157,11 +157,11 @@ struct BenchList: View {
         let unused = lineup.bench.filter { !$0.subbedIn }
         VStack(alignment: .leading, spacing: 8) {
             if !subsIn.isEmpty {
-                Text(L.s("Subs")).font(.headline)
+                Text(L.s("Subs")).font(.rounded(18, .heavy))
                 ForEach(subsIn) { p in row(p) }
                 Divider().overlay(Theme.hairline)
             }
-            Text(L.s("Bench")).font(.headline)
+            Text(L.s("Bench")).font(.rounded(18, .heavy))
             ForEach(unused) { p in row(p) }
         }
         .card()

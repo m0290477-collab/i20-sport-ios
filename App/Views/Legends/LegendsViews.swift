@@ -240,7 +240,7 @@ struct LegendProfileView: View {
                             if let a = l.age { info(L.s("Age"), "\(a)") }
                         }
 
-                        Text(L.s("Key Numbers")).font(.headline)
+                        Text(L.s("Key Numbers")).font(.rounded(18, .heavy))
                         LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
                             ForEach(l.stats) { s in
                                 VStack(alignment: .leading, spacing: 4) {
@@ -259,7 +259,7 @@ struct LegendProfileView: View {
                             }
                         }
 
-                        Text(L.s("Titles")).font(.headline)
+                        Text(L.s("Titles")).font(.rounded(18, .heavy))
                         ForEach(l.titles, id: \.groupEn) { g in
                             VStack(alignment: .leading, spacing: 6) {
                                 Text(L.isArabic ? g.groupAr : g.groupEn).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.gold)
@@ -277,7 +277,7 @@ struct LegendProfileView: View {
                             .card()
                         }
 
-                        Text(L.s("Career")).font(.headline)
+                        Text(L.s("Career")).font(.rounded(18, .heavy))
                         VStack(alignment: .leading, spacing: 8) {
                             ForEach(l.career, id: \.self) { c in
                                 HStack { Text(c.years).font(.caption.monospacedDigit()).foregroundStyle(Theme.secondary).frame(width: 90, alignment: .leading); Text(c.team).font(.subheadline) }
@@ -286,14 +286,14 @@ struct LegendProfileView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .card()
 
-                        Text(L.s("Records")).font(.headline)
+                        Text(L.s("Records")).font(.rounded(18, .heavy))
                         VStack(alignment: .leading, spacing: 6) {
                             ForEach(l.records, id: \.en) { r in Label(L.isArabic ? r.ar : r.en, systemImage: "medal.fill").font(.subheadline) }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .card()
 
-                        Text(L.s("Timeline")).font(.headline)
+                        Text(L.s("Timeline")).font(.rounded(18, .heavy))
                         LegendTimeline(legend: l)
                         SourcesFooter(stats: l.stats)
                     }
@@ -334,7 +334,7 @@ struct LegendTimeline: View {
                     Text(String(e.year)).font(.system(size: 34, weight: .heavy)).fontWidth(.condensed).monospacedDigit()
                         .contentTransition(.numericText())
                     Spacer()
-                    Label("\(e.titlesSoFar)", systemImage: "trophy.fill").font(.headline).foregroundStyle(Theme.gold)
+                    Label("\(e.titlesSoFar)", systemImage: "trophy.fill").font(.rounded(18, .heavy)).foregroundStyle(Theme.gold)
                         .contentTransition(.numericText())
                 }
                 ForEach(e.lines, id: \.self) { Text($0).font(.subheadline) }
@@ -362,7 +362,7 @@ struct OnThisDayCard: View {
         let events = store.onThisDay()
         if !events.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
-                Label(L.s("On this day"), systemImage: "calendar").font(.headline).foregroundStyle(Theme.gold)
+                Label(L.s("On this day"), systemImage: "calendar").font(.rounded(18, .heavy)).foregroundStyle(Theme.gold)
                 ForEach(events.prefix(3)) { e in
                     if let l = store.legends[e.legendId] {
                         Button { open = l } label: {
@@ -475,13 +475,13 @@ struct LegendsQuizView: View {
                     if picked != nil {
                         Text(q.detail).font(.subheadline).foregroundStyle(Theme.secondary).transition(.opacity)
                         Button(L.s("Next")) { withAnimation(.snappy) { picked = nil; index += 1 } }
-                            .font(.headline).foregroundStyle(.black).padding(.horizontal, 28).padding(.vertical, 10).background(Capsule().fill(.white))
+                            .font(.rounded(18, .heavy)).foregroundStyle(.black).padding(.horizontal, 28).padding(.vertical, 10).background(Capsule().fill(.white))
                     }
                 } else if !questions.isEmpty {
                     Image(systemName: "crown.fill").font(.system(size: 50)).foregroundStyle(Theme.gold)
                     Text("\(score) / \(questions.count)").font(.system(size: 48, weight: .heavy)).monospacedDigit()
                     Button(L.s("Play again")) { start() }
-                        .font(.headline).foregroundStyle(.black).padding(.horizontal, 28).padding(.vertical, 10).background(Capsule().fill(.white))
+                        .font(.rounded(18, .heavy)).foregroundStyle(.black).padding(.horizontal, 28).padding(.vertical, 10).background(Capsule().fill(.white))
                 }
                 Spacer()
             }

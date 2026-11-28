@@ -29,7 +29,7 @@ struct WhatIfView: View {
                     }
                     if let t = tables[safe: tableIndex] {
                         projected(t)
-                        Text(L.s("Remaining games")).font(.headline).frame(maxWidth: .infinity, alignment: .leading)
+                        Text(L.s("Remaining games")).font(.rounded(18, .heavy)).frame(maxWidth: .infinity, alignment: .leading)
                         if loading { ProgressView() }
                         ForEach(games.filter { g in g.competitors.contains { c in t.rows.contains { $0.teamId == c.id } } }) { g in
                             pickRow(g)
@@ -133,7 +133,7 @@ struct WhatIfView: View {
         let rows = compute(t)
         let cols = t.columns.filter { $0 != "GB" }
         return VStack(alignment: .leading, spacing: 0) {
-            Text(L.s("Projected table")).font(.headline).padding(.bottom, 8)
+            Text(L.s("Projected table")).font(.rounded(18, .heavy)).padding(.bottom, 8)
             ForEach(Array(rows.enumerated()), id: \.element.id) { i, p in
                 HStack(spacing: 8) {
                     Text("\(i + 1)").frame(width: 22, alignment: .leading).foregroundStyle(Theme.secondary)

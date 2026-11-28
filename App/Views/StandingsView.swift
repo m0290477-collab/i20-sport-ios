@@ -33,7 +33,7 @@ struct StandingsCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text(table.name).font(.headline)
+                Text(table.name).font(.rounded(18, .heavy))
                 if isLive {
                     Text(L.s("LIVE")).font(.caption2.weight(.heavy)).padding(.horizontal, 6).padding(.vertical, 2)
                         .background(Capsule().fill(Theme.live)).foregroundStyle(.white)

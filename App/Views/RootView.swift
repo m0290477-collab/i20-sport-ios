@@ -39,7 +39,10 @@ final class Router {
     var showCustomize = false
     var showSettings = false
     var showMenu = false
+    var showOnboarding = false
     var bracketLeague: String?
+    var playerSheet: PlayerRef?
+    var legendSheet: String?
 
     func open(_ games: [Game], at game: Game) {
         let i = games.firstIndex(of: game) ?? 0
@@ -47,6 +50,7 @@ final class Router {
     }
 }
 
+struct LegendSheetID: Identifiable { let id: String }
 struct GameSheetContext: Identifiable { let id = UUID(); var games: [Game]; var index: Int }
 struct TeamRef: Identifiable, Hashable { var id: String { leagueKey + "#" + teamId }; let leagueKey: String; let teamId: String }
 
@@ -63,8 +67,11 @@ struct RootView: View {
         @Bindable var router = router
         ZStack(alignment: .top) {
             // Full-screen tint: page colour at the top fading to near-black.
-            LinearGradient(colors: [Color(hex: router.page.tintHex).opacity(0.95), Theme.base, Theme.base],
+            LinearGradient(stops: [.init(color: Color(hex: router.page.tintHex), location: 0),
+                                   .init(color: Color(hex: router.page.tintHex).opacity(0.55), location: 0.22),
+                                   .init(color: .black, location: 0.55)],
                            startPoint: .top, endPoint: .bottom)
+                .background(Color.black)
                 .ignoresSafeArea()
                 .animation(.easeInOut(duration: 0.35), value: router.page)
 
@@ -93,9 +100,15 @@ struct RootView: View {
         .sheet(item: $router.teamSheet) { t in SheetNav { TeamPageView(ref: t) } }
         .sheet(isPresented: $router.showCustomize) { CustomizeView() }
         .sheet(isPresented: $router.showSettings) { SettingsView() }
+        .sheet(item: $router.playerSheet) { p in SheetNav { PlayerPageView(ref: p) } }
+        .sheet(item: Binding(get: { router.legendSheet.map { LegendSheetID(id: $0) } }, set: { router.legendSheet = $0?.id })) { l in
+            LegendProfileView(legendId: l.id)
+        }
+        .fullScreenCover(isPresented: $router.showOnboarding) { OnboardingView() }
         .fullScreenCover(item: Binding(get: { router.bracketLeague.map { TeamRef(leagueKey: $0, teamId: "") } },
                                        set: { router.bracketLeague = $0?.leagueKey })) { r in BracketView(leagueKey: r.leagueKey) }
         .preferredColorScheme(.dark)
+        .fontDesign(.rounded)
     }
 
     private var header: some View {
@@ -107,23 +120,23 @@ struct RootView: View {
                     withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) { router.showMenu = true }
                     Haptics.select()
                 } label: {
-                    HStack(spacing: 8) {
-                        pageIcon(router.page, size: 20)
-                        Text(router.page.title).font(.subheadline.weight(.semibold)).lineLimit(1)
-                        Image(systemName: "line.3.horizontal").font(.subheadline.weight(.semibold))
+                    HStack(spacing: 10) {
+                        pageIcon(router.page, size: 24)
+                        Text(router.page.title).font(.rounded(18, .bold)).lineLimit(1).minimumScaleFactor(0.7)
+                        Image(systemName: "line.3.horizontal").font(.system(size: 17, weight: .bold))
                     }
-                    .padding(.horizontal, 14).padding(.vertical, 9)
+                    .padding(.horizontal, 16).padding(.vertical, 11)
                     .background(Capsule().fill(.ultraThinMaterial))
-                    .overlay(Capsule().stroke(Color.white.opacity(0.15)))
+                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.16)))
                     .matchedGeometryEffect(id: "menu", in: menuNS)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(L.s("Edit or Add Favorites"))
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 4).padding(.bottom, 6)
-        .frame(height: 52)
+        .padding(.horizontal, 18)
+        .padding(.top, 6).padding(.bottom, 10)
+        .frame(height: 64)
     }
 
     @ViewBuilder
@@ -152,11 +165,11 @@ struct RootView: View {
 /// Own wordmark ("i20" heavy + "Sport" light). Not Apple's.
 struct Wordmark: View {
     var body: some View {
-        HStack(alignment: .center, spacing: 6) {
-            Image("BrandMark").resizable().frame(width: 30, height: 30).clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-            Text("i20").font(.system(size: 30, weight: .black, design: .rounded)).foregroundStyle(Theme.brand)
-            Text("Sport").font(.system(size: 30, weight: .semibold, design: .rounded))
+        HStack(alignment: .firstTextBaseline, spacing: 5) {
+            Text("i20").font(.system(size: 34, weight: .black, design: .rounded)).foregroundStyle(Theme.brand)
+            Text("Sport").font(.system(size: 34, weight: .heavy, design: .rounded))
         }
+        .lineLimit(1).minimumScaleFactor(0.8)
         .environment(\.layoutDirection, .leftToRight)
         .accessibilityLabel("i20 Sport")
     }
@@ -178,7 +191,7 @@ struct MenuPanel: View {
                 }
                 Spacer()
                 Button(L.s("Edit")) { close(); router.showCustomize = true }
-                    .font(.headline)
+                    .font(.rounded(17, .bold))
                     .padding(.horizontal, 16).padding(.vertical, 8)
                     .background(Capsule().fill(Color.white.opacity(0.12)))
             }
@@ -195,7 +208,7 @@ struct MenuPanel: View {
                             HStack(spacing: 12) {
                                 RootViewIcon(page: p).frame(width: 26, height: 26)
                                 VStack(alignment: .leading, spacing: 1) {
-                                    Text(p.title).font(.body.weight(.semibold))
+                                    Text(p.title).font(.rounded(17, .bold))
                                     if case .league(let k) = p, store.isOffseason(k) {
                                         Text(L.s("Offseason")).font(.caption).foregroundStyle(Theme.tertiary)
                                     }

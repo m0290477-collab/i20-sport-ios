@@ -116,5 +116,28 @@ public enum L {
         "LIVE": "مباشر",
         // Widgets
         "Scores": "النتائج", "No games": "لا توجد مباريات", "Next": "التالي",
+        // Redesign 2026-11-28
+        "Plays": "اللقطات",
+        "Reorder": "ترتيب",
+        "No teams found": "لا توجد فرق",
+        "Star the leagues and teams you follow. Drag to set the order on Home. Tap any row to see its teams.": "ضع نجمة على الدوريات والفرق التي تتابعها. اسحب لترتيبها في الرئيسية. اضغط أي صف لرؤية فرقه.",
+        "Welcome to": "أهلاً بك في",
+        "Fast, simple scores for the teams and leagues you love. No news. No noise.": "نتائج سريعة وبسيطة للفرق والدوريات التي تحبها. بلا أخبار. بلا ضجيج.",
+        "Real-time scores": "نتائج لحظية",
+        "Live clock, scorers and stats in seconds.": "الوقت المباشر والهدافون والإحصائيات خلال ثوانٍ.",
+        "Your games on the Lock Screen and Dynamic Island.": "مبارياتك على شاشة القفل والجزيرة التفاعلية.",
+        "Spoiler mode": "وضع إخفاء النتائج",
+        "Hide scores until you choose to see them.": "أخفِ النتائج حتى تختار رؤيتها.",
+        "All-time greats, head-to-head, exact numbers.": "عظماء كل العصور، مواجهات مباشرة، أرقام دقيقة.",
+        "No account needed. Your teams and settings stay on this iPhone.": "لا حاجة لحساب. فرقك وإعداداتك تبقى على هذا الآيفون.",
+        "A firm tap when someone scores in the game you are watching.": "اهتزاز واضح عند تسجيل هدف في المباراة التي تشاهدها.",
+        "Basketball": "كرة السلة",
+        "Football": "كرة القدم الأمريكية",
+        "Hockey": "الهوكي",
+        "Baseball": "البيسبول",
+        "Racing": "السباقات",
+        "Tennis": "التنس",
+        "Golf": "الغولف",
+        "MMA": "الفنون القتالية",
     ]
 }
