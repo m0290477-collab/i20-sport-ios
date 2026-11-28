@@ -38,7 +38,7 @@ final class LiveActivityManager {
               homeScore: g.state == .pre ? "" : (g.home?.score ?? "0"),
               status: g.state == .pre ? GameText.time(g.date) : GameText.status(g),
               isLive: g.isLive, isFinal: g.state == .post,
-              lastPlay: hidden ? nil : (lastPlay?.text ?? g.situation?.lastPlay),
+              lastPlay: hidden ? nil : (lastPlay.flatMap { $0.text.isEmpty ? nil : $0.text } ?? g.situation?.lastPlay),
               lastPlayTeamIsHome: lastPlay?.teamId.map { $0 == g.home?.id },
               hidden: hidden, updatedAt: Date(), clockAnchor: Self.clockAnchor(g))
     }
@@ -97,7 +97,7 @@ final class LiveActivityManager {
         let prefs = store.prefs
         for g in games {
             if let a = activity(for: g.id) {
-                let st = state(for: g, hidden: store.scoreHidden(g), lastPlay: store.details[g.id]?.plays.first)
+                let st = state(for: g, hidden: store.scoreHidden(g), lastPlay: store.details[g.id]?.plays.first(where: { !$0.text.isEmpty }))
                 guard st.awayScore != lastState[g.id]?.awayScore || st.homeScore != lastState[g.id]?.homeScore
                         || st.status != lastState[g.id]?.status || st.hidden != lastState[g.id]?.hidden
                         || (st.clockAnchor == nil) != (lastState[g.id]?.clockAnchor == nil) else { continue }

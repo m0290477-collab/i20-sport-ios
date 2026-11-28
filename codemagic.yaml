@@ -123,8 +123,11 @@ workflows:
               shoot 14_myteams 12 -screen myteams
               shoot 15_liveactivity 16 -screen liveactivity
             else
-              shoot 03_home 14 -screen home
-              shoot 06_game 18 -screen game
+              # A freshly booted second simulator takes ~10 s per TLS trust check at first; warm it up.
+              shoot 00_warmup 25 -screen home
+              shoot 03_home 16 -screen home
+              shoot 06_game 22 -screen game
+              shoot 06b_game_lineup 20 -screen game -tab lineup
               shoot 04b_league_table 16 -screen league -tab table
             fi
             kill $LOGPID || true

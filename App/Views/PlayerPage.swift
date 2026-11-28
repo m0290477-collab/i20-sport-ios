@@ -43,8 +43,8 @@ enum PlayerService {
         let inj = a["injuries"][0]
         if inj.exists {
             // ESPN sends e.g. status "Out" + type "Back" (the body part): show "Out · Back injury".
-            let part = inj["details"]["type"].string.map { L.isArabic ? $0 : $0 + " " + L.s("injury") }
-            p.injury = [inj["status"].string, part].compactMap { $0 }.joined(separator: " · ")
+            let part = L.isArabic ? nil : inj["details"]["type"].string.map { $0 + " " + L.s("injury") }
+            p.injury = [inj["status"].string.map { L.s($0) }, part].compactMap { $0 }.joined(separator: " · ")
             p.injuryReturn = ESPNDate.parse(inj["details"]["returnDate"].string).map(GameText.shortDate)
         }
         if let ov = await ovJ {

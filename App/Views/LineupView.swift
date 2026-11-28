@@ -13,17 +13,17 @@ struct LineupTab: View {
             if lineups.isEmpty {
                 EmptyCard(title: L.s("No lineup yet")).card()
             } else {
-                Picker("", selection: $teamId) {
-                    ForEach(lineups, id: \.teamId) { l in
-                        let c = game.competitors.first { $0.id == l.teamId }
-                        Text("\(c?.abbreviation ?? "") \(l.formation ?? "")").tag(l.teamId)
-                    }
+                let order = [game.leftSide?.id, game.rightSide?.id].compactMap { $0 }
+                let ids = lineups.map(\.teamId).sorted { (order.firstIndex(of: $0) ?? 9) < (order.firstIndex(of: $1) ?? 9) }
+                let current = ids.contains(teamId) ? teamId : (ids.first ?? "")
+                Segmented(items: ids, selection: Binding(get: { current }, set: { teamId = $0 })) { id in
+                    let c = game.competitors.first(where: { $0.id == id })
+                    return "\(c?.abbreviation ?? "") \(lineups.first(where: { $0.teamId == id })?.formation ?? "")"
                 }
-                .pickerStyle(.segmented)
-                if let l = lineups.first(where: { $0.teamId == teamId }) ?? lineups.first {
+                if let l = lineups.first(where: { $0.teamId == current }) ?? lineups.first {
                     let color = l.teamId == game.home?.id ? homeColor : awayColor
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(L.s("Starting Lineup")).font(.rounded(18, .heavy))
+                        Text(L.s("Starting Lineup")).font(.rounded(17, .bold))
                         PitchView(lineup: l, color: color, leagueKey: game.leagueKey)
                     }
                     .card()
@@ -31,7 +31,6 @@ struct LineupTab: View {
                 }
             }
         }
-        .onAppear { if teamId.isEmpty { teamId = lineups.first?.teamId ?? "" } }
     }
 }
 

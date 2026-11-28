@@ -203,5 +203,11 @@ public enum L {
         "Key moments": "أبرز اللحظات",
         "Nothing yet": "لا شيء بعد",
         "%@ Table": "ترتيب %@",
+        "Shot Accuracy": "دقة التسديد",
+        "Out": "غائب",
+        "Day-To-Day": "يوماً بيوم",
+        "Questionable": "مشكوك في مشاركته",
+        "Doubtful": "مشاركته مستبعدة",
+        "Suspension": "موقوف",
     ]
 }

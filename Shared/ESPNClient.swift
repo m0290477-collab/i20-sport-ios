@@ -43,19 +43,36 @@ public struct ESPNClient: Sendable {
         do { return try await getOnce(s, onlyIfChanged: onlyIfChanged) } catch {
             if (error as? ClientError).map({ if case .http(let c) = $0 { return c < 500 } else { return true } }) == true { throw error }
             try await Task.sleep(nanoseconds: 700_000_000)
-            return try await getOnce(s, onlyIfChanged: onlyIfChanged)
+            // A timed-out request usually means a stalled connection; retry on a fresh connection pool.
+            let timedOut = (error as? URLError).map { [.timedOut, .networkConnectionLost].contains($0.code) } ?? false
+            return try await getOnce(s, onlyIfChanged: onlyIfChanged, via: timedOut ? Self.fallback : nil)
         }
     }
 
-    private func getOnce(_ s: String, onlyIfChanged: Bool) async throws -> J {
+    /// Separate connection pool used only for retries after a timeout.
+    static let fallback: URLSession = {
+        let cfg = URLSessionConfiguration.ephemeral
+        cfg.timeoutIntervalForRequest = 15
+        cfg.requestCachePolicy = .reloadIgnoringLocalCacheData
+        return URLSession(configuration: cfg)
+    }()
+
+    private func getOnce(_ s: String, onlyIfChanged: Bool, via other: URLSession? = nil) async throws -> J {
         guard let url = URL(string: s) else { throw ClientError.badURL }
         var req = URLRequest(url: url)
         req.setValue("application/json", forHTTPHeaderField: "Accept")
-        let (data, resp) = try await session.data(for: req)
+        let (data, resp) = try await (other ?? session).data(for: req)
         if let h = resp as? HTTPURLResponse, h.statusCode == 304 { throw ClientError.notModified }
         if let h = resp as? HTTPURLResponse, !(200..<300).contains(h.statusCode) { throw ClientError.http(h.statusCode) }
         if onlyIfChanged, await Self.memo.same(s, data) { throw ClientError.notModified }
         return try J(data: data)
+    }
+
+    /// "45'+2'" → 4502, "90'" → 9000; nil when there is no minute.
+    static func minuteKey(_ clock: String) -> Int? {
+        let parts = clock.replacingOccurrences(of: "'", with: "").split(separator: "+").map { $0.trimmingCharacters(in: .whitespaces) }
+        guard let m = parts.first.flatMap({ Int($0) }) else { return nil }
+        return m * 100 + (parts.count > 1 ? Int(parts[1]) ?? 0 : 0)
     }
 
     // MARK: - Scoreboard
@@ -258,9 +275,18 @@ public struct ESPNClient: Sendable {
                                 awayScore: nil, homeScore: nil,
                                 kind: p["type"]["text"].string)
                 }
-                // Keep key events that commentary missed.
+                // Keep key events that commentary missed, slotted in by match minute so the feed
+                // stays chronological (appending them put old, often blank, events on top).
                 let have = Set(plays.map(\.id))
-                plays += j["keyEvents"].array.filter { !have.contains($0["id"].string ?? "") }.map { play($0, key: true) }
+                var keys: [Int] = []
+                var last = 0
+                for p in plays { last = Self.minuteKey(p.clock) ?? last; keys.append(last) }
+                for k in j["keyEvents"].array where !have.contains(k["id"].string ?? "") {
+                    let x = play(k, key: true)
+                    let mk = Self.minuteKey(x.clock) ?? last
+                    let at = (keys.lastIndex(where: { $0 <= mk }).map { $0 + 1 }) ?? 0
+                    plays.insert(x, at: at); keys.insert(mk, at: at)
+                }
             }
         }
         if let s = j["scoringPlays"].array.first, s.exists {

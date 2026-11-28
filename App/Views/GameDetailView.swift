@@ -136,6 +136,14 @@ struct GameDetailView: View {
             #endif
             async let mcLoad: Void = MatchCenterStore.shared.load(game)
             await store.loadDetail(game)
+            // A first load that fails (slow TLS, flaky network) must not leave the page on skeletons:
+            // retry with a short back-off until the summary arrives.
+            var wait: Double = 1.5
+            while store.details[game.id] == nil, isCurrent, !Task.isCancelled, wait <= 12 {
+                try? await Task.sleep(for: .seconds(wait))
+                await store.loadDetail(game, force: true)
+                wait *= 2
+            }
             await mcLoad
             await store.pollGame(game)
         }
@@ -248,7 +256,7 @@ struct GameDetailView: View {
                            startPoint: .leading, endPoint: .trailing)
             HStack(spacing: 0) {
                 ForEach(0..<10, id: \.self) { i in
-                    Rectangle().fill(Color.black.opacity(i % 2 == 0 ? 0.0 : 0.09))
+                    Rectangle().fill(Color.black.opacity(i % 2 == 0 ? 0.0 : 0.05))
                 }
             }
             Color.black.opacity(0.18)
@@ -584,7 +592,7 @@ enum StatFormat {
             l = l.lowercased().capitalized
         }
         l = l.replacingOccurrences(of: " %", with: "").replacingOccurrences(of: "%", with: "")
-        let fixed: [String: String] = ["Possession": "Possession", "On Target": "Shots on Target", "On Goal": "Shots on Goal",
+        let fixed: [String: String] = ["Possession": "Possession", "On Target": "Shot Accuracy", "On Goal": "Shots on Goal",
                                        "Shots": "Shots", "Penalty Kicks Taken": "Penalties Taken", "Penalty Goals": "Penalty Goals"]
         return L.s(fixed[l] ?? l)
     }
@@ -668,7 +676,7 @@ struct PlaysTab: View {
         let accent = isHome ? homeColor : isAway ? awayColor : Color.white.opacity(0.18)
         let title = p.kind.map { L.s($0) }.flatMap { $0.isEmpty || $0 == p.text ? nil : $0 }
         return HStack(alignment: .top, spacing: 12) {
-            Capsule().fill(accent).frame(width: 3)
+            Capsule().fill(accent).frame(width: 4)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     if let team { TeamLogo(url: team.logoURL, size: 16, fallbackText: team.abbreviation) }
@@ -826,7 +834,9 @@ struct KeyMomentsCard: View {
         if p.isScoring || k.contains("goal") { return "soccerball" }
         if k.contains("card") { return "rectangle.portrait.fill" }
         if k.contains("sub") { return "arrow.left.arrow.right" }
-        return "circle.fill"
+        if k.contains("half") || k.contains("kickoff") || k.contains("start") || k.contains("end") { return "clock.fill" }
+        if k.contains("penalty") { return "scope" }
+        return "smallcircle.filled.circle"
     }
     static func tint(_ p: Play) -> Color {
         let k = (p.kind ?? "").lowercased()

@@ -45,10 +45,10 @@ enum ScreenRouter {
             let only = UserDefaults.standard.string(forKey: "league")
             let leagues = only.map { [$0] } ?? p.followedLeagues
             for day in [DayTab.today, .yesterday, .upcoming] {
-                for k in leagues {
-                    await store.loadScoreboard(k, day)
-                    pool += store.games(k, day).filter { $0.sport.isTeamSport && $0.competitors.count == 2 }
+                await withTaskGroup(of: Void.self) { group in
+                    for k in leagues { group.addTask { await store.loadScoreboard(k, day) } }
                 }
+                for k in leagues { pool += store.games(k, day).filter { $0.sport.isTeamSport && $0.competitors.count == 2 } }
                 if pool.contains(where: { $0.state != .pre }) { break }
             }
             let pick = pool.first(where: { $0.isLive }) ?? pool.first(where: { $0.state == .post }) ?? pool.first
@@ -123,7 +123,7 @@ struct LAPreviewScreen: View {
                                        awayLogoFile: await al, homeLogoFile: await hl,
                                        awayFollowed: p.isFollowing(teamId: away.id, leagueKey: g.leagueKey),
                                        homeFollowed: p.isFollowing(teamId: home.id, leagueKey: g.leagueKey))
-        let last = store.details[g.id]?.plays.first
+        let last = store.details[g.id]?.plays.first(where: { !$0.text.isEmpty })
         state = LiveActivityManager.shared.state(for: g, hidden: false, lastPlay: last)
         attrs = a
     }
