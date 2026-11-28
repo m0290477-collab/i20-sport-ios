@@ -55,6 +55,8 @@ final class DataStore {
     var revealed: Set<String> = []
     /// Bumped whenever a score changes in a game the user is looking at (drives haptics/animation).
     private(set) var scoreTick: [String: Int] = [:]
+    /// True after a refresh failed; screens keep showing the disk cache and a small banner.
+    private(set) var isOffline = false
 
     @ObservationIgnored private let api = ESPNClient.shared
     @ObservationIgnored private let cache = DiskCache.shared
@@ -127,7 +129,7 @@ final class DataStore {
                 await MainActor.run { self.apply(fresh, key: key) }
                 await cache.write(fresh, key: "sb|" + key)
             } catch {
-                await MainActor.run { _ = self.failed.insert(key) }
+                await MainActor.run { _ = self.failed.insert(key); self.isOffline = true }
             }
         }
     }
@@ -136,12 +138,18 @@ final class DataStore {
         if let old = scoreboards[key] {
             let oldScores = Dictionary(old.games.map { ($0.id, $0.competitors.map { $0.score ?? "" }) }, uniquingKeysWith: { a, _ in a })
             for g in fresh.games where g.isLive {
-                if let prev = oldScores[g.id], prev != g.competitors.map({ $0.score ?? "" }) { scoreTick[g.id, default: 0] += 1 }
+                if let prev = oldScores[g.id], prev != g.competitors.map({ $0.score ?? "" }) {
+                    scoreTick[g.id, default: 0] += 1
+                    if g.competitors.contains(where: { prefs.goalAlertTeams.contains(g.leagueKey + "#" + $0.id) }) {
+                        GoalAlerts.notify(g, prefs: prefs)
+                    }
+                }
             }
         }
         scoreboards[key] = fresh
         fetchedAt[key] = Date()
         failed.remove(key)
+        isOffline = false
         LiveActivityManager.shared.sync(with: fresh.games, store: self)
     }
 

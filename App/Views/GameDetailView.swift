@@ -116,6 +116,7 @@ struct GameDetailView: View {
                     .font(.caption.weight(.semibold)).foregroundStyle(.white.opacity(0.75)).lineLimit(1)
                 Spacer()
                 LiveActivityButton(game: g)
+                ShareCardButton(game: g, hidden: hidden)
                 ShareLink(item: shareText) {
                     Image(systemName: "square.and.arrow.up").font(.subheadline.weight(.semibold))
                         .frame(width: 34, height: 34).background(Circle().fill(.white.opacity(0.15)))
@@ -265,6 +266,7 @@ struct StatsTab: View {
             if let wp = detail?.winProbability, wp.count > 2, !store.scoreHidden(game) {
                 WinProbabilityCard(game: game, values: wp, awayColor: awayColor, homeColor: homeColor)
             }
+            if game.state == .pre, let d = detail, !d.previousMeetings.isEmpty || d.form != nil { HeadToHeadCard(game: game, detail: d) }
             if store.prefs.showOdds, let o = game.odds { OddsCard(game: game, odds: o) }
             if game.sport != .soccer, game.competitors.contains(where: { !$0.linescores.isEmpty }), !store.scoreHidden(game) { linescore }
             if let stats = detail?.teamStats, !stats.isEmpty, !store.scoreHidden(game) {

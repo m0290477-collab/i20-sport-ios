@@ -93,6 +93,9 @@ public enum L {
         "%@ doesn't play today. Next: %@ vs %@, %@.": "%@ لا يلعب اليوم. المباراة القادمة: %@ ضد %@، %@.",
         "No upcoming game found for %@.": "لم يتم العثور على مباراة قادمة لـ %@.",
         "%@: %@ %@ – %@ %@ (%@).": "%@: %@ %@ – %@ %@ (%@).",
+        "Goal!": "هدف!", "Offline — showing saved scores": "غير متصل — عرض النتائج المحفوظة",
+        "Add fixtures to Calendar": "أضف المباريات إلى التقويم", "Added %d games to Calendar": "أُضيفت %d مباريات إلى التقويم",
+        "Goal alerts": "تنبيهات الأهداف", "Next match": "المباراة القادمة", "Kick-off": "الانطلاق",
         // Widgets
         "Scores": "النتائج", "No games": "لا توجد مباريات", "Next": "التالي",
     ]

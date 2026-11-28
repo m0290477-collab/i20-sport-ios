@@ -18,12 +18,14 @@ public struct UserPrefs: Codable, Equatable, Sendable {
     public var goalHaptics: Bool = true
     public var onboarded: Bool = false
     public var dismissedTips: Set<String> = []
+    /// Local goal notifications for these teams ("{leagueKey}#{teamId}").
+    public var goalAlertTeams: Set<String> = []
 
     public init() {}
 
     enum CodingKeys: String, CodingKey {
         case followedLeagues, followedTeams, showOdds, oddsFormat, language, spoilerTeams, spoilerAll,
-             liveActivityTeams, liveActivityLeagues, goalHaptics, onboarded, dismissedTips
+             liveActivityTeams, liveActivityLeagues, goalHaptics, onboarded, dismissedTips, goalAlertTeams
     }
 
     /// Tolerant decoding: a field added in a later version never wipes the user's follows.
@@ -42,6 +44,7 @@ public struct UserPrefs: Codable, Equatable, Sendable {
         goalHaptics = try c.decodeIfPresent(Bool.self, forKey: .goalHaptics) ?? d.goalHaptics
         onboarded = try c.decodeIfPresent(Bool.self, forKey: .onboarded) ?? d.onboarded
         dismissedTips = try c.decodeIfPresent(Set<String>.self, forKey: .dismissedTips) ?? d.dismissedTips
+        goalAlertTeams = try c.decodeIfPresent(Set<String>.self, forKey: .goalAlertTeams) ?? d.goalAlertTeams
     }
 
     public func isFollowing(teamId: String, leagueKey: String) -> Bool {

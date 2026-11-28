@@ -7,6 +7,7 @@ struct TeamPageView: View {
     @Environment(\.dismiss) private var dismiss
     let ref: TeamRef
     @State private var section: TeamSection = .schedule
+    @State private var calendarNote: String?
 
     enum TeamSection: Hashable {
         case schedule, results, roster
@@ -85,8 +86,31 @@ struct TeamPageView: View {
                         .background(Circle().fill(on ? Color.white.opacity(0.35) : Color.white.opacity(0.15)))
                 }
                 .accessibilityLabel(L.s("Live Activities"))
+                Button {
+                    Task {
+                        if store.prefs.goalAlertTeams.contains(key) { store.prefs.goalAlertTeams.remove(key) }
+                        else if await GoalAlerts.requestPermission() { store.prefs.goalAlertTeams.insert(key) }
+                    }
+                } label: {
+                    let on = store.prefs.goalAlertTeams.contains(key)
+                    Image(systemName: on ? "soccerball.inverse" : "soccerball")
+                        .font(.subheadline.weight(.semibold)).frame(width: 36, height: 36)
+                        .background(Circle().fill(on ? Color.white.opacity(0.35) : Color.white.opacity(0.15)))
+                }
+                .accessibilityLabel(L.s("Goal alerts"))
+                Button {
+                    Task {
+                        let n = await FixtureCalendar.add(page?.schedule ?? [], teamName: page?.team.name ?? "")
+                        calendarNote = L.f("Added %d games to Calendar", n)
+                    }
+                } label: {
+                    Image(systemName: "calendar.badge.plus").font(.subheadline.weight(.semibold)).frame(width: 36, height: 36)
+                        .background(Circle().fill(Color.white.opacity(0.15)))
+                }
+                .accessibilityLabel(L.s("Add fixtures to Calendar"))
             }
             .buttonStyle(.plain)
+            if let n = calendarNote { Text(n).font(.caption).foregroundStyle(Theme.secondary) }
         }
         .padding(.top, 10)
     }

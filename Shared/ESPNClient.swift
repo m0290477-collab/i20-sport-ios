@@ -26,7 +26,16 @@ public struct ESPNClient: Sendable {
 
     public enum ClientError: Error { case badURL, http(Int) }
 
+    /// GET with one retry after a short back-off (flaky cellular, 5xx).
     func get(_ s: String) async throws -> J {
+        do { return try await getOnce(s) } catch {
+            if (error as? ClientError).map({ if case .http(let c) = $0 { return c < 500 } else { return true } }) == true { throw error }
+            try await Task.sleep(nanoseconds: 700_000_000)
+            return try await getOnce(s)
+        }
+    }
+
+    private func getOnce(_ s: String) async throws -> J {
         guard let url = URL(string: s) else { throw ClientError.badURL }
         var req = URLRequest(url: url)
         req.setValue("application/json", forHTTPHeaderField: "Accept")
