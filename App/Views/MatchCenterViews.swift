@@ -344,7 +344,10 @@ struct FactsTimeline: View {
                 Text(e.player ?? "").font(.caption.weight(.semibold))
                 if let a = e.assist { Text(a).font(.caption2).foregroundStyle(Theme.tertiary) }
             }
-            if e.type == "Goal", let h = e.homeScore, let a = e.awayScore { Text("\(h)–\(a)").font(.caption.weight(.heavy)).monospacedDigit() }
+            // The event carries the score before the goal; show the score after it.
+            if e.type == "Goal", let h = e.homeScore, let a = e.awayScore {
+                Text(e.isHome ? "\(h + 1)–\(a)" : "\(h)–\(a + 1)").font(.caption.weight(.heavy)).monospacedDigit()
+            }
         }
     }
 }
