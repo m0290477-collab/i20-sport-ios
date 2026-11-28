@@ -105,10 +105,11 @@ workflows:
               shoot 04b_league_table 16 -screen league -tab table
               shoot 05_nba 12 -screen nba
               shoot 06_game 18 -screen game
-              shoot 06b_game_lineup 18 -screen game -tab lineup
+              shoot 06b_game_lineup 20 -screen game -tab lineup -league soccer/eng.1
+              shoot 06h_game_lineup_laliga 20 -screen game -tab lineup -league soccer/esp.1
               shoot 06c_game_plays 18 -screen game -tab plays
               shoot 06d_game_table 18 -screen game -tab table
-              shoot 06e_game_timeline 18 -screen game -tab facts
+              shoot 06e_game_timeline 20 -screen game -tab facts -league soccer/eng.1
               shoot 06f_game_nba 24 -screen game -league basketball/nba
               shoot 06g_game_nfl 24 -screen game -league football/nfl
               shoot 07_player 14 -screen player
@@ -127,7 +128,7 @@ workflows:
               shoot 00_warmup 25 -screen home
               shoot 03_home 16 -screen home
               shoot 06_game 22 -screen game
-              shoot 06b_game_lineup 20 -screen game -tab lineup
+              shoot 06b_game_lineup 22 -screen game -tab lineup -league soccer/eng.1
               shoot 04b_league_table 16 -screen league -tab table
             fi
             kill $LOGPID || true
