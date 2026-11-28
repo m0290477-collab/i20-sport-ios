@@ -200,5 +200,8 @@ public enum L {
         "Save": "تصدٍّ",
         "Blocked Shot": "تسديدة مصدودة",
         "Penalty": "ركلة جزاء",
+        "Key moments": "أبرز اللحظات",
+        "Nothing yet": "لا شيء بعد",
+        "%@ Table": "ترتيب %@",
     ]
 }

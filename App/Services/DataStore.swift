@@ -91,6 +91,15 @@ final class DataStore {
 
     func games(_ league: String, _ day: DayTab) -> [Game] { scoreboard(league, day)?.games ?? [] }
 
+    /// The newest copy of a game anywhere in memory (team pages cache their schedule for longer).
+    func freshest(_ g: Game) -> Game {
+        if let d = details[g.id]?.game { return d }
+        for day in DayTab.allCases {
+            if let x = games(g.leagueKey, day).first(where: { $0.id == g.id }) { return x }
+        }
+        return g
+    }
+
     /// Nothing on screen yet for this league/day (no disk copy, no answer, no failure): show skeletons.
     func isLoading(_ league: String, _ day: DayTab) -> Bool {
         let key = sbKey(league, day)

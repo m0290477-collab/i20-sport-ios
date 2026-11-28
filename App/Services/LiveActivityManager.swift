@@ -97,7 +97,7 @@ final class LiveActivityManager {
         let prefs = store.prefs
         for g in games {
             if let a = activity(for: g.id) {
-                let st = state(for: g, hidden: store.scoreHidden(g))
+                let st = state(for: g, hidden: store.scoreHidden(g), lastPlay: store.details[g.id]?.plays.first)
                 guard st.awayScore != lastState[g.id]?.awayScore || st.homeScore != lastState[g.id]?.homeScore
                         || st.status != lastState[g.id]?.status || st.hidden != lastState[g.id]?.hidden
                         || (st.clockAnchor == nil) != (lastState[g.id]?.clockAnchor == nil) else { continue }

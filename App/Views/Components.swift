@@ -214,7 +214,7 @@ struct PillTabs<T: Hashable>: View {
                 .padding(4)
                 .background(Capsule().fill(.ultraThinMaterial))
                 .overlay(Capsule().strokeBorder(Color.white.opacity(0.08)))
-                .padding(.horizontal, 16)
+                .padding(.horizontal, 12)
             ScrollViewReader { proxy in
                 ScrollView(.horizontal, showsIndicators: false) {
                     pills(stretch: false)
@@ -222,7 +222,7 @@ struct PillTabs<T: Hashable>: View {
                         .background(Capsule().fill(.ultraThinMaterial))
                         .overlay(Capsule().strokeBorder(Color.white.opacity(0.08)))
                 }
-                .contentMargins(.horizontal, 16, for: .scrollContent)
+                .contentMargins(.horizontal, 12, for: .scrollContent)
                 .onChange(of: selection) { _, new in withAnimation(Theme.spring) { proxy.scrollTo(new, anchor: .center) } }
                 .onAppear { proxy.scrollTo(selection, anchor: .center) }
             }
@@ -238,10 +238,10 @@ struct PillTabs<T: Hashable>: View {
                     Haptics.select()
                 } label: {
                     Text(title(item))
-                        .font(.rounded(16, .bold))
+                        .font(.rounded(15, .bold))
                         .lineLimit(1)
                         .fixedSize()
-                        .padding(.horizontal, stretch ? 10 : 16).padding(.vertical, 10)
+                        .padding(.horizontal, stretch ? 9 : 14).padding(.vertical, 9)
                         .frame(maxWidth: stretch ? .infinity : nil)
                         .foregroundStyle(item == selection ? .black : .white.opacity(0.8))
                         .background(Capsule().fill(Color.white).opacity(item == selection ? 1 : 0))
@@ -251,6 +251,36 @@ struct PillTabs<T: Hashable>: View {
                 .id(item)
             }
         }
+    }
+}
+
+/// Two- or three-way segmented control in the app's style (white thumb, black label).
+struct Segmented<T: Hashable>: View {
+    let items: [T]
+    @Binding var selection: T
+    let title: (T) -> String
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(items, id: \.self) { item in
+                Button {
+                    guard item != selection else { return }
+                    withAnimation(Theme.ease) { selection = item }
+                    Haptics.select()
+                } label: {
+                    Text(title(item))
+                        .font(.rounded(14, item == selection ? .bold : .semibold))
+                        .foregroundStyle(item == selection ? Color.black : Color.white.opacity(0.75))
+                        .lineLimit(1).minimumScaleFactor(0.8)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
+                        .background(Capsule().fill(Color.white).opacity(item == selection ? 1 : 0))
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(3)
+        .background(Capsule().fill(Color.white.opacity(0.09)))
     }
 }
 

@@ -23,7 +23,7 @@ struct ScoreboardPage: View {
         ScrollViewReader { proxy in
         ScrollView {
             LazyVStack(spacing: 16, pinnedViews: []) {
-                if store.isOffline { OfflineBanner().transition(.opacity) }
+                if store.isOffline, leagues.contains(where: { !store.games($0, day).isEmpty }) { OfflineBanner().transition(.opacity) }
                 if case .home = kind, store.prefs.followedLeagues.isEmpty && store.prefs.followedTeams.isEmpty {
                     welcome
                 } else if case .league(let k) = kind, store.isOffseason(k) {

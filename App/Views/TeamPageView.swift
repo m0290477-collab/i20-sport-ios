@@ -62,8 +62,10 @@ struct TeamPageView: View {
         .background(ScreenBackground(tint: color))
         .pageChrome()
         .task {
+            async let sb: Void = store.loadViews(leagues: [ref.leagueKey], day: .today)
             async let st: Void = store.loadStandings(ref.leagueKey)
             await store.loadTeamPage(ref.leagueKey, teamId: ref.teamId)
+            await sb
             await st
         }
         .refreshable { await store.loadTeamPage(ref.leagueKey, teamId: ref.teamId, force: true) }
@@ -137,7 +139,7 @@ struct TeamPageView: View {
 
     @ViewBuilder
     private func games(upcoming: Bool) -> some View {
-        let all = page?.schedule ?? []
+        let all = (page?.schedule ?? []).map { store.freshest($0) }
         let list = upcoming ? all.filter { $0.state != .post } : Array(all.filter { $0.state == .post }.reversed())
         VStack(spacing: 0) {
             if page == nil { ForEach(0..<3, id: \.self) { _ in SkeletonGameRow() } }

@@ -15,18 +15,20 @@ struct GameSheet: View {
     var body: some View {
         GeometryReader { geo in
             let top = geo.safeAreaInsets.top
+            let bottom = geo.safeAreaInsets.bottom
             SheetNav {
                 TabView(selection: $current) {
                     ForEach(context.games) { g in
-                        GameDetailView(game: g, isCurrent: current == g.id, topInset: top)
+                        GameDetailView(game: g, isCurrent: current == g.id, topInset: top, bottomInset: bottom)
                             .tag(g.id)
                     }
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
-                .ignoresSafeArea(edges: .top)
+                .ignoresSafeArea()
                 .background(Theme.base.ignoresSafeArea())
                 .toolbar(.hidden, for: .navigationBar)
             }
+            .ignoresSafeArea()
         }
         .background(Theme.base.ignoresSafeArea())
         .onChange(of: current) { _, _ in Haptics.select() }
@@ -62,6 +64,7 @@ struct GameDetailView: View {
     /// Set when the page is the root of the full-screen game cover: the header then draws under the
     /// status bar and pads itself by this inset. Nil when pushed inside another page.
     var topInset: CGFloat? = nil
+    var bottomInset: CGFloat = 0
     @Environment(\.dismiss) private var dismiss
     @State private var tab: DetailTab = .stats
     @State private var collapsed = false
@@ -104,10 +107,10 @@ struct GameDetailView: View {
                 content.padding(.horizontal, 12)
                     .animation(Theme.spring, value: tab)
             }
-            .padding(.bottom, 56)
+            .padding(.bottom, 56 + bottomInset)
         }
         .scrollIndicators(.hidden)
-        .ignoresSafeArea(edges: topInset == nil ? [] : .top)
+        .ignoresSafeArea(edges: topInset == nil ? [] : .vertical)
         .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 250 } action: { _, v in
             withAnimation(.easeOut(duration: 0.18)) { collapsed = v }
         }
@@ -374,7 +377,8 @@ extension GameDetailView {
             if g.state == .post, let d = detail, !hiddenNow { CatchUpCard(game: g, detail: d) }
             if let clips = detail?.videos, !hiddenNow { ClipsRow(clips: clips) }
             if let m = mc, !m.momentum.isEmpty, !hiddenNow { MomentumChart(points: m.momentum, homeColor: homeColor, awayColor: awayColor) }
-            if let m = mc, !hiddenNow { FactsTimeline(events: m.events, homeColor: homeColor, awayColor: awayColor) }
+            if let m = mc, !hiddenNow, !m.events.isEmpty { FactsTimeline(events: m.events, homeColor: homeColor, awayColor: awayColor) }
+            else if !hiddenNow, let d = detail { KeyMomentsCard(game: g, plays: d.plays, homeColor: homeColor, awayColor: awayColor) }
             if let wp = detail?.winProbability, wp.count > 2, !hiddenNow { WinProbabilityCard(game: g, values: wp, awayColor: awayColor, homeColor: homeColor) }
             if FeatureFlags.votes { VoteCard(game: g) }
             if let m = mc {
@@ -405,11 +409,9 @@ struct RatedLineupTab: View {
         let side = showHome ? home : away
         let color = showHome ? homeColor : awayColor
         VStack(spacing: 12) {
-            Picker("", selection: $showHome) {
-                Text("\(game.home?.abbreviation ?? "") \(home.formation ?? "")").tag(true)
-                Text("\(game.away?.abbreviation ?? "") \(away.formation ?? "")").tag(false)
+            Segmented(items: game.homeFirst ? [true, false] : [false, true], selection: $showHome) { isHome in
+                isHome ? "\(game.home?.abbreviation ?? "") \(home.formation ?? "")" : "\(game.away?.abbreviation ?? "") \(away.formation ?? "")"
             }
-            .pickerStyle(.segmented)
             if side.lineupType == "predicted" { Text(L.s("Predicted lineup")).font(.caption.weight(.bold)).foregroundStyle(Theme.gold) }
             RatedPitch(side: side, color: color, potm: potm).card(padding: 8)
             VStack(alignment: .leading, spacing: 8) {
@@ -638,11 +640,7 @@ struct PlaysTab: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            Picker("", selection: $keyOnly) {
-                Text(L.s("All Plays")).tag(false)
-                Text(L.s("Key Plays")).tag(true)
-            }
-            .pickerStyle(.segmented)
+            Segmented(items: [false, true], selection: $keyOnly) { $0 ? L.s("Key Plays") : L.s("All Plays") }
             let list = keyOnly ? plays.filter(\.isKey) : plays
             if hidden {
                 EmptyCard(title: L.s("Score hidden"), subtitle: L.s("Tap to reveal")).card()
@@ -704,10 +702,9 @@ struct BoxScoreTab: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            Picker("", selection: $teamId) {
-                ForEach([game.away, game.home].compactMap { $0 }) { c in Text(c.shortName).tag(c.id) }
+            Segmented(items: [game.leftSide, game.rightSide].compactMap { $0?.id }, selection: $teamId) { id in
+                game.competitors.first { $0.id == id }?.shortName ?? ""
             }
-            .pickerStyle(.segmented)
             let mine = tables.filter { $0.teamId == teamId }
             if mine.isEmpty { EmptyCard(title: L.s("No stats yet")).card() }
             ForEach(mine) { t in
@@ -737,7 +734,7 @@ struct BoxScoreTab: View {
             }
         }
         .environment(\.layoutDirection, .leftToRight)
-        .onAppear { if teamId.isEmpty { teamId = game.away?.id ?? "" } }
+        .onAppear { if teamId.isEmpty { teamId = game.leftSide?.id ?? "" } }
     }
 }
 
@@ -784,5 +781,57 @@ struct ResultsTab: View {
             }
         }
         .card()
+    }
+}
+
+/// Timeline fallback from the feed's own key plays (goals, cards, subs), oldest first, sides by team.
+struct KeyMomentsCard: View {
+    let game: Game
+    let plays: [Play]
+    let homeColor: Color
+    let awayColor: Color
+    var body: some View {
+        let key = Array(PlaysTab.clean(plays.filter { $0.isKey || $0.isScoring }).reversed().prefix(40))
+        VStack(alignment: .leading, spacing: 12) {
+            Text(L.s("Key moments")).font(.rounded(17, .bold))
+            if key.isEmpty {
+                Text(L.s("Nothing yet")).font(.rounded(15, .medium)).foregroundStyle(Theme.secondary)
+                    .frame(maxWidth: .infinity).padding(.vertical, 16)
+            }
+            ForEach(Array(key.enumerated()), id: \.offset) { _, p in
+                let isHome = p.teamId != nil && p.teamId == game.home?.id
+                let team = isHome ? game.home : (p.teamId == game.away?.id ? game.away : nil)
+                HStack(alignment: .top, spacing: 10) {
+                    Text(p.clock).font(.rounded(13, .bold)).monospacedDigit().foregroundStyle(Theme.secondary)
+                        .frame(width: 44, alignment: .leading)
+                    Image(systemName: Self.icon(p)).font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(Self.tint(p)).frame(width: 18)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(p.kind.map { L.s($0) } ?? "").font(.rounded(14, .bold))
+                        Text(p.text).font(.rounded(13, .regular)).foregroundStyle(.white.opacity(0.8))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 0)
+                    if let team { TeamLogo(url: team.logoURL, size: 18, fallbackText: team.abbreviation) }
+                }
+            }
+        }
+        .environment(\.layoutDirection, .leftToRight)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+    }
+
+    static func icon(_ p: Play) -> String {
+        let k = (p.kind ?? "").lowercased()
+        if p.isScoring || k.contains("goal") { return "soccerball" }
+        if k.contains("card") { return "rectangle.portrait.fill" }
+        if k.contains("sub") { return "arrow.left.arrow.right" }
+        return "circle.fill"
+    }
+    static func tint(_ p: Play) -> Color {
+        let k = (p.kind ?? "").lowercased()
+        if k.contains("red") { return Theme.live }
+        if k.contains("yellow") { return Theme.gold }
+        return .white.opacity(0.8)
     }
 }

@@ -14,11 +14,17 @@ struct StandingsSection: View {
         VStack(spacing: 14) {
             let live = store.games(leagueKey, .today).filter(\.isLive)
             ForEach(list) { t in
-                StandingsCard(table: LiveTable.adjust(t, live: live, leagueKey: leagueKey), leagueKey: leagueKey, highlight: highlight,
+                StandingsCard(table: titled(LiveTable.adjust(t, live: live, leagueKey: leagueKey), single: list.count == 1), leagueKey: leagueKey, highlight: highlight,
                               pushTeams: pushTeams, isLive: !live.isEmpty && leagueKey.hasPrefix("soccer"))
             }
         }
         .task(id: leagueKey) { if tables == nil { await store.loadStandings(leagueKey) } }
+    }
+
+    /// One-table leagues get our own title ("LaLiga Table") instead of the feed's long name.
+    private func titled(_ t: StandingsTable, single: Bool) -> StandingsTable {
+        guard single, let n = LeagueCatalog.league(leagueKey)?.name(L.language) else { return t }
+        var c = t; c.name = L.f("%@ Table", n); return c
     }
 }
 
@@ -74,7 +80,7 @@ struct StandingsCard: View {
         case "PCT": return 42
         case "GD", "GB": return 34
         case "PTS", "P": return 30
-        default: return 25
+        default: return 28
         }
     }
 

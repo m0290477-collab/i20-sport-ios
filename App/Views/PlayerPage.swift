@@ -32,7 +32,7 @@ enum PlayerService {
         p.team = a["team"]["displayName"].string; p.teamLogo = a["team"]["logos"][0]["href"].url ?? a["team"]["logo"].url
         p.nationality = a["citizenship"].string ?? a["flag"]["alt"].string; p.flag = a["flag"]["href"].url
         p.age = a["age"].int
-        p.dob = ESPNDate.parse(a["dateOfBirth"].string).map(GameText.longDate) ?? a["displayDOB"].string
+        p.dob = Self.birthDate(a["dateOfBirth"].string, display: a["displayDOB"].string).map(GameText.longDate) ?? a["displayDOB"].string
         p.birthPlace = a["displayBirthPlace"].string
         p.teamColor = a["team"]["color"].string
         p.height = a["displayHeight"].string; p.weight = a["displayWeight"].string
@@ -71,6 +71,21 @@ enum PlayerService {
             if !rows.isEmpty { p.splits = StatTable(labels: labels, rows: rows) }
         }
         return p
+    }
+
+    /// "1984-12-30T08:00Z" (ISO, minutes only) or "30/12/1984".
+    static func birthDate(_ iso: String?, display: String?) -> Date? {
+        let utc = TimeZone(identifier: "UTC")
+        if let iso, iso.count >= 10 {
+            let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = utc
+            f.dateFormat = "yyyy-MM-dd"
+            if let d = f.date(from: String(iso.prefix(10))) { return d }
+        }
+        if let display {
+            let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = utc
+            for fmt in ["d/M/yyyy", "M/d/yyyy"] { f.dateFormat = fmt; if let d = f.date(from: display) { return d } }
+        }
+        return nil
     }
 
     static func fetch(_ s: String) async -> J? {
@@ -192,7 +207,7 @@ struct PlayerPageView: View {
             }
         }
         return VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(.rounded(17, .bold))
+            Text(title).font(.rounded(17, .bold)).frame(maxWidth: .infinity, alignment: .leading)
             ViewThatFits(in: .horizontal) {
                 grid
                 ScrollView(.horizontal, showsIndicators: false) { grid.padding(.trailing, 16) }
@@ -201,8 +216,8 @@ struct PlayerPageView: View {
                         LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 18)
                     })
             }
+            .environment(\.layoutDirection, .leftToRight)
         }
-        .environment(\.layoutDirection, .leftToRight)
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()
     }

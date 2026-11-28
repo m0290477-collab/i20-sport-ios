@@ -81,7 +81,7 @@ struct CustomizeView: View {
                     .padding(.horizontal, 16).padding(.bottom, 8).padding(.top, 6)
                 .background(alignment: .bottom) {
                     LinearGradient(colors: [.clear, .black.opacity(0.92), .black], startPoint: .top, endPoint: .bottom)
-                        .padding(.top, -28)
+                        .padding(.top, -44)
                         .ignoresSafeArea(edges: .bottom)
                 }
             }
@@ -286,7 +286,7 @@ struct TeamPicker: View {
                 .padding(.horizontal, 16).padding(.bottom, 8).padding(.top, 6)
                 .background(alignment: .bottom) {
                     LinearGradient(colors: [.clear, .black.opacity(0.92), .black], startPoint: .top, endPoint: .bottom)
-                        .padding(.top, -28)
+                        .padding(.top, -44)
                         .ignoresSafeArea(edges: .bottom)
                 }
         }
