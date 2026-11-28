@@ -61,30 +61,32 @@ struct TeamPageView: View {
                     let following = store.prefs.isFollowing(teamId: t.id, leagueKey: t.leagueKey)
                     Button { store.toggleTeam(t) } label: {
                         Label(following ? L.s("Following") : L.s("Follow"), systemImage: following ? "star.fill" : "star")
-                            .font(.subheadline.weight(.semibold))
-                            .padding(.horizontal, 14).padding(.vertical, 8)
+                            .font(.rounded(17, .bold))
+                            .padding(.horizontal, 18).padding(.vertical, 10)
                             .foregroundStyle(following ? .black : .white)
                             .background(Capsule().fill(following ? Color.white : Color.white.opacity(0.15)))
                     }
                 }
                 Button { store.toggleSpoiler(teamId: ref.teamId, leagueKey: ref.leagueKey) } label: {
                     let on = store.prefs.spoilerTeams.contains(key)
-                    Label(L.s("Spoiler Mode"), systemImage: on ? "eye.slash.fill" : "eye")
-                        .font(.subheadline.weight(.semibold))
-                        .padding(.horizontal, 14).padding(.vertical, 8)
-                        .background(Capsule().fill(on ? Theme.gold.opacity(0.35) : Color.white.opacity(0.15)))
+                    Image(systemName: on ? "eye.slash.fill" : "eye")
+                        .font(.system(size: 16, weight: .bold)).frame(width: 40, height: 40)
+                        .foregroundStyle(on ? Color.black : Color.white)
+                        .background(Circle().fill(on ? Color.white : Color.white.opacity(0.15)))
                 }
+                .accessibilityLabel(L.s("Spoiler Mode"))
                 Button {
                     if store.prefs.liveActivityTeams.contains(key) { store.prefs.liveActivityTeams.remove(key) }
                     else { store.prefs.liveActivityTeams.insert(key) }
                 } label: {
                     let on = store.prefs.liveActivityTeams.contains(key)
                     Image(systemName: on ? "bell.and.waves.left.and.right.fill" : "bell")
-                        .font(.subheadline.weight(.semibold)).frame(width: 36, height: 36)
-                        .background(Circle().fill(on ? Color.white.opacity(0.35) : Color.white.opacity(0.15)))
+                        .font(.system(size: 16, weight: .bold)).frame(width: 40, height: 40)
+                        .foregroundStyle(on ? Color.black : Color.white)
+                        .background(Circle().fill(on ? Color.white : Color.white.opacity(0.15)))
                 }
                 .accessibilityLabel(L.s("Live Activities"))
-                Button {
+                if FeatureFlags.goalAlerts { Button {
                     Task {
                         if store.prefs.goalAlertTeams.contains(key) { store.prefs.goalAlertTeams.remove(key) }
                         else if await GoalAlerts.requestPermission() { store.prefs.goalAlertTeams.insert(key) }
@@ -95,14 +97,14 @@ struct TeamPageView: View {
                         .font(.subheadline.weight(.semibold)).frame(width: 36, height: 36)
                         .background(Circle().fill(on ? Color.white.opacity(0.35) : Color.white.opacity(0.15)))
                 }
-                .accessibilityLabel(L.s("Goal alerts"))
+                .accessibilityLabel(L.s("Goal alerts")) }
                 Button {
                     Task {
                         let n = await FixtureCalendar.add(page?.schedule ?? [], teamName: page?.team.name ?? "")
                         calendarNote = L.f("Added %d games to Calendar", n)
                     }
                 } label: {
-                    Image(systemName: "calendar.badge.plus").font(.subheadline.weight(.semibold)).frame(width: 36, height: 36)
+                    Image(systemName: "calendar.badge.plus").font(.system(size: 16, weight: .bold)).frame(width: 40, height: 40)
                         .background(Circle().fill(Color.white.opacity(0.15)))
                 }
                 .accessibilityLabel(L.s("Add fixtures to Calendar"))

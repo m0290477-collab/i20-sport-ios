@@ -58,9 +58,10 @@ public enum GameText {
         guard let n = g.note?.trimmingCharacters(in: .whitespaces), !n.isEmpty else { return nil }
         let low = n.lowercased()
         if let def = LeagueCatalog.league(g.leagueKey) {
-            for name in [def.nameEn, def.shortEn, def.nameAr] where !name.isEmpty {
+            for name in [def.nameEn, def.nameAr] where !name.isEmpty {
                 if low.contains(name.lowercased()) { return nil }
             }
+            if low == def.shortEn.lowercased() { return nil }
         }
         return n
     }

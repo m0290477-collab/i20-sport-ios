@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 @main
 struct I20SportApp: App {
@@ -9,6 +10,7 @@ struct I20SportApp: App {
 
     init() {
         BackgroundRefresh.register()
+        Self.styleControls()
         Task { await DiskCache.shared.prune() }
     }
 
@@ -37,6 +39,19 @@ struct I20SportApp: App {
             if p == .background { BackgroundRefresh.schedule(); RelayClient.shared.disconnect() }
             if p == .active { RelayClient.shared.connect(store: store) }
         }
+    }
+
+    /// Segmented controls (lineup side, key plays) get the app's look instead of the system grey.
+    private static func styleControls() {
+        let seg = UISegmentedControl.appearance()
+        seg.selectedSegmentTintColor = .white
+        seg.backgroundColor = UIColor(white: 1, alpha: 0.10)
+        func font(_ w: UIFont.Weight) -> UIFont {
+            let base = UIFont.systemFont(ofSize: 15, weight: w)
+            return base.fontDescriptor.withDesign(.rounded).map { UIFont(descriptor: $0, size: 15) } ?? base
+        }
+        seg.setTitleTextAttributes([.foregroundColor: UIColor.black, .font: font(.heavy)], for: .selected)
+        seg.setTitleTextAttributes([.foregroundColor: UIColor(white: 1, alpha: 0.8), .font: font(.semibold)], for: .normal)
     }
 
     /// Deep links from widgets and Live Activities:

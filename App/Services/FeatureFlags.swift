@@ -9,6 +9,8 @@ enum FeatureFlags {
     static let votes = false
     static let moments = false
     static let whileYouSlept = false
+    /// Goal notifications only fire while the app is running; off until server push covers them.
+    static let goalAlerts = false
 }
 
 /// The bracket entry only shows while a knockout stage can actually exist, so it is never an empty screen.

@@ -122,8 +122,7 @@ struct RootView: View {
                 } label: {
                     HStack(spacing: 10) {
                         pageIcon(router.page, size: 24)
-                        Text(router.page.title).font(.rounded(18, .bold)).lineLimit(1).minimumScaleFactor(0.8)
-                            .frame(maxWidth: 170)
+                        Text(router.page.title).font(.rounded(18, .bold)).lineLimit(1).minimumScaleFactor(0.6)
                         Image(systemName: "line.3.horizontal").font(.system(size: 17, weight: .bold))
                     }
                     .padding(.horizontal, 16).padding(.vertical, 11)
@@ -168,10 +167,11 @@ struct RootView: View {
 struct Wordmark: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 5) {
-            Text("i20").font(.system(size: 34, weight: .black, design: .rounded)).foregroundStyle(Theme.brand)
-            Text("Sport").font(.system(size: 34, weight: .heavy, design: .rounded))
+            Text("i20").font(.system(size: 31, weight: .black, design: .rounded)).foregroundStyle(Theme.brand)
+            Text("Sport").font(.system(size: 31, weight: .heavy, design: .rounded))
         }
-        .lineLimit(1).minimumScaleFactor(0.55)
+        .lineLimit(1)
+        .fixedSize()
         .environment(\.layoutDirection, .leftToRight)
         .accessibilityLabel("i20 Sport")
     }

@@ -237,8 +237,8 @@ struct LegendProfileView: View {
                         Text(l.bio).font(.body)
 
                         HStack {
-                            info(L.s("Born"), l.born)
-                            if let d = l.died { info(L.s("Died"), d) }
+                            info(L.s("Born"), LegendDate.pretty(l.born))
+                            if let d = l.died { info(L.s("Died"), LegendDate.pretty(d)) }
                             if let a = l.age { info(L.s("Age"), "\(a)") }
                         }
 
@@ -533,5 +533,15 @@ struct CreditsView: View {
         .background(Theme.base)
         .navigationTitle(L.s("Credits & Licenses"))
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// "1987-06-24" → "24 June 1987" in the app language.
+enum LegendDate {
+    static func pretty(_ iso: String) -> String {
+        let p = DateFormatter(); p.dateFormat = "yyyy-MM-dd"; p.locale = Locale(identifier: "en_US_POSIX")
+        guard let d = p.date(from: iso) else { return iso }
+        let f = DateFormatter(); f.locale = L.language.locale; f.setLocalizedDateFormatFromTemplate("d MMMM yyyy")
+        return f.string(from: d)
     }
 }

@@ -466,7 +466,7 @@ struct StatBar: View {
             HStack {
                 Text(stat.away).font(.rounded(24, .heavy)).monospacedDigit().contentTransition(.numericText())
                 Spacer(minLength: 6)
-                Text(stat.label).font(.rounded(16, .semibold)).foregroundStyle(Theme.secondary).lineLimit(1).minimumScaleFactor(0.7)
+                Text(L.s(stat.label)).font(.rounded(16, .semibold)).foregroundStyle(Theme.secondary).lineLimit(1).minimumScaleFactor(0.7)
                 Spacer(minLength: 6)
                 Text(stat.home).font(.rounded(24, .heavy)).monospacedDigit().contentTransition(.numericText())
             }
@@ -548,8 +548,8 @@ struct PlaysTab: View {
             } else if list.isEmpty {
                 EmptyCard(title: L.s("No plays yet")).card()
             } else {
-                LazyVStack(spacing: 8) {
-                    ForEach(list.prefix(300)) { p in card(p) }
+                VStack(spacing: 8) {
+                    ForEach(list.filter { !$0.text.trimmingCharacters(in: .whitespaces).isEmpty }.prefix(120)) { p in card(p) }
                 }
             }
         }
@@ -561,9 +561,9 @@ struct PlaysTab: View {
         return HStack(spacing: 10) {
             if isAway { Capsule().fill(awayColor).frame(width: 4) }
             VStack(alignment: .leading, spacing: 4) {
-                Text(p.text).font(.subheadline.weight(p.isScoring ? .semibold : .regular)).fixedSize(horizontal: false, vertical: true)
+                Text(p.text).font(.rounded(16, p.isScoring ? .bold : .medium)).fixedSize(horizontal: false, vertical: true)
                 HStack {
-                    Text(p.clock + (p.period.map { " · P\($0)" } ?? "")).font(.caption).foregroundStyle(Theme.tertiary)
+                    Text(game.sport == .soccer ? p.clock : p.clock + (p.period.map { " · P\($0)" } ?? "")).font(.rounded(13, .bold)).foregroundStyle(Theme.tertiary)
                     if p.isScoring, let a = p.awayScore, let h = p.homeScore {
                         Text("\(a) · \(h)").font(.caption.weight(.bold)).monospacedDigit()
                     }
@@ -572,8 +572,8 @@ struct PlaysTab: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             if isHome { Capsule().fill(homeColor).frame(width: 4) }
         }
-        .padding(12)
-        .background(RoundedRectangle(cornerRadius: 16).fill(Theme.card))
+        .padding(14)
+        .background(CardBackground(radius: 18))
         .environment(\.layoutDirection, .leftToRight)
     }
 }
