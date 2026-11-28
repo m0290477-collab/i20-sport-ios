@@ -169,19 +169,37 @@ function onGoal(league, e, before, after) {
       { 'apns-topic': APNS.topic, 'apns-push-type': 'alert', 'apns-priority': '10' });
   }
 }
+const laLast = new Map(); // token -> { at, score }
 function onActivityUpdate(league, e) {
   if (!apnsEnabled()) return;
   const c = e.competitions?.[0]; const st = c?.status || e.status || {};
   const comp = c?.competitors || [];
   const away = comp.find((x) => x.homeAway === 'away') || comp[0] || {}, home = comp.find((x) => x.homeAway === 'home') || comp[1] || {};
-  const state = { awayScore: String(away.score?.displayValue ?? away.score ?? ''), homeScore: String(home.score?.displayValue ?? home.score ?? ''),
-    status: st.type?.shortDetail || '', isLive: st.type?.state === 'in', isFinal: st.type?.state === 'post', lastPlay: c?.situation?.lastPlay?.text || null,
-    lastPlayTeamIsHome: null, hidden: false, updatedAt: Date.now() / 1000 - 978307200 /* Apple reference date */ };
+  const REF = 978307200; // Apple reference date (ContentState dates are seconds since 2001-01-01)
+  const state = st.type?.state, name = st.type?.name || '';
+  const soccer = league.startsWith('soccer/');
+  const running = soccer && state === 'in' && !/HALFTIME|END_PERIOD|FINAL|DELAY/.test(name) && typeof st.clock === 'number' && st.clock > 0;
+  const lp = c?.situation?.lastPlay;
+  const content = { awayScore: String(away.score?.displayValue ?? away.score ?? ''), homeScore: String(home.score?.displayValue ?? home.score ?? ''),
+    status: st.type?.shortDetail || '', isLive: state === 'in', isFinal: state === 'post', lastPlay: lp?.text || null,
+    lastPlayTeamIsHome: lp?.team?.id ? String(lp.team.id) === String(home.id || home.team?.id) : null, hidden: false,
+    updatedAt: Date.now() / 1000 - REF };
+  if (running) content.clockAnchor = Date.now() / 1000 - REF - st.clock;
+  const scoreKey = content.awayScore + '-' + content.homeScore;
   for (const [tok, a] of Object.entries(tokens.get().activities)) {
     if (a.league !== league || a.eventId !== e.id) continue;
-    apnsPush(tok, { aps: { timestamp: Math.floor(Date.now() / 1000), event: state.isFinal ? 'end' : 'update', 'content-state': state } },
-      { 'apns-topic': APNS.topic + '.push-type.liveactivity', 'apns-push-type': 'liveactivity', 'apns-priority': '10' });
-    if (state.isFinal) delete tokens.get().activities[tok];
+    const prev = laLast.get(tok) || { at: 0, score: '' };
+    const scored = prev.score !== scoreKey;
+    // Score changes and the final whistle go out at once (priority 10); clock/status refreshes at most
+    // every 20 s at priority 5, so the Live Activity budget is never exhausted.
+    if (!scored && !content.isFinal && Date.now() - prev.at < 20000) continue;
+    laLast.set(tok, { at: Date.now(), score: scoreKey });
+    const aps = { timestamp: Math.floor(Date.now() / 1000), event: content.isFinal ? 'end' : 'update', 'content-state': content,
+      'stale-date': Math.floor(Date.now() / 1000) + 15 * 60 };
+    if (content.isFinal) aps['dismissal-date'] = Math.floor(Date.now() / 1000) + 30 * 60;
+    apnsPush(tok, { aps }, { 'apns-topic': APNS.topic + '.push-type.liveactivity', 'apns-push-type': 'liveactivity',
+      'apns-priority': (scored || content.isFinal) ? '10' : '5', 'apns-expiration': String(Math.floor(Date.now() / 1000) + 600) });
+    if (content.isFinal) { delete tokens.get().activities[tok]; laLast.delete(tok); }
   }
   tokens.save();
 }

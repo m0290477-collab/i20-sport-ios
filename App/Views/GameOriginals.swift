@@ -163,7 +163,7 @@ struct StatsRecap: View {
         VStack(alignment: .leading, spacing: 12) {
             Label(L.s("Stats recap"), systemImage: "sparkles").font(.rounded(18, .heavy))
             ForEach(Array(stats.prefix(6).enumerated()), id: \.offset) { i, s in
-                StatBar(stat: s, awayColor: awayColor, homeColor: homeColor)
+                StatBar(stat: s, awayColor: awayColor, homeColor: homeColor, flip: game.homeFirst)
                     .opacity(i < shown ? 1 : 0).offset(x: i < shown ? 0 : 30)
             }
         }

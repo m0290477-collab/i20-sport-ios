@@ -2,25 +2,39 @@ import Foundation
 
 /// Text shown in a game row's centre column, shared by app, widget and Live Activity.
 public enum GameText {
+    /// DateFormatter is expensive to create; rows render often, so keep one per template + language.
+    private final class FormatterCache: @unchecked Sendable {
+        private var map: [String: DateFormatter] = [:]
+        private let lock = NSLock()
+        func formatter(_ template: String, fixed: Bool) -> DateFormatter {
+            let loc = L.language.locale
+            let key = template + "|" + loc.identifier + (fixed ? "|f" : "")
+            lock.lock(); defer { lock.unlock() }
+            if let f = map[key] { return f }
+            let f = DateFormatter()
+            f.locale = loc
+            if fixed { f.dateFormat = template } else { f.setLocalizedDateFormatFromTemplate(template) }
+            map[key] = f
+            return f
+        }
+    }
+    private static let formatters = FormatterCache()
+
     public static func time(_ date: Date) -> String {
-        let f = DateFormatter()
-        f.locale = L.language.locale
-        f.dateFormat = L.isArabic ? "h:mm a" : "h:mm a"
-        return f.string(from: date)
+        formatters.formatter("h:mm a", fixed: true).string(from: date)
     }
 
     public static func dayTime(_ date: Date) -> String {
-        let f = DateFormatter()
-        f.locale = L.language.locale
-        f.setLocalizedDateFormatFromTemplate("EEE d MMM h:mm a")
-        return f.string(from: date)
+        formatters.formatter("EEE d MMM h:mm a", fixed: false).string(from: date)
     }
 
     public static func shortDate(_ date: Date) -> String {
-        let f = DateFormatter()
-        f.locale = L.language.locale
-        f.setLocalizedDateFormatFromTemplate("EEE d MMM")
-        return f.string(from: date)
+        formatters.formatter("EEE d MMM", fixed: false).string(from: date)
+    }
+
+    /// "June 24, 1987" style, used for birthdays.
+    public static func longDate(_ date: Date) -> String {
+        formatters.formatter("d MMMM yyyy", fixed: false).string(from: date)
     }
 
     /// Line 1 of the centre column.

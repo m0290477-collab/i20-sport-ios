@@ -13,7 +13,7 @@ enum WidgetSource: String, AppEnum {
 
     static var typeDisplayRepresentation: TypeDisplayRepresentation = "Scores"
     static var caseDisplayRepresentations: [WidgetSource: DisplayRepresentation] = [
-        .myTeams: "My Teams", .epl: "Premier League", .laliga: "LALIGA", .seriea: "Serie A", .bundesliga: "Bundesliga",
+        .myTeams: "My Teams", .epl: "Premier League", .laliga: "LaLiga", .seriea: "Serie A", .bundesliga: "Bundesliga",
         .ligue1: "Ligue 1", .ucl: "Champions League", .uel: "Europa League", .spl: "Saudi Pro League",
         .acl: "AFC Champions League Elite", .mls: "MLS", .nba: "NBA", .wnba: "WNBA", .nfl: "NFL", .nhl: "NHL", .mlb: "MLB",
     ]
@@ -165,8 +165,8 @@ struct CompactGame: View {
     let hidden: Bool
     var body: some View {
         VStack(spacing: 2) {
-            line(game.away)
-            line(game.home)
+            line(game.leftSide)
+            line(game.rightSide)
             Text(game.state == .pre ? GameText.dayTime(game.date) : GameText.status(game))
                 .font(.system(size: 9, weight: .semibold)).foregroundStyle(game.isLive ? .red : .secondary)
                 .frame(maxWidth: .infinity, alignment: .leading).lineLimit(1)
@@ -192,14 +192,14 @@ struct SmallGame: View {
     var body: some View {
         VStack(spacing: 6) {
             HStack {
-                VStack { WidgetLogo(url: game.away?.logoURL, size: 30); Text(game.away?.abbreviation ?? "").font(.caption2.weight(.semibold)) }
+                VStack { WidgetLogo(url: game.leftSide?.logoURL, size: 30); Text(game.leftSide?.abbreviation ?? "").font(.caption2.weight(.semibold)) }
                 Spacer()
-                VStack { WidgetLogo(url: game.home?.logoURL, size: 30); Text(game.home?.abbreviation ?? "").font(.caption2.weight(.semibold)) }
+                VStack { WidgetLogo(url: game.rightSide?.logoURL, size: 30); Text(game.rightSide?.abbreviation ?? "").font(.caption2.weight(.semibold)) }
             }
             if game.state == .pre {
                 Text(GameText.dayTime(game.date)).font(.caption.weight(.bold))
             } else {
-                Text(hidden ? "– · –" : "\(game.away?.score ?? "0") – \(game.home?.score ?? "0")")
+                Text(hidden ? "– · –" : "\(game.leftSide?.score ?? "0") – \(game.rightSide?.score ?? "0")")
                     .font(.system(size: 26, weight: .heavy)).fontWidth(.condensed).monospacedDigit()
                 Text(GameText.status(game)).font(.caption2).foregroundStyle(game.isLive ? .red : .secondary)
             }

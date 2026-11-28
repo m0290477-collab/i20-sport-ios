@@ -62,7 +62,7 @@ struct LegendsHomeView: View {
     }
 
     private func chip(_ id: String?, _ title: String) -> some View {
-        Button { withAnimation(.snappy) { sport = id } } label: {
+        Button { withAnimation(Theme.ease) { sport = id } } label: {
             Text(title).font(.subheadline.weight(.semibold))
                 .padding(.horizontal, 12).padding(.vertical, 7)
                 .foregroundStyle(sport == id ? .black : .white)
@@ -80,16 +80,15 @@ struct LegendFace: View {
     @State private var appeared = false
 
     var body: some View {
-        CachedImage(URL(string: legend.photo.url), contentMode: .fill) {
+        CachedImage(URL(string: legend.photo.url), contentMode: .fill, fillAlignment: .top) {
             Circle().fill(Color.white.opacity(0.1)).overlay(Text(legend.nameEn.prefix(1)).font(.title.bold()))
         }
         .frame(width: size, height: size)
         .clipShape(Circle())
-        .overlay(Circle().stroke(ring == true ? Theme.gold : Color.white.opacity(0.18), lineWidth: ring == true ? 3 : 1))
+        .overlay(Circle().strokeBorder(ring == true ? Theme.gold : Color.white.opacity(0.18), lineWidth: ring == true ? 2.5 : 1))
         .shadow(color: ring == true ? Theme.gold.opacity(0.45) : .clear, radius: 10)
-        .scaleEffect(appeared ? 1 : 0.94)
         .opacity(appeared ? 1 : 0)
-        .onAppear { withAnimation(.easeOut(duration: 0.45)) { appeared = true } }
+        .onAppear { withAnimation(.easeInOut(duration: 0.25)) { appeared = true } }
     }
 }
 
@@ -103,15 +102,15 @@ struct MatchupCard: View {
             let edge = store.edge(matchup)
             VStack(spacing: 12) {
                 HStack {
-                    VStack(spacing: 6) {
-                        LegendFace(legend: a, size: large ? 96 : 64, ring: edge == true)
-                        Text(a.name).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    VStack(spacing: 8) {
+                        LegendFace(legend: a, size: large ? 84 : 60, ring: edge == true)
+                        Text(a.name).font(.rounded(14, .semibold)).lineLimit(1).minimumScaleFactor(0.8)
                     }
                     .frame(maxWidth: .infinity)
                     Text("VS").font(.system(size: large ? 22 : 16, weight: .black)).foregroundStyle(Theme.tertiary)
-                    VStack(spacing: 6) {
-                        LegendFace(legend: b, size: large ? 96 : 64, ring: edge == false)
-                        Text(b.name).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    VStack(spacing: 8) {
+                        LegendFace(legend: b, size: large ? 84 : 60, ring: edge == false)
+                        Text(b.name).font(.rounded(14, .semibold)).lineLimit(1).minimumScaleFactor(0.8)
                     }
                     .frame(maxWidth: .infinity)
                 }
@@ -225,12 +224,16 @@ struct LegendProfileView: View {
                 if let l = store.legends[legendId] {
                     VStack(alignment: .leading, spacing: 16) {
                         VStack(spacing: 8) {
-                            LegendFace(legend: l, size: 150, ring: nil)
-                            Text(l.name).font(.title.weight(.bold))
-                            Text(L.isArabic ? l.countryAr : l.country).font(.subheadline).foregroundStyle(Theme.secondary)
-                            // Photo credit lives in Settings → Credits & Licenses (licence requirement).
-                            Button { showCredits = true } label: { Image(systemName: "info.circle").font(.caption2).foregroundStyle(Theme.tertiary) }
-                                .accessibilityLabel(L.s("Credits & Licenses"))
+                            LegendFace(legend: l, size: 132, ring: nil)
+                                .padding(.top, 8)
+                            Text(l.name).font(.rounded(28, .bold)).multilineTextAlignment(.center)
+                            // Photo credit lives in Settings → Credits & Licenses (licence requirement); tapping the
+                            // country line opens it, so there is no stray icon under the name.
+                            Button { showCredits = true } label: {
+                                Text(L.isArabic ? l.countryAr : l.country).font(.rounded(15, .medium)).foregroundStyle(Theme.secondary)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityHint(L.s("Credits & Licenses"))
                         }
                         .frame(maxWidth: .infinity)
 
@@ -246,18 +249,19 @@ struct LegendProfileView: View {
                         LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
                             ForEach(l.stats) { s in
                                 VStack(alignment: .leading, spacing: 4) {
-                                    HStack(spacing: 4) {
-                                        Text(s.display).font(.system(size: 26, weight: .heavy)).fontWidth(.condensed).monospacedDigit()
+                                    HStack(spacing: 5) {
+                                        Text(s.display).font(.rounded(24, .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
                                         if s.liveFrom != nil { Circle().fill(Theme.live).frame(width: 6, height: 6) }
                                     }
-                                    Text(s.label).font(.caption).foregroundStyle(Theme.secondary)
+                                    Text(s.label).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary)
+                                        .lineLimit(2, reservesSpace: true)
                                     Text(s.snapshot == true ? L.s("Documented snapshot") + " · " + s.asOf : L.f("as of %@", s.asOf))
                                         .font(.caption2).foregroundStyle(Theme.tertiary)
                                     if s.disputed == true { Text(L.s("Disputed")).font(.caption2.weight(.bold)).foregroundStyle(.orange) }
                                 }
-                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .frame(maxWidth: .infinity, minHeight: 104, alignment: .topLeading)
                                 .padding(12)
-                                .background(RoundedRectangle(cornerRadius: 14).fill(Theme.card))
+                                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.card))
                             }
                         }
 
@@ -351,7 +355,7 @@ struct LegendTimeline: View {
                 }
                 .font(.caption2).foregroundStyle(Theme.tertiary)
             }
-            .animation(.snappy, value: i)
+            .animation(Theme.ease, value: i)
             .environment(\.layoutDirection, .leftToRight)
             .card()
         }
@@ -481,7 +485,7 @@ struct LegendsQuizView: View {
                     }
                     if picked != nil {
                         Text(q.detail).font(.subheadline).foregroundStyle(Theme.secondary).transition(.opacity)
-                        Button(L.s("Next")) { withAnimation(.snappy) { picked = nil; index += 1 } }
+                        Button(L.s("Next")) { withAnimation(Theme.ease) { picked = nil; index += 1 } }
                             .font(.rounded(18, .heavy)).foregroundStyle(.black).padding(.horizontal, 28).padding(.vertical, 10).background(Capsule().fill(.white))
                     }
                 } else if !questions.isEmpty {
@@ -493,7 +497,7 @@ struct LegendsQuizView: View {
                 Spacer()
             }
             .padding(20)
-            .animation(.snappy, value: picked)
+            .animation(Theme.ease, value: picked)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Theme.base)
             .toolbar(.hidden, for: .navigationBar)

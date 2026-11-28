@@ -33,7 +33,7 @@ struct StandingsCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text(table.name).font(.rounded(18, .heavy))
+                Text(table.name).font(.rounded(17, .bold)).lineLimit(1).minimumScaleFactor(0.8)
                 if isLive {
                     Text(L.s("LIVE")).font(.caption2.weight(.heavy)).padding(.horizontal, 6).padding(.vertical, 2)
                         .background(Capsule().fill(Theme.live)).foregroundStyle(.white)
@@ -68,34 +68,66 @@ struct StandingsCard: View {
         .card()
     }
 
+    /// Narrow numeric columns so the team name gets the room; PCT/GD/GB a little wider. Never wraps.
+    static func width(_ column: String) -> CGFloat {
+        switch column {
+        case "PCT": return 42
+        case "GD", "GB": return 34
+        case "PTS", "P": return 30
+        default: return 25
+        }
+    }
+
     private var header: some View {
         HStack(spacing: 0) {
             Text(L.s("Teams")).frame(maxWidth: .infinity, alignment: .leading)
-            ForEach(table.columns, id: \.self) { c in Text(c).frame(width: 36) }
+            ForEach(table.columns, id: \.self) { c in
+                Text(c).lineLimit(1).fixedSize().frame(width: Self.width(c))
+            }
         }
-        .font(.caption.weight(.semibold)).foregroundStyle(Theme.tertiary)
+        .font(.rounded(11, .semibold)).foregroundStyle(Theme.tertiary)
         .padding(.bottom, 6)
+        .environment(\.layoutDirection, .leftToRight)
     }
 
     private func row(_ r: StandingsRow) -> some View {
         let hl = highlight.contains(r.teamId)
         return HStack(spacing: 0) {
-            HStack(spacing: 8) {
-                RoundedRectangle(cornerRadius: 1).fill(r.zoneColorHex.map { Color(hex: $0) } ?? .clear).frame(width: 3, height: 18)
-                Text("\(r.rank)").frame(width: 20, alignment: .leading).foregroundStyle(Theme.secondary)
-                TeamLogo(url: r.logoURL, size: 20, fallbackText: r.abbreviation)
-                Text(r.name).lineLimit(1)
-                if hl { Image(systemName: "star.fill").font(.system(size: 9)).foregroundStyle(Theme.gold) }
+            HStack(spacing: 7) {
+                RoundedRectangle(cornerRadius: 1).fill(r.zoneColorHex.map { Color(hex: $0) } ?? .clear).frame(width: 3, height: 16)
+                Text("\(r.rank)").frame(width: 18, alignment: .leading).foregroundStyle(Theme.secondary)
+                TeamLogo(url: r.logoURL, size: 18, fallbackText: r.abbreviation)
+                ViewThatFits(in: .horizontal) {
+                    Text(r.name).lineLimit(1).fixedSize()
+                    Text(r.abbreviation).lineLimit(1).fixedSize()
+                }
+                if hl { Image(systemName: "star.fill").font(.system(size: 8)).foregroundStyle(Theme.gold) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             ForEach(Array(r.values.enumerated()), id: \.offset) { i, v in
-                Text(v).frame(width: 36).fontWeight(i == r.values.count - 1 ? .bold : .regular)
+                let col = table.columns[safe: i] ?? ""
+                Text(Self.format(v, column: col)).lineLimit(1).fixedSize()
+                    .frame(width: Self.width(col))
+                    .fontWeight(i == r.values.count - 1 ? .bold : .regular)
             }
         }
-        .font(.subheadline.weight(hl ? .bold : .regular)).monospacedDigit()
-        .padding(.vertical, 7)
+        .font(.rounded(14, hl ? .bold : .regular)).monospacedDigit()
+        .environment(\.layoutDirection, .leftToRight)
+        .padding(.vertical, 6)
         .background(hl ? RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.08)).padding(.horizontal, -6) : nil)
         .contentShape(Rectangle())
+    }
+}
+
+extension StandingsCard {
+    /// ".909" style win percentage; "-" placeholders become an en dash.
+    static func format(_ v: String, column: String) -> String {
+        if v == "-" || v.isEmpty { return "–" }
+        if column == "PCT", let d = Double(v), d <= 1 {
+            let s = String(format: "%.3f", d)
+            return s.hasPrefix("0") ? String(s.dropFirst()) : s
+        }
+        return v
     }
 }
 
@@ -141,7 +173,7 @@ struct BracketView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarLeading) { Button { dismiss() } label: { Image(systemName: "xmark") } } }
         }
-        .sheet(item: $sheet) { GameSheet(context: $0) }
+        .fullScreenCover(item: $sheet) { GameSheet(context: $0) }
         .task { await load() }
     }
 

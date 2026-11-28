@@ -19,12 +19,16 @@ public struct GameActivityAttributes: ActivityAttributes {
         public var lastPlayTeamIsHome: Bool?
         public var hidden: Bool            // spoiler mode: show "–"
         public var updatedAt: Date
+        /// Soccer: the moment the match clock read 0:00, so the Lock Screen can tick the clock by itself
+        /// between updates (`Text(timerInterval:)`). Nil when the clock is stopped or not a running clock.
+        public var clockAnchor: Date?
 
         public init(awayScore: String, homeScore: String, status: String, isLive: Bool, isFinal: Bool,
-                    lastPlay: String?, lastPlayTeamIsHome: Bool?, hidden: Bool, updatedAt: Date) {
+                    lastPlay: String?, lastPlayTeamIsHome: Bool?, hidden: Bool, updatedAt: Date, clockAnchor: Date? = nil) {
             self.awayScore = awayScore; self.homeScore = homeScore; self.status = status
             self.isLive = isLive; self.isFinal = isFinal; self.lastPlay = lastPlay
             self.lastPlayTeamIsHome = lastPlayTeamIsHome; self.hidden = hidden; self.updatedAt = updatedAt
+            self.clockAnchor = clockAnchor
         }
     }
 
@@ -39,13 +43,17 @@ public struct GameActivityAttributes: ActivityAttributes {
     /// File names inside the App Group "logos" folder (Live Activities cannot download images).
     public var awayLogoFile: String?
     public var homeLogoFile: String?
+    /// A star next to the team the user follows.
+    public var awayFollowed: Bool?
+    public var homeFollowed: Bool?
 
     public init(gameId: String, eventId: String, leagueKey: String, leagueName: String,
                 awayAbbr: String, homeAbbr: String, awayColorHex: String, homeColorHex: String,
-                awayLogoFile: String?, homeLogoFile: String?) {
+                awayLogoFile: String?, homeLogoFile: String?, awayFollowed: Bool? = nil, homeFollowed: Bool? = nil) {
         self.gameId = gameId; self.eventId = eventId; self.leagueKey = leagueKey; self.leagueName = leagueName
         self.awayAbbr = awayAbbr; self.homeAbbr = homeAbbr; self.awayColorHex = awayColorHex
         self.homeColorHex = homeColorHex; self.awayLogoFile = awayLogoFile; self.homeLogoFile = homeLogoFile
+        self.awayFollowed = awayFollowed; self.homeFollowed = homeFollowed
     }
 }
 #endif

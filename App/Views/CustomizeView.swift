@@ -79,6 +79,11 @@ struct CustomizeView: View {
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 SearchField(text: $query, prompt: L.s("Teams, Leagues, and More"), focused: $searching)
                     .padding(.horizontal, 16).padding(.bottom, 8).padding(.top, 6)
+                .background(alignment: .bottom) {
+                    LinearGradient(colors: [.clear, .black.opacity(0.92), .black], startPoint: .top, endPoint: .bottom)
+                        .padding(.top, -28)
+                        .ignoresSafeArea(edges: .bottom)
+                }
             }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: LeagueDef.self) { TeamPicker(league: $0) }
@@ -173,9 +178,9 @@ struct SearchField: View {
     var focused: FocusState<Bool>.Binding
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: "magnifyingglass").font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.secondary)
+            Image(systemName: "magnifyingglass").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.secondary)
             TextField(prompt, text: $text)
-                .font(.rounded(18, .medium))
+                .font(.rounded(17, .medium))
                 .focused(focused)
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
@@ -185,7 +190,7 @@ struct SearchField: View {
                     .buttonStyle(.plain)
             }
         }
-        .padding(.horizontal, 18).padding(.vertical, 14)
+        .padding(.horizontal, 16).padding(.vertical, 12)
         .background(Capsule().fill(.ultraThinMaterial))
         .overlay(Capsule().strokeBorder(Color.white.opacity(0.12)))
     }
@@ -279,6 +284,11 @@ struct TeamPicker: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             SearchField(text: $query, prompt: L.s("Search"), focused: $searching)
                 .padding(.horizontal, 16).padding(.bottom, 8).padding(.top, 6)
+                .background(alignment: .bottom) {
+                    LinearGradient(colors: [.clear, .black.opacity(0.92), .black], startPoint: .top, endPoint: .bottom)
+                        .padding(.top, -28)
+                        .ignoresSafeArea(edges: .bottom)
+                }
         }
         .toolbar(.hidden, for: .navigationBar)
         .task { await store.loadTeams(league.key) }

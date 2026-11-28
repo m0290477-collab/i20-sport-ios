@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 // MARK: - Theme
 
@@ -12,7 +13,12 @@ enum Theme {
     static let gold = Color(red: 1.0, green: 0.80, blue: 0.20)
     static let brand = Color(red: 0.0, green: 0.816, blue: 0.518)  // emerald #00D084
     static let live = Color(red: 1.0, green: 0.231, blue: 0.188)   // live red #FF3B30
-    static let spring = Animation.spring(response: 0.42, dampingFraction: 0.78)
+    /// The only motion curve in the app: a short, calm ease (no springs, no bounce).
+    /// With Reduce Motion on it becomes an instant change.
+    static var spring: Animation {
+        UIAccessibility.isReduceMotionEnabled ? .linear(duration: 0.01) : .easeInOut(duration: 0.22)
+    }
+    static var ease: Animation { spring }
 }
 
 extension Font {
@@ -105,20 +111,23 @@ struct SheetHeader: View {
     }
 }
 
-/// Pulsing red live pill: dot + minute / period.
+/// Red live pill: dot + minute / period. The dot breathes softly (opacity only, off with Reduce Motion).
 struct LivePill: View {
     let text: String
     var size: CGFloat = 17
-    @State private var pulse = false
+    @State private var dim = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         HStack(spacing: 5) {
-            Circle().fill(Theme.live).frame(width: size * 0.45, height: size * 0.45)
-                .shadow(color: Theme.live.opacity(0.9), radius: pulse ? 5 : 1)
-                .opacity(pulse ? 1 : 0.65)
-            Text(text).font(.rounded(size, .heavy)).foregroundStyle(Theme.live).monospacedDigit()
-                .lineLimit(1).minimumScaleFactor(0.6)
+            Circle().fill(Theme.live).frame(width: size * 0.42, height: size * 0.42)
+                .opacity(dim ? 0.45 : 1)
+            Text(text).font(.rounded(size, .bold)).foregroundStyle(Theme.live).monospacedDigit()
+                .lineLimit(1).minimumScaleFactor(0.7)
         }
-        .onAppear { withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { pulse = true } }
+        .onAppear {
+            guard !reduceMotion else { return }
+            withAnimation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true)) { dim = true }
+        }
     }
 }
 
@@ -155,7 +164,7 @@ struct PlayerDot: View {
     var color: Color = .gray
     var size: CGFloat = 38
     var body: some View {
-        CachedImage(urls: urls, contentMode: .fill) {
+        CachedImage(urls: urls, contentMode: .fill, fillAlignment: .top) {
             Circle().fill(color).overlay(Text(number).font(.system(size: size * 0.4, weight: .bold)).foregroundStyle(.white))
         }
         .frame(width: size, height: size)
@@ -178,11 +187,11 @@ struct TextSegments<T: Hashable>: View {
                     Haptics.select()
                 } label: {
                     Text(title(item))
-                        .font(.rounded(18, item == selection ? .heavy : .semibold))
+                        .font(.rounded(16, item == selection ? .bold : .semibold))
                         .foregroundStyle(item == selection ? .white : Theme.tertiary)
                         .lineLimit(1).minimumScaleFactor(0.7)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 14)
+                        .padding(.vertical, 12)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -192,38 +201,154 @@ struct TextSegments<T: Hashable>: View {
 }
 
 /// Pill tabs used on the game page (selected = white capsule, black text).
+/// Fits the row in one line when it can (equal spacing, no scrolling); otherwise scrolls and keeps the
+/// selected pill in view.
 struct PillTabs<T: Hashable>: View {
     let items: [T]
     @Binding var selection: T
     let title: (T) -> String
-    @Namespace private var ns
+
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 2) {
-                ForEach(items, id: \.self) { item in
-                    Button {
-                        withAnimation(Theme.spring) { selection = item }
-                        Haptics.select()
-                    } label: {
-                        Text(title(item))
-                            .font(.rounded(16, .bold))
-                            .padding(.horizontal, 18).padding(.vertical, 10)
-                            .foregroundStyle(item == selection ? .black : .white.opacity(0.8))
-                            .background {
-                                if item == selection {
-                                    Capsule().fill(Color.white).matchedGeometryEffect(id: "pill", in: ns)
-                                }
-                            }
-                            .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
+        ViewThatFits(in: .horizontal) {
+            pills(stretch: true)
+                .padding(4)
+                .background(Capsule().fill(.ultraThinMaterial))
+                .overlay(Capsule().strokeBorder(Color.white.opacity(0.08)))
+                .padding(.horizontal, 16)
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    pills(stretch: false)
+                        .padding(4)
+                        .background(Capsule().fill(.ultraThinMaterial))
+                        .overlay(Capsule().strokeBorder(Color.white.opacity(0.08)))
+                }
+                .contentMargins(.horizontal, 16, for: .scrollContent)
+                .onChange(of: selection) { _, new in withAnimation(Theme.spring) { proxy.scrollTo(new, anchor: .center) } }
+                .onAppear { proxy.scrollTo(selection, anchor: .center) }
+            }
+        }
+    }
+
+    private func pills(stretch: Bool) -> some View {
+        HStack(spacing: 2) {
+            ForEach(items, id: \.self) { item in
+                Button {
+                    guard item != selection else { return }
+                    withAnimation(Theme.ease) { selection = item }
+                    Haptics.select()
+                } label: {
+                    Text(title(item))
+                        .font(.rounded(16, .bold))
+                        .lineLimit(1)
+                        .fixedSize()
+                        .padding(.horizontal, stretch ? 10 : 16).padding(.vertical, 10)
+                        .frame(maxWidth: stretch ? .infinity : nil)
+                        .foregroundStyle(item == selection ? .black : .white.opacity(0.8))
+                        .background(Capsule().fill(Color.white).opacity(item == selection ? 1 : 0))
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .id(item)
+            }
+        }
+    }
+}
+
+/// Row press feedback: a quiet dim, no scaling.
+struct PressableRowStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.6 : 1)
+            .animation(.easeInOut(duration: 0.15), value: configuration.isPressed)
+    }
+}
+
+// MARK: - Loading skeletons (no spinners)
+
+/// Soft shimmering placeholder block.
+struct SkeletonBlock: View {
+    var width: CGFloat? = nil
+    var height: CGFloat = 14
+    var radius: CGFloat = 7
+    @State private var phase: CGFloat = -1
+    var body: some View {
+        RoundedRectangle(cornerRadius: radius, style: .continuous)
+            .fill(Color.white.opacity(0.08))
+            .overlay {
+                GeometryReader { geo in
+                    LinearGradient(colors: [.clear, Color.white.opacity(0.10), .clear], startPoint: .leading, endPoint: .trailing)
+                        .frame(width: geo.size.width * 0.6)
+                        .offset(x: phase * geo.size.width * 1.3)
+                }
+                .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+            }
+            .frame(width: width, height: height)
+            .onAppear { withAnimation(.linear(duration: 1.3).repeatForever(autoreverses: false)) { phase = 1.1 } }
+            .accessibilityHidden(true)
+    }
+}
+
+/// Placeholder in the exact shape of a GameRow, so the first paint never jumps.
+struct SkeletonGameRow: View {
+    var body: some View {
+        HStack(spacing: 0) {
+            side
+            Spacer(minLength: 0)
+            VStack(spacing: 6) { SkeletonBlock(width: 64, height: 18); SkeletonBlock(width: 44, height: 11) }
+            Spacer(minLength: 0)
+            side
+        }
+        .padding(.vertical, 18)
+        .environment(\.layoutDirection, .leftToRight)
+    }
+    private var side: some View {
+        VStack(spacing: 8) {
+            SkeletonBlock(width: 44, height: 44, radius: 22)
+            SkeletonBlock(width: 58, height: 11)
+        }
+        .frame(width: 78)
+    }
+}
+
+/// Generic card skeleton: a title bar and a few lines.
+struct SkeletonCard: View {
+    var lines: Int = 5
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            SkeletonBlock(width: 140, height: 18)
+            ForEach(0..<lines, id: \.self) { i in
+                HStack {
+                    SkeletonBlock(width: 28, height: 14)
+                    Spacer()
+                    SkeletonBlock(width: i % 2 == 0 ? 110 : 80, height: 12)
+                    Spacer()
+                    SkeletonBlock(width: 28, height: 14)
                 }
             }
-            .padding(4)
-            .background(Capsule().fill(.ultraThinMaterial))
-            .overlay(Capsule().strokeBorder(Color.white.opacity(0.08)))
-            .padding(.horizontal, 16)
         }
+        .card()
+    }
+}
+
+/// Shown when nothing is cached and the network is unreachable.
+struct OfflineCard: View {
+    var retry: (() -> Void)? = nil
+    var body: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "wifi.slash").font(.system(size: 30, weight: .bold)).foregroundStyle(Theme.secondary)
+            Text(L.s("You're offline")).font(.rounded(20, .heavy))
+            Text(L.s("Scores will appear as soon as you're back online.")).font(.rounded(15, .medium))
+                .foregroundStyle(Theme.secondary).multilineTextAlignment(.center)
+            if let retry {
+                Button(L.s("Try Again"), action: retry)
+                    .font(.rounded(17, .bold)).foregroundStyle(.black)
+                    .padding(.horizontal, 26).padding(.vertical, 11)
+                    .background(Capsule().fill(.white))
+                    .padding(.top, 4)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 30).padding(.horizontal, 16)
     }
 }
 
@@ -257,10 +382,10 @@ struct SectionHeader: View {
     var body: some View {
         Button { action?() } label: {
             HStack(spacing: 10) {
-                if let systemImage { Image(systemName: systemImage).font(.system(size: 17, weight: .bold)).foregroundStyle(Theme.gold) }
-                if let logo { TeamLogo(url: logo, size: 28) }
-                Text(title).font(.rounded(21, .heavy)).lineLimit(1)
-                if action != nil { Image(systemName: "chevron.forward").font(.system(size: 15, weight: .heavy)).foregroundStyle(Theme.tertiary) }
+                if let systemImage { Image(systemName: systemImage).font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.gold) }
+                if let logo { TeamLogo(url: logo, size: 22) }
+                Text(title).font(.rounded(18, .bold)).lineLimit(1)
+                if action != nil { Image(systemName: "chevron.forward").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.tertiary) }
                 Spacer()
             }
             .padding(.top, 14).padding(.bottom, 2)
@@ -271,38 +396,38 @@ struct SectionHeader: View {
     }
 }
 
-/// Spoiler-mode score: shows a soft dash until tapped.
+/// Spoiler-mode score: shows a soft dash until tapped. Values change with a gentle numeric crossfade
+/// (only when `animated`; list rows stay static so recycled rows never show half-drawn digits).
 struct SpoilerScore: View {
     let text: String
     let hidden: Bool
     var size: CGFloat = 30
     var dim: Bool = false
+    var animated: Bool = false
     var reveal: () -> Void
-    @State private var bump = false
     var body: some View {
         if hidden {
-            Button(action: { withAnimation(Theme.spring) { reveal() } }) {
-                RoundedRectangle(cornerRadius: size * 0.22, style: .continuous).fill(Color.white.opacity(0.14))
-                    .frame(width: size * 0.95, height: size * 0.9)
-                    .overlay(Image(systemName: "eye.slash.fill").font(.system(size: size * 0.32, weight: .bold)).foregroundStyle(.white.opacity(0.7)))
+            Button(action: { withAnimation(Theme.ease) { reveal() } }) {
+                RoundedRectangle(cornerRadius: size * 0.24, style: .continuous).fill(Color.white.opacity(0.14))
+                    .frame(width: size * 0.9, height: size * 0.95)
+                    .overlay(Image(systemName: "eye.slash.fill").font(.system(size: size * 0.34, weight: .bold)).foregroundStyle(.white.opacity(0.7)))
                     .accessibilityLabel(L.s("Tap to reveal"))
             }
             .buttonStyle(.plain)
-        } else {
-            Text(text)
-                .scoreFont(size)
-                .foregroundStyle(dim ? Color.white.opacity(0.42) : .white)
-                .lineLimit(1).minimumScaleFactor(0.5)
+        } else if animated {
+            label
                 .contentTransition(.numericText())
-                .scaleEffect(bump ? 1.22 : 1)
-                .animation(Theme.spring, value: text)
-                .onChange(of: text) { _, _ in
-                    withAnimation(.spring(response: 0.22, dampingFraction: 0.5)) { bump = true }
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) {
-                        withAnimation(.spring(response: 0.45, dampingFraction: 0.7)) { bump = false }
-                    }
-                }
+                .animation(Theme.ease, value: text)
+        } else {
+            label
         }
+    }
+    private var label: some View {
+        Text(text)
+            .font(.system(size: size, weight: .semibold, design: .rounded)).monospacedDigit()
+            .foregroundStyle(dim ? Color.white.opacity(0.5) : .white)
+            .lineLimit(1).minimumScaleFactor(0.6)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 

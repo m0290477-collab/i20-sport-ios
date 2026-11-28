@@ -16,7 +16,13 @@ struct I20SportApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
+            Group {
+                #if DEBUG
+                if ScreenRouter.requested == "liveactivity" { LAPreviewScreen() } else { RootView() }
+                #else
+                RootView()
+                #endif
+            }
                 .environment(store)
                 .environment(router)
                 .environment(legends)
@@ -26,7 +32,7 @@ struct I20SportApp: App {
                 .onOpenURL(perform: handle)
                 .task {
                     #if DEBUG
-                    if let screen = ScreenRouter.requested {
+                    if let screen = ScreenRouter.requested, screen != "liveactivity" {
                         await ScreenRouter.apply(screen, store: store, router: router)
                         return
                     }

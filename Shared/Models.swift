@@ -100,6 +100,13 @@ public struct Game: Codable, Hashable, Sendable, Identifiable {
     public var involvedTeamIds: [String] { competitors.map(\.id) }
 }
 
+extension Game {
+    /// Soccer lists the home side first (left); North American sports list the away side first.
+    public var homeFirst: Bool { sport == .soccer }
+    public var leftSide: Competitor? { homeFirst ? home : away }
+    public var rightSide: Competitor? { homeFirst ? away : home }
+}
+
 // MARK: Standings
 
 public struct StandingsTable: Codable, Hashable, Sendable, Identifiable {
@@ -155,6 +162,8 @@ public struct Play: Codable, Hashable, Sendable, Identifiable {
     public var isKey: Bool
     public var awayScore: Int?
     public var homeScore: Int?
+    /// Play type as sent by the feed ("Foul", "Goal", "Corner Kick"), used as the card title.
+    public var kind: String? = nil
 }
 
 public struct LineupPlayer: Codable, Hashable, Sendable, Identifiable {

@@ -63,11 +63,11 @@ struct CountdownView: View {
             if let g = entry.game {
                 switch family {
                 case .accessoryInline:
-                    Text("\(g.away?.abbreviation ?? "") v \(g.home?.abbreviation ?? "") · \(g.date, style: .relative)")
+                    Text("\(g.leftSide?.abbreviation ?? "") v \(g.rightSide?.abbreviation ?? "") · \(g.date, style: .relative)")
                 case .accessoryRectangular:
                     VStack(alignment: .leading) {
-                        Text("\(g.away?.abbreviation ?? "") vs \(g.home?.abbreviation ?? "")").font(.headline)
-                        if g.isLive { Text(entry.hidden ? "–" : "\(g.away?.score ?? "") – \(g.home?.score ?? "")") }
+                        Text("\(g.leftSide?.abbreviation ?? "") vs \(g.rightSide?.abbreviation ?? "")").font(.headline)
+                        if g.isLive { Text(entry.hidden ? "–" : "\(g.leftSide?.score ?? "") – \(g.rightSide?.score ?? "")") }
                         else { Text(g.date, style: .timer).monospacedDigit() }
                     }
                 default:
@@ -78,15 +78,15 @@ struct CountdownView: View {
                             Spacer()
                         }
                         HStack {
-                            WidgetLogo(url: g.away?.logoURL, size: 30)
+                            WidgetLogo(url: g.leftSide?.logoURL, size: 30)
                             Spacer()
                             if g.isLive {
-                                Text(entry.hidden ? "–" : "\(g.away?.score ?? "")–\(g.home?.score ?? "")").font(.system(size: 22, weight: .heavy)).monospacedDigit()
+                                Text(entry.hidden ? "–" : "\(g.leftSide?.score ?? "")–\(g.rightSide?.score ?? "")").font(.system(size: 22, weight: .heavy)).monospacedDigit()
                             } else {
                                 Text(g.date, style: .timer).font(.system(size: family == .systemSmall ? 18 : 24, weight: .heavy)).monospacedDigit().multilineTextAlignment(.center)
                             }
                             Spacer()
-                            WidgetLogo(url: g.home?.logoURL, size: 30)
+                            WidgetLogo(url: g.rightSide?.logoURL, size: 30)
                         }
                         Text(GameText.dayTime(g.date)).font(.caption2).foregroundStyle(.secondary)
                     }
@@ -122,15 +122,15 @@ struct StandByView: View {
             if let g = entry.game {
                 if family == .accessoryCircular {
                     VStack(spacing: 0) {
-                        Text(g.isLive && !entry.hidden ? "\(g.away?.score ?? "")-\(g.home?.score ?? "")" : (g.home?.abbreviation ?? ""))
+                        Text(g.isLive && !entry.hidden ? "\(g.leftSide?.score ?? "")-\(g.rightSide?.score ?? "")" : (g.rightSide?.abbreviation ?? ""))
                             .font(.system(size: 16, weight: .heavy)).monospacedDigit()
                         Text(g.isLive ? GameText.status(g) : GameText.time(g.date)).font(.system(size: 9))
                     }
                     .widgetAccentable()
                 } else {
                     VStack(spacing: 2) {
-                        Text("\(g.away?.abbreviation ?? "")  \(g.home?.abbreviation ?? "")").font(.system(size: 16, weight: .bold)).foregroundStyle(.secondary)
-                        Text(g.state == .pre ? GameText.time(g.date) : (entry.hidden ? "– –" : "\(g.away?.score ?? "0")–\(g.home?.score ?? "0")"))
+                        Text("\(g.leftSide?.abbreviation ?? "")  \(g.rightSide?.abbreviation ?? "")").font(.system(size: 16, weight: .bold)).foregroundStyle(.secondary)
+                        Text(g.state == .pre ? GameText.time(g.date) : (entry.hidden ? "– –" : "\(g.leftSide?.score ?? "0")–\(g.rightSide?.score ?? "0")"))
                             .font(.system(size: 54, weight: .black)).fontWidth(.condensed).monospacedDigit().minimumScaleFactor(0.5)
                             .widgetAccentable()
                         Text(g.state == .pre ? GameText.shortDate(g.date) : GameText.status(g)).font(.system(size: 14, weight: .semibold))

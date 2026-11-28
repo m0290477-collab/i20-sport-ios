@@ -46,14 +46,14 @@ workflows:
       - build/Logs/**/*.xcactivitylog
 
   ios-screens:
-    name: i20 Sport – Simulator screenshots (iPhone 17 Pro)
-    max_build_duration: 60
+    name: i20 Sport – Simulator screenshots (iPhone 17 Pro Max + 17 Pro)
+    max_build_duration: 75
     instance_type: mac_mini_m2
     environment:
       xcode: latest
     scripts:
       - *xcodegen
-      - name: Build for iPhone 17 Pro simulator (Debug, unsigned)
+      - name: Build for simulator (Debug, unsigned)
         script: |
           set -o pipefail
           xcodebuild \
@@ -64,62 +64,81 @@ workflows:
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            build 2>&1 | tee /tmp/xcodebuild.log | xcpretty || { grep -E "error:" /tmp/xcodebuild.log | head -50; exit 1; }
-      - name: Boot simulator, launch screens, capture
+            build 2>&1 | tee /tmp/xcodebuild.log | xcpretty || { grep -E "error:" /tmp/xcodebuild.log | head -80; exit 1; }
+          mkdir -p "$CM_BUILD_DIR/screens"
+          grep -E "warning:" /tmp/xcodebuild.log | sort -u | head -200 > "$CM_BUILD_DIR/screens/build_warnings.txt" || true
+      - name: Boot simulators, launch screens, capture
         script: |
           set -x
-          mkdir -p "$CM_BUILD_DIR/screens"
           OUT="$CM_BUILD_DIR/screens"
           APP="build/Build/Products/Debug-iphonesimulator/I20Sport.app"
           xcrun simctl list devices available > "$OUT/devices.txt"
-          UDID=$(xcrun simctl list devices available | grep -E "^\s+iPhone 17 Pro \(" | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
-          if [ -z "$UDID" ]; then
-            RT=$(xcrun simctl list runtimes | grep -E "^iOS" | tail -1 | sed -E 's/.* - (com\.apple\.CoreSimulator\.SimRuntime\.[^ ]+).*/\1/')
-            UDID=$(xcrun simctl create "iPhone 17 Pro" "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro" "$RT")
-          fi
-          echo "UDID=$UDID"
-          xcrun simctl boot "$UDID" || true
-          xcrun simctl bootstatus "$UDID" -b
-          xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
-          xcrun simctl install "$UDID" "$APP"
-          xcrun simctl spawn "$UDID" log stream --style compact --level debug --predicate 'process == "I20Sport"' > "$OUT/console_oslog.log" 2>&1 &
-          LOGPID=$!
-          shoot() {
-            NAME="$1"; WAIT="$2"; shift 2
-            xcrun simctl terminate "$UDID" com.i20i.sport || true
-            xcrun simctl launch --stdout="$OUT/stdout_$NAME.log" --stderr="$OUT/stderr_$NAME.log" "$UDID" com.i20i.sport "$@" || echo "LAUNCH FAILED $NAME" >> "$OUT/errors.txt"
-            sleep "$WAIT"
-            xcrun simctl io "$UDID" screenshot "$OUT/$NAME.png" || echo "SHOT FAILED $NAME" >> "$OUT/errors.txt"
-            # still running? (crash detection)
-            xcrun simctl spawn "$UDID" launchctl list | grep -q "com.i20i.sport" || echo "NOT RUNNING after $NAME (crash?)" >> "$OUT/errors.txt"
+          RT=$(xcrun simctl list runtimes | grep -E "^iOS" | tail -1 | sed -E 's/.* - (com\.apple\.CoreSimulator\.SimRuntime\.[^ ]+).*/\1/')
+          udid_for() {
+            local NAME="$1" TYPE="$2"
+            local U=$(xcrun simctl list devices available | grep -E "^\s+$NAME \(" | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+            if [ -z "$U" ]; then U=$(xcrun simctl create "$NAME" "$TYPE" "$RT"); fi
+            echo "$U"
           }
-          shoot 00_firstlaunch 10
-          shoot 01_onboarding 8 -screen onboarding
-          shoot 02_customize 10 -screen customize
-          shoot 03_home 14 -screen home
-          shoot 04_league 14 -screen league
-          shoot 05_nba 12 -screen nba
-          shoot 06_game 18 -screen game
-          shoot 06b_game_lineup 18 -screen game -tab lineup
-          shoot 06c_game_plays 18 -screen game -tab plays
-          shoot 07_player 14 -screen player
-          shoot 07b_team 14 -screen team
-          shoot 08_legends 10 -screen legends
-          shoot 09_legend 10 -screen legend
-          shoot 10_settings 8 -screen settings
-          shoot 11_home_ar 14 -screen home -lang ar
-          shoot 12_game_ar 18 -screen game -lang ar
-          kill $LOGPID || true
-          cp ~/Library/Logs/DiagnosticReports/I20Sport* "$OUT/" 2>/dev/null || true
+          run_device() {
+            local UDID="$1" P="$2"; shift 2
+            xcrun simctl boot "$UDID" || true
+            xcrun simctl bootstatus "$UDID" -b
+            xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
+            xcrun simctl install "$UDID" "$APP"
+            xcrun simctl spawn "$UDID" log stream --style compact --level default --predicate 'process == "I20Sport"' > "$OUT/${P}console_oslog.log" 2>&1 &
+            local LOGPID=$!
+            shoot() {
+              local NAME="$1" WAIT="$2"; shift 2
+              xcrun simctl terminate "$UDID" com.i20i.sport || true
+              xcrun simctl launch --stdout="$OUT/${P}stdout_$NAME.log" --stderr="$OUT/${P}stderr_$NAME.log" "$UDID" com.i20i.sport "$@" || echo "LAUNCH FAILED $P$NAME" >> "$OUT/errors.txt"
+              sleep "$WAIT"
+              xcrun simctl io "$UDID" screenshot "$OUT/$P$NAME.png" || echo "SHOT FAILED $P$NAME" >> "$OUT/errors.txt"
+              xcrun simctl spawn "$UDID" launchctl list | grep -q "com.i20i.sport" || echo "NOT RUNNING after $P$NAME (crash?)" >> "$OUT/errors.txt"
+            }
+            if [ "$P" = "pm_" ]; then
+              shoot 00_offline_firstlaunch 10 -screen home -offline YES
+              shoot 01_onboarding 8 -screen onboarding
+              shoot 02_customize 10 -screen customize
+              shoot 03_home 14 -screen home
+              shoot 04_league 14 -screen league
+              shoot 04b_league_table 16 -screen league -tab table
+              shoot 05_nba 12 -screen nba
+              shoot 06_game 18 -screen game
+              shoot 06b_game_lineup 18 -screen game -tab lineup
+              shoot 06c_game_plays 18 -screen game -tab plays
+              shoot 06d_game_table 18 -screen game -tab table
+              shoot 06e_game_timeline 18 -screen game -tab facts
+              shoot 06f_game_nba 18 -screen game -league basketball/nba
+              shoot 06g_game_nfl 18 -screen game -league football/nfl
+              shoot 07_player 14 -screen player
+              shoot 07a_player_ar 14 -screen player -lang ar
+              shoot 07b_team 14 -screen team
+              shoot 08_legends 10 -screen legends
+              shoot 09_legend 10 -screen legend
+              shoot 10_settings 8 -screen settings
+              shoot 11_home_ar 14 -screen home -lang ar
+              shoot 12_game_ar 18 -screen game -lang ar
+              shoot 13_empty_offseason 12 -screen empty
+              shoot 14_myteams 12 -screen myteams
+              shoot 15_liveactivity 16 -screen liveactivity
+            else
+              shoot 03_home 14 -screen home
+              shoot 06_game 18 -screen game
+              shoot 04b_league_table 16 -screen league -tab table
+            fi
+            kill $LOGPID || true
+            xcrun simctl shutdown "$UDID" || true
+          }
+          PM=$(udid_for "iPhone 17 Pro Max" "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro-Max")
+          run_device "$PM" pm_
+          PRO=$(udid_for "iPhone 17 Pro" "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro")
+          run_device "$PRO" pro_
           find ~/Library/Logs/DiagnosticReports -name "*I20Sport*" -exec cp {} "$OUT/" \; 2>/dev/null || true
           ls -la "$OUT"
           cd "$CM_BUILD_DIR" && zip -qr screens.zip screens
     artifacts:
       - screens.zip
-      - screens/*.png
-      - screens/*.log
-      - screens/*.txt
-      - screens/*.ips
 
   ios-release:
     name: i20 Sport – App Store / TestFlight (signed)
@@ -160,8 +179,17 @@ workflows:
       - name: Build IPA
         script: |
           xcode-project build-ipa --project I20Sport.xcodeproj --scheme I20Sport
+      - name: Collect dSYMs (crash symbolication)
+        script: |
+          set -x
+          mkdir -p "$CM_BUILD_DIR/dsyms"
+          find build/ios/xcarchive "$HOME/Library/Developer/Xcode/Archives" -name "*.dSYM" -type d -prune -exec cp -R {} "$CM_BUILD_DIR/dsyms/" \; 2>/dev/null || true
+          ls -la "$CM_BUILD_DIR/dsyms"
+          cd "$CM_BUILD_DIR" && zip -qry I20Sport-dSYMs.zip dsyms
     artifacts:
       - build/ios/ipa/*.ipa
+      - I20Sport-dSYMs.zip
+      - build/ios/xcarchive/*.xcarchive/dSYMs/*.dSYM
       - /tmp/xcodebuild_logs/*.log
     publishing:
       app_store_connect:

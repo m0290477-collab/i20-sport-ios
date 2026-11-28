@@ -26,8 +26,11 @@ enum ScreenRouter {
             p.followedTeams = [FollowedTeam(teamId: "86", leagueKey: "soccer/esp.1", name: "Real Madrid", abbreviation: "RMA",
                                             logoURL: URL(string: "https://a.espncdn.com/i/teamlogos/soccer/500/86.png"), colorHex: "FEBE10")]
         }
+        if screen == "empty", !p.followedLeagues.contains("baseball/mlb") { p.followedLeagues.append("baseball/mlb") }
         store.prefs = p
         switch screen {
+        case "empty": router.page = .league("baseball/mlb")
+        case "myteams": router.page = .myTeams
         case "league": router.page = .league("soccer/eng.1")
         case "nba": router.page = .league("basketball/nba")
         case "legends": router.page = .legends
@@ -37,10 +40,12 @@ enum ScreenRouter {
         case "team": router.teamSheet = TeamRef(leagueKey: "soccer/esp.1", teamId: "86")
         case "player": router.playerSheet = PlayerRef(leagueKey: "basketball/nba", athleteId: "1966", name: "LeBron James")
         case "game":
-            // Prefer a live game, then a finished one, then anything.
+            // Prefer a live game, then a finished one, then anything. `-league` narrows the pool.
             var pool: [Game] = []
-            for day in [DayTab.today, .yesterday] {
-                for k in p.followedLeagues {
+            let only = UserDefaults.standard.string(forKey: "league")
+            let leagues = only.map { [$0] } ?? p.followedLeagues
+            for day in [DayTab.today, .yesterday, .upcoming] {
+                for k in leagues {
                     await store.loadScoreboard(k, day)
                     pool += store.games(k, day).filter { $0.sport.isTeamSport && $0.competitors.count == 2 }
                 }
@@ -53,6 +58,74 @@ enum ScreenRouter {
             }
         default: router.page = .home
         }
+    }
+}
+#endif
+
+#if DEBUG
+/// Debug-only: draws the real Lock Screen Live Activity view (shared with the widget extension)
+/// on a mock Lock Screen, fed from a live (or the latest) game, so the screenshot workflow can check it.
+struct LAPreviewScreen: View {
+    @Environment(DataStore.self) private var store
+    @State private var attrs: GameActivityAttributes?
+    @State private var state: GameActivityAttributes.ContentState?
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            LinearGradient(colors: [Color(red: 0.10, green: 0.12, blue: 0.28), Color(red: 0.32, green: 0.10, blue: 0.30), .black],
+                           startPoint: .top, endPoint: .bottom).ignoresSafeArea()
+            VStack(spacing: 4) {
+                Text(Date.now, format: .dateTime.weekday(.abbreviated).month(.abbreviated).day())
+                    .font(.system(size: 20, weight: .semibold)).foregroundStyle(.white.opacity(0.85))
+                Text("9:41").font(.system(size: 96, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(0.9))
+                Spacer().frame(height: 40)
+                if let attrs, let state {
+                    LockScreenGame(attrs: attrs, state: state)
+                        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                        .padding(.horizontal, 12)
+                    Text("Dynamic Island (expanded)").font(.caption).foregroundStyle(.white.opacity(0.5)).padding(.top, 24)
+                    LAGameBody(attrs: attrs, state: state, crest: 34, scoreSize: 34)
+                        .padding(18)
+                        .background(RoundedRectangle(cornerRadius: 44, style: .continuous).fill(.black))
+                        .padding(.horizontal, 10)
+                } else {
+                    Text("No game").foregroundStyle(.white)
+                }
+            }
+            .padding(.top, 30)
+        }
+        .preferredColorScheme(.dark)
+        .task { await build() }
+    }
+
+    private func build() async {
+        var p = store.prefs
+        if p.followedLeagues.isEmpty { p.followedLeagues = LeagueCatalog.defaultFollowed }
+        p.onboarded = true
+        store.prefs = p
+        var pool: [Game] = []
+        for day in [DayTab.today, .yesterday] {
+            for k in p.followedLeagues {
+                await store.loadScoreboard(k, day)
+                pool += store.games(k, day).filter { $0.sport.isTeamSport && $0.competitors.count == 2 }
+            }
+        }
+        guard let g = pool.first(where: { $0.isLive && $0.sport == .soccer }) ?? pool.first(where: \.isLive) ?? pool.first(where: { $0.state == .post }),
+              let home = g.home, let away = g.away else { return }
+        await store.loadDetail(g)
+        async let al = LogoStore.ensure(away.logoURL)
+        async let hl = LogoStore.ensure(home.logoURL)
+        let a = GameActivityAttributes(gameId: g.id, eventId: g.eventId, leagueKey: g.leagueKey,
+                                       leagueName: LeagueCatalog.league(g.leagueKey)?.name(L.language) ?? "",
+                                       awayAbbr: away.abbreviation, homeAbbr: home.abbreviation,
+                                       awayColorHex: TeamColor.usable(away.colorHex, away.altColorHex),
+                                       homeColorHex: TeamColor.usable(home.colorHex, home.altColorHex),
+                                       awayLogoFile: await al, homeLogoFile: await hl,
+                                       awayFollowed: p.isFollowing(teamId: away.id, leagueKey: g.leagueKey),
+                                       homeFollowed: p.isFollowing(teamId: home.id, leagueKey: g.leagueKey))
+        let last = store.details[g.id]?.plays.first
+        state = LiveActivityManager.shared.state(for: g, hidden: false, lastPlay: last)
+        attrs = a
     }
 }
 #endif

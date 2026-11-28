@@ -22,6 +22,8 @@ final class LiveActivityManager {
     }
 
     private var lastState: [String: GameActivityAttributes.ContentState] = [:]
+    /// Games whose request is in flight (sync can fire several times before the first one lands).
+    private var starting: Set<String> = []
 
     var enabled: Bool { ActivityAuthorizationInfo().areActivitiesEnabled }
 
@@ -38,11 +40,22 @@ final class LiveActivityManager {
               isLive: g.isLive, isFinal: g.state == .post,
               lastPlay: hidden ? nil : (lastPlay?.text ?? g.situation?.lastPlay),
               lastPlayTeamIsHome: lastPlay?.teamId.map { $0 == g.home?.id },
-              hidden: hidden, updatedAt: Date())
+              hidden: hidden, updatedAt: Date(), clockAnchor: Self.clockAnchor(g))
+    }
+
+    /// When a soccer clock is running, the date at which it read 0:00 (so the widget can tick it).
+    static func clockAnchor(_ g: Game) -> Date? {
+        guard g.isLive, g.sport == .soccer, let secs = g.clockSeconds, secs > 0,
+              GameText.status(g) != L.s("Half") else { return nil }
+        let low = g.shortDetail.lowercased()
+        if low.contains("ht") || low.contains("half") || low.contains("ft") { return nil }
+        return (g.fetchedAt ?? Date()).addingTimeInterval(-secs)
     }
 
     func start(_ g: Game, store: DataStore) async {
-        guard enabled, activity(for: g.id) == nil, let home = g.home, let away = g.away else { return }
+        guard enabled, activity(for: g.id) == nil, !starting.contains(g.id), let home = g.home, let away = g.away else { return }
+        starting.insert(g.id)
+        defer { starting.remove(g.id) }
         async let al = LogoStore.ensure(away.logoURL)
         async let hl = LogoStore.ensure(home.logoURL)
         let attrs = GameActivityAttributes(
@@ -51,14 +64,22 @@ final class LiveActivityManager {
             awayAbbr: away.abbreviation, homeAbbr: home.abbreviation,
             awayColorHex: TeamColor.usable(away.colorHex, away.altColorHex),
             homeColorHex: TeamColor.usable(home.colorHex, home.altColorHex),
-            awayLogoFile: await al, homeLogoFile: await hl)
+            awayLogoFile: await al, homeLogoFile: await hl,
+            awayFollowed: store.prefs.isFollowing(teamId: away.id, leagueKey: g.leagueKey),
+            homeFollowed: store.prefs.isFollowing(teamId: home.id, leagueKey: g.leagueKey))
         let st = state(for: g, hidden: store.scoreHidden(g))
         do {
             let content = ActivityContent(state: st, staleDate: Date().addingTimeInterval(15 * 60))
-            let act = try Activity.request(attributes: attrs, content: content,
-                                           pushType: PushRelay.endpoint == nil ? nil : .token)
+            let wantsPush = PushRelay.endpoint != nil
+            let act: Activity<GameActivityAttributes>
+            do {
+                act = try Activity.request(attributes: attrs, content: content, pushType: wantsPush ? .token : nil)
+            } catch where wantsPush {
+                // No push capability on this install: run it on local updates only.
+                act = try Activity.request(attributes: attrs, content: content, pushType: nil)
+            }
             lastState[g.id] = st
-            if PushRelay.endpoint != nil { observePushToken(act) }
+            if wantsPush { observePushToken(act) }
         } catch {
             // Too many activities, or the user turned them off in Settings.
         }
@@ -78,7 +99,8 @@ final class LiveActivityManager {
             if let a = activity(for: g.id) {
                 let st = state(for: g, hidden: store.scoreHidden(g))
                 guard st.awayScore != lastState[g.id]?.awayScore || st.homeScore != lastState[g.id]?.homeScore
-                        || st.status != lastState[g.id]?.status || st.hidden != lastState[g.id]?.hidden else { continue }
+                        || st.status != lastState[g.id]?.status || st.hidden != lastState[g.id]?.hidden
+                        || (st.clockAnchor == nil) != (lastState[g.id]?.clockAnchor == nil) else { continue }
                 lastState[g.id] = st
                 Task {
                     if g.state == .post {

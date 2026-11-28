@@ -47,9 +47,8 @@ struct OnboardingView: View {
                                         .frame(width: big ? 78 : 52, height: big ? 78 : 52)
                                         .background(Circle().fill(Color.black.opacity(0.55)))
                                         .overlay(Circle().strokeBorder(big ? Theme.brand : Color.white.opacity(0.08), lineWidth: big ? 3 : 1))
-                                        .scaleEffect(appeared ? 1 : 0.6)
                                         .opacity(appeared ? 1 : 0)
-                                        .animation(.spring(response: 0.5, dampingFraction: 0.7).delay(Double(row * 5 + i) * 0.035), value: appeared)
+                                        .animation(.easeInOut(duration: 0.3).delay(Double(row * 5 + i) * 0.02), value: appeared)
                                 }
                             }
                         }

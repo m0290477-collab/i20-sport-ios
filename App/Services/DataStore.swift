@@ -91,6 +91,18 @@ final class DataStore {
 
     func games(_ league: String, _ day: DayTab) -> [Game] { scoreboard(league, day)?.games ?? [] }
 
+    /// Nothing on screen yet for this league/day (no disk copy, no answer, no failure): show skeletons.
+    func isLoading(_ league: String, _ day: DayTab) -> Bool {
+        let key = sbKey(league, day)
+        return scoreboards[key] == nil && !failed.contains(key)
+    }
+
+    /// The last attempt for this league/day failed and nothing is cached.
+    func hasFailed(_ league: String, _ day: DayTab) -> Bool {
+        let key = sbKey(league, day)
+        return scoreboards[key] == nil && failed.contains(key)
+    }
+
     func isOffseason(_ league: String) -> Bool {
         guard let sb = scoreboard(league, .today) ?? scoreboard(league, .upcoming) else { return false }
         let empty = games(league, .today).isEmpty && games(league, .upcoming).isEmpty && games(league, .yesterday).isEmpty
@@ -121,6 +133,10 @@ final class DataStore {
 
     func loadScoreboard(_ league: String, _ day: DayTab, force: Bool = false) async {
         let key = sbKey(league, day)
+        #if DEBUG
+        // Screenshot harness: first launch with no network and no cache.
+        if UserDefaults.standard.bool(forKey: "offline") { failed.insert(key); isOffline = true; return }
+        #endif
         if scoreboards[key] == nil, let disk = await cache.read(ESPNClient.Scoreboard.self, key: "sb|" + key) {
             scoreboards[key] = disk.value
             fetchedAt[key] = disk.savedAt

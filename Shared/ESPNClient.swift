@@ -227,7 +227,8 @@ public struct ESPNClient: Sendable {
                  teamId: p["team"]["id"].string,
                  isScoring: p["scoringPlay"].bool ?? false,
                  isKey: key || (p["scoringPlay"].bool ?? false) || (p["priority"].bool ?? false),
-                 awayScore: p["awayScore"].int, homeScore: p["homeScore"].int)
+                 awayScore: p["awayScore"].int, homeScore: p["homeScore"].int,
+                 kind: p["type"]["text"].string)
         }
         if j["plays"].exists {
             plays = j["plays"].array.map { play($0, key: false) }
@@ -254,7 +255,8 @@ public struct ESPNClient: Sendable {
                                 teamId: p["team"]["id"].string ?? teamName.flatMap { names[$0] },
                                 isScoring: p["scoringPlay"].bool ?? false,
                                 isKey: keyIds.contains(p["id"].string ?? "-"),
-                                awayScore: nil, homeScore: nil)
+                                awayScore: nil, homeScore: nil,
+                                kind: p["type"]["text"].string)
                 }
                 // Keep key events that commentary missed.
                 let have = Set(plays.map(\.id))

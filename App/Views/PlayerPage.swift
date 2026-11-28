@@ -12,7 +12,7 @@ struct PlayerProfile {
     var name: String; var jersey: String?; var position: String?; var team: String?; var teamLogo: URL?
     var nationality: String?; var flag: URL?; var age: Int?; var dob: String?; var birthPlace: String?
     var height: String?; var weight: String?; var hand: String?; var experience: String?; var draft: String?; var debut: String?
-    var headshot: URL?; var status: String?; var injury: String?; var injuryReturn: String?
+    var headshot: URL?; var teamColor: String?; var status: String?; var injury: String?; var injuryReturn: String?
     var seasons: StatTable?; var gamelog: StatTable?; var splits: StatTable?; var awards: [(String, String)] = []
 }
 
@@ -31,7 +31,10 @@ enum PlayerService {
         p.jersey = a["jersey"].string; p.position = a["position"]["displayName"].string
         p.team = a["team"]["displayName"].string; p.teamLogo = a["team"]["logos"][0]["href"].url ?? a["team"]["logo"].url
         p.nationality = a["citizenship"].string ?? a["flag"]["alt"].string; p.flag = a["flag"]["href"].url
-        p.age = a["age"].int; p.dob = a["displayDOB"].string; p.birthPlace = a["displayBirthPlace"].string
+        p.age = a["age"].int
+        p.dob = ESPNDate.parse(a["dateOfBirth"].string).map(GameText.longDate) ?? a["displayDOB"].string
+        p.birthPlace = a["displayBirthPlace"].string
+        p.teamColor = a["team"]["color"].string
         p.height = a["displayHeight"].string; p.weight = a["displayWeight"].string
         p.hand = a["hand"]["displayValue"].string ?? a["foot"]["displayValue"].string ?? a["bats"]["displayValue"].string
         p.experience = a["displayExperience"].string; p.draft = a["displayDraft"].string; p.debut = a["debutYear"].string
@@ -108,11 +111,15 @@ struct PlayerPageView: View {
                         .buttonStyle(.plain).font(.rounded(18, .heavy))
                 } else if loaded {
                     EmptyCard(title: L.s("No stats yet")).card()
-                } else { ProgressView().padding(40) }
+                } else {
+                    SkeletonCard(lines: 3)
+                    SkeletonCard(lines: 4)
+                }
             }
             .padding(12)
         }
-        .background(Theme.base)
+        .scrollIndicators(.hidden)
+        .background(ScreenBackground(tint: Color(hex: p?.teamColor, fallback: Color(white: 0.3))))
         .pageChrome()
         .task {
             p = await PlayerService.load(ref); loaded = true
@@ -123,20 +130,35 @@ struct PlayerPageView: View {
 
     private var header: some View {
         VStack(spacing: 8) {
-            CachedImage(urls: photoURLs, contentMode: .fill) {
-                Circle().fill(Theme.card).overlay(Text(monogram).font(.largeTitle.weight(.bold)))
+            let d: CGFloat = 116
+            ZStack {
+                Circle().fill(LinearGradient(colors: [Color.white.opacity(0.16), Color.white.opacity(0.05)], startPoint: .top, endPoint: .bottom))
+                CachedImage(urls: photoURLs, contentMode: .fill, fillAlignment: .top) {
+                    Text(monogram).font(.rounded(36, .bold)).foregroundStyle(Theme.secondary)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+                .padding(.top, 6)
             }
-            .frame(width: 128, height: 128).clipShape(Circle())
-            .padding(.top, 30)
-            .overlay(Circle().stroke(Color.white.opacity(0.2)))
-            .overlay(alignment: .bottomTrailing) { if let f = p?.flag { TeamLogo(url: f, size: 26) } }
-            Text(p?.name ?? ref.name).font(.rounded(30, .heavy)).multilineTextAlignment(.center)
+            .frame(width: d, height: d)
+            .clipShape(Circle())
+            .overlay(Circle().strokeBorder(Color.white.opacity(0.22), lineWidth: 1.5))
+            .overlay(alignment: .bottomTrailing) {
+                if let f = p?.flag {
+                    CachedImage(f, contentMode: .fill) { Color.white.opacity(0.2) }
+                        .frame(width: 26, height: 26)
+                        .clipShape(Circle())
+                        .overlay(Circle().strokeBorder(Color.black, lineWidth: 2))
+                        .offset(x: -4, y: -4)
+                }
+            }
+            .padding(.top, 52)
+            Text(p?.name ?? ref.name).font(.rounded(26, .bold)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8)
             HStack(spacing: 6) {
                 if let j = p?.jersey { Text("#\(j)").fontWeight(.bold) }
                 if let pos = p?.position { Text(pos) }
                 if let t = p?.team { TeamLogo(url: p?.teamLogo, size: 18); Text(t) }
             }
-            .font(.subheadline).foregroundStyle(Theme.secondary)
+            .font(.rounded(15, .medium)).foregroundStyle(Theme.secondary).lineLimit(1).minimumScaleFactor(0.8)
         }
     }
 
@@ -149,8 +171,8 @@ struct PlayerPageView: View {
         return LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 10) {
             ForEach(items.filter { $0.1 != nil }, id: \.0) { k, v in
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(k).font(.caption).foregroundStyle(Theme.tertiary)
-                    Text(v ?? "").font(.subheadline.weight(.semibold))
+                    Text(k).font(.rounded(12, .medium)).foregroundStyle(Theme.tertiary)
+                    Text(v ?? "").font(.rounded(15, .semibold)).lineLimit(1).minimumScaleFactor(0.8)
                 }
             }
         }
@@ -158,23 +180,30 @@ struct PlayerPageView: View {
     }
 
     private func table(_ title: String, _ t: StatTable) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.rounded(18, .heavy))
-            ScrollView(.horizontal, showsIndicators: false) {
-                Grid(alignment: .trailing, horizontalSpacing: 12, verticalSpacing: 8) {
-                    GridRow { Text("").gridColumnAlignment(.leading); ForEach(t.labels, id: \.self) { Text($0) } }
-                        .font(.caption.weight(.semibold)).foregroundStyle(Theme.tertiary)
-                    ForEach(Array(t.rows.enumerated()), id: \.offset) { _, r in
-                        GridRow {
-                            Text(r.0).lineLimit(1).frame(minWidth: 120, alignment: .leading)
-                            ForEach(Array(r.1.enumerated()), id: \.offset) { _, v in Text(v) }
-                        }
-                        .font(.subheadline).monospacedDigit()
-                    }
+        let grid = Grid(alignment: .trailing, horizontalSpacing: 12, verticalSpacing: 9) {
+            GridRow { Text("").gridColumnAlignment(.leading); ForEach(t.labels, id: \.self) { Text($0).lineLimit(1).fixedSize() } }
+                .font(.rounded(11, .semibold)).foregroundStyle(Theme.tertiary)
+            ForEach(Array(t.rows.enumerated()), id: \.offset) { _, r in
+                GridRow {
+                    Text(r.0).lineLimit(1).frame(minWidth: 96, alignment: .leading)
+                    ForEach(Array(r.1.enumerated()), id: \.offset) { _, v in Text(v).lineLimit(1).fixedSize() }
                 }
+                .font(.rounded(14, .regular)).monospacedDigit()
+            }
+        }
+        return VStack(alignment: .leading, spacing: 10) {
+            Text(title).font(.rounded(17, .bold))
+            ViewThatFits(in: .horizontal) {
+                grid
+                ScrollView(.horizontal, showsIndicators: false) { grid.padding(.trailing, 16) }
+                    .mask(HStack(spacing: 0) {
+                        Color.black
+                        LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 18)
+                    })
             }
         }
         .environment(\.layoutDirection, .leftToRight)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .card()
     }
 }

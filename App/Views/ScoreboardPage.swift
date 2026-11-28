@@ -9,7 +9,6 @@ struct ScoreboardPage: View {
     @Environment(Router.self) private var router
     let kind: BoardKind
     @State private var day: DayTab = .today
-    @State private var pinnedTitle = false
     @State private var showWhatIf = false
 
     private var leagues: [String] {
@@ -21,6 +20,7 @@ struct ScoreboardPage: View {
     }
 
     var body: some View {
+        ScrollViewReader { proxy in
         ScrollView {
             LazyVStack(spacing: 16, pinnedViews: []) {
                 if store.isOffline { OfflineBanner().transition(.opacity) }
@@ -60,7 +60,10 @@ struct ScoreboardPage: View {
                             }
                             .buttonStyle(.plain)
                         }
-                        if def.hasStandings { StandingsSection(leagueKey: k, highlight: Set(store.prefs.followedTeams.filter { $0.leagueKey == k }.map(\.teamId))) }
+                        if def.hasStandings {
+                            StandingsSection(leagueKey: k, highlight: Set(store.prefs.followedTeams.filter { $0.leagueKey == k }.map(\.teamId)))
+                                .id("standings")
+                        }
                     }
                 }
             }
@@ -68,20 +71,19 @@ struct ScoreboardPage: View {
             .padding(.top, 4)
             .padding(.bottom, 48)
         }
-        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > 40 } action: { _, v in
-            withAnimation(.easeOut(duration: 0.2)) { pinnedTitle = v }
-        }
-        .safeAreaInset(edge: .top, spacing: 0) {
-            if pinnedTitle {
-                Text(day.title).font(.rounded(16, .heavy)).frame(maxWidth: .infinity).padding(.vertical, 8)
-                    .background(.ultraThinMaterial).transition(.move(edge: .top).combined(with: .opacity))
-            }
-        }
+        .scrollIndicators(.hidden)
         .sheet(isPresented: $showWhatIf) { if case .league(let k) = kind { WhatIfView(leagueKey: k) } }
         .refreshable { await store.loadViews(leagues: leagues, day: day, force: true) }
         .task(id: "\(leagues.sorted())|\(day.rawValue)") {
             await store.loadViews(leagues: leagues, day: day)
+            #if DEBUG
+            if UserDefaults.standard.string(forKey: "tab") == "table", case .league = kind {
+                try? await Task.sleep(for: .seconds(3))
+                proxy.scrollTo("standings", anchor: .top)
+            }
+            #endif
             if day == .today { await store.pollLive(leagues: leagues) }
+        }
         }
     }
 
@@ -108,10 +110,10 @@ struct ScoreboardPage: View {
                               subtitle: L.s("Keep up with stats, scores, and more for your favorite teams."),
                               buttonTitle: L.s("Choose Teams")) { router.showCustomize = true }
                 } else {
-                    list(store.myTeamsGames(day), label: true)
+                    list(store.myTeamsGames(day), label: true, leagues: store.myTeamLeagues)
                 }
             case .league(let k):
-                list(store.games(k, day), label: false)
+                list(store.games(k, day), label: false, leagues: [k])
             }
         }
         .padding(.horizontal, 14).padding(.bottom, 8)
@@ -124,7 +126,7 @@ struct ScoreboardPage: View {
         let mine = store.myTeamsGames(day)
         if !store.prefs.followedTeams.isEmpty {
             SectionHeader(title: L.s("My Teams"), systemImage: "star.fill") { router.page = .myTeams }
-            list(mine, label: true, compactEmpty: true)
+            list(mine, label: true, compactEmpty: true, leagues: store.myTeamLeagues)
         }
         ForEach(store.prefs.followedLeagues, id: \.self) { k in
             if let def = LeagueCatalog.league(k) {
@@ -132,26 +134,57 @@ struct ScoreboardPage: View {
                 if !games.isEmpty {
                     Rectangle().fill(Theme.hairline).frame(height: 1).padding(.top, 4)
                     SectionHeader(title: def.name(L.language), logo: store.scoreboard(k, day)?.logo ?? def.logoURL) { router.page = .league(k) }
-                    list(games, label: false)
+                    list(games, label: false, leagues: [k])
                 }
             }
         }
         if mine.isEmpty && store.prefs.followedLeagues.allSatisfy({ store.games($0, day).isEmpty }) {
-            Text(day.emptyText).font(.rounded(18, .bold)).foregroundStyle(Theme.secondary).frame(maxWidth: .infinity).padding(.vertical, 36)
+            let all = store.prefs.followedLeagues + store.myTeamLeagues
+            if all.contains(where: { store.isLoading($0, day) }) {
+                skeletonRows
+            } else if all.contains(where: { store.hasFailed($0, day) }) {
+                OfflineCard { Task { await store.loadViews(leagues: leagues, day: day, force: true) } }
+            } else {
+                emptyState
+            }
         }
     }
 
+    private var skeletonRows: some View {
+        VStack(spacing: 0) {
+            ForEach(0..<4, id: \.self) { i in
+                if i > 0 { Rectangle().fill(Theme.hairline).frame(height: 1) }
+                SkeletonGameRow()
+            }
+        }
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 8) {
+            Image(systemName: "calendar").font(.system(size: 22, weight: .semibold)).foregroundStyle(Theme.tertiary)
+            Text(day.emptyText).font(.rounded(16, .semibold)).foregroundStyle(Theme.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 32)
+    }
+
     @ViewBuilder
-    private func list(_ games: [Game], label: Bool, compactEmpty: Bool = false) -> some View {
+    private func list(_ games: [Game], label: Bool, compactEmpty: Bool = false, leagues: [String] = []) -> some View {
         if games.isEmpty {
             if !compactEmpty {
-                Text(day.emptyText).font(.rounded(18, .bold)).foregroundStyle(Theme.secondary).frame(maxWidth: .infinity).padding(.vertical, 36)
+                if leagues.contains(where: { store.isLoading($0, day) }) {
+                    skeletonRows
+                } else if !leagues.isEmpty, leagues.allSatisfy({ store.hasFailed($0, day) }) {
+                    OfflineCard { Task { await store.loadViews(leagues: leagues, day: day, force: true) } }
+                } else {
+                    emptyState
+                }
             }
         } else {
             ForEach(Array(games.enumerated()), id: \.element.id) { i, g in
                 if i > 0 { Rectangle().fill(Theme.hairline).frame(height: 1) }
-                Button { router.open(games, at: g) } label: { GameRow(game: g, showLeagueLabel: label) }
-                    .buttonStyle(.plain)
+                Button { Haptics.select(); router.open(games, at: g) } label: { GameRow(game: g, showLeagueLabel: label) }
+                    .buttonStyle(PressableRowStyle())
                     .sensoryFeedback(.impact(weight: .heavy), trigger: store.scoreTick[g.id] ?? 0) { _, _ in store.prefs.goalHaptics }
             }
         }

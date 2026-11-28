@@ -88,7 +88,7 @@ struct RootView: View {
 
             if router.showMenu {
                 Color.black.opacity(0.35).ignoresSafeArea()
-                    .onTapGesture { withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { router.showMenu = false } }
+                    .onTapGesture { withAnimation(Theme.ease) { router.showMenu = false } }
                 MenuPanel(pages: pages, ns: menuNS)
                     .padding(.top, 6).padding(.horizontal, 12)
                     .frame(maxWidth: .infinity, alignment: .trailing)
@@ -96,7 +96,7 @@ struct RootView: View {
             }
         }
         .onChange(of: router.page) { _, _ in Haptics.select() }
-        .sheet(item: $router.gameSheet) { ctx in GameSheet(context: ctx) }
+        .fullScreenCover(item: $router.gameSheet) { ctx in GameSheet(context: ctx) }
         .sheet(item: $router.teamSheet) { t in SheetNav { TeamPageView(ref: t) } }
         .sheet(isPresented: $router.showCustomize) { CustomizeView() }
         .sheet(isPresented: $router.showSettings) { SettingsView() }
@@ -117,15 +117,15 @@ struct RootView: View {
             Spacer()
             if !router.showMenu {
                 Button {
-                    withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) { router.showMenu = true }
+                    withAnimation(Theme.ease) { router.showMenu = true }
                     Haptics.select()
                 } label: {
-                    HStack(spacing: 10) {
-                        pageIcon(router.page, size: 24)
-                        Text(router.page.title).font(.rounded(18, .bold)).lineLimit(1).minimumScaleFactor(0.6)
-                        Image(systemName: "line.3.horizontal").font(.system(size: 17, weight: .bold))
+                    HStack(spacing: 8) {
+                        pageIcon(router.page, size: 20)
+                        Text(router.page.title).font(.rounded(16, .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                        Image(systemName: "line.3.horizontal").font(.system(size: 15, weight: .semibold))
                     }
-                    .padding(.horizontal, 16).padding(.vertical, 11)
+                    .padding(.horizontal, 14).padding(.vertical, 9)
                     .background(Capsule().fill(.ultraThinMaterial))
                     .overlay(Capsule().strokeBorder(Color.white.opacity(0.16)))
                     .matchedGeometryEffect(id: "menu", in: menuNS)
@@ -136,8 +136,8 @@ struct RootView: View {
             }
         }
         .padding(.horizontal, 18)
-        .padding(.top, 6).padding(.bottom, 10)
-        .frame(height: 64)
+        .padding(.top, 4).padding(.bottom, 8)
+        .frame(height: 56)
     }
 
     @ViewBuilder
@@ -167,8 +167,8 @@ struct RootView: View {
 struct Wordmark: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 5) {
-            Text("i20").font(.system(size: 31, weight: .black, design: .rounded)).foregroundStyle(Theme.brand)
-            Text("Sport").font(.system(size: 31, weight: .heavy, design: .rounded))
+            Text("i20").font(.system(size: 27, weight: .black, design: .rounded)).foregroundStyle(Theme.brand)
+            Text("Sport").font(.system(size: 27, weight: .bold, design: .rounded))
         }
         .lineLimit(1)
         .fixedSize()
@@ -235,7 +235,7 @@ struct MenuPanel: View {
         .shadow(color: .black.opacity(0.4), radius: 30, y: 10)
     }
 
-    private func close() { withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { router.showMenu = false } }
+    private func close() { withAnimation(Theme.ease) { router.showMenu = false } }
 }
 
 struct RootViewIcon: View {

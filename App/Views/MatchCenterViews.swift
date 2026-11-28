@@ -257,12 +257,13 @@ struct TopStatsCard: View {
     let stats: [MCStat]
     let homeColor: Color
     let awayColor: Color
+    var flip: Bool = false
     var body: some View {
-        VStack(spacing: 12) {
-            Text(L.s("Top stats")).font(.rounded(18, .heavy)).frame(maxWidth: .infinity, alignment: .leading)
+        VStack(spacing: 14) {
+            Text(L.s("Top stats")).cardTitle()
             ForEach(stats) { s in
                 let a = Double(s.away) ?? 0, h = Double(s.home) ?? 0
-                StatBar(stat: TeamStat(key: s.key, label: s.title, away: s.away, home: s.home, awayValue: a, homeValue: h), awayColor: awayColor, homeColor: homeColor)
+                StatBar(stat: TeamStat(key: s.key, label: s.title, away: s.away, home: s.home, awayValue: a, homeValue: h), awayColor: awayColor, homeColor: homeColor, flip: flip)
             }
         }
         .card()

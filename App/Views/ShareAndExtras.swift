@@ -8,15 +8,15 @@ import UserNotifications
 struct ShareCardView: View {
     let game: Game
     var body: some View {
-        let ac = Color(hex: TeamColor.usable(game.away?.colorHex, game.away?.altColorHex))
-        let hc = Color(hex: TeamColor.usable(game.home?.colorHex, game.home?.altColorHex))
+        let ac = Color(hex: TeamColor.usable(game.leftSide?.colorHex, game.leftSide?.altColorHex))
+        let hc = Color(hex: TeamColor.usable(game.rightSide?.colorHex, game.rightSide?.altColorHex))
         VStack(spacing: 22) {
             Text(LeagueCatalog.league(game.leagueKey)?.name(L.language) ?? "").font(.system(size: 30, weight: .semibold)).opacity(0.8)
             HStack(spacing: 30) {
-                side(game.away)
-                Text(game.state == .pre ? "vs" : "\(game.away?.score ?? "0")  –  \(game.home?.score ?? "0")")
+                side(game.leftSide)
+                Text(game.state == .pre ? "vs" : "\(game.leftSide?.score ?? "0")  –  \(game.rightSide?.score ?? "0")")
                     .font(.system(size: 110, weight: .heavy)).fontWidth(.condensed).monospacedDigit()
-                side(game.home)
+                side(game.rightSide)
             }
             Text(game.state == .pre ? GameText.dayTime(game.date) : GameText.status(game)).font(.system(size: 36, weight: .bold))
             HStack(spacing: 6) {
@@ -75,28 +75,40 @@ struct HeadToHeadCard: View {
     let game: Game
     let detail: GameDetail
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(L.s("Head to Head")).font(.rounded(18, .heavy))
-            if let s = detail.seriesSummary { Text(s).font(.subheadline).foregroundStyle(Theme.secondary) }
+        VStack(alignment: .leading, spacing: 12) {
+            Text(L.s("Head to Head")).font(.rounded(19, .heavy))
+            if let s = detail.seriesSummary { Text(s).font(.rounded(15, .semibold)).foregroundStyle(Theme.secondary) }
             if let form = detail.form {
-                ForEach([game.away, game.home].compactMap { $0 }) { c in
+                ForEach([game.leftSide, game.rightSide].compactMap { $0 }) { c in
                     if let f = form[c.id], !f.isEmpty {
-                        HStack(spacing: 6) {
-                            TeamLogo(url: c.logoURL, size: 18)
-                            Text(c.abbreviation).font(.caption.weight(.bold)).frame(width: 40, alignment: .leading)
+                        HStack(spacing: 8) {
+                            TeamLogo(url: c.logoURL, size: 22, fallbackText: c.abbreviation)
+                            Text(c.abbreviation).font(.rounded(14, .bold)).frame(width: 42, alignment: .leading)
+                            Spacer(minLength: 0)
                             ForEach(Array(f.enumerated()), id: \.offset) { _, ch in
-                                Text(String(ch)).font(.caption2.weight(.heavy)).frame(width: 20, height: 20)
-                                    .background(RoundedRectangle(cornerRadius: 5).fill(ch == "W" ? Color.green.opacity(0.7) : ch == "L" ? Color.red.opacity(0.7) : Color.gray.opacity(0.6)))
+                                Text(String(ch)).font(.rounded(12, .heavy)).frame(width: 24, height: 24)
+                                    .foregroundStyle(.white)
+                                    .background(RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                        .fill(ch == "W" ? Color(red: 0.13, green: 0.62, blue: 0.36) : ch == "L" ? Color(red: 0.78, green: 0.22, blue: 0.22) : Color.white.opacity(0.22)))
                             }
                         }
                     }
                 }
             }
-            ForEach(detail.previousMeetings.prefix(5)) { m in
-                HStack {
-                    Text(GameText.shortDate(m.date)).font(.caption).foregroundStyle(Theme.tertiary).frame(width: 90, alignment: .leading)
-                    Text(m.competitors.map { "\($0.abbreviation) \($0.score ?? "")" }.joined(separator: " – ")).font(.subheadline).monospacedDigit()
-                    Spacer()
+            if !detail.previousMeetings.isEmpty {
+                Rectangle().fill(Theme.hairline).frame(height: 1).padding(.vertical, 2)
+                ForEach(detail.previousMeetings.prefix(5)) { m in
+                    HStack(spacing: 8) {
+                        Text(GameText.shortDate(m.date)).font(.rounded(13, .semibold)).foregroundStyle(Theme.tertiary)
+                            .frame(width: 92, alignment: .leading)
+                        Spacer(minLength: 0)
+                        Text(m.leftSide?.abbreviation ?? "").font(.rounded(14, .bold)).frame(width: 40, alignment: .trailing)
+                        TeamLogo(url: m.leftSide?.logoURL, size: 20, fallbackText: m.leftSide?.abbreviation ?? "")
+                        Text("\(m.leftSide?.score ?? "") – \(m.rightSide?.score ?? "")").font(.rounded(16, .heavy)).monospacedDigit()
+                            .frame(width: 58)
+                        TeamLogo(url: m.rightSide?.logoURL, size: 20, fallbackText: m.rightSide?.abbreviation ?? "")
+                        Text(m.rightSide?.abbreviation ?? "").font(.rounded(14, .bold)).frame(width: 40, alignment: .leading)
+                    }
                 }
             }
         }
@@ -116,7 +128,7 @@ enum FixtureCalendar {
         var n = 0
         for g in games where g.state == .pre && g.date > Date() {
             let e = EKEvent(eventStore: store)
-            e.title = "\(g.away?.shortName ?? "") vs \(g.home?.shortName ?? "")"
+            e.title = "\(g.leftSide?.shortName ?? "") vs \(g.rightSide?.shortName ?? "")"
             e.startDate = g.date
             e.endDate = g.date.addingTimeInterval(g.sport == .soccer ? 2 * 3600 : 3 * 3600)
             e.timeZone = .current
@@ -140,7 +152,7 @@ enum GoalAlerts {
 
     /// Called when a followed live game's score changes. Spoiler mode wins: no alert for hidden teams.
     static func notify(_ g: Game, prefs: UserPrefs) {
-        guard !prefs.hidesScore(for: g), let a = g.away, let h = g.home else { return }
+        guard !prefs.hidesScore(for: g), let a = g.leftSide, let h = g.rightSide else { return }
         let c = UNMutableNotificationContent()
         c.title = L.s("Goal!") + " · " + (LeagueCatalog.league(g.leagueKey)?.name(L.language) ?? "")
         c.body = "\(a.shortName) \(a.score ?? "0") – \(h.score ?? "0") \(h.shortName) · \(GameText.status(g))"

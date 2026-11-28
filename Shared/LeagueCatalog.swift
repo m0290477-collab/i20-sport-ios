@@ -24,7 +24,7 @@ public enum LeagueCatalog {
         // Soccer
         .init(key: "soccer/eng.1", nameEn: "Premier League", nameAr: "الدوري الإنجليزي", shortEn: "EPL", colorHex: "3D195B",
               logo: "https://a.espncdn.com/i/leaguelogos/soccer/500/23.png", group: "Soccer", hasStandings: true, hasBracket: false),
-        .init(key: "soccer/esp.1", nameEn: "LALIGA", nameAr: "الدوري الإسباني", shortEn: "LALIGA", colorHex: "C8102E",
+        .init(key: "soccer/esp.1", nameEn: "LaLiga", nameAr: "الدوري الإسباني", shortEn: "LaLiga", colorHex: "C8102E",
               logo: "https://a.espncdn.com/i/leaguelogos/soccer/500/15.png", group: "Soccer", hasStandings: true, hasBracket: false),
         .init(key: "soccer/ita.1", nameEn: "Serie A", nameAr: "الدوري الإيطالي", shortEn: "Serie A", colorHex: "0B3D91",
               logo: "https://a.espncdn.com/i/leaguelogos/soccer/500/12.png", group: "Soccer", hasStandings: true, hasBracket: false),

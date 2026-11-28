@@ -21,6 +21,23 @@ struct TeamPageView: View {
     }
 
     private var page: TeamPage? { store.teamPage(ref.leagueKey, ref.teamId) }
+
+    /// "LaLiga · 3rd · 33 pts · 11-0-2" built from our own league name and the table.
+    private var summaryLine: String {
+        var parts: [String] = []
+        if let n = LeagueCatalog.league(ref.leagueKey)?.name(L.language) { parts.append(n) }
+        let tables = store.standings[ref.leagueKey] ?? []
+        for t in tables {
+            if let row = t.rows.first(where: { $0.teamId == ref.teamId }) {
+                let f = NumberFormatter(); f.numberStyle = .ordinal; f.locale = L.language.locale
+                parts.append(f.string(from: NSNumber(value: row.rank)) ?? "\(row.rank)")
+                if let i = t.columns.firstIndex(of: "PTS"), let v = row.values[safe: i] { parts.append(L.f("%@ pts", v)) }
+                break
+            }
+        }
+        if let r = page?.team.record, !r.isEmpty { parts.append(r) }
+        return parts.joined(separator: " · ")
+    }
     private var color: Color { Color(hex: TeamColor.usable(page?.team.colorHex, page?.team.altColorHex)) }
     private var key: String { ref.leagueKey + "#" + ref.teamId }
 
@@ -44,18 +61,21 @@ struct TeamPageView: View {
         }
         .background(ScreenBackground(tint: color))
         .pageChrome()
-        .task { await store.loadTeamPage(ref.leagueKey, teamId: ref.teamId) }
+        .task {
+            async let st: Void = store.loadStandings(ref.leagueKey)
+            await store.loadTeamPage(ref.leagueKey, teamId: ref.teamId)
+            await st
+        }
         .refreshable { await store.loadTeamPage(ref.leagueKey, teamId: ref.teamId, force: true) }
         .preferredColorScheme(.dark)
     }
 
     private var header: some View {
         VStack(spacing: 10) {
-            TeamLogo(url: page?.team.logoURL, size: 96, fallbackText: page?.team.abbreviation ?? "")
-                .padding(.top, 36)
-            Text(page?.team.name ?? " ").font(.rounded(30, .heavy)).multilineTextAlignment(.center)
-            if let s = page?.team.standingSummary { Text(s).font(.subheadline).foregroundStyle(.white.opacity(0.75)) }
-            if let r = page?.team.record { Text(r).font(.caption).foregroundStyle(.white.opacity(0.6)) }
+            TeamLogo(url: page?.team.logoURL, size: 84, fallbackText: page?.team.abbreviation ?? "")
+                .padding(.top, 40)
+            Text(page?.team.name ?? " ").font(.rounded(28, .bold)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8)
+            Text(summaryLine).font(.rounded(15, .medium)).foregroundStyle(.white.opacity(0.75)).lineLimit(1).minimumScaleFactor(0.8)
             HStack(spacing: 10) {
                 if let t = page?.team {
                     let following = store.prefs.isFollowing(teamId: t.id, leagueKey: t.leagueKey)
@@ -120,13 +140,16 @@ struct TeamPageView: View {
         let all = page?.schedule ?? []
         let list = upcoming ? all.filter { $0.state != .post } : Array(all.filter { $0.state == .post }.reversed())
         VStack(spacing: 0) {
-            if page == nil { ProgressView().padding(30) }
-            else if list.isEmpty { Text(L.s("No Upcoming Events")).foregroundStyle(Theme.secondary).padding(24) }
+            if page == nil { ForEach(0..<3, id: \.self) { _ in SkeletonGameRow() } }
+            else if list.isEmpty {
+                Text(upcoming ? L.s("No Upcoming Events") : L.s("No results yet")).font(.rounded(16, .semibold))
+                    .foregroundStyle(Theme.secondary).frame(maxWidth: .infinity).padding(.vertical, 28)
+            }
             ForEach(Array(list.enumerated()), id: \.element.id) { i, g in
                 if i > 0 { Divider().overlay(Theme.hairline) }
                 NavigationLink(value: g) {
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(GameText.shortDate(g.date)).font(.caption2.weight(.semibold)).foregroundStyle(Theme.tertiary).padding(.top, 8)
+                        Text(GameText.shortDate(g.date)).font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary).padding(.top, 10)
                         GameRow(game: g)
                     }
                 }
