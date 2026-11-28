@@ -549,10 +549,17 @@ struct PlaysTab: View {
                 EmptyCard(title: L.s("No plays yet")).card()
             } else {
                 VStack(spacing: 8) {
-                    ForEach(list.filter { !$0.text.trimmingCharacters(in: .whitespaces).isEmpty }.prefix(120)) { p in card(p) }
+                    let shown = Self.clean(list)
+                    ForEach(Array(shown.enumerated()), id: \.offset) { _, p in card(p) }
                 }
             }
         }
+    }
+
+    /// ESPN sometimes repeats a play and sends blank ones; show each once.
+    static func clean(_ plays: [Play]) -> [Play] {
+        var seen = Set<String>()
+        return Array(plays.filter { !$0.text.trimmingCharacters(in: .whitespaces).isEmpty && seen.insert($0.id).inserted }.prefix(120))
     }
 
     private func card(_ p: Play) -> some View {
