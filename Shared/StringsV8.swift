@@ -4,6 +4,7 @@ extension L {
     /// Design v3 "Soft Night": tab bar, Home greeting, Moments feed, Play, leagues sheet, Apple names removed.
     static let ar8: [String: String] = [
         "Scores": "النتائج", "Moments": "اللحظات",
+        "No goal details for this match": "لا توجد تفاصيل للأهداف في هذه المباراة", "Only the final score is available for this game.": "النتيجة النهائية فقط متاحة لهذه المباراة.",
         "1 game later today": "مباراة واحدة لاحقاً اليوم", "%d games later today": "%d مباريات لاحقاً اليوم", "Legends": "الأساطير",
         "Good morning": "صباح الخير", "Good afternoon": "مساء الخير", "Good evening": "مساء الخير",
         "1 game live now": "مباراة واحدة مباشرة الآن", "%d games live now": "%d مباريات مباشرة الآن",

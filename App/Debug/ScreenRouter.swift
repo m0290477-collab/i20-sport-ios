@@ -21,6 +21,14 @@ enum ScreenRouter {
             return
         }
         p.onboarded = true
+        if screen == "upgrade" {
+            // Upgrading user (onboarded on an older build): onboarding v2 opens once at step 1, pre-filled, with Skip.
+            if p.followedLeagues.isEmpty { p.followedLeagues = LeagueCatalog.defaultFollowed }
+            p.onboardingVersion = 1
+            store.prefs = p
+            if p.needsOnboardingUpgrade { router.onboardingStart = 1; router.showOnboarding = true }
+            return
+        }
         if p.followedLeagues.isEmpty { p.followedLeagues = LeagueCatalog.defaultFollowed }
         if p.followedTeams.isEmpty {
             p.followedTeams = [FollowedTeam(teamId: "86", leagueKey: "soccer/esp.1", name: "Real Madrid", abbreviation: "RMA",

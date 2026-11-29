@@ -38,6 +38,9 @@ struct HighlightsTab: View {
                 GoalsListCard(game: game, goals: basicGoals, homeColor: homeColor, awayColor: awayColor)
             } else if waiting {
                 SkeletonCard(lines: 4)
+            } else if game.competitors.contains(where: { (Int($0.score ?? "0") ?? 0) > 0 }) {
+                // Goals were scored but this match has no goal details anywhere (lower-league cup tie).
+                EmptyCard(title: L.s("No goal details for this match"), subtitle: L.s("Only the final score is available for this game.")).card()
             } else {
                 EmptyCard(title: L.s("No goals to replay"), subtitle: L.s("Goal replays appear here after each goal.")).card()
             }
