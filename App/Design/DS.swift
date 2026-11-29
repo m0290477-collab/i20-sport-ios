@@ -298,7 +298,8 @@ struct UnderlineTabs<T: Hashable>: View {
                     ForEach(items, id: \.self) { item in
                         Button {
                             guard item != selection else { return }
-                            withAnimation(DS.Motion.move) { selection = item }
+                            // Build 11: the content behind switches at once (no cross-fade); only the underline slides.
+                            selection = item
                             Haptics.select()
                         } label: {
                             VStack(spacing: 9) {
@@ -306,6 +307,7 @@ struct UnderlineTabs<T: Hashable>: View {
                                     .font(.system(size: 16, weight: item == selection ? .semibold : .medium))
                                     .foregroundStyle(item == selection ? DS.pearl : DS.slate)
                                     .lineLimit(1).fixedSize()
+                                    .transaction { $0.animation = nil }
                                 ZStack {
                                     Capsule().fill(Color.clear).frame(height: 3)
                                     if item == selection {
@@ -320,6 +322,7 @@ struct UnderlineTabs<T: Hashable>: View {
                         .id(item)
                     }
                 }
+                .animation(DS.Motion.move, value: selection)
                 .padding(.horizontal, DS.S.margin)
                 .background(alignment: .leading) { Color.clear.frame(width: 1).id(TabEdge.start) }
                 .background(alignment: .trailing) { Color.clear.frame(width: 1).id(TabEdge.end) }
@@ -355,7 +358,7 @@ struct DSChip: View {
     var dot: Bool = false
     var action: () -> Void
     var body: some View {
-        Button(action: { Haptics.select(); withAnimation(DS.Motion.tap) { action() } }) {
+        Button(action: { Haptics.select(); action() }) {
             HStack(spacing: 6) {
                 Text(title).font(.system(size: 15, weight: .semibold))
                 if dot { LiveDot(size: 6) }

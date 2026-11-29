@@ -345,21 +345,50 @@ struct FormCard: View {
 struct RadarCard: View {
     let fm: FMProfile
     let tint: Color
+    /// Build 11 (owner, IMG_8918): the legend chips are real toggles for the two polygons.
+    @State private var showPlayer = true
+    @State private var showAverage = true
     var body: some View {
         let items = fm.j["traits"]["items"].array
         if items.count >= 4 {
             PPCard(symbol: "hexagon", title: L.s("How he compares"), trailing: StrengthsCardTitle.versus(fm)) {
                 VStack(spacing: 8) {
-                    RadarShape(values: items.map { Double($0["pct"].int ?? 0) / 100 }, labels: items.map { L.s($0["title"].string ?? "") }, pcts: items.map { $0["pct"].int ?? 0 }, tint: tint)
+                    RadarShape(values: items.map { Double($0["pct"].int ?? 0) / 100 }, labels: items.map { L.s($0["title"].string ?? "") }, pcts: items.map { $0["pct"].int ?? 0 }, tint: tint,
+                               showPlayer: showPlayer, showAverage: showAverage)
                         .frame(height: 230)
-                    HStack(spacing: 14) {
-                        Label(fm.name, systemImage: "circle.fill").foregroundStyle(DS.mint)
-                        Label(L.s("Average for the position"), systemImage: "circle.fill").foregroundStyle(Theme.tertiary)
+                        .animation(.easeOut(duration: 0.2), value: showPlayer)
+                        .animation(.easeOut(duration: 0.2), value: showAverage)
+                    HStack(spacing: 8) {
+                        legendChip(fm.name, on: showPlayer, color: DS.mint, dashed: false) { showPlayer.toggle() }
+                        legendChip(L.s("Average for the position"), on: showAverage, color: DS.mist, dashed: true) { showAverage.toggle() }
                     }
-                    .font(.rounded(12, .semibold)).labelStyle(.titleAndIcon).imageScale(.small)
                 }
             }
         }
+    }
+}
+
+extension RadarCard {
+    /// A legend chip that shows / hides its polygon; highlighted when on, text fits (scales, two lines at most).
+    fileprivate func legendChip(_ title: String, on: Bool, color: Color, dashed: Bool, _ action: @escaping () -> Void) -> some View {
+        Button { Haptics.select(); action() } label: {
+            HStack(spacing: 6) {
+                Capsule().stroke(color, style: StrokeStyle(lineWidth: 2, dash: dashed ? [3, 2] : []))
+                    .background(Capsule().fill(dashed ? Color.clear : color.opacity(on ? 0.5 : 0)))
+                    .frame(width: 16, height: 8)
+                Text(title).font(.rounded(12.5, .semibold)).lineLimit(2).minimumScaleFactor(0.8)
+                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+            }
+            .foregroundStyle(on ? DS.pearl : DS.slate)
+            .padding(.horizontal, 10).padding(.vertical, 7)
+            .frame(maxWidth: .infinity)
+            .background(Capsule().fill(on ? color.opacity(0.16) : Color.white.opacity(0.04)))
+            .overlay(Capsule().strokeBorder(on ? color.opacity(0.45) : DS.hairline, lineWidth: 0.8))
+            .opacity(on ? 1 : 0.7)
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? [.isSelected, .isButton] : .isButton)
     }
 }
 
@@ -383,6 +412,8 @@ struct RadarShape: View {
     let labels: [String]
     let pcts: [Int]
     let tint: Color
+    var showPlayer = true
+    var showAverage = true
     var body: some View {
         GeometryReader { geo in
             let c = CGPoint(x: geo.size.width / 2, y: geo.size.height / 2)
@@ -395,11 +426,15 @@ struct RadarShape: View {
                         .stroke(Color.white.opacity(0.12), lineWidth: 1)
                 }
                 Path { p in for i in 0..<n { i == 0 ? p.move(to: pt(i, 0.5)) : p.addLine(to: pt(i, 0.5)) }; p.closeSubpath() }
-                    .stroke(Theme.tertiary, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
-                Path { p in for i in 0..<n { i == 0 ? p.move(to: pt(i, max(0.04, values[i]))) : p.addLine(to: pt(i, max(0.04, values[i]))) }; p.closeSubpath() }
-                    .fill(DS.mint.opacity(0.28))
-                Path { p in for i in 0..<n { i == 0 ? p.move(to: pt(i, max(0.04, values[i]))) : p.addLine(to: pt(i, max(0.04, values[i]))) }; p.closeSubpath() }
-                    .stroke(DS.mint, lineWidth: 2)
+                    .stroke(DS.mist, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                    .opacity(showAverage ? 1 : 0)
+                Group {
+                    Path { p in for i in 0..<n { i == 0 ? p.move(to: pt(i, max(0.04, values[i]))) : p.addLine(to: pt(i, max(0.04, values[i]))) }; p.closeSubpath() }
+                        .fill(DS.mint.opacity(0.28))
+                    Path { p in for i in 0..<n { i == 0 ? p.move(to: pt(i, max(0.04, values[i]))) : p.addLine(to: pt(i, max(0.04, values[i]))) }; p.closeSubpath() }
+                        .stroke(DS.mint, lineWidth: 2)
+                }
+                .opacity(showPlayer ? 1 : 0)
                 ForEach(0..<n, id: \.self) { i in
                     VStack(spacing: 0) {
                         Text(labels[i]).font(.rounded(11, .bold)).lineLimit(2).multilineTextAlignment(.center)

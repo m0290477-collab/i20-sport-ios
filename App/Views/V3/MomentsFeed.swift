@@ -75,10 +75,10 @@ struct MomentsFeedView: View {
         return Button {
             guard !on else { return }
             Haptics.select()
-            withAnimation(.spring(response: 0.34, dampingFraction: 0.82)) { filter = f }
+            filter = f
         } label: {
             HStack(spacing: 6) {
-                Text(title).font(.system(size: 15, weight: .semibold))
+                Text(title).font(.system(size: 15, weight: .semibold)).transaction { $0.animation = nil }
                 if dot { LiveDot(size: 6) }
             }
             .foregroundStyle(on ? DS.night : DS.mist)
@@ -109,7 +109,6 @@ struct MomentsFeedView: View {
                 MomentCard(game: it.game, moment: it.moment, state: moments.state(it.game),
                            homeColor: color(it.game.home), awayColor: color(it.game.away))
             }
-            .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 10)), removal: .opacity))
         }
     }
 
@@ -126,6 +125,7 @@ struct MomentsFeedView: View {
                         chip(.goals, L.s("Goals"))
                         chip(.big, L.s("Big plays"))
                     }
+                    .animation(.spring(response: 0.34, dampingFraction: 0.82), value: filter)
                     .padding(.vertical, 2)
                 }
                 if list.isEmpty && all.isEmpty && !loadedOnce && !games.isEmpty {
@@ -148,7 +148,6 @@ struct MomentsFeedView: View {
                     cards(list, key: filter.rawValue)
                 }
             }
-            .animation(.spring(response: 0.34, dampingFraction: 0.86), value: filter)
             .padding(.horizontal, 16)
             .padding(.bottom, DS.S.tabBarClearance)
         }

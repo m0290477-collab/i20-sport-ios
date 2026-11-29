@@ -67,12 +67,14 @@ struct GlassSegmented<T: Hashable>: View {
                 Button {
                     guard !on else { return }
                     Haptics.select()
-                    withAnimation(DS.Motion.move) { selection = item }
+                    // Build 11: content switches at once; only the lozenge slides (animation on this control only).
+                    selection = item
                 } label: {
                     Text(title(item))
                         .font(.system(size: 15.5, weight: on ? .semibold : .medium))
                         .foregroundStyle(on ? DS.pearl : DS.pearl.opacity(0.62))
                         .lineLimit(1).minimumScaleFactor(0.8)
+                        .transaction { $0.animation = nil }
                         .frame(maxWidth: .infinity).frame(height: 38)
                         .background {
                             if on {
@@ -87,6 +89,7 @@ struct GlassSegmented<T: Hashable>: View {
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
+        .animation(DS.Motion.move, value: selection)
         .padding(3)
         .background(Capsule().fill(Color.black.opacity(0.22)))
         .overlay(Capsule().stroke(Color.white.opacity(0.08), lineWidth: 1))

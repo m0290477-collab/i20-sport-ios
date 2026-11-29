@@ -158,7 +158,7 @@ struct LegendsHomeView: View {
                 switch pane {
                 case .legends: legendsPane
                 case .rivalries: rivalriesPane
-                case .compare: LegendCompareBlock().transition(.opacity)
+                case .compare: LegendCompareBlock()
                 }
                 if let d = store.file?.researchedOn {
                     Text(L.f("Stats updated %@", d)).font(.rounded(12, .medium)).foregroundStyle(Theme.tertiary).frame(maxWidth: .infinity)
@@ -272,7 +272,7 @@ struct LegendsHomeView: View {
                 .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(HOF.gold.opacity(0.35)))
             }
             .buttonStyle(PressableRowStyle())
-            Button { Haptics.select(); withAnimation(DS.Motion.move) { pane = .compare } } label: {
+            Button { Haptics.select(); pane = .compare } label: {
                 VStack(spacing: 4) {
                     I20Icon("arrow.left.arrow.right", size: 18, weight: .bold).foregroundStyle(Theme.brand)
                     Text(L.s("Compare")).font(.rounded(13, .bold))
@@ -315,7 +315,7 @@ struct LegendsHomeView: View {
     }
 
     private func smallChip(_ title: String, on: Bool, icon: String? = nil, _ action: @escaping () -> Void) -> some View {
-        Button { withAnimation(Theme.ease) { action() }; Haptics.select() } label: {
+        Button { action(); Haptics.select() } label: {
             HStack(spacing: 5) {
                 if let icon { I20Icon(icon, size: 11, weight: .bold) }
                 Text(title).font(.rounded(13, .bold))
@@ -339,7 +339,7 @@ struct LegendsHomeView: View {
 
     private func chip(_ id: String?, _ title: String, _ icon: String) -> some View {
         let on = sport == id
-        return Button { withAnimation(Theme.ease) { sport = id; category = nil }; Haptics.select() } label: {
+        return Button { sport = id; category = nil; Haptics.select() } label: {
             HStack(spacing: 6) {
                 I20Icon(icon, size: 13, weight: .bold)
                 Text(title).font(.rounded(14, .bold))
