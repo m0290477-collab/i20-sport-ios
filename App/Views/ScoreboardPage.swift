@@ -285,6 +285,12 @@ struct ScoreboardPage: View {
                             Button { router.go(.league(g.leagueKey)) } label: {
                                 Label(LeagueCatalog.league(g.leagueKey)?.name(L.language) ?? "", systemImage: "trophy")
                             }
+                            // Build 13 (owner addition 6): share the result as our own card image.
+                            if g.state == .post, !store.scoreHidden(g) {
+                                ShareLink(item: ScoreCardImage(game: g), preview: SharePreview(ShareCard.text(g, hidden: false), image: Image("BrandMark"))) {
+                                    Label(L.s("Share result"), systemImage: "square.and.arrow.up")
+                                }
+                            }
                         }
                         .sensoryFeedback(.impact(weight: .heavy), trigger: store.scoreTick[g.id] ?? 0) { _, _ in store.prefs.goalHaptics }
                 }

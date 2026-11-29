@@ -34,7 +34,7 @@ struct ShareCardView: View {
                         Text(GameText.time(game.date)).font(.system(size: 34, weight: .heavy, design: .rounded)).lineLimit(1).minimumScaleFactor(0.6)
                         Text(GameText.shortDate(game.date)).font(.system(size: 14, weight: .semibold, design: .rounded)).opacity(0.75)
                     } else {
-                        Text("\(game.leftSide?.score ?? "0")–\(game.rightSide?.score ?? "0")")
+                        GameText.toneScore(game, hidden: false, base: .white)   // build 13: winner bright, loser dimmed
                             .font(.system(size: 64, weight: .heavy, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
                         Text(GameText.status(game)).font(.system(size: 15, weight: .bold, design: .rounded))
                             .padding(.horizontal, 10).padding(.vertical, 4)
@@ -123,8 +123,16 @@ enum ShareCard {
         async let r = logo(g.rightSide?.logoURL)
         let (li, ri) = await (l, r)
         let d = DataStore.shared.details[g.id]
-        let sl = d?.scorers[g.leftSide?.id ?? ""] ?? []
-        let sr = d?.scorers[g.rightSide?.id ?? ""] ?? []
+        var sl = d?.scorers[g.leftSide?.id ?? ""] ?? []
+        var sr = d?.scorers[g.rightSide?.id ?? ""] ?? []
+        // Build 13 (owner addition 6): soccer scorers from the match centre when the scoreboard has none.
+        if sl.isEmpty, sr.isEmpty, g.sport == .soccer, let mc = MatchCenterStore.shared.data[g.id] {
+            for e in mc.events where e.type == "Goal" {
+                let line = (e.player.map { n in n.split(separator: " ").last.map(String.init) ?? n } ?? "") + " \(e.minute)'"
+                    + (e.ownGoal ? " (OG)" : e.penalty ? " (P)" : "")
+                if e.isHome == g.homeFirst { sl.append(line) } else { sr.append(line) }
+            }
+        }
         var stats: [(String, String, String)] = []
         for st in (d?.teamStats ?? []).prefix(4) where stats.count < 3 {
             let left = StatFormat.value(g.homeFirst ? st.home : st.away, stat: st)
