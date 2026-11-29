@@ -89,8 +89,18 @@ struct GameDetailView: View {
     @State private var tab: DetailTab
     /// 0 = full header, 1 = compact bar fully shown (continuous, from the scroll offset).
     @State private var collapse: CGFloat = 0
+    /// 1 = big header fully visible, 0 = faded (it is under the compact bar).
+    @State private var headerFade: CGFloat = 1
+    /// Visible height of the page's scroll view (content is at least this tall, so the header can always fully collapse).
+    @State private var viewH: CGFloat = 800
     @State private var headerH: CGFloat = 360
     @State private var gaveUp = false
+    /// Scroll offsets (from rest) over which the compact bar fades in: starts once the big header's crests and
+    /// names are under the bar, ends when the header is gone.
+    private var collapseRange: ClosedRange<CGFloat> {
+        let end = max(80, headerH - 6)
+        return max(60, end - 56)...end
+    }
     /// Height of the compact bar (status bar + one row); the tabs pin right under it.
     private var barH: CGFloat { (topInset ?? 0) + 52 }
     @State private var pull: CGFloat = 0
@@ -141,13 +151,21 @@ struct GameDetailView: View {
     private var leftColor: Color { g.homeFirst ? homeColor : awayColor }
     private var rightColor: Color { g.homeFirst ? awayColor : homeColor }
 
+    /// Any goal in the match, from the score itself (known before any detail loads).
+    private var hasGoals: Bool {
+        g.competitors.contains { Int($0.score ?? "0") ?? 0 > 0 } || !(detail?.goals?.isEmpty ?? true)
+    }
+
     private var tabs: [DetailTab] {
         guard g.sport.isTeamSport else { return [.results] }
         switch g.sport {
         // Head-to-head lives at the bottom of Stats once the game has started (keeps the row to five pills).
         case .soccer:
             if g.state == .pre { return [.h2h, .lineup, .table] }
-            if g.state == .post { return [.facts, .moments, .highlights, .stats, .lineup, .plays, .h2h, .table] }
+            if g.state == .post {
+                // No goals = nothing to replay: the Highlights tab is left out (never an empty tab).
+                return hasGoals ? [.facts, .moments, .highlights, .stats, .lineup, .plays, .h2h, .table] : [.facts, .moments, .stats, .lineup, .plays, .h2h, .table]
+            }
             // The live pitch needs momentum data: the tab appears once it has arrived, never as a stuck skeleton.
             if mc?.momentum.isEmpty ?? true { return [.facts, .moments, .stats, .lineup, .plays, .h2h, .table] }
             return [.facts, .moments, .tracker, .stats, .lineup, .plays, .h2h, .table]
@@ -165,11 +183,13 @@ struct GameDetailView: View {
         ScrollView {
             LazyVStack(spacing: 14, pinnedViews: [.sectionHeaders]) {
                 header
+                    .opacity(reduceMotion ? (collapse > 0 ? 0 : 1) : headerFade)
                     .padding(.top, -barH)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height.rounded() } action: { headerH = $0 }
                 Section {
                     content.padding(.horizontal, 12)
-                        .frame(minHeight: 420, alignment: .top)
+                        // At least a screen tall (minus the bar and tabs): a short tab can still collapse the header.
+                        .frame(minHeight: max(420, viewH - barH - 60), alignment: .top)
                         .overlay(alignment: .top) { Color.clear.frame(height: 1).offset(y: 120).id("dbg-mid") }
                 } header: {
                     PillTabs(items: tabs, selection: $tab) { $0.title }
@@ -196,10 +216,28 @@ struct GameDetailView: View {
         .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, v in scrollMem.y = v }
         .contentMargins(.top, barH, for: .scrollContent)
         .onScrollGeometryChange(for: CGFloat.self) { geo in
+            // The compact bar stays fully transparent until the big header (score, crests, names) has scrolled
+            // under it, then fades in over the last strip (scorer lines). No overlap at rest.
             let y = geo.contentOffset.y + geo.contentInsets.top
-            let start = max(60, headerH - barH - 90), span: CGFloat = 70
-            return ((min(max((y - start) / span, 0), 1)) * 20).rounded() / 20
+            let r = collapseRange
+            return ((min(max((y - r.lowerBound) / (r.upperBound - r.lowerBound), 0), 1)) * 20).rounded() / 20
         } action: { _, v in collapse = v }
+        .onScrollGeometryChange(for: CGFloat.self) { geo in
+            // The big header fades out as it slides under the bar, so the two never show at once.
+            let y = geo.contentOffset.y + geo.contentInsets.top
+            let end = collapseRange.lowerBound, start = end - 90
+            return ((1 - min(max((y - start) / (end - start), 0), 1)) * 20).rounded() / 20
+        } action: { _, v in headerFade = v }
+        .onScrollGeometryChange(for: CGFloat.self) { $0.containerSize.height.rounded() } action: { _, v in
+            if abs(v - viewH) >= 1 { viewH = v }
+        }
+        .onScrollPhaseChange { _, phase in
+            // Never come to rest half-way through the hand-over: snap to the nearer end.
+            guard phase == .idle, collapse > 0, collapse < 1 else { return }
+            let r = collapseRange
+            let target = collapse >= 0.5 ? r.upperBound : r.lowerBound
+            withAnimation(Theme.ease) { scrollPos.scrollTo(y: target - contentInsetTop) }
+        }
         .onScrollGeometryChange(for: CGFloat.self) { $0.contentInsets.top.rounded() } action: { _, v in
             if abs(v - contentInsetTop) >= 1 { contentInsetTop = v }
         }
@@ -243,6 +281,7 @@ struct GameDetailView: View {
             compactHeader
                 .opacity(collapse)
                 .offset(y: reduceMotion ? 0 : (1 - collapse) * -8)
+                .animation(nil, value: collapse)
                 .allowsHitTesting(collapse > 0.6)
                 .ignoresSafeArea(edges: topInset == nil ? [] : .top)
                 .accessibilityHidden(collapse < 0.6)
@@ -585,7 +624,7 @@ struct GameDetailView: View {
         case .results: ResultsTab(game: g, hidden: hidden)
         case .highlights:
             if hidden { EmptyCard(title: L.s("Scores are hidden"), subtitle: L.s("Tap the score to reveal it first.")).card() }
-            else { HighlightsTab(game: g, mc: mc, homeColor: homeColor, awayColor: awayColor) }
+            else { HighlightsTab(game: g, mc: mc, detail: detail, gaveUp: gaveUp, homeColor: homeColor, awayColor: awayColor) }
         case .moments:
             if hidden { EmptyCard(title: L.s("Scores are hidden"), subtitle: L.s("Tap the score to reveal it first.")).card() }
             else { MomentsTab(game: g, mc: mc, detail: detail, homeColor: homeColor, awayColor: awayColor) }

@@ -41,6 +41,8 @@ final class Router {
     var showSettings = false
     var showMenu = false
     var showOnboarding = false
+    /// Step the onboarding cover opens on (0 = welcome; 1 = leagues, for upgrades).
+    var onboardingStart = 0
     var bracketLeague: String?
     var playerSheet: PlayerRef?
     var legendSheet: String?
@@ -66,7 +68,7 @@ struct RootView: View {
 
     private var pages: [Page] {
         // Only leagues the app knows (name, logo, colour); an unknown key would show as raw text in the menu.
-        var out: [Page] = [.search, .home, .myTeams, .legends] + store.prefs.followedLeagues.filter { LeagueCatalog.league($0) != nil }.map { .league($0) }
+        var out: [Page] = [.search, .home, .myTeams, .legends] + store.prefs.homeLeagues.filter { LeagueCatalog.league($0) != nil }.map { .league($0) }
         // A league opened from the menu without following it gets a page too (at the end).
         if case .league(let k) = router.page, !out.contains(router.page), LeagueCatalog.league(k) != nil { out.append(router.page) }
         return out
@@ -131,7 +133,7 @@ struct RootView: View {
             case .builder: LineupBuilderView()
             }
         }
-        .fullScreenCover(isPresented: $router.showOnboarding) { OnboardingView() }
+        .fullScreenCover(isPresented: $router.showOnboarding) { OnboardingView(startStep: router.onboardingStart) }
         .fullScreenCover(item: Binding(get: { router.bracketLeague.map { TeamRef(leagueKey: $0, teamId: "") } },
                                        set: { router.bracketLeague = $0?.leagueKey })) { r in BracketView(leagueKey: r.leagueKey) }
         .preferredColorScheme(.dark)
@@ -282,9 +284,39 @@ struct MenuPanel: View {
         #endif
     }()
     private var status: LeagueStatus { LeagueStatus.shared }
+    /// Eye toggles while editing: the row updates at once; menu, Home and the page swipe take it on Done.
+    @State private var draftHidden: Set<String>?
+    @State private var lastEyeTap: (key: String, at: Date)?
+
+    private var hiddenNow: Set<String> { draftHidden ?? store.prefs.menuHidden }
 
     private var leagues: [LeagueDef] {
         store.prefs.orderedLeagues.compactMap(LeagueCatalog.league).filter { editing || !store.prefs.menuHidden.contains($0.key) }
+    }
+
+    private func toggleEditing() {
+        withAnimation(Theme.ease) {
+            if editing { commitHidden() } else { draftHidden = store.prefs.menuHidden }
+            editing.toggle()
+        }
+        Haptics.select()
+    }
+
+    private func commitHidden() {
+        guard let d = draftHidden else { return }
+        if d != store.prefs.menuHidden { store.prefs.menuHidden = d }   // saved by DataStore.prefs didSet
+        draftHidden = nil
+    }
+
+    /// The eye fires from both its Button and a simultaneous tap (List edit mode can eat one of them);
+    /// a second call for the same row within 0.35 s is the same tap.
+    private func toggleHidden(_ key: String) {
+        if let l = lastEyeTap, l.key == key, Date().timeIntervalSince(l.at) < 0.35 { return }
+        lastEyeTap = (key, Date())
+        var d = hiddenNow
+        if d.contains(key) { d.remove(key) } else { d.insert(key) }
+        withAnimation(Theme.ease) { draftHidden = d }
+        Haptics.select()
     }
 
     var body: some View {
@@ -296,7 +328,7 @@ struct MenuPanel: View {
                 }
                 .accessibilityLabel(L.s("Settings"))
                 Spacer()
-                Button(editing ? L.s("Done") : L.s("Edit")) { withAnimation(Theme.ease) { editing.toggle() }; Haptics.select() }
+                Button(editing ? L.s("Done") : L.s("Edit")) { toggleEditing() }
                     .font(.rounded(16, .bold))
                     .foregroundStyle(editing ? Color.black : .white)
                     .padding(.horizontal, 16).padding(.vertical, 8)
@@ -341,6 +373,8 @@ struct MenuPanel: View {
         .matchedGeometryEffect(id: "menu", in: ns)
         .shadow(color: .black.opacity(0.4), radius: 30, y: 10)
         .task { await status.refresh() }
+        .onAppear { if editing, draftHidden == nil { draftHidden = store.prefs.menuHidden } }
+        .onDisappear { if editing { commitHidden() } }
     }
 
     private func close() { withAnimation(Theme.ease) { router.showMenu = false } }
@@ -359,19 +393,21 @@ struct MenuPanel: View {
     }
 
     @ViewBuilder private func leagueRow(_ l: LeagueDef) -> some View {
-        let hidden = store.prefs.menuHidden.contains(l.key)
+        let hidden = hiddenNow.contains(l.key)
         if editing {
             HStack(spacing: 0) {
                 leagueContent(l, hidden: hidden)
-                Button {
-                    if hidden { store.prefs.menuHidden.remove(l.key) } else { store.prefs.menuHidden.insert(l.key) }
-                    Haptics.select()
-                } label: {
+                // Its own 44 pt target, left of the system drag handle; never inside the handle's area.
+                Button { toggleHidden(l.key) } label: {
                     Image(systemName: hidden ? "eye.slash" : "eye").font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(hidden ? Theme.tertiary : .white).frame(width: 36, height: 36).contentShape(Rectangle())
+                        .foregroundStyle(hidden ? Theme.tertiary : .white)
+                        .contentTransition(.symbolEffect(.replace))
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.plain)
+                .simultaneousGesture(TapGesture().onEnded { toggleHidden(l.key) })
                 .accessibilityLabel(hidden ? L.s("Show in menu") : L.s("Hide from menu"))
+                .accessibilityAddTraits(.isButton)
             }
             .menuRow()
         } else {

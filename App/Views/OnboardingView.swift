@@ -4,8 +4,14 @@ import SwiftUI
 struct OnboardingView: View {
     @Environment(DataStore.self) private var store
     @Environment(Router.self) private var router
+    /// 0 = welcome (fresh install). Upgrades and Settings → My favourites start at 1 (leagues), pre-filled
+    /// with what the user already follows.
+    var startStep: Int = 0
+    /// Set when opened from Settings: closes the cover instead of the router flag.
+    var onClose: (() -> Void)? = nil
     @State private var step = 0
     @State private var appeared = false
+    @State private var started = false
 
     var body: some View {
         ZStack {
@@ -14,28 +20,35 @@ struct OnboardingView: View {
             case 0:
                 welcome.transition(.asymmetric(insertion: .opacity, removal: .move(edge: .leading).combined(with: .opacity)))
             case 1:
-                LeaguePickStep(onBack: { step = 0 }, onNext: { step = 2 }).transition(.opacity)
+                LeaguePickStep(onBack: leaguesBack, onNext: { step = 2 }, onSkip: { finish() }).transition(.opacity)
             case 2:
-                TeamPickStep(onBack: { step = 1 }, onNext: { step = 3 }).transition(.opacity)
+                TeamPickStep(onBack: { step = 1 }, onNext: { step = 3 }, onSkip: { finish() }).transition(.opacity)
             default:
-                PlayerPickStep(onBack: { step = 2 }, onNext: { finish() }).transition(.opacity)
+                PlayerPickStep(onBack: { step = 2 }, onNext: { finish() }, onSkip: { finish() }).transition(.opacity)
             }
         }
         .animation(Theme.spring, value: step)
         .preferredColorScheme(.dark)
         .fontDesign(.rounded)
         .interactiveDismissDisabled()
+        .onAppear { if !started { started = true; step = startStep } }
         #if DEBUG
         .onAppear { if let n = UserDefaults.standard.string(forKey: "onbstep").flatMap(Int.init) { step = n } }
         #endif
     }
 
+    /// Back from leagues goes to the welcome page only on a fresh install.
+    private var leaguesBack: (() -> Void)? {
+        if startStep >= 1 { return nil }
+        return { step = 0 }
+    }
+
     private func finish() {
         var p = store.prefs
         p.onboarded = true
-        p.onboardingVersion = 2
+        p.onboardingVersion = UserPrefs.onboardingCurrent
         store.prefs = p
-        router.showOnboarding = false
+        if let onClose { onClose() } else { router.showOnboarding = false }
         MatchAlerts.scheduleSync()
     }
 

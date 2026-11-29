@@ -1,4 +1,4 @@
-import AudioToolbox
+import AVFoundation
 import Foundation
 import SwiftUI
 import UIKit
@@ -22,10 +22,10 @@ enum AlertKind: String, CaseIterable, Identifiable {
     }
     var soundName: String {
         switch self {
-        case .goal: L.s("Goal horn")
-        case .red: L.s("Sharp whistle")
-        case .varCheck: L.s("Double beep")
-        case .kickoff: L.s("Rising whistle")
+        case .goal: L.s("Ball in the net")
+        case .red: L.s("Whistle and card")
+        case .varCheck: L.s("Double whistle")
+        case .kickoff: L.s("One whistle")
         case .halftime: L.s("Two short whistles")
         case .fulltime: L.s("Three whistles")
         }
@@ -64,32 +64,44 @@ enum AlertKind: String, CaseIterable, Identifiable {
 
 // MARK: - Sounds
 
-/// Short system sounds (≤2 s, decoded once, played by the system mixer: no audio session, no CPU while idle).
-/// They follow the ring/silent switch like any alert sound.
+/// In-app effect sounds: the same quiet real-sound files the alerts use (≈ −30 LUFS, peak −18 dBFS).
+/// Played through an `.ambient` audio session: mixes with the user's music, follows the silent switch and the
+/// media volume, and never interrupts anything. Players are created once per file and reused.
 @MainActor
 enum SoundFX {
-    private static var ids: [String: SystemSoundID] = [:]
+    private static var players: [String: AVAudioPlayer] = [:]
+    private static var sessionReady = false
 
-    private static func id(_ resource: String) -> SystemSoundID? {
-        if let i = ids[resource] { return i }
-        guard let url = Bundle.main.url(forResource: resource, withExtension: "caf") else { return nil }
-        var sid: SystemSoundID = 0
-        guard AudioServicesCreateSystemSoundID(url as CFURL, &sid) == kAudioServicesNoError else { return nil }
-        ids[resource] = sid
-        return sid
+    private static func prepareSession() {
+        guard !sessionReady else { return }
+        sessionReady = true
+        try? AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default, options: [.mixWithOthers])
     }
 
-    /// In-app effect sound for an event key ("soccer.goal"), honouring the user's switches and sound choice.
+    private static func player(_ resource: String) -> AVAudioPlayer? {
+        if let p = players[resource] { return p }
+        guard let url = Bundle.main.url(forResource: resource, withExtension: "caf"),
+              let p = try? AVAudioPlayer(contentsOf: url) else { return nil }
+        p.prepareToPlay()
+        players[resource] = p
+        return p
+    }
+
+    /// In-app effect sound for an event key ("soccer.goal"): the event's own sound, if the user's switches allow it.
     static func play(key: String, prefs: UserPrefs) {
-        guard prefs.inAppSounds, prefs.alertKinds.contains(key) else { return }
-        play(file: NotifCatalog.soundFile(key, prefs: prefs))
+        guard prefs.inAppSounds, prefs.soundMode != .off, prefs.alertKinds.contains(key) else { return }
+        play(file: NotifCatalog.soundFile(key))
     }
 
+    /// ▶︎ preview in Settings (plays even when the event is switched off, never when the phone is on silent).
     static func play(file: String) {
-        if file == "none" { return }
-        if file == "default" { AudioServicesPlaySystemSound(1007); return }
         let res = file.hasSuffix(".caf") ? String(file.dropLast(4)) : file
-        if let s = id(res) { AudioServicesPlaySystemSound(s) }
+        prepareSession()
+        try? AVAudioSession.sharedInstance().setActive(true, options: [])
+        guard let p = player(res) else { return }
+        p.currentTime = 0
+        p.volume = 1
+        p.play()
     }
 
     static func preview(_ k: AlertKind) { play(file: k.file + ".caf") }
@@ -209,7 +221,8 @@ enum MatchAlerts {
             "token": token, "master": p.matchAlerts,
             "teams": p.followedTeams.map { $0.leagueKey + "#" + $0.teamId },
             "leagues": p.followedLeagues, "onlyTeams": p.onlyTeams,
-            "events": Array(p.alertKinds), "sounds": p.alertSounds,
+            // Each event's sound is fixed (relay EVENT_SOUND); only the one switch is sent.
+            "events": Array(p.alertKinds), "soundMode": p.soundMode.rawValue,
             "device": RelayClient.shared.deviceId, "lang": L.isArabic ? "ar" : "en",
             "muted": Array(p.mutedTeams),
             // Build 8: followed players (their goals, red cards, full-time rating) and Match Day.

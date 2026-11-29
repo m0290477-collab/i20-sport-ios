@@ -218,6 +218,8 @@ struct PillTabs<T: Hashable>: View {
     let items: [T]
     @Binding var selection: T
     let title: (T) -> String
+    /// 15 pt at the default text size, growing with Dynamic Type (capped in body so the row stays one line).
+    @ScaledMetric(relativeTo: .subheadline) private var pillFont: CGFloat = 15
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -234,10 +236,13 @@ struct PillTabs<T: Hashable>: View {
                         .overlay(Capsule().strokeBorder(Color.white.opacity(0.08)))
                 }
                 .contentMargins(.horizontal, 12, for: .scrollContent)
+                // The scroll view takes the pills' full height (a proposed shorter height used to clip the labels).
+                .fixedSize(horizontal: false, vertical: true)
                 .onChange(of: selection) { _, new in withAnimation(Theme.spring) { proxy.scrollTo(new, anchor: .center) } }
                 .onAppear { proxy.scrollTo(selection, anchor: .center) }
             }
         }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
     private func pills(stretch: Bool) -> some View {
@@ -249,10 +254,12 @@ struct PillTabs<T: Hashable>: View {
                     Haptics.select()
                 } label: {
                     Text(title(item))
-                        .font(.rounded(15, .bold))
+                        .font(.system(size: min(pillFont, 22), weight: .bold, design: .rounded))
                         .lineLimit(1)
                         .fixedSize()
-                        .padding(.horizontal, stretch ? 9 : 14).padding(.vertical, 9)
+                        .padding(.horizontal, stretch ? 9 : 14).padding(.vertical, 8)
+                        // Never shorter than the text: the white pill always holds the whole label, at any text size.
+                        .frame(minHeight: max(36, min(pillFont, 22) * 2.3))
                         .frame(maxWidth: stretch ? .infinity : nil)
                         .foregroundStyle(item == selection ? .black : .white.opacity(0.8))
                         .background(Capsule().fill(Color.white).opacity(item == selection ? 1 : 0))

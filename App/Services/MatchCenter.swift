@@ -66,6 +66,8 @@ final class MatchCenterStore {
     private(set) var data: [String: MatchCenterData] = [:]      // game id
     @ObservationIgnored private var ids: [String: String] = [:]  // game id -> match id ("" = none)
     @ObservationIgnored private var fetchedAt: [String: Date] = [:]
+    /// Games the relay could not match (yet). Pages use this to stop waiting and show the basic version.
+    private(set) var missing: Set<String> = []
 
     func load(_ g: Game) async {
         guard g.sport == .soccer, let home = g.home, let away = g.away else { return }
@@ -78,11 +80,18 @@ final class MatchCenterStore {
             // Match dates are UTC on the other side.
             var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
             let day = ESPNDate.dayKey(g.date, calendar: cal)
-            let j = await RelayClient.shared.get("mc/find", ["date": day, "home": home.name, "away": away.name])
-            ids[g.id] = j?["matchId"].string ?? ""
+            // Kick-off lets the relay pick the right match across neighbouring days and renamed clubs.
+            let ko = ISO8601DateFormatter().string(from: g.date)
+            let j = await RelayClient.shared.get("mc/find", ["date": day, "home": home.name, "away": away.name, "kickoff": ko])
+            // Not found (or relay busy) is not remembered for ever: the next load after maxAge asks again.
+            if let mid = j?["matchId"].string { ids[g.id] = mid } else { missing.insert(g.id); return }
         }
-        guard let mid = ids[g.id], !mid.isEmpty,
-              let j = await RelayClient.shared.get("mc/match", ["id": mid, "live": g.isLive ? "1" : "0"]) else { return }
+        guard let mid = ids[g.id], !mid.isEmpty else { return }
+        guard let j = await RelayClient.shared.get("mc/match", ["id": mid, "live": g.isLive ? "1" : "0"]) else {
+            if data[g.id] == nil { missing.insert(g.id) }
+            return
+        }
+        missing.remove(g.id)
         var parsed = Self.parse(j)
         parsed.matchId = mid
         if data[g.id] != parsed { data[g.id] = parsed }   // unchanged data never re-renders the page

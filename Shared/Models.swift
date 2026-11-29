@@ -233,6 +233,28 @@ public struct GameDetail: Codable, Hashable, Sendable {
     public var videos: [VideoClip]? = nil
     /// Recent form per team id, newest first: "WDLWW" (soccer `lastFiveGames`).
     public var form: [String: String]? = nil
+    /// Soccer goals in match order, from the basic event list (always there, even when the match centre isn't).
+    public var goals: [GoalEvent]? = nil
+}
+
+/// One goal from the game summary's key events: minute, scorer (+ photo id), assist, score after it.
+public struct GoalEvent: Codable, Hashable, Sendable, Identifiable {
+    public var id: String
+    public var teamId: String
+    public var clock: String            // "36'", "90'+2'"
+    public var scorer: String
+    public var scorerId: String?
+    public var assist: String?
+    public var ownGoal: Bool
+    public var penalty: Bool
+    public var homeScore: Int
+    public var awayScore: Int
+    public init(id: String, teamId: String, clock: String, scorer: String, scorerId: String?, assist: String?, ownGoal: Bool, penalty: Bool, homeScore: Int, awayScore: Int) {
+        self.id = id; self.teamId = teamId; self.clock = clock; self.scorer = scorer; self.scorerId = scorerId; self.assist = assist
+        self.ownGoal = ownGoal; self.penalty = penalty; self.homeScore = homeScore; self.awayScore = awayScore
+    }
+    /// ESPN soccer headshot (404 for many players: callers show initials then).
+    public var photoURL: URL? { scorerId.flatMap { URL(string: "https://a.espncdn.com/i/headshots/soccer/players/full/\($0).png") } }
 }
 
 public struct VideoClip: Codable, Hashable, Sendable, Identifiable {

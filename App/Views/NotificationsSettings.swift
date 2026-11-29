@@ -95,11 +95,24 @@ struct NotificationsView: View {
                 TestPushRow()
                 GroupLabel(text: L.s("General"))
                 GroupCard {
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack(spacing: 12) {
+                            IconChip(symbol: "speaker.wave.2.fill", tint: Theme.brand)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(L.s("Sounds")).font(.rounded(16, .semibold))
+                                Text(soundModeNote).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        Segmented(items: SoundMode.allCases, selection: $store.prefs.soundMode) { Self.soundModeTitle($0) }
+                    }
+                    .padding(14)
+                    RowDivider()
                     HStack(spacing: 12) {
                         IconChip(symbol: "speaker.wave.2.fill", tint: Color(red: 0.3, green: 0.55, blue: 1.0))
                         VStack(alignment: .leading, spacing: 2) {
                             Text(L.s("In-app sounds")).font(.rounded(16, .semibold))
-                            Text(L.s("Short i20 sounds while a game is open")).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary)
+                            Text(L.s("Quiet event sounds while a game is open (follows the silent switch)")).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary)
                         }
                         Spacer()
                         Toggle("", isOn: $store.prefs.inAppSounds).labelsHidden()
@@ -182,11 +195,27 @@ struct NotificationsView: View {
         .sheet(isPresented: $showCustomize) { CustomizeView() }
         .navigationDestination(item: $debugSport) { SportNotifView(sport: $0) }
         .onChange(of: store.prefs) { o, n in
-            if o.alertKinds != n.alertKinds || o.alertSounds != n.alertSounds || o.onlyTeams != n.onlyTeams || o.quietHours != n.quietHours
+            if o.alertKinds != n.alertKinds || o.soundMode != n.soundMode || o.onlyTeams != n.onlyTeams || o.quietHours != n.quietHours
                 || o.quietStart != n.quietStart || o.quietEnd != n.quietEnd || o.followedTeams != n.followedTeams { MatchAlerts.scheduleSync() }
         }
         .fontDesign(.rounded)
         .tint(Theme.brand)
+    }
+
+    static func soundModeTitle(_ m: SoundMode) -> String {
+        switch m {
+        case .on: return L.s("On")
+        case .systemDefault: return L.s("System default")
+        case .off: return L.s("Off")
+        }
+    }
+
+    private var soundModeNote: String {
+        switch store.prefs.soundMode {
+        case .on: return L.s("Every event has its own quiet sport sound. Tap ▶︎ next to an event to hear it.")
+        case .systemDefault: return L.s("Alerts use the standard iPhone sound.")
+        case .off: return L.s("Banners only, no sound.")
+        }
     }
 
     static func clock(_ minutes: Int) -> String {
@@ -223,7 +252,6 @@ struct SportNotifView: View {
     @Environment(DataStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     let sport: NotifSport
-    @State private var picking: NotifEvent?
 
     var body: some View {
         @Bindable var store = store
@@ -237,25 +265,23 @@ struct SportNotifView: View {
                     ForEach(Array(sport.events.enumerated()), id: \.element.id) { i, ev in
                         if i > 0 { RowDivider() }
                         let on = store.prefs.alertKinds.contains(ev.key)
-                        HStack(alignment: .top, spacing: 12) {
+                        HStack(alignment: .center, spacing: 12) {
                             IconChip(symbol: ev.symbol, tint: ev.tint)
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(ev.title).font(.rounded(16, .semibold))
                                 Text(ev.subtitle).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary)
-                                Button { picking = ev } label: {
-                                    HStack(spacing: 4) {
-                                        Image(systemName: "speaker.wave.2.fill").font(.system(size: 10, weight: .bold))
-                                        Text(NotifCatalog.sound(NotifCatalog.soundFile(ev.key, prefs: store.prefs)).title).font(.rounded(13, .bold))
-                                        Image(systemName: "chevron.forward").font(.system(size: 9, weight: .bold))
-                                    }
-                                    .foregroundStyle(on ? Theme.brand : Theme.tertiary)
-                                    .padding(.horizontal, 9).padding(.vertical, 4)
-                                    .background(Capsule().fill((on ? Theme.brand : Color.white).opacity(0.12)))
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel(L.s("Sound"))
+
                             }
                             Spacer(minLength: 6)
+                            Button { Haptics.select(); SoundFX.play(file: NotifCatalog.soundFile(ev.key)) } label: {
+                                Image(systemName: "play.fill").font(.system(size: 13, weight: .bold))
+                                    .foregroundStyle(Theme.brand)
+                                    .frame(width: 36, height: 36)
+                                    .background(Circle().fill(Theme.brand.opacity(0.15)))
+                                    .frame(width: 44, height: 44).contentShape(Circle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(L.f("Play the %@ sound", ev.title))
                             Toggle("", isOn: Binding(get: { on }, set: { v in
                                 if v { store.prefs.alertKinds.insert(ev.key) } else { store.prefs.alertKinds.remove(ev.key) }
                             }))
@@ -264,7 +290,7 @@ struct SportNotifView: View {
                         .padding(14)
                     }
                 }
-                Text(L.s("Tap a sound to change it. Turned-off events never alert."))
+                Text(L.s("Each event has its own sound. Turned-off events never alert."))
                     .font(.rounded(13, .medium)).foregroundStyle(Theme.tertiary).padding(.horizontal, 16).frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.horizontal, 14).padding(.bottom, 40)
@@ -275,68 +301,10 @@ struct SportNotifView: View {
             SheetHeader(title: sport.title, leading: AnyView(CircleIconButton(systemImage: "chevron.backward", size: 44) { dismiss() }))
                 .background(Theme.base)
         }
-        .sheet(item: $picking) { ev in SoundPickerSheet(event: ev).presentationDetents([.medium, .large]) }
         .onChange(of: store.prefs.alertKinds) { _, _ in MatchAlerts.scheduleSync() }
         .onChange(of: store.prefs.onlyTeams) { _, _ in MatchAlerts.scheduleSync() }
         .fontDesign(.rounded)
         .tint(Theme.brand)
-    }
-}
-
-struct SoundPickerSheet: View {
-    @Environment(DataStore.self) private var store
-    @Environment(\.dismiss) private var dismiss
-    let event: NotifEvent
-    @State private var choice = ""
-
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Button(L.s("Cancel")) { dismiss() }.foregroundStyle(Theme.secondary)
-                Spacer()
-                Text(L.f("%@ sound", event.title)).font(.rounded(17, .bold))
-                Spacer()
-                Button(L.s("Done")) {
-                    if choice == event.defaultSound { store.prefs.alertSounds[event.key] = nil } else { store.prefs.alertSounds[event.key] = choice }
-                    MatchAlerts.scheduleSync()
-                    dismiss()
-                }
-                .font(.rounded(17, .bold)).foregroundStyle(Theme.brand)
-            }
-            .padding(16)
-            ScrollView {
-                GroupCard {
-                    ForEach(Array(NotifCatalog.sounds.enumerated()), id: \.element.id) { i, snd in
-                        if i > 0 { RowDivider() }
-                        Button {
-                            choice = snd.file
-                            SoundFX.play(file: snd.file)
-                            Haptics.select()
-                        } label: {
-                            HStack(spacing: 12) {
-                                Image(systemName: snd.file == "none" ? "speaker.slash.fill" : "play.fill").font(.system(size: 13, weight: .bold))
-                                    .foregroundStyle(Theme.brand).frame(width: 34, height: 34).background(Circle().fill(Theme.brand.opacity(0.15)))
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(snd.title).font(.rounded(16, .semibold))
-                                    if let sub: String = (snd.file == event.defaultSound ? Optional(L.s("Default") + " · " + (snd.subtitle ?? "")) : snd.subtitle) {
-                                        Text(sub).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary)
-                                    }
-                                }
-                                Spacer()
-                                if choice == snd.file { Image(systemName: "checkmark").font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.brand) }
-                            }
-                            .padding(14).contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(.horizontal, 14)
-            }
-        }
-        .background(Theme.base)
-        .preferredColorScheme(.dark)
-        .fontDesign(.rounded)
-        .onAppear { choice = NotifCatalog.soundFile(event.key, prefs: store.prefs) }
     }
 }
 
@@ -374,7 +342,7 @@ struct QuietHoursSheet: View {
 }
 
 
-/// Asks the relay to push one alert to this phone right now, with the goal sound the user picked.
+/// Asks the relay to push one alert to this phone right now, with the goal sound (or the user's Sounds choice).
 struct TestPushRow: View {
     @Environment(DataStore.self) private var store
     @State private var sending = false
@@ -384,7 +352,13 @@ struct TestPushRow: View {
             sending = true
             Haptics.select()
             Task {
-                let msg = await Self.send(sound: store.prefs.alertSounds["soccer.goal"] ?? "i20_goal.caf")
+                let sound: String
+                switch store.prefs.soundMode {
+                case .on: sound = "i20_goal.caf"
+                case .systemDefault: sound = "default"
+                case .off: sound = "none"
+                }
+                let msg = await Self.send(sound: sound)
                 sending = false
                 ToastCenter.shared.show(msg.0, symbol: msg.1)
             }

@@ -8,36 +8,113 @@ import WebKit
 struct HighlightsTab: View {
     let game: Game
     let mc: MatchCenterData?
+    var detail: GameDetail? = nil
+    /// True ~2 s after the page opened: from then on nothing here may stay a skeleton.
+    var gaveUp: Bool = false
     let homeColor: Color
     let awayColor: Color
     private var videos: OfficialVideos { OfficialVideos.shared }
+
     var body: some View {
         let mid = mc?.matchId
         let wantsVideo = FeatureFlags.officialVideo && game.state == .post && (mc?.hasVideo ?? false) && mid != nil
         let status: OfficialVideos.Status = mid.map { videos.status($0) } ?? .noVideo
+        let replayGoals = (mc?.shots ?? []).filter { $0.isGoal }.sorted { ($0.minute, $0.added ?? 0) < ($1.minute, $1.added ?? 0) }
+        let basicGoals = detail?.goals ?? []
+        // Still waiting only while neither source has answered and the 2 s cap hasn't passed.
+        let waiting = replayGoals.isEmpty && basicGoals.isEmpty && !gaveUp
+            && (mc == nil && !MatchCenterStore.shared.missing.contains(game.id) || detail == nil)
         VStack(spacing: 14) {
             if wantsVideo, let id = mid, status != .failed, status != .noVideo {
                 // Probes the player invisibly; the card only appears once the video is cued and playable.
                 OfficialVideoCard(matchId: id, game: game)
             }
-            if let m = mc, let hid = m.home?.id {
-                let goals = m.shots.filter { $0.isGoal }.sorted { ($0.minute, $0.added ?? 0) < ($1.minute, $1.added ?? 0) }
-                if goals.isEmpty {
-                    EmptyCard(title: L.s("No goals to replay"), subtitle: L.s("Goal replays appear here after each goal.")).card()
-                } else {
-                    GoalReplayCard(game: game, goals: goals, homeId: hid, events: m.events, homeColor: homeColor, awayColor: awayColor)
-                }
-                if game.state == .post, !wantsVideo || status == .failed || status == .noVideo {
-                    Label(L.s("Video highlights aren't available for this match"), systemImage: "film")
-                        .font(.rounded(13, .semibold)).foregroundStyle(Theme.tertiary)
-                        .frame(maxWidth: .infinity, alignment: .center)
-                        .padding(.top, 2)
-                }
-            } else {
+            if let m = mc, let hid = m.home?.id, !replayGoals.isEmpty {
+                // Full version: animated replay from the shot data, then the list.
+                GoalReplayCard(game: game, goals: replayGoals, homeId: hid, events: m.events, homeColor: homeColor, awayColor: awayColor)
+                if !basicGoals.isEmpty { GoalsListCard(game: game, goals: basicGoals, homeColor: homeColor, awayColor: awayColor) }
+            } else if !basicGoals.isEmpty {
+                // No shot data for this match (not matched / cup tie): the goals list from the basic event list.
+                GoalsListCard(game: game, goals: basicGoals, homeColor: homeColor, awayColor: awayColor)
+            } else if waiting {
                 SkeletonCard(lines: 4)
+            } else {
+                EmptyCard(title: L.s("No goals to replay"), subtitle: L.s("Goal replays appear here after each goal.")).card()
             }
         }
         .task(id: mid ?? "") { if wantsVideo, let id = mid { await videos.load(id) } }
+    }
+}
+
+/// Every goal in order: minute, scorer photo (initials when there is none), assist, score after the goal.
+struct GoalsListCard: View {
+    let game: Game
+    let goals: [GoalEvent]
+    let homeColor: Color
+    let awayColor: Color
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            V2CardHeader(symbol: "soccerball", tint: Theme.brand, title: L.s("Goals"), trailing: "\(goals.count)")
+                .padding(.bottom, 8)
+            ForEach(Array(goals.enumerated()), id: \.element.id) { i, g in
+                if i > 0 { Rectangle().fill(Theme.hairline).frame(height: 1).padding(.leading, 104) }
+                row(g)
+            }
+        }
+        .card()
+    }
+
+    private func row(_ g: GoalEvent) -> some View {
+        let isHome = g.teamId == game.home?.id
+        let color = isHome ? homeColor : awayColor
+        let team = isHome ? game.home : game.away
+        return HStack(spacing: 12) {
+            Text(g.clock).font(.rounded(15, .heavy)).monospacedDigit()
+                .lineLimit(1).minimumScaleFactor(0.7)
+                .frame(width: 46, alignment: .leading)
+            ZStack(alignment: .bottomTrailing) {
+                CachedImage(urls: g.photoURL.map { [$0] } ?? [], contentMode: .fill, fillAlignment: .top) {
+                    Circle().fill(LinearGradient(colors: [color.opacity(0.7), Color(white: 0.16)], startPoint: .top, endPoint: .bottom))
+                        .overlay(Text(PlayerAvatar.initials(g.scorer)).font(.rounded(15, .heavy)).foregroundStyle(.white.opacity(0.92)))
+                }
+                .frame(width: 44, height: 44)
+                .background(Circle().fill(Color(white: 0.14)))
+                .clipShape(Circle())
+                .overlay(Circle().strokeBorder(color.opacity(0.9), lineWidth: 2))
+                TeamLogo(url: team?.logoURL, size: 18, fallbackText: team?.abbreviation ?? "")
+                    .background(Circle().fill(Color.black).frame(width: 22, height: 22))
+                    .offset(x: 4, y: 3)
+            }
+            .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(g.scorer).font(.rounded(16, .bold)).lineLimit(1).minimumScaleFactor(0.8)
+                    if g.penalty { tag(L.s("Pen")) }
+                    if g.ownGoal { tag(L.s("OG")) }
+                }
+                if let a = g.assist, !a.isEmpty {
+                    Text(L.f("Assist: %@", a)).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary).lineLimit(1)
+                }
+            }
+            Spacer(minLength: 6)
+            HStack(spacing: 3) {
+                Text("\(g.homeScore)").foregroundStyle(isHome ? .white : Theme.tertiary)
+                Text("–").foregroundStyle(Theme.tertiary)
+                Text("\(g.awayScore)").foregroundStyle(isHome ? Theme.tertiary : .white)
+            }
+            .font(.rounded(17, .heavy)).monospacedDigit()
+            .environment(\.layoutDirection, .leftToRight)
+        }
+        .padding(.vertical, 8)
+        .environment(\.layoutDirection, .leftToRight)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func tag(_ t: String) -> some View {
+        Text(t).font(.rounded(11, .heavy)).foregroundStyle(Theme.secondary)
+            .padding(.horizontal, 6).padding(.vertical, 2)
+            .background(Capsule().fill(Color.white.opacity(0.1)))
     }
 }
 

@@ -13,6 +13,7 @@ struct SettingsView: View {
     }()
     @State private var showLanguage = false
     @State private var showIcons = false
+    @State private var showFavourites = false
     @State private var pushPolicy: Bool = {
         #if DEBUG
         return UserDefaults.standard.string(forKey: "push") == "privacy"
@@ -26,6 +27,21 @@ struct SettingsView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 12) {
+                    GroupCard {
+                        Button { Haptics.select(); showFavourites = true } label: {
+                            HStack(spacing: 12) {
+                                IconChip(symbol: "star.fill", tint: Theme.gold)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(L.s("My favourites")).font(.rounded(16, .semibold))
+                                    Text(favouritesSummary).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary).lineLimit(1)
+                                }
+                                Spacer()
+                                Image(systemName: "chevron.forward").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.tertiary)
+                            }
+                            .padding(14).contentShape(Rectangle())
+                        }
+                        .buttonStyle(PressableRowStyle())
+                    }
                     MatchAlertsMasterCard(title: L.s("Match alerts"), subtitle: L.s("Arrives even when the app is closed"))
                     GroupCard {
                         navRow("bell.badge.fill", Theme.live, L.s("Notifications"), L.s("Events, sounds, quiet hours, games & leagues")) { NotificationsView() }
@@ -121,6 +137,10 @@ struct SettingsView: View {
             .navigationDestination(isPresented: $pushPolicy) { PolicyView(kind: .privacy) }
             .sheet(isPresented: $showLanguage) { LanguageSheet().presentationDetents([.height(330)]).presentationBackground(Color(white: 0.08)) }
             .sheet(isPresented: $showIcons) { IconPickerSheet().presentationDetents([.medium, .large]).presentationBackground(Color(white: 0.08)) }
+            .fullScreenCover(isPresented: $showFavourites) {
+                // Leagues → teams → players, pre-filled with what is followed now; Skip/Done close it.
+                OnboardingView(startStep: 1, onClose: { showFavourites = false })
+            }
         }
         .preferredColorScheme(.dark)
         .fontDesign(.rounded)
@@ -147,6 +167,12 @@ struct SettingsView: View {
             if chevron { Image(systemName: "chevron.forward").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.tertiary) }
         }
         .padding(14).contentShape(Rectangle())
+    }
+
+    /// "4 leagues · 2 teams · 1 player"
+    private var favouritesSummary: String {
+        let p = store.prefs
+        return L.f("%d leagues · %d teams · %d players", p.followedLeagues.count, p.followedTeams.count, p.followedPlayers.count)
     }
 
     private func navRow<D: View>(_ icon: String, _ tint: Color, _ title: String, _ sub: String?, @ViewBuilder dest: @escaping () -> D) -> some View {

@@ -26,6 +26,8 @@ targets:
     platform: iOS
     sources:
       - path: App
+        excludes:
+          - "Resources/Sounds/CREDITS.md"
       - path: Shared
     resources: []
     settings:

@@ -70,8 +70,10 @@ public struct UserPrefs: Codable, Equatable, Sendable {
     public var matchAlerts: Bool = false
     /// "sport.kind" keys, e.g. "soccer.goal", "basketball.close" (see NotifCatalog).
     public var alertKinds: Set<String> = UserPrefs.defaultAlertKinds
-    /// Sound per event key: an i20 file name ("i20_goal.caf"), "default" or "none". Missing = the event's default.
+    /// Legacy (build ≤ 7) per-event sound picks. No longer used or sent: every event has its own fixed sound.
     public var alertSounds: [String: String] = [:]
+    /// Alert sounds: "on" = each event's own i20 sound, "default" = the standard iOS sound, "off" = silent banners.
+    public var soundMode: SoundMode = .on
     public var quietHours: Bool = false
     public var quietStart: Int = 23 * 60
     public var quietEnd: Int = 7 * 60
@@ -104,6 +106,10 @@ public struct UserPrefs: Codable, Equatable, Sendable {
     public var matchDay: Bool = false
     /// Onboarding version the user finished (2 = build 8: leagues → teams → players).
     public var onboardingVersion: Int = 0
+    /// Bump when onboarding changes enough that existing users should see it once more (2 = build 8 favourites).
+    public static let onboardingCurrent = 2
+    /// Existing install that finished an older onboarding: show the new one once (pre-filled, with Skip).
+    public var needsOnboardingUpgrade: Bool { onboarded && onboardingVersion < Self.onboardingCurrent }
 
     /// Every catalogue league in the user's order: followed leagues first (in their order) for a new install.
     public var orderedLeagues: [String] {
@@ -113,6 +119,8 @@ public struct UserPrefs: Codable, Equatable, Sendable {
         for k in all where !out.contains(k) { out.append(k) }
         return out
     }
+    /// What Home and the page swipe show: followed leagues in order, minus those hidden with the eye in menu Edit.
+    public var homeLeagues: [String] { followedLeagues.filter { !menuHidden.contains($0) } }
     /// Keeps followedLeagues in the user's league order.
     public mutating func sortFollowed() {
         let o = orderedLeagues
@@ -125,7 +133,7 @@ public struct UserPrefs: Codable, Equatable, Sendable {
         case followedLeagues, followedTeams, showOdds, oddsFormat, language, spoilerTeams, spoilerAll,
              liveActivityTeams, liveActivityLeagues, goalHaptics, onboarded, dismissedTips, goalAlertTeams,
              matchAlerts, alertKinds, inAppSounds, morningRecap, alertSounds, quietHours, quietStart, quietEnd, onlyTeams, alertSubs, mutedTeams,
-             leagueOrder, menuHidden, followedPlayers, playerAlertKinds, matchDay, onboardingVersion
+             leagueOrder, menuHidden, followedPlayers, playerAlertKinds, matchDay, onboardingVersion, soundMode
     }
 
     /// Tolerant decoding: a field added in a later version never wipes the user's follows.
@@ -164,6 +172,7 @@ public struct UserPrefs: Codable, Equatable, Sendable {
         playerAlertKinds = (try? c.decodeIfPresent(Set<String>.self, forKey: .playerAlertKinds)) ?? d.playerAlertKinds
         matchDay = (try? c.decodeIfPresent(Bool.self, forKey: .matchDay)) ?? d.matchDay
         onboardingVersion = (try? c.decodeIfPresent(Int.self, forKey: .onboardingVersion)) ?? d.onboardingVersion
+        soundMode = (try? c.decodeIfPresent(SoundMode.self, forKey: .soundMode)) ?? d.soundMode
     }
 
     public func sub(_ scope: AlertSub.Scope, _ leagueKey: String, _ target: String) -> AlertSub? {
@@ -202,3 +211,9 @@ public struct UserPrefs: Codable, Equatable, Sendable {
         if let data = try? JSONEncoder().encode(self) { AppGroup.defaults.set(data, forKey: Self.key) }
     }
 }
+
+/// One switch for every alert sound (no per-event lists).
+public enum SoundMode: String, Codable, CaseIterable, Sendable {
+    case on, systemDefault = "default", off
+}
+

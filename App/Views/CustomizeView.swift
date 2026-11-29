@@ -11,6 +11,7 @@ struct CustomizeView: View {
     @State private var query = ""
     @State private var path: [LeagueDef] = []
     @State private var showPlayers = false
+    @State private var chevronTap = EditModeTap()
     @FocusState private var searching: Bool
     private var status: LeagueStatus { LeagueStatus.shared }
 
@@ -165,11 +166,12 @@ struct CustomizeView: View {
             }
             Spacer(minLength: 4)
             if l.sport.isTeamSport {
-                Button { path.append(l) } label: {
+                Button { chevronTap.fire { path.append(l) } } label: {
                     Image(systemName: "chevron.forward").font(.system(size: 14, weight: .heavy)).foregroundStyle(Theme.tertiary)
-                        .frame(width: 36, height: 40).contentShape(Rectangle())
+                        .frame(width: 40, height: 44).contentShape(Rectangle())
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.plain)
+                .simultaneousGesture(TapGesture().onEnded { chevronTap.fire { path.append(l) } })
                 .accessibilityLabel(L.f("%@ teams", l.name(L.language)))
             }
         }
@@ -181,9 +183,25 @@ struct CustomizeView: View {
 struct StarBadge: View {
     let on: Bool
     let action: () -> Void
+    @State private var tap = EditModeTap()
     var body: some View {
-        Button(action: action) { StarDisc(on: on) }
-            .buttonStyle(.borderless)
+        // Rows here live in an always-on List edit mode, which can swallow a Button's tap; the simultaneous
+        // tap is the backup, de-duplicated so one tap never toggles twice.
+        Button { tap.fire(action) } label: { StarDisc(on: on).frame(width: 44, height: 44).contentShape(Circle()) }
+            .buttonStyle(.plain)
+            .simultaneousGesture(TapGesture().onEnded { tap.fire(action) })
+            .accessibilityAddTraits(.isButton)
+    }
+}
+
+/// One logical tap from a Button + simultaneous TapGesture pair (List edit mode drops one of them on some rows).
+@MainActor final class EditModeTap {
+    private var last = Date.distantPast
+    func fire(_ action: () -> Void) {
+        let now = Date()
+        guard now.timeIntervalSince(last) > 0.35 else { return }
+        last = now
+        action()
     }
 }
 

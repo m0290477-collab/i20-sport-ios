@@ -327,19 +327,39 @@ function apnsPush(token, payload, headers, what = '') {
     } catch (e) { log('apns err', e.message); resolve({ status: 0, reason: e.message }); }
   });
 }
-// Match events → SSE for open apps + APNs alerts. Each kind has a default i20 sound; the user can pick another
-// per event in Settings (sent at registration as `sounds`). Quiet hours are honoured here, in the user's time zone.
-const SOUNDS = ['i20_goal.caf', 'i20_red.caf', 'i20_var.caf', 'i20_kickoff.caf', 'i20_half.caf', 'i20_full.caf',
+// Match events → SSE for open apps + APNs alerts. Build 8+: every event has its own fixed sport sound (real CC0
+// recordings, quiet) and the app sends one switch, `soundMode`: 'on' | 'default' (iOS sound) | 'off' (silent banner).
+// Builds ≤ 7 (no soundMode) keep their old per-event picks and old file names, which only those builds bundle.
+const SOUNDS = ['i20_goal.caf', 'i20_red.caf', 'i20_var.caf', 'i20_kickoff.caf', 'i20_half.caf', 'i20_full.caf', 'i20_chime.caf', 'i20_bell.caf',
+  'i20_swish.caf', 'i20_buzzer.caf', 'i20_crowd.caf', 'i20_kick.caf', 'i20_puck.caf', 'i20_bat.caf', 'i20_pop.caf', 'i20_engine.caf'];
+const EVENT_SOUND = {
+  'soccer.goal': 'i20_goal.caf', 'soccer.red': 'i20_red.caf', 'soccer.var': 'i20_var.caf', 'soccer.kickoff': 'i20_kickoff.caf', 'soccer.halftime': 'i20_half.caf', 'soccer.fulltime': 'i20_full.caf',
+  'basketball.start': 'i20_kickoff.caf', 'basketball.lead': 'i20_swish.caf', 'basketball.close': 'i20_swish.caf', 'basketball.final': 'i20_buzzer.caf',
+  'football.td': 'i20_crowd.caf', 'football.fg': 'i20_kick.caf', 'football.turnover': 'i20_kickoff.caf', 'football.final': 'i20_buzzer.caf',
+  'hockey.goal': 'i20_puck.caf', 'hockey.final': 'i20_buzzer.caf',
+  'baseball.hr': 'i20_bat.caf', 'baseball.close': 'i20_crowd.caf', 'baseball.final': 'i20_crowd.caf',
+  'tennis.match': 'i20_pop.caf', 'racing.start': 'i20_engine.caf', 'racing.finish': 'i20_engine.caf',
+  'mma.start': 'i20_bell.caf', 'mma.result': 'i20_bell.caf', 'boxing.start': 'i20_bell.caf', 'boxing.result': 'i20_bell.caf',
+};
+const PLAYER_SOUND = { goal: 'i20_goal.caf', card: 'i20_red.caf', rating: 'i20_chime.caf' };
+const LEGACY_SOUNDS = ['i20_goal.caf', 'i20_red.caf', 'i20_var.caf', 'i20_kickoff.caf', 'i20_half.caf', 'i20_full.caf',
   'i20_chime.caf', 'i20_bell.caf', 'i20_ping.caf', 'i20_pop.caf', 'i20_rise.caf', 'i20_crowd.caf', 'i20_drum.caf', 'i20_airhorn.caf', 'i20_swish.caf', 'i20_alert.caf'];
-const DEFAULT_SOUND = {
+const LEGACY_DEFAULT = {
   'soccer.goal': 'i20_goal.caf', 'soccer.red': 'i20_red.caf', 'soccer.var': 'i20_var.caf', 'soccer.kickoff': 'i20_kickoff.caf', 'soccer.halftime': 'i20_half.caf', 'soccer.fulltime': 'i20_full.caf',
   'basketball.start': 'i20_kickoff.caf', 'basketball.lead': 'i20_var.caf', 'basketball.close': 'i20_red.caf', 'basketball.final': 'i20_full.caf',
   'football.td': 'i20_goal.caf', 'football.fg': 'i20_var.caf', 'football.turnover': 'i20_red.caf', 'football.final': 'i20_full.caf',
-  'hockey.goal': 'i20_goal.caf', 'hockey.final': 'i20_full.caf',
-  'baseball.hr': 'i20_goal.caf', 'baseball.close': 'i20_red.caf', 'baseball.final': 'i20_full.caf',
+  'hockey.goal': 'i20_goal.caf', 'hockey.final': 'i20_full.caf', 'baseball.hr': 'i20_goal.caf', 'baseball.close': 'i20_red.caf', 'baseball.final': 'i20_full.caf',
   'tennis.match': 'i20_full.caf', 'racing.start': 'i20_kickoff.caf', 'racing.finish': 'i20_full.caf',
   'mma.start': 'i20_kickoff.caf', 'mma.result': 'i20_full.caf', 'boxing.start': 'i20_kickoff.caf', 'boxing.result': 'i20_full.caf',
 };
+/// The aps.sound for one alert to one device (undefined = silent banner).
+function soundFor(d, key, fixed) {
+  if (d && d.soundMode) return d.soundMode === 'off' ? undefined : d.soundMode === 'default' ? 'default' : (fixed || EVENT_SOUND[key] || 'i20_chime.caf');
+  const pick = d && d.sounds ? d.sounds[key] : undefined;                       // build ≤ 7
+  if (pick === 'none') return undefined;
+  if (pick === 'default') return 'default';
+  return LEGACY_SOUNDS.includes(pick) ? pick : (LEGACY_DEFAULT[key] || fixed || 'default');
+}
 const TITLE = {
   en: { goal: 'GOAL', red: 'RED CARD', var: 'VAR', kickoff: 'KICK-OFF', halftime: 'HALF-TIME', fulltime: 'FULL-TIME', start: 'UNDERWAY', lead: 'LEAD CHANGE',
     close: 'CLOSE GAME', final: 'FINAL', td: 'TOUCHDOWN', fg: 'FIELD GOAL', turnover: 'TURNOVER', hr: 'HOME RUN', match: 'MATCH WON', finish: 'FINISH', result: 'RESULT' },
@@ -404,8 +424,7 @@ function onMatchEvent(league, u, kind) {
     if (inQuiet(d)) continue;
     const lang = d.lang === 'ar' ? 'ar' : 'en';
     const title = `${TITLE[lang][kind] || kind.toUpperCase()} · ${line}`;
-    const pick = d.sounds ? d.sounds[key] : undefined;
-    const chosen = SOUNDS.includes(pick) ? pick : pick === 'default' ? 'default' : pick === 'none' ? undefined : (DEFAULT_SOUND[key] || 'default');
+    const chosen = soundFor(d, key);
     apnsPush(tok, { aps: { alert: { title, body: who || line }, ...(chosen ? { sound: chosen } : {}), 'thread-id': e.id, 'interruption-level': ['goal', 'red', 'td', 'hr'].includes(kind) ? 'time-sensitive' : 'active' },
       kind, key, league, eventId: e.id }, { 'apns-topic': APNS.topic, 'apns-push-type': 'alert', 'apns-priority': '10', 'apns-collapse-id': (u.id + kind).slice(0, 60) }, 'alert ' + key + ' ' + e.id);
   }
@@ -472,7 +491,81 @@ async function cached(key, ttl, fn) {
 }
 const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\b(fc|cf|afc|sc|ac|club|de|the)\b/g, '').replace(/[^a-z0-9]/g, '');
 function sim(a, b) { a = norm(a); b = norm(b); if (!a || !b) return 0; if (a === b) return 1; if (a.includes(b) || b.includes(a)) return 0.85; let m = 0; for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] === b[i]) m++; return m / Math.max(a.length, b.length); }
-async function findMatch(date, home, away) {
+
+// ---- team-name matching between the scoreboard and the match centre (accents, club prefixes, short forms, cups)
+const TEAM_STOP = new Set(['fc', 'cf', 'afc', 'sc', 'ac', 'club', 'de', 'del', 'la', 'le', 'the', 'cd', 'ud', 'sd', 'rc', 'rcd', 'ss', 'ssc', 'as', 'us', 'sv', 'vfb', 'vfl', 'tsg', 'fsv',
+  'bv', 'ca', 'cs', 'sk', 'fk', 'nk', 'if', 'bk', 'calcio', 'football', 'futbol', 'clube', 'cp', 'sad', 'kv', 'krc', 'sl', 'aj', 'ogc', 'osc', 'stade', 'deportivo', 'cfc', 'royal', 'sporting']);
+const TEAM_ALIAS = [
+  [/\bathletic (club|bilbao)\b/g, 'athletic'], [/\bbilbao athletic\b/g, 'athletic b'], [/\bman(chester)? utd\b/g, 'manchester united'], [/\bman city\b/g, 'manchester city'],
+  [/\bmunich\b/g, 'munchen'], [/\bmuenchen\b/g, 'munchen'], [/\bkoln\b|\bcologne\b/g, 'koln'], [/\bpsg\b/g, 'paris saint germain'], [/\bparis sg\b/g, 'paris saint germain'],
+  [/\bst\.? /g, 'saint '], [/\bnott?m\b/g, 'nottingham'], [/\bspurs\b/g, 'tottenham'], [/\bwolves\b/g, 'wolverhampton'], [/\butd\b/g, 'united'],
+  [/\blafc\b/g, 'los angeles'], [/\bla galaxy\b/g, 'los angeles galaxy'], [/\bny\b/g, 'new york'], [/\binter\b(?! miami)/g, 'internazionale'], [/\bata?letico\b/g, 'atletico'],
+  [/\bsporting cp\b/g, 'sporting lisbon'], [/\bbetis\b/g, 'betis'], [/\bbrighton (and|&) hove albion\b/g, 'brighton'], [/\bqpr\b/g, 'queens park rangers'],
+  [/\bwest brom(wich albion)?\b/g, 'west bromwich'], [/\bsheff(ield)? (utd|united)\b/g, 'sheffield united'], [/\bsheff(ield)? wed(nesday)?\b/g, 'sheffield wednesday'],
+  [/\bborussia (monchengladbach|m'gladbach|mgladbach)\b|\bgladbach\b/g, 'monchengladbach'], [/\bbayer leverkusen\b/g, 'leverkusen'], [/\bdortmund\b/g, 'dortmund'],
+  [/\beintracht frankfurt\b/g, 'frankfurt'], [/\bvienna\b/g, 'wien'], [/\btolyatti\b/g, 'togliatti'], [/\bii\b/g, 'b'], [/\bu-?23\b/g, 'b'],
+  [/\bsportif\b/g, 'sfk'], [/\bbsc\b/g, 'berlin'], [/\bhamburger\b/g, 'hamburg'], [/\bolympique (de )?marseille\b/g, 'marseille'], [/\bolympique lyonnais\b/g, 'lyon'],
+];
+function teamTokens(name) {
+  let s = String(name || '').toLowerCase().replace(/ı/g, 'i').replace(/ø/g, 'o').replace(/æ/g, 'ae').replace(/ß/g, 'ss').replace(/đ/g, 'd').replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/&/g, ' and ').replace(/[().,'’\-\/]/g, ' ').replace(/\s+/g, ' ').trim();
+  for (const [re, to] of TEAM_ALIAS) s = s.replace(re, to);
+  const t = s.split(' ').filter((w) => w && !TEAM_STOP.has(w) && !/^\d{4}$/.test(w) && !/^\d$/.test(w));
+  return t.length ? t : s.split(' ').filter(Boolean);
+}
+// Words many clubs share: never enough on their own ("Real Madrid" ≠ "Real Sociedad", "Manchester United" ≠ "Manchester City").
+const TEAM_GENERIC = new Set(['real', 'atletico', 'sporting', 'union', 'united', 'city', 'town', 'inter', 'internazionale', 'dynamo', 'dinamo', 'racing', 'olympique',
+  'athletic', 'new', 'san', 'saint', 'santa', 'los', 'las', 'al', 'el', 'borussia', 'red', 'young', 'west', 'north', 'south', 'east', 'ad', 'manchester', 'sheffield',
+  'bristol', 'nottingham', 'birmingham', 'milan', 'madrid', 'rapid', 'austria', 'wien', 'cluj', 'lisbon', 'paris', 'universidad', 'independiente', 'nacional', 'rovers', 'wanderers', 'albion', 'county']);
+const tokEq = (a, b) => a === b || (a.length >= 4 && b.length >= 4 && (a.startsWith(b) || b.startsWith(a)));
+/// 0…1: how well two team names agree (token overlap with prefix matches, e.g. Hamburg/Hamburger, Inter/Internazionale).
+function teamSim(a, b) {
+  const A = teamTokens(a), B = teamTokens(b); if (!A.length || !B.length) return 0;
+  if (A.join(' ') === B.join(' ')) return 1;
+  const hit = A.filter((x) => B.some((y) => tokEq(x, y))).length;
+  const hitB = B.filter((y) => A.some((x) => tokEq(x, y))).length;
+  // Reserve / youth / women sides must not match the senior team.
+  const tag = (T) => T.filter((w) => ['b', 'u19', 'u21', 'women', 'w', 'femenino', 'feminine', 'reserves', 'youth', 'nxt'].includes(w)).map((w) => (w === 'nxt' || w === 'reserves' ? 'b' : w)).sort().join();
+  if (tag(A) !== tag(B)) return 0;
+  const tok = Math.max(hit / A.length, hitB / B.length) * (Math.min(hit, hitB) / Math.max(A.length, B.length)) ** 0.25;
+  const longest = (T) => T.filter((w) => !TEAM_GENERIC.has(w)).reduce((x, y) => (y.length > x.length ? y : x), '');
+  const la = longest(A), lb = longest(B);
+  // Same distinctive first word ("Hertha …") or the same longest word ("RS Berkane" / "RSB Berkane").
+  const first = (A[0] === B[0] && A[0].length >= 4 && !TEAM_GENERIC.has(A[0])) || (la.length >= 5 && B.some((y) => tokEq(la, y))) || (lb.length >= 5 && A.some((x) => tokEq(x, lb))) ? 0.6 : 0;
+  const legacy = sim(a, b);
+  return Math.max(tok, first, legacy >= 0.85 ? 0.8 : legacy >= 0.7 ? 0.6 : 0);
+}
+const ymd = (d) => d.toISOString().slice(0, 10).replace(/-/g, '');
+const fmUtc = (m) => { const t = Date.parse(m.status?.utcTime || m.time?.utcTime || ''); return Number.isFinite(t) ? t : null; };
+/// The match centre id for a scoreboard game. Looks at the given UTC day and the days either side (time zones,
+/// late kick-offs), every competition (cups included). With `kickoff` (ISO), a match within 3 h of it wins.
+async function findMatch(date, home, away, kickoff) {
+  const ko = Date.parse(kickoff || '');
+  const base = new Date(Date.UTC(+date.slice(0, 4), +date.slice(4, 6) - 1, +date.slice(6, 8)));
+  const days = [0, -1, 1].map((o) => ymd(new Date(base.getTime() + o * 86400000)));
+  let best = null, score = 0;
+  for (const [i, day] of days.entries()) {
+    // timezone=UTC: without it the day list follows the caller's location (the VPS got an Asian day and lost evening games).
+    const load = () => cached('dayutc:' + day, 120000, () => fetchJSON(`${FM}/matches?date=${day}&timezone=UTC`, 8000, UA_MC));
+    const d = i === 0 ? await load() : await load().catch(() => null);   // the main day's errors (busy) reach the app, which retries
+    if (!d) continue;
+    for (const l of d.leagues || []) for (const m of l.matches || []) {
+      const hs = teamSim(m.home?.name, home), as = teamSim(m.away?.name, away);
+      const t = fmUtc(m);
+      const nearKo = Number.isFinite(ko) && t != null && Math.abs(t - ko) <= 3 * 3600000;
+      // Both names agree; or one agrees exactly and the other a little, at the same kick-off time (renamed clubs).
+      let s = hs >= 0.5 && as >= 0.5 ? hs + as : nearKo && Math.max(hs, as) >= 0.9 && Math.min(hs, as) >= 0.3 ? hs + as : 0;
+      if (!s) { const hx = teamSim(m.home?.name, away), ax = teamSim(m.away?.name, home); if (hx >= 0.7 && ax >= 0.7) s = (hx + ax) * 0.9; } // listed the other way round (neutral venue)
+      if (!s) continue;
+      if (Number.isFinite(ko) && t != null) { const h = Math.abs(t - ko) / 3600000; if (h > 30) continue; s += h <= 3 ? 0.3 : 0; }
+      else if (i > 0) s -= 0.15;               // neighbouring day only wins when it is clearly the better match
+      if (s > score) { score = s; best = m; }
+    }
+    if (score >= 1.9) break;                     // exact on the first day: no need to look further
+  }
+  return best && score >= 1.15 ? { matchId: String(best.id), score: Math.round(score * 100) / 100 } : null;
+}
+/// Build-7 matcher, kept only for the before/after comparison in test-match.js.
+async function findMatchLegacy(date, home, away) {
   const d = await cached('day:' + date, 120000, () => fetchJSON(`${FM}/matches?date=${date}`, 8000, UA_MC));
   let best = null, score = 0;
   for (const l of d.leagues || []) for (const m of l.matches || []) {
@@ -663,11 +756,12 @@ const routes = {
     if (!/^[0-9a-f]{32,200}$/.test(tok)) return send(res, 400, { error: 'bad' });
     const q = b.quiet && typeof b.quiet === 'object' ? { start: +b.quiet.start | 0, end: +b.quiet.end | 0, tz: +b.quiet.tz | 0 } : null;
     const sounds = {};
-    if (b.sounds && typeof b.sounds === 'object') for (const [k, v] of Object.entries(b.sounds)) if (ALL_KINDS.includes(k) && (SOUNDS.includes(v) || v === 'default' || v === 'none')) sounds[k] = v;
+    if (b.sounds && typeof b.sounds === 'object') for (const [k, v] of Object.entries(b.sounds)) if (ALL_KINDS.includes(k) && (LEGACY_SOUNDS.includes(v) || v === 'default' || v === 'none')) sounds[k] = v;
+    const soundMode = ['on', 'default', 'off'].includes(b.soundMode) ? b.soundMode : undefined;
     const evs = Array.isArray(b.events) ? b.events.map((k) => (KINDS.soccer.includes(k) ? 'soccer.' + k : k)).filter((k) => ALL_KINDS.includes(k)) : DEFAULT_KINDS;
     tokens.get().devices[tok] = { teams: (Array.isArray(b.teams) ? b.teams : []).map((t) => clean(t)).slice(0, 80),
       leagues: (Array.isArray(b.leagues) ? b.leagues : []).map((t) => clean(t, 40)).slice(0, 40),
-      events: evs, sounds, quiet: q, master: b.master !== false,
+      events: evs, sounds, soundMode, quiet: q, master: b.master !== false,
       muted: (Array.isArray(b.muted) ? b.muted : []).map((t) => clean(t)).slice(0, 80), onlyTeams: b.onlyTeams !== false, lang: b.lang === 'ar' ? 'ar' : 'en', at: Date.now(),
       // Build 8: followed players (alerts for their goals, red cards and full-time rating) and Match Day.
       device: clean(b.device, 64), matchDay: b.matchDay === true,
@@ -698,7 +792,7 @@ const routes = {
     const b = await readBody(req); const tok = clean(b.token, 200);
     if (!/^[0-9a-f]{32,200}$/.test(tok)) return send(res, 400, { error: 'bad token' });
     if (!allow('test:' + tok, 5, 60000)) return send(res, 429, { error: 'slow down' });
-    const sound = SOUNDS.includes(b.sound) ? b.sound : b.sound === 'none' ? undefined : 'i20_goal.caf';
+    const sound = SOUNDS.includes(b.sound) || LEGACY_SOUNDS.includes(b.sound) || b.sound === 'default' ? b.sound : b.sound === 'none' ? undefined : 'i20_goal.caf';
     const ar = b.lang === 'ar';
     const r = await apnsPush(tok, { aps: { alert: { title: ar ? 'تنبيه تجريبي · i20 سبورت' : 'Test alert · i20 Sport', body: ar ? 'التنبيهات تعمل على هذا الهاتف.' : 'Alerts work on this phone.' },
       ...(sound ? { sound } : {}), 'interruption-level': 'active' }, kind: 'test' }, { 'apns-topic': APNS.topic, 'apns-push-type': 'alert', 'apns-priority': '10' }, 'test');
@@ -739,8 +833,9 @@ const routes = {
   },
   'GET /mc/find': async (req, res, url) => {
     const date = clean(url.searchParams.get('date'), 8), home = clean(url.searchParams.get('home')), away = clean(url.searchParams.get('away'));
+    const kickoff = clean(url.searchParams.get('kickoff'), 30);
     if (!/^\d{8}$/.test(date)) return send(res, 400, { error: 'bad date' });
-    try { const m = await findMatch(date, home, away); send(res, m ? 200 : 404, m || { error: 'not found' }); } catch (e) { send(res, e.status || 502, { error: e.message }); }
+    try { const m = await findMatch(date, home, away, kickoff); send(res, m ? 200 : 404, m || { error: 'not found' }); } catch (e) { send(res, e.status || 502, { error: e.message }); }
   },
   'GET /mc/league': async (req, res, url) => {
     const key = clean(url.searchParams.get('key'), 40);
@@ -1056,7 +1151,7 @@ async function playerAlerts(league, u, kind) {
       const ar = d.lang === 'ar';
       const title = h.kind === 'goal' ? (ar ? `هدف · ${p.name}` : `GOAL · ${p.name}`) : h.kind === 'card' ? (ar ? `بطاقة حمراء · ${p.name}` : `RED CARD · ${p.name}`)
         : (ar ? `تقييم ${p.name}: ${h.rating}` : `${p.name} rated ${h.rating}`);
-      apnsPush(tok, { aps: { alert: { title, body: [line, h.clock].filter(Boolean).join(' · ') }, sound: h.kind === 'goal' ? 'i20_goal.caf' : h.kind === 'card' ? 'i20_red.caf' : 'i20_chime.caf',
+      apnsPush(tok, { aps: { alert: { title, body: [line, h.clock].filter(Boolean).join(' · ') }, ...(() => { const snd = d.soundMode ? soundFor(d, 'player.' + h.kind, PLAYER_SOUND[h.kind]) : PLAYER_SOUND[h.kind]; return snd ? { sound: snd } : {}; })(),
         'thread-id': u.e.id, 'interruption-level': h.kind === 'rating' ? 'passive' : 'time-sensitive' }, kind: 'player.' + h.kind, league, eventId: u.e.id },
         { 'apns-topic': APNS.topic, 'apns-push-type': 'alert', 'apns-priority': h.kind === 'rating' ? '5' : '10' }, 'player ' + h.kind + ' ' + u.e.id);
     }
@@ -1123,4 +1218,4 @@ if (require.main === module) {
   server.listen(PORT, HOST, () => log(`i20 relay on ${HOST}:${PORT} · apns ${apnsEnabled() ? 'ON' : 'off'} · leagues ${DEFAULT_LEAGUES.length}`));
   loop();
 }
-module.exports = { logoFile, samePlayer, matchDayCheck, playerAlerts, subFor, cleanSub, endGameSubs, subsStore, onMatchEvent, tokens, unitEvents, snapOf, ALL_KINDS, DEFAULT_KINDS, inQuiet, alertText, server, trimMatch, findMatch, sim, sig, matchEvents, leagueCentre, teamCentre, fmDate };
+module.exports = { logoFile, samePlayer, matchDayCheck, playerAlerts, subFor, cleanSub, endGameSubs, subsStore, onMatchEvent, tokens, unitEvents, snapOf, ALL_KINDS, DEFAULT_KINDS, inQuiet, alertText, server, trimMatch, findMatch, findMatchLegacy, teamSim, teamTokens, soundFor, EVENT_SOUND, sim, sig, matchEvents, leagueCentre, teamCentre, fmDate };

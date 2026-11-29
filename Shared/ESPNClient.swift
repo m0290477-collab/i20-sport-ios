@@ -400,6 +400,25 @@ public struct ESPNClient: Sendable {
             scorers[tid, default: []].append("\(short) \(k["clock"]["displayValue"].string ?? "")")
         }
 
+        // Goals list (soccer): scorer, assist, running score. Works for every competition the summary covers (cups too).
+        var goals: [GoalEvent] = []
+        if true {
+            let homeId = j["header"]["competitions"][0]["competitors"].array.first { $0["homeAway"].string == "home" }?["id"].string
+            var h = 0, a = 0
+            for k in j["keyEvents"].array where k["scoringPlay"].bool == true {
+                guard let tid = k["team"]["id"].string else { continue }
+                let type = (k["type"]["text"].string ?? "").lowercased()
+                let own = type.contains("own goal")
+                if tid == homeId { h += 1 } else { a += 1 }
+                let parts = k["participants"].array
+                let who = parts.first?["athlete"]["displayName"].string ?? ""
+                let assist = parts.count > 1 && !own && !type.contains("penalty") ? parts[1]["athlete"]["displayName"].string : nil
+                goals.append(GoalEvent(id: k["id"].string ?? "g\(goals.count)", teamId: tid, clock: k["clock"]["displayValue"].string ?? "",
+                                       scorer: who, scorerId: parts.first?["athlete"]["id"].string, assist: assist,
+                                       ownGoal: own, penalty: type.contains("penalty"), homeScore: h, awayScore: a))
+            }
+        }
+
         // Lineups (soccer)
         let lineups: [Lineup] = j["rosters"].array.map { r in
             let players: [LineupPlayer] = r["roster"].array.map { p in
@@ -490,7 +509,8 @@ public struct ESPNClient: Sendable {
                                   f[id] = t["events"].array.compactMap { $0["gameResult"].string }.joined()
                               }
                               return f.isEmpty ? nil : f
-                          }())
+                          }(),
+                          goals: goals.isEmpty ? nil : goals)
     }
 
     // MARK: - Standings

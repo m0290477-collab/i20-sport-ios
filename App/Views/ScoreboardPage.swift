@@ -22,7 +22,7 @@ struct ScoreboardPage: View {
 
     private var leagues: [String] {
         switch kind {
-        case .home: Array(Set(store.prefs.followedLeagues + store.myTeamLeagues))
+        case .home: Array(Set(store.prefs.homeLeagues + store.myTeamLeagues))
         case .myTeams: store.myTeamLeagues
         case .league(let k): [k]
         }
@@ -103,7 +103,7 @@ struct ScoreboardPage: View {
             #if DEBUG
             if case .home = kind, let n = UserDefaults.standard.string(forKey: "homescroll").flatMap(Int.init) {
                 try? await Task.sleep(for: .seconds(4))
-                let ks = store.prefs.followedLeagues.filter { !store.games($0, day).isEmpty }
+                let ks = store.prefs.homeLeagues.filter { !store.games($0, day).isEmpty }
                 if let k = ks[safe: n], let g = store.games(k, day)[safe: min(2, store.games(k, day).count - 1)] {
                     withAnimation(nil) { proxy.scrollTo("row-" + g.id, anchor: .top) }
                 }
@@ -154,7 +154,7 @@ struct ScoreboardPage: View {
 
     @ViewBuilder
     private var homeStack: some View {
-        let liveCount = store.prefs.followedLeagues.reduce(0) { $0 + store.games($1, .today).filter(\.isLive).count }
+        let liveCount = store.prefs.homeLeagues.reduce(0) { $0 + store.games($1, .today).filter(\.isLive).count }
         HStack(spacing: 8) {
             TextSegments(items: DayTab.allCases, selection: Binding(get: { day }, set: { day = $0; if $0 != .today { liveOnly = false } })) { $0.title }
                 .background(CardBackground(tint: Theme.brand, radius: 24))
@@ -201,7 +201,7 @@ struct ScoreboardPage: View {
                 LeagueBand(title: L.s("My Teams"), systemImage: "star.fill", tint: Theme.gold) { router.page = .myTeams }
             }
         }
-        ForEach(store.prefs.followedLeagues, id: \.self) { k in
+        ForEach(store.prefs.homeLeagues, id: \.self) { k in
             if let def = LeagueCatalog.league(k) {
                 let games = store.games(k, day).filter { !liveOnly || $0.isLive }
                 if !games.isEmpty {
@@ -226,8 +226,8 @@ struct ScoreboardPage: View {
             .frame(maxWidth: .infinity).padding(.vertical, 30)
             .background(CardBackground(tint: Theme.live, radius: 26))
         }
-        if !liveOnly, mine.isEmpty && store.prefs.followedLeagues.allSatisfy({ store.games($0, day).isEmpty }) && !(day == .upcoming && !store.prefs.followedTeams.isEmpty) {
-            let all = store.prefs.followedLeagues + store.myTeamLeagues
+        if !liveOnly, mine.isEmpty && store.prefs.homeLeagues.allSatisfy({ store.games($0, day).isEmpty }) && !(day == .upcoming && !store.prefs.followedTeams.isEmpty) {
+            let all = store.prefs.homeLeagues + store.myTeamLeagues
             VStack(spacing: 0) {
                 if all.contains(where: { store.isLoading($0, day) }) {
                     skeletonRows
@@ -261,7 +261,7 @@ struct ScoreboardPage: View {
                 list(mine, label: true, compactEmpty: true, leagues: store.myTeamLeagues)
             }
         }
-        ForEach(store.prefs.followedLeagues, id: \.self) { k in
+        ForEach(store.prefs.homeLeagues, id: \.self) { k in
             if let def = LeagueCatalog.league(k) {
                 let games = store.games(k, day)
                 if !games.isEmpty {
@@ -271,8 +271,8 @@ struct ScoreboardPage: View {
                 }
             }
         }
-        if mine.isEmpty && store.prefs.followedLeagues.allSatisfy({ store.games($0, day).isEmpty }) && !(day == .upcoming && !store.prefs.followedTeams.isEmpty) {
-            let all = store.prefs.followedLeagues + store.myTeamLeagues
+        if mine.isEmpty && store.prefs.homeLeagues.allSatisfy({ store.games($0, day).isEmpty }) && !(day == .upcoming && !store.prefs.followedTeams.isEmpty) {
+            let all = store.prefs.homeLeagues + store.myTeamLeagues
             if all.contains(where: { store.isLoading($0, day) }) {
                 skeletonRows
             } else if all.contains(where: { store.hasFailed($0, day) }) {
@@ -333,7 +333,7 @@ struct ScoreboardPage: View {
                                 }
                             }
                         }
-                        if store.prefs.followedLeagues.contains(g.leagueKey) {
+                        if store.prefs.homeLeagues.contains(g.leagueKey) {
                             Button { router.page = .league(g.leagueKey) } label: {
                                 Label(LeagueCatalog.league(g.leagueKey)?.name(L.language) ?? "", systemImage: "trophy")
                             }

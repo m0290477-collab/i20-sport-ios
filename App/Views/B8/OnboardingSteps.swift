@@ -12,6 +12,7 @@ struct OnboardStepChrome<Content: View>: View {
     @Binding var query: String
     let prompt: String
     var onBack: (() -> Void)?
+    var onSkip: (() -> Void)? = nil
     let onNext: () -> Void
     @ViewBuilder var content: () -> Content
     @FocusState private var searching: Bool
@@ -30,15 +31,24 @@ struct OnboardStepChrome<Content: View>: View {
                         CircleIconButton(systemImage: "chevron.backward", size: 40) { onBack() }
                             .accessibilityLabel(L.s("Back"))
                     }
-                    if onBack != nil {
-                        HStack(spacing: 6) {
-                            ForEach(1...3, id: \.self) { i in
-                                Capsule().fill(i <= step ? Theme.brand : Color.white.opacity(0.16)).frame(height: 5)
-                            }
+                    HStack(spacing: 6) {
+                        ForEach(1...3, id: \.self) { i in
+                            Capsule().fill(i <= step ? Theme.brand : Color.white.opacity(0.16)).frame(height: 5)
                         }
-                        .accessibilityElement().accessibilityLabel(L.f("Step %d of %d", step, 3))
+                    }
+                    .accessibilityElement().accessibilityLabel(L.f("Step %d of %d", step, 3))
+                    if let onSkip {
+                        Button { Haptics.select(); searching = false; onSkip() } label: {
+                            Text(L.s("Skip")).font(.rounded(16, .bold)).foregroundStyle(.white)
+                                .padding(.horizontal, 16).frame(height: 40)
+                                .background(Capsule().fill(Color.white.opacity(0.12)))
+                                .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint(L.s("Keeps what you follow now"))
                     }
                 }
+                .frame(minHeight: 40)
                 VStack(spacing: 4) {
                     Text(title).font(.rounded(30, .heavy)).multilineTextAlignment(.center)
                     Text(subtitle).font(.rounded(15, .medium)).foregroundStyle(Theme.secondary).multilineTextAlignment(.center)
@@ -91,6 +101,7 @@ struct LeaguePickStep: View {
     @Environment(DataStore.self) private var store
     var onBack: (() -> Void)?
     let onNext: () -> Void
+    var onSkip: (() -> Void)? = nil
     @State private var query = ""
 
     private var leagues: [LeagueDef] {
@@ -104,7 +115,7 @@ struct LeaguePickStep: View {
         let list = leagues
         OnboardStepChrome(step: 1, title: L.s("Pick your leagues"), subtitle: L.s("Star every league you want on Home. You can change it any time."),
                           count: store.prefs.followedLeagues.count, nextTitle: L.s("Next"), query: $query, prompt: L.s("Search leagues"),
-                          onBack: onBack, onNext: onNext) {
+                          onBack: onBack, onSkip: onSkip, onNext: onNext) {
             if list.isEmpty {
                 Text(L.s("No leagues found")).font(.rounded(17, .semibold)).foregroundStyle(Theme.secondary)
                     .frame(maxWidth: .infinity).padding(.vertical, 40)
@@ -141,6 +152,7 @@ struct TeamPickStep: View {
     @Environment(DataStore.self) private var store
     var onBack: (() -> Void)?
     let onNext: () -> Void
+    var onSkip: (() -> Void)? = nil
     @State private var query = ""
 
     private static let searchPool = ["soccer/eng.1", "soccer/esp.1", "soccer/ita.1", "soccer/ger.1", "soccer/fra.1", "soccer/ksa.1",
@@ -155,7 +167,7 @@ struct TeamPickStep: View {
         let q = query.trimmingCharacters(in: .whitespaces)
         OnboardStepChrome(step: 2, title: L.s("Pick your teams"), subtitle: L.s("Their games come first on Home, with alerts if you want them."),
                           count: store.prefs.followedTeams.count, nextTitle: L.s("Next"), query: $query, prompt: L.s("Search teams"),
-                          onBack: onBack, onNext: onNext) {
+                          onBack: onBack, onSkip: onSkip, onNext: onNext) {
             if !store.prefs.followedTeams.isEmpty, q.isEmpty {
                 OnboardSection(title: L.s("My Teams"))
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -273,6 +285,7 @@ struct PlayerPickStep: View {
     @Environment(DataStore.self) private var store
     var onBack: (() -> Void)?
     let onNext: () -> Void
+    var onSkip: (() -> Void)? = nil
     @State private var query = ""
     @State private var hits: [FollowHit] = []
     @State private var suggested: [FollowHit] = []
@@ -284,7 +297,7 @@ struct PlayerPickStep: View {
         let q = query.trimmingCharacters(in: .whitespaces)
         OnboardStepChrome(step: 3, title: L.s("Favourite players"), subtitle: L.s("Get an alert when they score, see red, or get their rating at full time."),
                           count: store.prefs.followedPlayers.count, nextTitle: L.s("Done"), query: $query, prompt: L.s("Search any player"),
-                          onBack: onBack, onNext: onNext) {
+                          onBack: onBack, onSkip: onSkip, onNext: onNext) {
             if q.count < 2 {
                 if !store.prefs.followedPlayers.isEmpty {
                     OnboardSection(title: L.s("Your Players"))

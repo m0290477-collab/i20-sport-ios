@@ -42,7 +42,8 @@ struct I20SportApp: App {
                         return
                     }
                     #endif
-                    if !store.prefs.onboarded { router.showOnboarding = true }   // first launch: welcome, then pick teams
+                    if !store.prefs.onboarded { router.onboardingStart = 0; router.showOnboarding = true }   // first launch: welcome, then pick teams
+                    else if store.prefs.needsOnboardingUpgrade { router.onboardingStart = 1; router.showOnboarding = true }   // upgrade: once, pre-filled, Skip
                     // Warm the image cache once a day: every league logo, then followed teams' crests.
                     ImageCache.prefetch(LeagueCatalog.all.compactMap(\.logoURL) + store.prefs.followedTeams.compactMap(\.logoURL).flatMap { TeamLogo.candidates($0) })
                     MatchAlerts.refreshOnLaunch()

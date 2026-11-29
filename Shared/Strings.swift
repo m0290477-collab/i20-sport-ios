@@ -10,7 +10,7 @@ public enum L {
 
     public static func s(_ key: String) -> String {
         guard isArabic else { return key }
-        return ar[key] ?? ar2[key] ?? ar3[key] ?? ar4[key] ?? ar5[key] ?? ar6[key] ?? key
+        return ar[key] ?? ar2[key] ?? ar3[key] ?? ar4[key] ?? ar5[key] ?? ar6[key] ?? ar7[key] ?? key
     }
 
     /// Format with arguments: L.f("%d games", 3)
