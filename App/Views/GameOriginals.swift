@@ -292,6 +292,7 @@ struct TimeMachineView: View {
             .toolbar(.hidden, for: .navigationBar)
             .safeAreaInset(edge: .top, spacing: 0) {
                 SheetHeader(title: L.s("Time Machine"), trailing: AnyView(CircleIconButton(systemImage: "xmark", size: 44) { dismiss() }))
+                    .pinnedTopBar()
             }
             .task(id: running) {
                 // 1× = one game minute per real minute.

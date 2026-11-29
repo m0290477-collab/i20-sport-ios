@@ -57,17 +57,6 @@ public struct Competitor: Codable, Hashable, Sendable, Identifiable {
     }
 }
 
-public struct OddsLine: Codable, Hashable, Sendable {
-    public var provider: String?
-    public var details: String?        // "LEE -205"
-    public var overUnder: Double?
-    public var homeMoneyline: Int?
-    public var awayMoneyline: Int?
-    public var drawMoneyline: Int?
-    public var homeSpread: String?     // "-1.5"
-    public var awaySpread: String?
-}
-
 public struct Situation: Codable, Hashable, Sendable {
     public var downDistance: String?   // "2nd & 7 at IND 26"
     public var possessionTeamId: String?
@@ -94,7 +83,6 @@ public struct Game: Codable, Hashable, Sendable, Identifiable {
     public var clock: String?
     public var period: Int?
     public var competitors: [Competitor]
-    public var odds: OddsLine?
     public var broadcast: String?
     public var venue: String?
     public var situation: Situation?

@@ -167,6 +167,45 @@ workflows:
               v3_cpu home_idle -screen home
               v3_cpu game_live -screen game -tab facts
             fi
+            if [ "$SHOTS" = "12" ]; then
+              # Build 9 check: perf before/after (-legacy = build-8 launch paths), gate, replay games, search, builder,
+              # intro coach, toasts, goal effects, table, menu, EN + AR.
+              shoot 00_warmup 18 -screen home
+              shoot p_legacy_1 17 -screen perf -perf YES -legacy YES
+              shoot p_new_1 17 -screen perf -perf YES
+              shoot p_legacy_2 17 -screen perf -perf YES -legacy YES
+              shoot p_new_2 17 -screen perf -perf YES
+              shoot n_01_gate_halo 5 -screen gate
+              shoot n_02_gate_team 9 -screen gateteam
+              shoot n_03_gate_team_ar 9 -screen gateteam -lang ar
+              shoot n_04_home 18 -screen home -demoplayers YES
+              shoot n_05_home_ar 18 -screen home -lang ar
+              shoot n_06_home_goalfx 18 -screen home -rowgoal YES
+              shoot n_07_menu 12 -screen menu
+              shoot n_08_menu_ar 12 -screen menu -lang ar
+              shoot n_09_replay_rma 30 -screen game -league soccer/esp.1 -event 401882789 -tab highlights
+              shoot n_10_replay_malaga 30 -screen game -league soccer/esp.1 -event 401882790 -tab highlights
+              shoot n_11_replay_rma_ar 30 -screen game -league soccer/esp.1 -event 401882789 -tab highlights -lang ar
+              shoot n_12_game_goal_fx 16 -screen game -league soccer/esp.1 -event 401882789 -tab facts -fxgoal YES -fxfreeze YES
+              shoot n_13_table_laliga 24 -screen leaguepage -league soccer/esp.1 -tab table
+              shoot n_14_table_nba 24 -screen leaguepage -league basketball/nba -tab table
+              shoot n_15_search 15 -screen search -searchq mbap
+              shoot n_16_search_ar 15 -screen search -searchq salah -lang ar
+              shoot n_17_builder_pick 16 -screen builder -builderq vini
+              shoot n_18_builder_pick_ar 16 -screen builder -builderq haal -lang ar
+              shoot n_19_intro_legends 10 -screen intro -intro legends
+              shoot n_20_intro_legends_ar 10 -screen intro -intro legends -intropage 1 -lang ar
+              shoot n_21_intro_builder 12 -screen intro -intro builder -intropage 2
+              shoot n_22_intro_moments_ar 10 -screen intro -intro moments -lang ar
+              shoot n_23_toast_top 12 -screen home -toast "Alerts on"
+              shoot n_24_legend 16 -screen legend
+              shoot n_25_settings 10 -screen settings
+              shoot n_26_play_ar 14 -screen play -lang ar -nick Molier
+              shoot n_27_onboarding 10 -screen onboarding -onbstep 1
+              shoot n_28_onboarding_ar 10 -screen onboarding -onbstep 1 -lang ar
+              grep -h "PERF " "$OUT"/${P}stdout_p_*.log > "$OUT/perf.txt" 2>/dev/null || true
+              for f in "$OUT"/${P}stdout_p_*.log; do echo "== $f"; grep "PERF " "$f"; done >> "$OUT/perf.txt" 2>/dev/null || true
+            fi
             if [ "$SHOTS" = "11" ]; then
               # Build 8 RTL touch-up check: arrows, letter spacing, name fade, injury return text (Arabic).
               shoot 00_warmup 18 -screen home
@@ -234,7 +273,7 @@ workflows:
               shoot g_07_builder_share 30 -screen builder -builderdemo "Real Madrid" -buildershare YES
               shoot g_08_lineup_bench 32 -screen game -league soccer/ita.1 -event 401875081 -tab lineup -scrolly 1350
               shoot g_09_lineup_rating 30 -screen game -league soccer/ita.1 -event 401875081 -tab lineup
-            elif [ -n "$SHOTS" ] && [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ] && [ "$SHOTS" != "10" ] && [ "$SHOTS" != "11" ]; then
+            elif [ -n "$SHOTS" ] && [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ] && [ "$SHOTS" != "10" ] && [ "$SHOTS" != "11" ] && [ "$SHOTS" != "12" ]; then
               # Build-7 verification: the full build-7 list (restored) + round-2 owner fixes (f_).
               shoot 00_warmup 20 -screen home
               shoot f_01_lineup_rating 30 -screen game -league soccer/ita.1 -event 401875081 -tab lineup
@@ -292,7 +331,7 @@ workflows:
               shoot d_26_live_home 18 -screen home -liveonly YES
               shoot d_27_nba_game 26 -screen game -league basketball/nba
               shoot d_28_league_table 18 -screen league -tab table
-            elif [ "$P" = "pm_" ] && [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ] && [ "$SHOTS" != "10" ] && [ "$SHOTS" != "11" ]; then
+            elif [ "$P" = "pm_" ] && [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ] && [ "$SHOTS" != "10" ] && [ "$SHOTS" != "11" ] && [ "$SHOTS" != "12" ]; then
               shoot 00_offline_firstlaunch 10 -screen home -offline YES
               shoot 01_onboarding 8 -screen onboarding
               shoot 02_customize 10 -screen customize
@@ -349,7 +388,7 @@ workflows:
               cpu_sample home_idle -screen home
               cpu_sample game_live -screen game -tab facts
               cpu_sample game_stats -screen game -tab stats -league soccer/esp.1
-            elif [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ] && [ "$SHOTS" != "10" ] && [ "$SHOTS" != "11" ]; then
+            elif [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ] && [ "$SHOTS" != "10" ] && [ "$SHOTS" != "11" ] && [ "$SHOTS" != "12" ]; then
               # A freshly booted second simulator takes ~10 s per TLS trust check at first; warm it up.
               shoot 00_warmup 25 -screen home
               shoot 03_home 16 -screen home

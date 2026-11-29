@@ -10,6 +10,8 @@ struct ScoreboardPage: View {
     @Environment(\.gameTransitionNS) private var gameNS
     let kind: BoardKind
     @State private var day: DayTab = .today
+    @State private var pullY: CGFloat = 0
+    @State private var refreshing = false
     @State private var showWhatIf = false
     @State private var liveOnly = false
     private var debugLiveOnly: Bool {
@@ -28,11 +30,26 @@ struct ScoreboardPage: View {
         }
     }
 
+    /// Only the page on screen polls (paging keeps neighbours alive).
+    private var onScreen: Bool {
+        guard router.section == .scores else { return false }
+        switch kind {
+        case .home: return router.page == .home
+        case .myTeams: return router.page == .myTeams
+        case .league(let k): return router.page == .league(k)
+        }
+    }
+
     var body: some View {
         ScrollViewReader { proxy in
         ScrollView {
             LazyVStack(spacing: 16, pinnedViews: [.sectionHeaders]) {
                 if Connectivity.shared.isOffline, leagues.contains(where: { !store.games($0, day).isEmpty }) { OfflineBanner().transition(.opacity) }
+                if case .league(let k) = kind, LeagueCatalog.isResultsOnly(k) {
+                    Label(L.s("Results only · final scores, no live updates"), systemImage: "flag.checkered")
+                        .font(.system(size: 13, weight: .medium)).foregroundStyle(DS.mist)
+                        .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 6)
+                }
                 if case .home = kind, store.prefs.followedLeagues.isEmpty && store.prefs.followedTeams.isEmpty {
                     welcome
                 } else if case .league(let k) = kind, store.isOffseason(k) {
@@ -94,8 +111,17 @@ struct ScoreboardPage: View {
         }
         #endif
         .sheet(isPresented: $showWhatIf) { Group { if case .league(let k) = kind { WhatIfView(leagueKey: k) } }.appDirection() }
-        .refreshable { await store.loadViews(leagues: leagues, day: day, force: true) }
-        .task(id: "\(leagues.sorted())|\(day.rawValue)") {
+        .onScrollGeometryChange(for: CGFloat.self) { g in max(0, -(g.contentOffset.y + g.contentInsets.top)).rounded() } action: { _, v in pullY = v }
+        .overlay(alignment: .top) {
+            // Build 9: our own pull-to-refresh ball (the system spinner is hidden app-wide).
+            if pullY > 4 || refreshing { RefreshBall(pull: pullY, refreshing: refreshing).padding(.top, 2).allowsHitTesting(false) }
+        }
+        .refreshable {
+            refreshing = true
+            await store.loadViews(leagues: leagues, day: day, force: true)
+            refreshing = false
+        }
+        .task(id: "\(leagues.sorted())|\(day.rawValue)|\(onScreen)") {
             await store.loadViews(leagues: leagues, day: day)
             #if DEBUG
             if UserDefaults.standard.string(forKey: "tab") == "table", case .league = kind {
@@ -112,8 +138,17 @@ struct ScoreboardPage: View {
                 }
             }
             #endif
-            if day == .today { await store.pollLive(leagues: leagues) }
+            if day == .today, onScreen { await store.pollLive(leagues: leagues) }
         }
+        #if DEBUG
+        .onAppear { if case .league = kind, onScreen { PerfProbe.endAfterFrame("tab_switch_ms") } }
+        .onChange(of: onScreen) { _, v in if v, case .league = kind { PerfProbe.endAfterFrame("tab_switch_ms") } }
+        .onReceive(NotificationCenter.default.publisher(for: .perfScroll)) { _ in
+            guard case .home = kind else { return }
+            let all = leagues.flatMap { store.games($0, day) }
+            if let last = all.last { withAnimation(.linear(duration: 2)) { proxy.scrollTo("row-" + last.id, anchor: .bottom) } }
+        }
+        #endif
         }
     }
 
@@ -319,6 +354,7 @@ struct ScoreboardPage: View {
                 if i > 0 { Rectangle().fill(Theme.hairline).frame(height: 1) }
                 Button { Haptics.select(); router.open(games, at: g) } label: { GameRow(game: g, showLeagueLabel: label, hideNote: hideNote) }
                     .buttonStyle(PressableRowStyle())
+                    .staggerIn("rows-\(day.rawValue)-\(leagues.first ?? "")", index: i)
                     .contextMenu {
                         if g.sport.isTeamSport {
                             ForEach(g.competitors) { c in

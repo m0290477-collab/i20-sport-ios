@@ -18,6 +18,7 @@ public struct LeagueDef: Codable, Hashable, Sendable, Identifiable {
     /// Small (120 px) dark-background variant from the image resizer: 2–19 KB instead of 12–130 KB, so the
     /// whole catalogue loads at once. Dark variants exist for most leagues (verified 200, 2026-11-28).
     public var logoURL: URL? {
+        if let o = LeagueCatalog.logoOverride[key] { return URL(string: o) }
         guard let r = logo.range(of: "espncdn.com") else { return URL(string: logo) }
         var path = String(logo[r.upperBound...]).replacingOccurrences(of: "/combiner/i?img=", with: "")
         if !LeagueCatalog.noDark.contains(key) { path = path.replacingOccurrences(of: "/500/", with: "/500-dark/") }
@@ -290,5 +291,39 @@ public enum LeagueCatalog {
     /// Logos without a dark variant on the image host (404 or not a league-logo path).
     static let noDark: Set<String> = ["mma/ufc", "racing/nascar-premier", "basketball/mens-college-basketball", "football/college-football", "tennis/atp", "tennis/wta",
         "soccer/ksa.kings.cup", "soccer/global.gulf_cup", "soccer/ita.2", "soccer/ita.coppa_italia", "soccer/ger.2", "soccer/gre.1", "soccer/swe.1", "basketball/womens-college-basketball", "hockey/mens-college-hockey", "baseball/college-baseball", "racing/irl", "racing/nascar-secondary", "racing/nascar-truck", "golf/eur", "cricket/21284", "cricket/20921", "rugby/180659", "rugby/244293", "rugby/267979", "rugby/270557", "rugby/242041", "rugby/164205", "rugby/289234", "lacrosse/nll", "volleyball/mens-college-volleyball", "volleyball/womens-college-volleyball"]
+    /// Build 9: real logos where the scoreboard only gives a generic sport icon, a placeholder or nothing.
+    /// Every URL verified 200 from the sandbox on 2026-11-29. Commons files are public-domain text logos.
+    static let logoOverride: [String: String] = [
+        "soccer/ksa.kings.cup": "https://images.fotmob.com/image_resources/logo/leaguelogo/dark/9942.png",
+        "soccer/global.gulf_cup": "https://images.fotmob.com/image_resources/logo/leaguelogo/dark/329.png",
+        "soccer/den.1": "https://images.fotmob.com/image_resources/logo/leaguelogo/dark/46.png",
+        "soccer/nor.1": "https://images.fotmob.com/image_resources/logo/leaguelogo/dark/59.png",
+        "soccer/rsa.1": "https://images.fotmob.com/image_resources/logo/leaguelogo/dark/537.png",
+        "rugby/180659": "https://a.espncdn.com/combiner/i?img=/guid/3c68c9b2-7e7c-3a78-9f96-cb954d22809d/logos/default-dark.png&w=120&h=120",
+        "rugby/267979": "https://a.espncdn.com/combiner/i?img=/guid/b207ec86-a61d-31fc-8834-4777d50755aa/logos/default-dark.png&w=120&h=120",
+        "rugby/244293": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/69/The_Rugby_Championship_logo_%28white_background%29.png/250px-The_Rugby_Championship_logo_%28white_background%29.png",
+        "rugby/270557": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d5/United_Rugby_Championship_logo.png/250px-United_Rugby_Championship_logo.png",
+        "rugby/164205": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b3/Rugby_World_Cup_Logo.png/250px-Rugby_World_Cup_Logo.png",
+        "racing/irl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/ff/IndyCar_Series_textlogo.svg/250px-IndyCar_Series_textlogo.svg.png",
+        "tennis/atp": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3f/ATP_Tour_logo.svg/250px-ATP_Tour_logo.svg.png",
+        "tennis/wta": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/41/WTA_logo.svg/250px-WTA_logo.svg.png",
+        "racing/nascar-premier": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cb/NASCAR_Cup_Series_logo.svg/250px-NASCAR_Cup_Series_logo.svg.png",
+        "racing/nascar-secondary": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bf/NASCAR_Xfinity_Series_logo.svg/250px-NASCAR_Xfinity_Series_logo.svg.png",
+        "racing/nascar-truck": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/22/NASCAR_Craftsman_Truck_Series_logo.svg/250px-NASCAR_Craftsman_Truck_Series_logo.svg.png",
+        "hockey/mens-college-hockey": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dd/NCAA_logo.svg/250px-NCAA_logo.svg.png",
+        "baseball/college-baseball": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dd/NCAA_logo.svg/250px-NCAA_logo.svg.png",
+        "volleyball/mens-college-volleyball": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dd/NCAA_logo.svg/250px-NCAA_logo.svg.png",
+        "volleyball/womens-college-volleyball": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dd/NCAA_logo.svg/250px-NCAA_logo.svg.png",
+    ]
+    /// Dark-ink logos drawn on a light disc so they read on the night background.
+    public static let lightPlate: Set<String> = ["rugby/270557", "rugby/244293", "racing/irl", "tennis/atp", "racing/nascar-secondary"]
+    /// No free logo exists: a designed sport badge in the league colour (never initials).
+    public static let sportBadge: Set<String> = ["rugby/242041", "rugby/289234", "cricket/21284", "cricket/20921"]
+
+    /// Build 9 live audit (2026-11-29): competitions whose free feed carries only final scores (no in-play minute,
+    /// events or periods). They show "Results only" and are left out of onboarding. Everything else refreshes live.
+    public static let resultsOnly: Set<String> = ["soccer/fra.coupe_de_france"]
+    public static func isResultsOnly(_ key: String) -> Bool { resultsOnly.contains(key) }
+
     public static let defaultFollowed = ["soccer/eng.1", "soccer/esp.1", "soccer/uefa.champions", "basketball/nba"]
 }

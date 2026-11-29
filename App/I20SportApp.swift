@@ -13,7 +13,9 @@ struct I20SportApp: App {
     init() {
         BackgroundRefresh.register()
         Self.styleControls()
-        Task { await DiskCache.shared.prune() }
+        RefreshBall.hideSystemSpinner()
+        // Housekeeping off the launch path.
+        Task(priority: .background) { try? await Task.sleep(for: .seconds(6)); await DiskCache.shared.prune(); await ImageCache.shared.trimDisk() }
     }
 
     var body: some Scene {
@@ -44,17 +46,23 @@ struct I20SportApp: App {
                     #endif
                     if !store.prefs.onboarded { router.onboardingStart = 0; router.showOnboarding = true }   // first launch: welcome, then pick teams
                     else if store.prefs.needsOnboardingUpgrade { router.onboardingStart = 1; router.showOnboarding = true }   // upgrade: once, pre-filled, Skip
+                    if let u = deepLink.url { deepLink.url = nil; handle(u) }
+                    // Build 9: non-critical launch work waits until the first frames (and the gate) are done.
+                    #if DEBUG
+                    if !PerfProbe.legacy { try? await Task.sleep(for: .seconds(2.2)) }
+                    #else
+                    try? await Task.sleep(for: .seconds(2.2))
+                    #endif
                     // Warm the image cache once a day: every league logo, then followed teams' crests.
                     ImageCache.prefetch(LeagueCatalog.all.compactMap(\.logoURL) + store.prefs.followedTeams.compactMap(\.logoURL).flatMap { TeamLogo.candidates($0) })
                     MatchAlerts.refreshOnLaunch()
                     MatchDay.onLaunch(store: store)
-                    if let u = deepLink.url { deepLink.url = nil; handle(u) }
                 }
         }
         .onChange(of: phase) { _, p in
             store.isForeground = (p == .active)
-            if p == .background { BackgroundRefresh.schedule(); RelayClient.shared.disconnect() }
-            if p == .active { RelayClient.shared.connect(store: store) }
+            if p == .background { BackgroundRefresh.schedule(); RelayClient.shared.disconnect(); LaunchGate.shared.didEnterBackground() }
+            if p == .active { RelayClient.shared.connect(store: store); LaunchGate.shared.didBecomeActive(store: store) }
         }
     }
 

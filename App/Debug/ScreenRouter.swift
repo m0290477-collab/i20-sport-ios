@@ -34,6 +34,7 @@ enum ScreenRouter {
             p.followedTeams = [FollowedTeam(teamId: "86", leagueKey: "soccer/esp.1", name: "Real Madrid", abbreviation: "RMA",
                                             logoURL: URL(string: "https://a.espncdn.com/i/teamlogos/soccer/500/86.png"), colorHex: "FEBE10")]
         }
+        if screen == "gate" { p.followedTeams = [] }   // build 9: Halo gate (nothing followed)
         if screen == "empty", !p.followedLeagues.contains("baseball/mlb") { p.followedLeagues.append("baseball/mlb") }
         if screen == "tennis" || screen == "tennisgame" || UserDefaults.standard.bool(forKey: "withtennis") {
             for k in ["tennis/wta", "tennis/atp"] where !p.followedLeagues.contains(k) { p.followedLeagues.append(k) }
@@ -68,6 +69,25 @@ enum ScreenRouter {
             Task { try? await Task.sleep(for: .seconds(6)); ToastCenter.shared.show(t, symbol: "bell.fill") }
         }
         switch screen {
+        case "gate", "gateteam": await LaunchGate.prefetch(store: store)
+        case "perf":
+            router.page = .home
+            if !PerfProbe.legacy { LaunchGate.shared.debugStart(store: store) }
+            Task { await PerfProbe.run(store: store, router: router) }
+        case "intro":
+            // `-intro <feature>` opens that feature's intro cards over its screen.
+            switch UserDefaults.standard.string(forKey: "intro") ?? "" {
+            case "legends": router.section = .legends
+            case "moments": router.section = .moments
+            case "play": router.section = .play
+            case "builder": router.tool = .builder
+            default: break
+            }
+            try? await Task.sleep(for: .seconds(1.5))
+            if let t = UserDefaults.standard.string(forKey: "intro").flatMap(FeatureTip.init(rawValue:)) {
+                TipsCenter.shared.open(t)
+                if let pg = UserDefaults.standard.string(forKey: "intropage").flatMap(Int.init) { IntroDebug.page = pg }
+            }
         case "empty": router.page = .league("baseball/mlb")
         case "myteams": router.page = .myTeams
         case "league": router.page = .league("soccer/eng.1")

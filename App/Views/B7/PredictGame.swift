@@ -99,7 +99,7 @@ struct PredictView: View {
                     .padding(.top, 6)
                 } else {
                     SheetHeader(title: L.s("Predict"), subtitle: L.s("Exact score 3 points, right result 1. Just for fun, no money."),
-                                trailing: AnyView(CircleIconButton(systemImage: "xmark", size: 40) { dismiss() }))
+                                trailing: AnyView(CircleIconButton(systemImage: "xmark", size: 40) { dismiss() }), info: .predict)
                 }
                 if ps.nickname.isEmpty {
                     nicknameCard

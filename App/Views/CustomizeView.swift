@@ -104,15 +104,11 @@ struct CustomizeView: View {
             .environment(\.editMode, .constant(query.isEmpty ? .active : .inactive))
             .tint(Theme.tertiary)
             .background(alignment: .top) { ScreenBackground(tint: Theme.brand) }
-            .safeAreaInset(edge: .top, spacing: 0) { header }
+            .safeAreaInset(edge: .top, spacing: 0) { header.pinnedTopBar() }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 SearchField(text: $query, prompt: L.s("Teams, leagues and more"), focused: $searching)
                     .padding(.horizontal, 16).padding(.bottom, 8).padding(.top, 6)
-                .background(alignment: .bottom) {
-                    LinearGradient(colors: [.clear, .black.opacity(0.92), .black], startPoint: .top, endPoint: .bottom)
-                        .padding(.top, -44)
-                        .ignoresSafeArea(edges: .bottom)
-                }
+                .pinnedBottomBar()
             }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: LeagueDef.self) { TeamPicker(league: $0) }
@@ -236,7 +232,7 @@ struct SearchField: View {
             }
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
-        .background(Capsule().fill(.ultraThinMaterial))
+        .background(Capsule().fill(DS.s2))
         .overlay(Capsule().strokeBorder(Color.white.opacity(0.12)))
     }
 }
@@ -325,15 +321,12 @@ struct TeamPicker: View {
                 }
             }
             .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 8)
+            .pinnedTopBar()
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             SearchField(text: $query, prompt: L.s("Search"), focused: $searching)
                 .padding(.horizontal, 16).padding(.bottom, 8).padding(.top, 6)
-                .background(alignment: .bottom) {
-                    LinearGradient(colors: [.clear, .black.opacity(0.92), .black], startPoint: .top, endPoint: .bottom)
-                        .padding(.top, -44)
-                        .ignoresSafeArea(edges: .bottom)
-                }
+                .pinnedBottomBar()
         }
         .toolbar(.hidden, for: .navigationBar)
         .task { await store.loadTeams(league.key) }

@@ -95,7 +95,7 @@ struct MomentsFeedView: View {
         }
         .scrollIndicators(.hidden)
         .background(NightBackground(glow: DS.lilac))
-        .refreshable { await load(force: true) }
+        .ballRefreshable { await load(force: true) }
         .task {
             // Today's boards first (usually already cached by Scores), then each game's moments.
             let leagues = Array(Set(store.prefs.homeLeagues + store.myTeamLeagues))

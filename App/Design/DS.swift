@@ -47,7 +47,7 @@ enum DS {
         static let margin: CGFloat = 20
         static let cardPad: CGFloat = 16
         /// Space the floating tab bar takes at the bottom of every section.
-        static let tabBarClearance: CGFloat = 104
+        static let tabBarClearance: CGFloat = 28     // build 9: no tab bar any more, just end-of-list breathing room
     }
 
     /// Motion: soft and minimal. Tap 160 ms, move 240 ms. Reduce Motion = an instant change / cross-fade.
@@ -387,5 +387,35 @@ extension View {
     func appDirection() -> some View {
         environment(\.layoutDirection, L.language.layoutDirection)
             .environment(\.locale, L.language.locale)
+    }
+}
+
+// MARK: - Pinned bars over scrolling content
+
+extension View {
+    /// Backdrop for a header pinned above a scrolling list (safeAreaInset top): night #0C1013 over a blur, fading out
+    /// just below the bar, so rows passing underneath never show through the header text.
+    func pinnedTopBar() -> some View {
+        background(alignment: .top) {
+            DS.night   // build 9: solid (no live blur pass over scrolling content)
+                .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.8), .init(color: .clear, location: 1)],
+                                     startPoint: .top, endPoint: .bottom))
+                .padding(.bottom, -18)
+                .ignoresSafeArea(edges: .top)
+                .allowsHitTesting(false)
+        }
+    }
+
+    /// Backdrop for controls pinned under a scrolling list (safeAreaInset bottom): fades in above the controls and is
+    /// solid behind them, so the last row never sits under the search field or button.
+    func pinnedBottomBar() -> some View {
+        background(alignment: .bottom) {
+            DS.night
+                .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.2), .init(color: .black, location: 1)],
+                                     startPoint: .top, endPoint: .bottom))
+                .padding(.top, -26)
+                .ignoresSafeArea(edges: .bottom)
+                .allowsHitTesting(false)
+        }
     }
 }

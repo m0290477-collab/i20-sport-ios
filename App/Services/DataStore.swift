@@ -290,7 +290,7 @@ final class DataStore {
     func pollLive(leagues: [String]) async {
         while !Task.isCancelled {
             let anyLive = leagues.contains { games($0, .today).contains(where: \.isLive) }
-            try? await Task.sleep(for: pollDelay(base: anyLive ? 6 : 60))
+            try? await Task.sleep(for: pollDelay(base: anyLive ? 5 : 60))
             guard !Task.isCancelled else { return }
             await waitForForeground()
             let targets = anyLive ? leagues.filter { games($0, .today).contains(where: \.isLive) } : leagues
@@ -304,7 +304,8 @@ final class DataStore {
             let live = (details[game.id]?.game ?? game).isLive
             guard live else { return }
             // With the relay connected this is only a safety net (changes arrive over the one shared stream).
-            let base: Double = RelayClient.shared.isConnected ? 20 : 4
+            // Build 9: ~2 s for every league with live data (same as football); the relay stream still pushes changes at once.
+            let base: Double = RelayClient.shared.isConnected ? 6 : 2
             try? await Task.sleep(for: .milliseconds(Int(min(60, base * pow(2, Double(min(failures, 4)))) * Double.random(in: 0.9...1.1) * 1000)))
             guard !Task.isCancelled else { return }
             await waitForForeground()

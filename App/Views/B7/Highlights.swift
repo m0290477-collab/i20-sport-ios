@@ -32,7 +32,8 @@ struct HighlightsTab: View {
             if let m = mc, let hid = m.home?.id, !replayGoals.isEmpty {
                 // Full version: animated replay from the shot data, then the list.
                 GoalReplayCard(game: game, goals: replayGoals, homeId: hid, events: m.events, homeColor: homeColor, awayColor: awayColor)
-                if !basicGoals.isEmpty { GoalsListCard(game: game, goals: basicGoals, homeColor: homeColor, awayColor: awayColor) }
+                    .featureIntro(.replay)
+                if !basicGoals.isEmpty { GoalsListCard(game: game, goals: basicGoals, homeColor: homeColor, awayColor: awayColor, mcGoals: replayGoals) }
             } else if !basicGoals.isEmpty {
                 // No shot data for this match (not matched / cup tie): the goals list from the basic event list.
                 GoalsListCard(game: game, goals: basicGoals, homeColor: homeColor, awayColor: awayColor)
@@ -55,6 +56,14 @@ struct GoalsListCard: View {
     let goals: [GoalEvent]
     let homeColor: Color
     let awayColor: Color
+    /// Match-centre goals (they carry the photo-service player id): matched by surname for the scorer photo.
+    var mcGoals: [MCShot] = []
+
+    private func photoId(_ g: GoalEvent) -> String? {
+        let last = SearchIndex.fold(g.scorer).split(separator: " ").last.map(String.init) ?? ""
+        guard last.count >= 3 else { return nil }
+        return mcGoals.first { SearchIndex.fold($0.player).split(separator: " ").contains { $0 == last } }?.playerId
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -77,10 +86,7 @@ struct GoalsListCard: View {
                 .lineLimit(1).minimumScaleFactor(0.7)
                 .frame(width: 46, alignment: .leading)
             ZStack(alignment: .bottomTrailing) {
-                CachedImage(urls: g.photoURL.map { [$0] } ?? [], contentMode: .fill, fillAlignment: .top) {
-                    Circle().fill(LinearGradient(colors: [color.opacity(0.7), DS.s3], startPoint: .top, endPoint: .bottom))
-                        .overlay(Text(PlayerAvatar.initials(g.scorer)).font(.rounded(15, .heavy)).foregroundStyle(.white.opacity(0.92)))
-                }
+                ScorerPhoto(name: g.scorer, espn: g.photoURL, team: team?.name, color: color, photoId: photoId(g))
                 .frame(width: 44, height: 44)
                 .background(Circle().fill(DS.s2))
                 .clipShape(Circle())
@@ -118,6 +124,33 @@ struct GoalsListCard: View {
         Text(t).font(.rounded(11, .heavy)).foregroundStyle(Theme.secondary)
             .padding(.horizontal, 6).padding(.vertical, 2)
             .background(Capsule().fill(Color.white.opacity(0.1)))
+    }
+}
+
+/// Scorer photo (build 9): the on-device player index by name + club first (instant, no request), then the
+/// headshot by athlete id, then a name lookup; initials only when all of them fail.
+struct ScorerPhoto: View {
+    let name: String
+    let espn: URL?
+    let team: String?
+    let color: Color
+    var photoId: String? = nil
+    @State private var extra: [URL] = []
+    var body: some View {
+        let direct = photoId.flatMap { URL(string: "https://images.fotmob.com/image_resources/playerimages/\($0).png") }
+        let indexed = SearchIndex.shared.player(named: name, team: team)?.photoURL
+        let urls = ([direct, indexed, espn].compactMap { $0 } + extra).reduce(into: [URL]()) { if !$0.contains($1) { $0.append($1) } }
+        CachedImage(urls: urls, contentMode: .fill, fillAlignment: .top) {
+            Circle().fill(LinearGradient(colors: [color.opacity(0.7), DS.s3], startPoint: .top, endPoint: .bottom))
+                .overlay(Text(PlayerAvatar.initials(name)).font(.rounded(15, .heavy)).foregroundStyle(.white.opacity(0.92)))
+        }
+        .id(urls.first?.absoluteString ?? name)
+        .task(id: name) {
+            SearchIndex.shared.warm()
+            guard indexed == nil, direct == nil else { return }
+            let found = await PlayerPhotos.shared.urls(name: name, espn: nil, team: team)
+            if !found.isEmpty { extra = found }
+        }
     }
 }
 

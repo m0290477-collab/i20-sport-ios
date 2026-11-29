@@ -29,15 +29,19 @@ enum HOF {
     }
 }
 
-/// Graded portrait: desaturated, contrast lifted, emerald shadows and a gold light, so every free-licence
-/// photo looks like part of one set.
+/// Legend portrait (build 9): the high-resolution free-licence original, decoded once at its exact display size
+/// (× 3), lightly graded so faces stay clear: a touch of warmth and contrast, a soft vignette only at the bottom
+/// where text sits. (Build 8's dark duotone muddied the faces.)
 struct GradedPortrait: View {
     let legend: Legend
     var corner: CGFloat = 0
     var blur: CGFloat = 0
+    /// Build 9: slow Ken Burns drift (only while on screen, one pass, never loops).
+    var drift = false
     var body: some View {
         GeometryReader { geo in
-            CachedImage(URL(string: legend.photo.url), contentMode: .fill, fillAlignment: .top) {
+            let px = Int((max(geo.size.width, geo.size.height) * 3).rounded(.up))
+            CachedImage(URL(string: legend.photo.url), contentMode: .fill, fillAlignment: .top, maxPixel: max(480, min(2400, px))) {
                 ZStack {
                     LinearGradient(colors: [DS.s3, DS.night], startPoint: .top, endPoint: .bottom)
                     Text(String(legend.nameEn.prefix(1))).font(.system(size: min(geo.size.width, geo.size.height) * 0.4, weight: .black, design: .rounded))
@@ -45,11 +49,16 @@ struct GradedPortrait: View {
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height)
-            .saturation(0.25)
-            .contrast(1.12)
+            .modifier(OptionalKenBurns(on: drift))
+            .saturation(0.9)
+            .contrast(1.04)
             .blur(radius: blur)
-            .overlay(LinearGradient(colors: [Theme.brand.opacity(0.28), .clear, HOF.gold.opacity(0.16)], startPoint: .bottomLeading, endPoint: .topTrailing).blendMode(.softLight))
-            .overlay(Color(red: 0.0, green: 0.2, blue: 0.14).opacity(0.18).blendMode(.multiply))
+            .overlay(LinearGradient(colors: [HOF.gold.opacity(0.07), .clear], startPoint: .topTrailing, endPoint: .center).blendMode(.softLight))
+            .overlay(alignment: .bottom) {
+                LinearGradient(colors: [.clear, Color.black.opacity(0.38)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: geo.size.height * 0.34)
+                    .allowsHitTesting(false)
+            }
             .clipped()
         }
         .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
@@ -248,7 +257,7 @@ struct HeroCard: View {
     let kicker: String
     var body: some View {
         ZStack(alignment: .bottomLeading) {
-            GradedPortrait(legend: legend, corner: 30)
+            GradedPortrait(legend: legend, corner: 30, drift: true)
             LinearGradient(colors: [.clear, .clear, HOF.ink.opacity(0.75), HOF.ink], startPoint: .top, endPoint: .bottom)
                 .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
             VStack(alignment: .leading, spacing: 6) {
@@ -488,8 +497,9 @@ struct LegendProfileView: View {
 
     private func hero(_ l: Legend) -> some View {
         ZStack(alignment: .bottomLeading) {
-            GradedPortrait(legend: l)
+            GradedPortrait(legend: l, drift: true)
                 .frame(height: 540)
+                .goldShimmerOnce()
             LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .clear, location: 0.42),
                                    .init(color: HOF.ink.opacity(0.85), location: 0.82), .init(color: Theme.base, location: 1)],
                            startPoint: .top, endPoint: .bottom)
@@ -831,7 +841,11 @@ struct LegendsQuizView: View {
             }
         }
         .overlay(alignment: .topTrailing) {
-            CircleIconButton(systemImage: "xmark", size: 40) { dismiss() }.padding(.trailing, 16).padding(.top, 6)
+            HStack(spacing: 8) {
+                IntroInfoButton(tip: .quiz, size: 40)
+                CircleIconButton(systemImage: "xmark", size: 40) { dismiss() }
+            }
+            .padding(.trailing, 16).padding(.top, 6)
         }
         .preferredColorScheme(.dark)
         #if DEBUG
@@ -1235,5 +1249,12 @@ struct QuizBuilder {
                              answer: String(m.year), fact: "\(m.year): \(m.text)"))
         }
         return out
+    }
+}
+
+private struct OptionalKenBurns: ViewModifier {
+    let on: Bool
+    func body(content: Content) -> some View {
+        if on { content.kenBurns() } else { content }
     }
 }

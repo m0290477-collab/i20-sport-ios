@@ -141,17 +141,19 @@ final class RelayClient {
         return try? J(data: d)
     }
 
-    func get(_ path: String, _ query: [String: String] = [:]) async -> J? {
+    /// `timeout` < 8 s (pickers): one attempt bounded by it, no 503 retries, so a spinner never outlives it.
+    func get(_ path: String, _ query: [String: String] = [:], timeout: TimeInterval = 8) async -> J? {
         var c = URLComponents(url: base.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
         if !query.isEmpty { c.queryItems = query.map { URLQueryItem(name: $0.key, value: $0.value) } }
         guard let url = c.url else { return nil }
-        var req = URLRequest(url: url); req.timeoutInterval = 8
+        var req = URLRequest(url: url); req.timeoutInterval = timeout
+        let tries = timeout < 8 ? 1 : 4
         // The relay answers 503 "busy" when a game page fires many match-centre lookups at once (it rate-limits
         // its upstream). Those are retried a few times with a short, jittered back-off instead of leaving a card empty.
-        for attempt in 0..<4 {
+        for attempt in 0..<tries {
             guard let (d, r) = try? await URLSession.shared.data(for: req), let http = r as? HTTPURLResponse else { return nil }
             if http.statusCode == 200 { return try? J(data: d) }
-            guard http.statusCode == 503, attempt < 3, !Task.isCancelled else { return nil }
+            guard http.statusCode == 503, attempt < tries - 1, !Task.isCancelled else { return nil }
             try? await Task.sleep(for: .milliseconds(Int.random(in: 600...1100) * (attempt + 1)))
         }
         return nil

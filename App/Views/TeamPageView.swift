@@ -86,7 +86,7 @@ struct TeamPageView: View {
             await sb
             await st
         }
-        .refreshable { await store.loadTeamPage(ref.leagueKey, teamId: ref.teamId, force: true) }
+        .ballRefreshable { await store.loadTeamPage(ref.leagueKey, teamId: ref.teamId, force: true) }
         .preferredColorScheme(.dark)
     }
 

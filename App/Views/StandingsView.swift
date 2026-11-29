@@ -92,7 +92,8 @@ struct StandingsCard: View {
         switch column {
         case "PCT": return 42
         case "GD", "GB": return 34
-        case "PTS", "P": return 30
+        case "GP", "MP", "PL": return 36   // build 9: "GP" and 2-3 digit counts were clipped at 28 pt
+        case "PTS", "P": return 32
         default: return 28
         }
     }

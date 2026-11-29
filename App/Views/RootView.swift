@@ -36,6 +36,7 @@ enum Page: Hashable, Identifiable {
 final class Router {
     /// v3: the floating tab bar's section (Scores · Moments · Legends · Play).
     var section: AppSection = .scores
+    var showQuiz = false
     var showSearch = false
     var page: Page = .home
     var gameSheet: GameSheetContext?
@@ -79,20 +80,32 @@ struct RootView: View {
 
     var body: some View {
         @Bindable var router = router
-        ZStack(alignment: .bottom) {
+        // Build 9: no bottom tab bar. Every section is reached from the top-right ☰ menu; full-width content.
+        VStack(spacing: 0) {
+            if router.section != .scores { sectionHeader }
             Group {
                 switch router.section {
                 case .scores: scores
-                case .moments: MomentsFeedView()
-                case .legends: LegendsHomeView()
-                case .play: PlayHubView()
+                case .moments: MomentsFeedView().featureIntro(.moments)
+                case .legends: LegendsHomeView().featureIntro(.legends)
+                case .play: PlayHubView().featureIntro(.play)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            FloatingTabBar(section: $router.section)
         }
         .ignoresSafeArea(.keyboard)
         .background(DS.night.ignoresSafeArea())
+        .overlay {
+            // Build 9: launch gate (≤ 2 s, personal) above everything until Home's data is ready.
+            if LaunchGate.shared.visible { LaunchGateView().transition(.opacity).zIndex(10) }
+        }
+        .featureIntroHost()
+        .onAppear {
+            LaunchGate.shared.coldLaunch(store: store)
+            #if DEBUG
+            PerfProbe.firstFrame()
+            #endif
+        }
         .onChange(of: router.page) { _, p in
             // Legends and Search left the page swipe in v3: route old callers to their new homes.
             if p == .legends { router.section = .legends; router.page = .home; return }
@@ -103,32 +116,33 @@ struct RootView: View {
         .fullScreenCover(item: $router.gameSheet) { ctx in Group {
             // Plain cover (no zoom): the zoom morph ghosted Home over the game header on open and re-rendered rows on close.
             GameSheet(context: ctx)
-        }.appDirection() }
+        }.appDirection().featureIntroHost() }
         .environment(\.gameTransitionNS, gameNS)
-        .sheet(item: $router.teamSheet) { t in Group { SheetNav { TeamPageView(ref: t) } }.appDirection() }
-        .sheet(isPresented: $router.showCustomize) { Group { CustomizeView() }.appDirection() }
-        .sheet(isPresented: $router.showSettings) { Group { SettingsView() }.appDirection() }
-        .sheet(item: $router.playerSheet) { p in Group { SheetNav { PlayerPageView(ref: p) } }.appDirection() }
+        .sheet(item: $router.teamSheet) { t in Group { SheetNav { TeamPageView(ref: t) } }.appDirection().featureIntroHost() }
+        .sheet(isPresented: $router.showCustomize) { Group { CustomizeView().featureIntro(.customize) }.appDirection().featureIntroHost() }
+        .sheet(isPresented: $router.showSettings) { Group { SettingsView().featureIntro(.favourites) }.appDirection().featureIntroHost() }
+        .sheet(item: $router.playerSheet) { p in Group { SheetNav { PlayerPageView(ref: p) } }.appDirection().featureIntroHost() }
         .sheet(item: Binding(get: { router.legendSheet.map { LegendSheetID(id: $0) } }, set: { router.legendSheet = $0?.id })) { l in Group {
             LegendProfileView(legendId: l.id)
-        }.appDirection() }
-        .sheet(isPresented: $router.showCredits) { Group { NavigationStack { CreditsView() } }.appDirection() }
-        .sheet(isPresented: $router.showMenu) { Group { LeaguesSheet() }.appDirection() }
+        }.appDirection().featureIntroHost() }
+        .sheet(isPresented: $router.showCredits) { Group { NavigationStack { CreditsView() } }.appDirection().featureIntroHost() }
+        .sheet(isPresented: $router.showMenu) { Group { LeaguesSheet() }.appDirection().featureIntroHost() }
         .sheet(isPresented: $router.showSearch) { Group {
             SheetNav { SearchView() }
                 .presentationDragIndicator(.visible)
                 .presentationBackground(DS.night)
-        }.appDirection() }
+        }.appDirection().featureIntroHost() }
         .sheet(item: $router.tool) { t in Group {
             switch t {
-            case .transfers: TransferCenterView()
-            case .predict: PredictView()
-            case .builder: LineupBuilderView()
+            case .transfers: TransferCenterView().featureIntro(.transfers)
+            case .predict: PredictView().featureIntro(.predict)
+            case .builder: LineupBuilderView().featureIntro(.builder)
             }
-        }.appDirection() }
-        .fullScreenCover(isPresented: $router.showOnboarding) { Group { OnboardingView(startStep: router.onboardingStart) }.appDirection() }
+        }.appDirection().featureIntroHost() }
+        .fullScreenCover(isPresented: $router.showQuiz) { Group { LegendsQuizView().featureIntro(.quiz) }.appDirection().featureIntroHost() }
+        .fullScreenCover(isPresented: $router.showOnboarding) { Group { OnboardingView(startStep: router.onboardingStart) }.appDirection().featureIntroHost() }
         .fullScreenCover(item: Binding(get: { router.bracketLeague.map { TeamRef(leagueKey: $0, teamId: "") } },
-                                       set: { router.bracketLeague = $0?.leagueKey })) { r in Group { BracketView(leagueKey: r.leagueKey) }.appDirection() }
+                                       set: { router.bracketLeague = $0?.leagueKey })) { r in Group { BracketView(leagueKey: r.leagueKey) }.appDirection().featureIntroHost() }
         .preferredColorScheme(.dark)
     }
 
@@ -161,9 +175,35 @@ struct RootView: View {
         }
     }
 
+    /// Moments, Legends and Play: the same top bar as Scores (wordmark → Scores, search, ☰).
+    private var sectionHeader: some View {
+        HStack(spacing: 10) {
+            Button { Haptics.select(); withAnimation(DS.Motion.move) { router.section = .scores; router.page = .home } } label: { Wordmark() }
+                .buttonStyle(.plain)
+                .accessibilityLabel(L.s("Home"))
+            Spacer()
+            // Build 9: "?" re-opens this section's intro.
+            IntroInfoButton(tip: router.section == .legends ? .legends : (router.section == .moments ? .moments : .play), size: 40)
+            RoundGlyphButton(glyph: "search") { Haptics.select(); router.showSearch = true }
+                .accessibilityLabel(L.s("Search"))
+            RoundGlyphButton(glyph: "leagues") { Haptics.select(); router.showMenu = true }
+                .accessibilityLabel(L.s("Menu"))
+        }
+        .padding(.horizontal, DS.S.margin)
+        .padding(.top, 4).padding(.bottom, 6)
+        .frame(height: 58)
+        .background(DS.night.ignoresSafeArea(edges: .top))
+    }
+
     private var header: some View {
         HStack(spacing: 10) {
-            Wordmark()
+            // The logo always takes you Home (from a league page too).
+            Button {
+                Haptics.select()
+                withAnimation(DS.Motion.move) { router.page = .home }
+            } label: { Wordmark() }
+            .buttonStyle(.plain)
+            .accessibilityLabel(L.s("Home"))
             Spacer()
             if case .league(let k) = router.page, AlertSubs.supports(k) {
                 NotifyBellButton(target: .league(k), size: 44)
@@ -173,7 +213,7 @@ struct RootView: View {
             RoundGlyphButton(glyph: "search") { Haptics.select(); router.showSearch = true }
                 .accessibilityLabel(L.s("Search"))
             RoundGlyphButton(glyph: "leagues") { Haptics.select(); router.showMenu = true }
-                .accessibilityLabel(L.s("Leagues"))
+                .accessibilityLabel(L.s("Menu"))
         }
         .padding(.horizontal, DS.S.margin)
         .padding(.top, 4).padding(.bottom, 6)

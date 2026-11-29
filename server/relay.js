@@ -108,7 +108,7 @@ function allow(key, n, perMs) {
   if (a.length >= n) { rate.set(key, a); return false; }
   a.push(now); rate.set(key, a); return true;
 }
-const clean = (s, max = 80) => String(s || '').replace(/[^\w\-:.\/#,+ ]/g, '').slice(0, max);
+const clean = (s, max = 80) => String(s || '').normalize('NFC').replace(/[^\p{L}\p{N}_\-:.\/#,+ ']/gu, '').slice(0, max);   // build 9: keep accented letters (Alavés, Málaga were stripped to Alavs/Mlaga and never matched)
 
 // ---------------------------------------------------------------- SSE clients
 const clients = new Set(); // { res, leagues:Set, party }
@@ -966,37 +966,70 @@ async function leagueStatus(key) {
 }
 
 const extraRoutes = {
+  // Build 9: answers from the in-memory index at once; upstream suggestions are merged when they come back within
+  // 120 ms (or are cached), otherwise `partial: true` tells the app to ask once more a moment later.
   'GET /players/search': async (req, res, url) => {
     const q = clean(url.searchParams.get('q'), 40).trim();
     if (q.length < 2) return send(res, 200, { players: [] });
-    try {
-      const j = await suggest(q);
-      const sug = (Array.isArray(j) ? j : []).flatMap((g) => g.suggestions || []).filter((x) => x.type === 'player' && !x.isCoach).slice(0, 15);
-      // Position, number and flag come from the club squad; a few squads per search, cached for half a day.
-      let fresh = 0; const out = [];
-      for (const x of sug) {
-        let sq = null;
-        if (x.teamId) {
-          const c = cache.get('sq:' + x.teamId);
-          if (c && Date.now() - c.at < c.ttl) sq = c.v;
-          else if (fresh < 5) { fresh++; sq = await squadOf2(x.teamId).catch(() => null); }
-        }
-        let m = null, pos = null;
-        for (const g of sq?.groups || []) { const f = g.players.find((p) => p.id === String(x.id)); if (f) { m = f; pos = g.key; break; } }
-        out.push({ id: String(x.id), name: x.name, teamId: x.teamId ? String(x.teamId) : null, team: x.teamName || null, pos, number: m?.number || null, flag: m?.flag || null });
+    const out = pidx.search(q, 15).map(pidx.toApi);
+    const seen = new Set(out.map((p) => p.id));
+    let j = null, partial = false;
+    const c = cache.get('sg:' + norm(q));
+    if (c && Date.now() - c.at < c.ttl) j = c.v;
+    else {
+      const p = suggest(q).catch(() => null);
+      j = await Promise.race([p, new Promise((r) => setTimeout(() => r(undefined), 120))]);
+      if (j === undefined) { partial = true; j = null; }
+    }
+    const sug = (Array.isArray(j) ? j : []).flatMap((g) => g.suggestions || []).filter((x) => x.type === 'player' && !x.isCoach).slice(0, 15);
+    for (const x of sug) {
+      const id = String(x.id); if (seen.has(id)) continue; seen.add(id);
+      const e = pidx.get(id); if (e) { out.push(pidx.toApi(e)); continue; }
+      let m = null, pos = null;
+      const sc = x.teamId ? cache.get('sq:' + x.teamId) : null;   // enrichment only from squads already in memory
+      for (const g of sc?.v?.groups || []) { const f = g.players.find((pl) => pl.id === id); if (f) { m = f; pos = g.key; break; } }
+      out.push({ id, name: x.name, teamId: x.teamId ? String(x.teamId) : null, team: x.teamName || null, pos, number: m?.number || null, flag: m?.flag || null });
+    }
+    send(res, 200, { players: out.slice(0, 20), partial });
+  },
+  'GET /players/index': async (req, res) => pidx.indexRoute(req, res),
+  // Build 9: crest for a club the scoreboard publishes without one (rugby, cricket …): free team directory lookup,
+  // cached 30 days (misses 1 day), answered as a redirect to the image so the app treats it like any logo URL.
+  'GET /teams/badge.png': async (req, res, url) => {
+    const name = clean(url.searchParams.get('name'), 60).trim(); const sport = clean(url.searchParams.get('sport'), 24);
+    const SP = { rugby: 'Rugby', 'rugby-league': 'Rugby', cricket: 'Cricket', 'australian-football': 'Australian Football', lacrosse: 'Lacrosse', volleyball: 'Volleyball' }[sport];
+    if (!name || !SP) { res.writeHead(404); return res.end(); }
+    const key = 'tb:' + sport + ':' + norm(name);
+    let hit = badgeCache.get(key);
+    if (!hit || Date.now() - hit.at > (hit.url ? 30 * 864e5 : 864e5)) {
+      if (!allow('tsdb', 1, 1500)) { res.writeHead(503, { 'Retry-After': '5' }); return res.end(); }
+      let u = null;
+      for (const q of [name, name.replace(/\b(rugby|rfc|club|fc)\b/gi, '').trim()]) {
+        if (!q || u) continue;
+        try {
+          const j = await fetchJSON(`https://www.thesportsdb.com/api/v1/json/123/searchteams.php?t=${encodeURIComponent(q)}`, 6000);
+          const ts = (j?.teams || []).filter((t) => t.strSport === SP && t.strBadge);
+          const best = ts.sort((a, b) => sim(b.strTeam, name) - sim(a.strTeam, name))[0];
+          if (best && sim(best.strTeam, name) >= 0.5) u = best.strBadge + '/small';
+        } catch {}
       }
-      send(res, 200, { players: out });
-    } catch (e) { send(res, e.status || 502, { error: e.message }); }
+      hit = { at: Date.now(), url: u }; badgeCache.set(key, hit);
+      if (badgeCache.size > 3000) badgeCache.delete(badgeCache.keys().next().value);
+    }
+    if (!hit.url) { res.writeHead(404, { 'Cache-Control': 'public, max-age=86400' }); return res.end(); }
+    res.writeHead(302, { Location: hit.url, 'Cache-Control': 'public, max-age=2592000' }); res.end();
   },
   'GET /teams/search': async (req, res, url) => {
     const q = clean(url.searchParams.get('q'), 40).trim();
     if (q.length < 2) return send(res, 200, { teams: [] });
-    try {
-      const j = await suggest(q);
-      const teams = (Array.isArray(j) ? j : []).flatMap((g) => g.suggestions || []).filter((x) => x.type === 'team')
-        .slice(0, 12).map((x) => ({ id: String(x.id), name: x.name, league: x.leagueName || null }));
-      send(res, 200, { teams });
-    } catch (e) { send(res, e.status || 502, { error: e.message }); }
+    const teams = pidx.searchTeams(q, 12).map((t) => ({ id: t.i, name: t.n, league: t.lg }));
+    const seen = new Set(teams.map((t) => t.id));
+    const c = cache.get('sg:' + norm(q));
+    let j = c && Date.now() - c.at < c.ttl ? c.v : await Promise.race([suggest(q).catch(() => null), new Promise((r) => setTimeout(() => r(null), 120))]);
+    for (const x of (Array.isArray(j) ? j : []).flatMap((g) => g.suggestions || []).filter((x) => x.type === 'team')) {
+      if (!seen.has(String(x.id)) && teams.length < 12) { seen.add(String(x.id)); teams.push({ id: String(x.id), name: x.name, league: x.leagueName || null }); }
+    }
+    send(res, 200, { teams });
   },
   'GET /squad': async (req, res, url) => {
     let id = clean(url.searchParams.get('team'), 12); const name = clean(url.searchParams.get('name'), 60);
@@ -1105,6 +1138,8 @@ const extraRoutes = {
 };
 Object.assign(routes, extraRoutes);
 const b8 = require('./b8');
+const badgeCache = new Map();
+const pidx = require('./pindex').make({ fetchJSON, UA: UA_MC, FM, flagOf, cache, dataDir: DATA, log });
 const fmsb = require('./fmsb').make({ fetchJSON, UA: UA_MC, fmDate, cached });
 Object.assign(routes, b8.routes({ send, readBody, clean, allow, store, log, broadcast }));
 

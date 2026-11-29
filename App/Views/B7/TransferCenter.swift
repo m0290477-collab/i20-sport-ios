@@ -76,7 +76,7 @@ struct TransferCenterView: View {
         ScrollView {
             LazyVStack(spacing: 12) {
                 SheetHeader(title: L.s("Transfer Center"), subtitle: L.s("Completed moves only. No rumours."),
-                            trailing: AnyView(CircleIconButton(systemImage: "xmark", size: 40) { dismiss() }))
+                            trailing: AnyView(CircleIconButton(systemImage: "xmark", size: 40) { dismiss() }), info: .transfers)
                 Segmented(items: [Sort.latest, .biggest, .loans], selection: $sort) {
                     switch $0 { case .latest: L.s("Latest"); case .biggest: L.s("Biggest fees"); case .loans: L.s("Loans") }
                 }

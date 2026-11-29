@@ -50,6 +50,7 @@ struct MatchDayPlayersGroup: View {
     var body: some View {
         GroupLabel(text: L.s("Match Day & players"))
         GroupCard {
+            EmptyView().featureIntro(.matchDay)
             HStack(spacing: 12) {
                 IconChip(symbol: "sportscourt.fill", tint: Theme.brand)
                 VStack(alignment: .leading, spacing: 2) {

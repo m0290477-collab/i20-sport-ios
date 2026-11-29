@@ -6,44 +6,34 @@ import SwiftUI
 struct HomeGreeting: View {
     let live: Int
     let later: Int
-    private var greeting: String {
-        let h = Calendar.current.component(.hour, from: Date())
-        switch h {
-        case 5..<12: return L.s("Good morning")
-        case 12..<18: return L.s("Good afternoon")
-        default: return L.s("Good evening")
-        }
-    }
     private var dateLine: String {
         let f = DateFormatter()
         f.locale = L.language.locale
-        f.setLocalizedDateFormatFromTemplate("EEEEdMMMM")
+        f.setLocalizedDateFormatFromTemplate("EEEdMMM")
         return f.string(from: Date())
     }
     private var summary: String? {
-        var parts: [String] = []
-        if live > 0 { parts.append(live == 1 ? L.s("1 game live now") : L.f("%d games live now", live)) }
-        if later > 0 {
-            if live > 0 { parts.append(later == 1 ? L.s("1 more today") : L.f("%d more today", later)) }
-            else { parts.append(later == 1 ? L.s("1 game later today") : L.f("%d games later today", later)) }
-        }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+        if live > 0 { return live == 1 ? L.s("1 game live now") : L.f("%d games live now", live) }
+        if later > 0 { return later == 1 ? L.s("1 game later") : L.f("%d games later", later) }
+        return nil
     }
+    /// Build 9: a clear "🏠 Home" title and one compact line ("Sun, Nov 29 · 37 games later"). No greeting.
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(dateLine).overlineStyle()
-            Text(greeting).font(.system(size: 30, weight: .bold)).foregroundStyle(DS.pearl)
-            if let summary {
-                HStack(spacing: 6) {
-                    if live > 0 { LiveDot(size: 7, breathing: true) }
-                    Text(summary).font(.system(size: 15.5, weight: .medium)).foregroundStyle(DS.mist)
-                }
-                .padding(.top, 2)
+        VStack(alignment: .leading, spacing: 1) {
+            HStack(spacing: 8) {
+                Glyph(name: "home", size: 22).foregroundStyle(DS.mint)
+                Text(L.s("Home")).font(.system(size: 26, weight: .bold)).foregroundStyle(DS.pearl)
+            }
+            .accessibilityAddTraits(.isHeader)
+            HStack(spacing: 6) {
+                if live > 0 { LiveDot(size: 7, breathing: true) }
+                Text(([dateLine] + [summary].compactMap { $0 }).joined(separator: " · "))
+                    .font(.system(size: 14, weight: .medium)).foregroundStyle(DS.mist).lineLimit(1).minimumScaleFactor(0.85)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 6)
-        .padding(.top, 4)
+        .padding(.top, 2)
     }
 }
 

@@ -7,13 +7,13 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .scores: L.s("Scores")
+        case .scores: L.s("Home")      // build 9: the Scores section is called Home
         case .moments: L.s("Moments")
         case .legends: L.s("Legends")
         case .play: (L.isArabic ? "العب" : "Play")
         }
     }
-    var glyph: String { rawValue }
+    var glyph: String { self == .scores ? "home" : rawValue }
 }
 
 /// Floating glass bar, 4 sections. Selected = duotone icon + pearl label; others slate. One material only.
@@ -44,7 +44,7 @@ struct FloatingTabBar: View {
         }
         .padding(.horizontal, 6)
         .background {
-            Capsule().fill(.ultraThinMaterial)
+            Capsule().fill(DS.s2)
                 .overlay(Capsule().fill(DS.s2.opacity(0.62)))
         }
         .overlay(Capsule().strokeBorder(Color.white.opacity(0.08)))
@@ -104,7 +104,7 @@ struct LeaguesSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text(L.s("Leagues")).font(.system(size: 28, weight: .bold))
+                Text(L.s("Menu")).font(.system(size: 28, weight: .bold))
                 Spacer()
                 CircleIconButton(systemImage: "xmark", size: 40) { dismiss() }
                     .accessibilityLabel(L.s("Close"))
@@ -160,7 +160,7 @@ struct LeaguesSheet: View {
                             }
                         }
                         .padding(.vertical, 6)
-                        .textCase(nil)
+                        .solidStickyHeader()
                     }
                 }
                 let o = others.filter(matches)
@@ -170,15 +170,23 @@ struct LeaguesSheet: View {
                             .moveDisabled(true)
                     } header: { header(L.s("All leagues"), hint: nil) }
                 }
+                if query.isEmpty {
+                    Section {
+                        settingsRow
+                            .listRowBackground(Color.clear)
+                            .listRowInsets(EdgeInsets(top: 2, leading: DS.S.margin, bottom: 2, trailing: 8))
+                            .moveDisabled(true)
+                    } header: { header(L.s("More"), hint: nil) }
+                }
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .environment(\.editMode, .constant(reordering ? .active : .inactive))
             .scrollDismissesKeyboard(.immediately)
         }
-        .background(DS.s2.ignoresSafeArea())
+        .background(DS.night.ignoresSafeArea())
         .presentationDragIndicator(.visible)
-        .presentationBackground(DS.s2)
+        .presentationBackground(DS.night)
         .presentationCornerRadius(DS.R.sheet)
         .preferredColorScheme(.dark)
         .task { await status.refresh() }
@@ -191,29 +199,59 @@ struct LeaguesSheet: View {
             if let hint { Text(hint).font(.system(size: 12.5, weight: .medium)).foregroundStyle(DS.slate) }
         }
         .padding(.vertical, 6)
-        .textCase(nil)
+        .solidStickyHeader()
     }
 
+    /// Build 9 menu: the four sections (no bottom tab bar any more), then Play's games.
     private var tools: some View {
-        HStack(spacing: 10) {
-            tool("transfer", L.s("Transfers")) { close(); router.tool = .transfers }
-            tool("builder", L.s("My XI")) { close(); router.tool = .builder }
-            tool("predict", L.s("Predict")) { close(); router.section = .play }
-            tool("settings", L.s("Settings")) { close(); router.showSettings = true }
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                ForEach(AppSection.allCases) { sec in
+                    let on = router.section == sec
+                    tool(sec.glyph, sec.title, selected: on) {
+                        close()
+                        withAnimation(DS.Motion.move) { router.section = sec }
+                        if sec == .scores { router.page = .home }
+                    }
+                }
+            }
+            Text(L.isArabic ? "العب" : "Play").overlineStyle().padding(.top, 6)
+            HStack(spacing: 10) {
+                tool("predict", L.s("Predict")) { close(); router.tool = .predict }
+                tool("legends", L.s("Quiz")) { close(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { router.showQuiz = true } }
+                tool("builder", L.s("My XI")) { close(); router.tool = .builder }
+                tool("transfer", L.s("Transfers")) { close(); router.tool = .transfers }
+            }
         }
     }
 
-    private func tool(_ glyph: String, _ title: String, action: @escaping () -> Void) -> some View {
+    /// Settings, last in the menu (after the league list).
+    private var settingsRow: some View {
+        Button { Haptics.select(); close(); router.showSettings = true } label: {
+            HStack(spacing: 12) {
+                Glyph(name: "settings", size: 22).foregroundStyle(DS.mint)
+                    .frame(width: 34, height: 34).background(Circle().fill(Color.white.opacity(0.05)))
+                Text(L.s("Settings")).font(.system(size: 16.5, weight: .semibold)).foregroundStyle(DS.pearl)
+                Spacer(minLength: 0)
+                Glyph(name: "chev", size: 16).foregroundStyle(DS.slate)
+            }
+            .frame(minHeight: 52).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func tool(_ glyph: String, _ title: String, selected: Bool = false, action: @escaping () -> Void) -> some View {
         Button { Haptics.select(); action() } label: {
             VStack(spacing: 7) {
-                Glyph(name: glyph, size: 24).foregroundStyle(DS.mint)
+                Glyph(name: glyph, size: 24, on: selected).foregroundStyle(selected ? DS.pearl : DS.mint)
                 Text(title).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.75)
             }
             .frame(maxWidth: .infinity).frame(height: 76)
-            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(DS.s1))
-            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(DS.hairline))
+            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(selected ? DS.mint.opacity(0.16) : DS.s1))
+            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(selected ? DS.mint.opacity(0.5) : DS.hairline))
         }
         .buttonStyle(PressableRowStyle())
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private func close() { dismiss() }
@@ -237,6 +275,8 @@ struct LeaguesSheet: View {
                                 LiveDot(size: 6)
                                 Text(live > 1 ? L.f("Live %d", live) : L.s("Live")).font(.num(12.5, .semibold)).foregroundStyle(DS.coralText)
                             }
+                        } else if LeagueCatalog.isResultsOnly(l.key) {
+                            Text(L.s("Results only")).font(.system(size: 12.5, weight: .medium)).foregroundStyle(DS.slate)
                         } else if let tag = LeagueStatus.sportTag(l) {
                             Text(tag).font(.system(size: 12.5, weight: .medium)).foregroundStyle(DS.slate)
                         }
@@ -271,5 +311,17 @@ struct LeaguesSheet: View {
         }
         withAnimation(DS.Motion.move) { store.prefs = p }
         Haptics.select()
+    }
+}
+
+
+extension View {
+    /// Pinned list section header on a solid night background, edge to edge (rows never show through).
+    func solidStickyHeader() -> some View {
+        self.textCase(nil)
+            .padding(.horizontal, DS.S.margin)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(DS.night)
+            .listRowInsets(EdgeInsets())
     }
 }

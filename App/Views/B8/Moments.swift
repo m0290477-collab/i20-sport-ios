@@ -458,7 +458,7 @@ struct MomentCard: View {
                         Task { await MomentsStore.shared.react(game, moment, r.rawValue) }
                     } label: {
                         VStack(spacing: 1) {
-                            Text(r.emoji).font(.system(size: 20)).scaleEffect(mine && !reduceMotion ? 1.12 : 1)
+                            Text(r.emoji).font(.system(size: 20)).scaleEffect(mine && !reduceMotion ? 1.12 : 1).emojiPop(mine ? 1 : 0)
                             Text(n > 0 ? HeatChantCard.compact(n) : " ").font(.num(11, .heavy)).monospacedDigit()
                                 .foregroundStyle(mine ? Color.white : Theme.tertiary)
                         }

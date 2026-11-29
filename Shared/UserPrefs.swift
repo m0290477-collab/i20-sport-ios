@@ -51,8 +51,6 @@ public struct FollowedPlayer: Codable, Hashable, Sendable, Identifiable {
 public struct UserPrefs: Codable, Equatable, Sendable {
     public var followedLeagues: [String] = LeagueCatalog.defaultFollowed   // ordered; drives menu + Home order
     public var followedTeams: [FollowedTeam] = []                           // ordered
-    public var showOdds: Bool = true
-    public var oddsFormat: OddsFormat = .american
     public var language: AppLanguage = .system
     /// Spoiler mode: scores hidden for these team ids ("{leagueKey}#{teamId}") until tapped.
     public var spoilerTeams: Set<String> = []
@@ -130,7 +128,7 @@ public struct UserPrefs: Codable, Equatable, Sendable {
     public init() {}
 
     enum CodingKeys: String, CodingKey {
-        case followedLeagues, followedTeams, showOdds, oddsFormat, language, spoilerTeams, spoilerAll,
+        case followedLeagues, followedTeams, language, spoilerTeams, spoilerAll,
              liveActivityTeams, liveActivityLeagues, goalHaptics, onboarded, dismissedTips, goalAlertTeams,
              matchAlerts, alertKinds, inAppSounds, morningRecap, alertSounds, quietHours, quietStart, quietEnd, onlyTeams, alertSubs, mutedTeams,
              leagueOrder, menuHidden, followedPlayers, playerAlertKinds, matchDay, onboardingVersion, soundMode
@@ -142,8 +140,6 @@ public struct UserPrefs: Codable, Equatable, Sendable {
         let d = UserPrefs()
         followedLeagues = try c.decodeIfPresent([String].self, forKey: .followedLeagues) ?? d.followedLeagues
         followedTeams = try c.decodeIfPresent([FollowedTeam].self, forKey: .followedTeams) ?? d.followedTeams
-        showOdds = try c.decodeIfPresent(Bool.self, forKey: .showOdds) ?? d.showOdds
-        oddsFormat = try c.decodeIfPresent(OddsFormat.self, forKey: .oddsFormat) ?? d.oddsFormat
         language = try c.decodeIfPresent(AppLanguage.self, forKey: .language) ?? d.language
         spoilerTeams = try c.decodeIfPresent(Set<String>.self, forKey: .spoilerTeams) ?? d.spoilerTeams
         spoilerAll = try c.decodeIfPresent(Bool.self, forKey: .spoilerAll) ?? d.spoilerAll

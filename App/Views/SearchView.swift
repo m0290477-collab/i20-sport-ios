@@ -5,6 +5,7 @@ struct SearchView: View {
     @Environment(DataStore.self) private var store
     @Environment(Router.self) private var router
     @State private var query = ""
+    @State private var players = PlayerQuery()
     @FocusState private var focused: Bool
 
     private var q: String { query.trimmingCharacters(in: .whitespaces).lowercased() }
@@ -95,6 +96,21 @@ struct SearchView: View {
                         }
                         .card()
                     }
+                    if !players.hits.isEmpty || players.pending {
+                        HStack(spacing: 8) {
+                            Text(L.s("Players")).font(.rounded(18, .heavy))
+                            if players.pending { ProgressView().controlSize(.mini).tint(Theme.tertiary) }
+                        }
+                        VStack(spacing: 0) {
+                            ForEach(players.hits.prefix(8)) { h in
+                                Button { openPlayer(h) } label: { FollowHitRow.Content(player: h.followed) }
+                                    .buttonStyle(.plain)
+                                Divider().overlay(Theme.hairline)
+                            }
+                            if players.hits.isEmpty { ForEach(0..<2, id: \.self) { _ in SkeletonRow() } }
+                        }
+                        .card()
+                    }
                     if !leagueResults.isEmpty {
                         Text(L.s("Leagues")).font(.rounded(18, .heavy))
                         VStack(spacing: 0) {
@@ -116,7 +132,7 @@ struct SearchView: View {
                         }
                         .card()
                     }
-                    if gameResults.isEmpty && teamResults.isEmpty && leagueResults.isEmpty {
+                    if gameResults.isEmpty && teamResults.isEmpty && leagueResults.isEmpty && players.hits.isEmpty && !players.pending {
                         Text(L.s("No results")).foregroundStyle(Theme.secondary).frame(maxWidth: .infinity).padding(30)
                     }
                 }
@@ -125,10 +141,15 @@ struct SearchView: View {
             .padding(.bottom, 40)
         }
         .scrollDismissesKeyboard(.immediately)
+        .task(id: q) { await players.run(q, timeout: 3) }
+        #if DEBUG
+        .onAppear { if let s = UserDefaults.standard.string(forKey: "searchq") { query = s } }
+        #endif
         .task {
             // Team index for search: every league's team list, cached for a week on disk.
             // Four at a time, after the logos had a head start, so the grid never waits behind 20 team lists.
-            try? await Task.sleep(for: .milliseconds(600))
+            SearchIndex.shared.warm()
+            try? await Task.sleep(for: .milliseconds(300))
             let keys = LeagueCatalog.all.filter(\.sport.isTeamSport).map(\.key)
             for chunk in stride(from: 0, to: keys.count, by: 4) {
                 await withTaskGroup(of: Void.self) { g in
@@ -142,6 +163,14 @@ struct SearchView: View {
         let name = Text(l.name(L.language)).font(.rounded(12, .semibold))
         guard starred else { return name }
         return Text(Image(systemName: "star.fill")).font(.system(size: 9)).foregroundColor(Theme.gold) + Text(" ") + name
+    }
+
+    private func openPlayer(_ h: PlayerQuery.Hit) {
+        Haptics.select()
+        Task {
+            if let ref = await PlayerSearch.profileRef(for: h.followed) { router.playerSheet = ref }
+            else { ToastCenter.shared.show(L.s("Profile not available yet"), symbol: "person.fill", anchor: .center) }
+        }
     }
 
     /// Opening a league from Browse: switch to its page if followed, otherwise follow-preview it.

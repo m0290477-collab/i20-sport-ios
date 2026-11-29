@@ -1,0 +1,116 @@
+import SwiftUI
+import UIKit
+import Darwin
+
+#if DEBUG
+/// Build 9 simulator performance probe (debug builds only). Launch with `-perf YES` (and `-legacy YES` for the
+/// build-8 code paths: no launch gate, launch work not deferred, blur bars). It drives the app by itself and prints
+/// one `PERF key=value` line per measurement to stdout (the screens workflow saves stdout per launch):
+///   launch_first_frame_ms  process start → first frame of the root view
+///   launch_home_ready_ms   process start → Home showing games (data or snapshot)
+///   home_to_game_ms        open a game → its page's first frame
+///   tab_switch_ms          Home → a league page → that page's first frame
+///   scroll_hitches / scroll_frames  dropped frames (> 1.5 × frame time) during a 2 s programmatic scroll
+@MainActor
+enum PerfProbe {
+    static var enabled: Bool { UserDefaults.standard.bool(forKey: "perf") }
+    static var legacy: Bool { UserDefaults.standard.bool(forKey: "legacy") }
+    private static var marks: [String: CFTimeInterval] = [:]
+    private static var reported: Set<String> = []
+
+    static func processStartMs() -> Double {
+        var kinfo = kinfo_proc(); var size = MemoryLayout<kinfo_proc>.stride
+        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()]
+        sysctl(&mib, u_int(mib.count), &kinfo, &size, nil, 0)
+        let tv = kinfo.kp_proc.p_un.__p_starttime
+        let start = Double(tv.tv_sec) * 1000 + Double(tv.tv_usec) / 1000
+        return Date().timeIntervalSince1970 * 1000 - start
+    }
+
+    static func report(_ key: String, _ value: Double) {
+        guard enabled, !reported.contains(key) else { return }
+        reported.insert(key)
+        print("PERF \(key)=\(Int(value.rounded()))\(legacy ? " legacy" : "")")
+        fflush(stdout)
+    }
+    static func mark(_ key: String) { marks[key] = CACurrentMediaTime() }
+    /// Reports the time since `mark(key)` once the next frame has been committed.
+    static func endAfterFrame(_ key: String) {
+        guard enabled, let t0 = marks[key] else { return }
+        marks[key] = nil
+        Task { @MainActor in
+            CATransaction.begin()
+            CATransaction.setCompletionBlock { MainActor.assumeIsolated { report(key, (CACurrentMediaTime() - t0) * 1000) } }
+            CATransaction.commit()
+        }
+    }
+    static func firstFrame() {
+        guard enabled else { return }
+        Task { @MainActor in report("launch_first_frame_ms", processStartMs()) }
+    }
+
+    /// Drives the measurements once Home is up.
+    static func run(store: DataStore, router: Router) async {
+        guard enabled else { return }
+        // Home ready: the first followed league shows games (snapshot or network) and the gate is gone.
+        let t0 = Date()
+        while Date().timeIntervalSince(t0) < 15 {
+            let ready = store.prefs.homeLeagues.contains { !store.games($0, .today).isEmpty || !store.games($0, .yesterday).isEmpty } && !LaunchGate.shared.visible
+            if ready { report("launch_home_ready_ms", processStartMs()); break }
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+        try? await Task.sleep(for: .seconds(2))
+        // Scroll Home.
+        await scroll()
+        try? await Task.sleep(for: .seconds(1))
+        // Home → game.
+        let pool = store.prefs.homeLeagues.flatMap { store.games($0, .today) + store.games($0, .yesterday) }.filter { $0.sport.isTeamSport }
+        if let g = pool.first {
+            mark("home_to_game_ms")
+            router.open(pool, at: g)
+            try? await Task.sleep(for: .seconds(3))
+            router.gameSheet = nil
+            try? await Task.sleep(for: .seconds(1.5))
+        }
+        // Tab switch: Home → first followed league page.
+        if let k = store.prefs.homeLeagues.first {
+            mark("tab_switch_ms")
+            router.page = .league(k)
+        }
+    }
+
+    static var scrollRequest = 0
+    private static func scroll() async {
+        scrollRequest += 1
+        let mon = FrameMonitor()
+        mon.start()
+        NotificationCenter.default.post(name: .perfScroll, object: nil)
+        try? await Task.sleep(for: .seconds(2.4))
+        let (frames, hitches) = mon.stop()
+        report("scroll_frames", Double(frames))
+        report("scroll_hitches", Double(hitches))
+    }
+}
+
+extension Notification.Name { static let perfScroll = Notification.Name("i20.perfScroll") }
+
+@MainActor
+final class FrameMonitor: NSObject {
+    private var link: CADisplayLink?
+    private var last: CFTimeInterval = 0
+    private var frames = 0, hitches = 0
+    func start() {
+        link = CADisplayLink(target: self, selector: #selector(tick(_:)))
+        link?.add(to: .main, forMode: .common)
+    }
+    @objc private func tick(_ l: CADisplayLink) {
+        if last > 0 {
+            let dt = l.timestamp - last
+            let expected = l.targetTimestamp - l.timestamp > 0 ? (l.targetTimestamp - l.timestamp) : (1.0 / 60)
+            if dt > expected * 1.5 { hitches += 1 }
+        }
+        last = l.timestamp; frames += 1
+    }
+    func stop() -> (Int, Int) { link?.invalidate(); link = nil; return (frames, hitches) }
+}
+#endif

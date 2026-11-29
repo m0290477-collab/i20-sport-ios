@@ -15,7 +15,9 @@ actor ImageCache {
     nonisolated static let session: URLSession = {
         let c = URLSessionConfiguration.default
         c.httpMaximumConnectionsPerHost = 6
-        c.urlCache = URLCache(memoryCapacity: 24 * 1024 * 1024, diskCapacity: 300 * 1024 * 1024, directory: nil)
+        // Build 9: the decoded-file cache below is the disk cache (~200 MB, trimmed); the HTTP cache stays small so
+        // the same bytes are not stored twice.
+        c.urlCache = URLCache(memoryCapacity: 8 * 1024 * 1024, diskCapacity: 24 * 1024 * 1024, directory: nil)
         c.requestCachePolicy = .returnCacheDataElseLoad
         c.timeoutIntervalForRequest = 12
         return URLSession(configuration: c)
@@ -32,9 +34,30 @@ actor ImageCache {
         }
     }
 
+    /// Scroll-ahead warm-up (rows about to appear, the next game's crests): no daily gate, utility priority,
+    /// still one in-flight request per URL.
+    nonisolated static func warm(_ urls: [URL]) {
+        guard !urls.isEmpty else { return }
+        Task.detached(priority: .utility) { for u in urls.prefix(24) where ImageCache.shared.cached(u) == nil { _ = await ImageCache.shared.image(u) } }
+    }
+
+    /// Keeps the on-disk image files under ~200 MB (oldest first out).
+    func trimDisk(limit: Int = 200 * 1024 * 1024) {
+        let keys: [URLResourceKey] = [.contentModificationDateKey, .fileSizeKey]
+        guard let files = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: keys) else { return }
+        var items = files.compactMap { u -> (URL, Date, Int)? in
+            guard let v = try? u.resourceValues(forKeys: Set(keys)) else { return nil }
+            return (u, v.contentModificationDate ?? .distantPast, v.fileSize ?? 0)
+        }
+        var total = items.reduce(0) { $0 + $1.2 }
+        guard total > limit else { return }
+        items.sort { $0.1 < $1.1 }
+        for (u, _, size) in items where total > limit * 8 / 10 { try? FileManager.default.removeItem(at: u); total -= size }
+    }
+
     init() {
         memory.countLimit = 400
-        memory.totalCostLimit = 48 * 1024 * 1024   // decoded bytes; crests/faces are ≤480 px
+        memory.totalCostLimit = 96 * 1024 * 1024   // decoded bytes; crests/faces ≤480 px, legend portraits at display size × 3
         dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("img", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     }
@@ -62,24 +85,35 @@ actor ImageCache {
         return dir.appendingPathComponent(String(h))
     }
 
-    func image(_ url: URL) async -> UIImage? {
-        if let m = memory.object(forKey: url as NSURL) { return m }
-        if let t = inFlight[url] { return await t.value }
+    /// Memory key: the URL, plus the decode size when it is not the default 480 px (big portraits).
+    nonisolated static func key(_ url: URL, _ maxPixel: Int) -> URL {
+        maxPixel == 480 ? url : (URL(string: url.absoluteString + (url.absoluteString.contains("#") ? "" : "#px\(maxPixel)")) ?? url)
+    }
+
+    nonisolated func cached(_ url: URL, maxPixel: Int) -> UIImage? { memory.object(forKey: ImageCache.key(url, maxPixel) as NSURL) }
+
+    func image(_ url: URL) async -> UIImage? { await image(url, maxPixel: 480) }
+
+    /// `maxPixel` = the largest side it will be drawn at, in pixels (points × screen scale): decoded once at that size.
+    func image(_ url: URL, maxPixel: Int) async -> UIImage? {
+        let mkey = ImageCache.key(url, maxPixel)
+        if let m = memory.object(forKey: mkey as NSURL) { return m }
+        if let t = inFlight[mkey] { return await t.value }
         let path = file(url)
         let t = Task.detached(priority: .utility) { () -> UIImage? in
-            if let d = try? Data(contentsOf: path), let img = ImageCache.decode(d) { return img }
+            if let d = try? Data(contentsOf: path), let img = ImageCache.decode(d, maxPixel: maxPixel) { return img }
             var req = URLRequest(url: url)
             req.setValue("i20Sport/1.0 (https://i20i.com)", forHTTPHeaderField: "User-Agent") // Wikimedia asks for a UA
             guard let (d, r) = try? await ImageCache.session.data(for: req),
                   (r as? HTTPURLResponse)?.statusCode ?? 200 < 400,
-                  let img = ImageCache.decode(d) else { return nil }
+                  let img = ImageCache.decode(d, maxPixel: maxPixel) else { return nil }
             try? d.write(to: path, options: .atomic)
             return img
         }
-        inFlight[url] = t
+        inFlight[mkey] = t
         let img = await t.value
-        inFlight[url] = nil
-        if let img { memory.setObject(img, forKey: url as NSURL, cost: Int(img.size.width * img.size.height * img.scale * img.scale * 4)) }
+        inFlight[mkey] = nil
+        if let img { memory.setObject(img, forKey: mkey as NSURL, cost: Int(img.size.width * img.size.height * img.scale * img.scale * 4)) }
         return img
     }
 }
@@ -92,12 +126,22 @@ struct CachedImage<Placeholder: View>: View {
     /// For `.fill`: which part of the picture stays in view (faces: `.top`).
     var fillAlignment: Alignment = .center
     @ViewBuilder var placeholder: () -> Placeholder
+    /// Decode size in pixels (default 480: crests and faces). Big portraits pass their display size × 3.
+    var maxPixel: Int = 480
     @State private var image: UIImage?
 
     init(_ url: URL?, contentMode: ContentMode = .fit, fillAlignment: Alignment = .center, @ViewBuilder placeholder: @escaping () -> Placeholder) {
         self.urls = url.map { [$0] } ?? []
         self.contentMode = contentMode
         self.fillAlignment = fillAlignment
+        self.placeholder = placeholder
+    }
+
+    init(_ url: URL?, contentMode: ContentMode = .fit, fillAlignment: Alignment = .center, maxPixel: Int, @ViewBuilder placeholder: @escaping () -> Placeholder) {
+        self.urls = url.map { [$0] } ?? []
+        self.contentMode = contentMode
+        self.fillAlignment = fillAlignment
+        self.maxPixel = maxPixel
         self.placeholder = placeholder
     }
 
@@ -110,7 +154,7 @@ struct CachedImage<Placeholder: View>: View {
 
     var body: some View {
         Group {
-            if let image = image ?? urls.lazy.compactMap({ ImageCache.shared.cached($0) }).first {
+            if let image = image ?? urls.lazy.compactMap({ ImageCache.shared.cached($0, maxPixel: maxPixel) }).first {
                 if contentMode == .fill {
                     // Fill without growing the layout: the picture never spills over neighbouring views.
                     Color.clear
@@ -127,10 +171,10 @@ struct CachedImage<Placeholder: View>: View {
                 placeholder()
             }
         }
-        .task(id: urls.first) {
-            if urls.contains(where: { ImageCache.shared.cached($0) != nil }) { return }
+        .task(id: (urls.first?.absoluteString ?? "") + "#\(maxPixel)") {
+            if urls.contains(where: { ImageCache.shared.cached($0, maxPixel: maxPixel) != nil }) { return }
             for u in urls {
-                if let img = await ImageCache.shared.image(u) {
+                if let img = await ImageCache.shared.image(u, maxPixel: maxPixel) {
                     withAnimation(.easeInOut(duration: 0.2)) { image = img }
                     return
                 }

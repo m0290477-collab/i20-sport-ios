@@ -267,6 +267,7 @@ struct PlayerCompareView: View {
             .toolbar(.hidden, for: .navigationBar)
             .safeAreaInset(edge: .top, spacing: 0) {
                 SheetHeader(title: L.s("Compare"), trailing: AnyView(CircleIconButton(systemImage: "xmark", size: 44) { dismiss() }))
+                    .pinnedTopBar()
             }
             .task {
                 a = await PlayerService.load(left)

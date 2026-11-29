@@ -265,24 +265,85 @@ struct GameFX: Equatable {
     let seq: Int
 }
 
-/// Short team-colour glow on a goal, a red flash on a red card. Nothing with Reduce Motion on.
+/// Short team-colour glow on a goal, a red flash on a red card; a goal also fires a one-shot ~1.2 s particle burst.
+/// Nothing with Reduce Motion on. The same goal reported twice (score change + relay event) plays once.
 struct GameFXOverlay: View {
     let fx: GameFX?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var glow: Double = 0
     @State private var color: Color = .clear
+    @State private var burstSeq = 0
+    @State private var lastGoal = Date.distantPast
 
     var body: some View {
-        Rectangle()
-            .fill(RadialGradient(colors: [color.opacity(0.75), color.opacity(0.25), .clear], center: .top, startRadius: 10, endRadius: 520))
-            .opacity(glow)
-            .allowsHitTesting(false)
-            .onChange(of: fx) { _, new in
-                guard let new, !reduceMotion else { return }
-                color = new.kind == .red ? Theme.live : new.color
-                let peak = new.kind == .red ? 0.9 : 0.8
-                withAnimation(.easeOut(duration: 0.18)) { glow = peak }
-                withAnimation(.easeIn(duration: new.kind == .red ? 0.45 : 1.1).delay(0.2)) { glow = 0 }
+        ZStack {
+            Rectangle()
+                .fill(RadialGradient(colors: [color.opacity(0.75), color.opacity(0.25), .clear], center: .top, startRadius: 10, endRadius: 520))
+                .opacity(glow)
+            ParticleBurst(color: color, seq: burstSeq)
+        }
+        .allowsHitTesting(false)
+        .onChange(of: fx) { _, new in
+            guard let new, !reduceMotion else { return }
+            if new.kind == .goal {
+                guard Date().timeIntervalSince(lastGoal) > 8 else { return }
+                lastGoal = Date()
             }
+            color = new.kind == .red ? Theme.live : new.color
+            let peak = new.kind == .red ? 0.9 : 0.8
+            withAnimation(.easeOut(duration: 0.18)) { glow = peak }
+            withAnimation(.easeIn(duration: new.kind == .red ? 0.45 : 1.1).delay(0.2)) { glow = 0 }
+            if new.kind == .goal { burstSeq += 1 }
+        }
+    }
+}
+
+// MARK: - ▶︎ sound previews (Settings → Notifications)
+
+/// Build 9: previews play through `.playback` (mixWithOthers) so they are heard even with the silent switch on,
+/// at the files' own quiet level. One preview at a time; the button shows which one is playing.
+@MainActor
+@Observable
+final class SoundPreview: NSObject, AVAudioPlayerDelegate {
+    static let shared = SoundPreview()
+    private(set) var playing: String?
+    @ObservationIgnored private var player: AVAudioPlayer?
+
+    func toggle(_ file: String) {
+        let res = file.hasSuffix(".caf") ? String(file.dropLast(4)) : file
+        if playing == res { stop(); return }
+        stop()
+        guard let url = Bundle.main.url(forResource: res, withExtension: "caf") else {
+            print("[SoundPreview] missing in bundle: \(res).caf"); return
+        }
+        do {
+            let s = AVAudioSession.sharedInstance()
+            try s.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+            try s.setActive(true)
+            let p = try AVAudioPlayer(contentsOf: url)
+            p.delegate = self
+            p.volume = 1
+            p.prepareToPlay()
+            guard p.play() else { print("[SoundPreview] play() returned false for \(res)"); return }
+            player = p
+            playing = res
+        } catch {
+            print("[SoundPreview] \(res): \(error.localizedDescription)")
+        }
+    }
+
+    func stop() {
+        player?.stop()
+        player = nil
+        if playing != nil { playing = nil; restore() }
+    }
+
+    nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+        Task { @MainActor in self.player = nil; self.playing = nil; self.restore() }
+    }
+
+    /// Back to the in-app effects session (follows the silent switch).
+    private func restore() {
+        try? AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default, options: [.mixWithOthers])
     }
 }

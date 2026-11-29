@@ -131,6 +131,8 @@ struct GameDetailView: View {
 
     @State private var showTimeMachine = false
     @State private var fx: GameFX?
+    @State private var lastLeft = 0
+    @State private var lastRight = 0
     @State private var toast: LiveEvent?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var mc: MatchCenterData? { MatchCenterStore.shared.data[game.id] }
@@ -336,6 +338,13 @@ struct GameDetailView: View {
         }
         .onChange(of: store.scoreTick[game.id] ?? 0) { _, _ in
             if isCurrent && store.prefs.goalHaptics && !hidden { Haptics.goal() }
+            // Build 9: a goal seen by polling (no relay event yet) also gets the flash + one-shot burst.
+            if isCurrent, !hidden, g.isLive, g.sport == .soccer || g.sport == .hockey {
+                let l = Int(g.leftSide?.score ?? "") ?? 0, r = Int(g.rightSide?.score ?? "") ?? 0
+                let leftScored = l > lastLeft
+                lastLeft = l; lastRight = r
+                fx = GameFX(kind: .goal, color: leftScored ? leftColor : rightColor, seq: (fx?.seq ?? 0) + 1)
+            }
         }
         .onChange(of: LiveEventBus.shared.last) { _, ev in
             guard let ev, isCurrent, ev.eventId == game.eventId, !hidden else { return }
@@ -357,6 +366,20 @@ struct GameDetailView: View {
             } else if LiveEventBus.shared.openEventId == game.eventId { LiveEventBus.shared.openEventId = nil }
         }
         .onDisappear { if LiveEventBus.shared.openEventId == game.eventId { LiveEventBus.shared.openEventId = nil } }
+        .onAppear {
+            lastLeft = Int(g.leftSide?.score ?? "") ?? 0; lastRight = Int(g.rightSide?.score ?? "") ?? 0
+            #if DEBUG
+            if isCurrent { PerfProbe.endAfterFrame("home_to_game_ms") }
+            #endif
+        }
+        #if DEBUG
+        .task(id: isCurrent) {
+            // Screenshot harness: `-fxgoal YES` plays the goal effect (flash + burst) on the open page.
+            guard isCurrent, UserDefaults.standard.bool(forKey: "fxgoal") else { return }
+            try? await Task.sleep(for: .seconds(6))
+            fx = GameFX(kind: .goal, color: leftColor, seq: (fx?.seq ?? 0) + 1)
+        }
+        #endif
     }
 
     // MARK: header
@@ -370,7 +393,7 @@ struct GameDetailView: View {
                 if AlertSubs.supports(g.leagueKey) {
                     NotifyBellButton(target: .game(g), disabled: g.state == .post || g.state == .postponed)
                 }
-                LiveActivityButton(game: g)
+                LiveActivityButton(game: g).featureIntro(.livePin)
                 ShareLink(item: ScoreCardImage(game: g), message: Text(ShareCard.text(g, hidden: hidden)), preview: SharePreview(ShareCard.text(g, hidden: hidden), image: Image("BrandMark"))) {
                     Glyph(name: "share", size: 22).foregroundStyle(DS.pearl)
                         .frame(width: 44, height: 44)
@@ -416,7 +439,7 @@ struct GameDetailView: View {
                                     .lineLimit(1).minimumScaleFactor(0.6)
                             }
                         }
-                        if let sub = GameText.subStatus(g, showOdds: store.prefs.showOdds, format: store.prefs.oddsFormat) {
+                        if let sub = GameText.subStatus(g) {
                             Text(sub).font(.system(size: 13, weight: .medium)).foregroundStyle(DS.slate).lineLimit(1).minimumScaleFactor(0.7)
                         }
                         if g.isLive, g.sport == .baseball, let s = g.situation { BasesView(s: s) }
@@ -426,6 +449,7 @@ struct GameDetailView: View {
                     bigSide(g.rightSide)
                 }
                 .environment(\.layoutDirection, .leftToRight)
+                .heroEntrance()   // build 9: crests + score settle in from the row's scale
                 scorersLine
             } else {
                 Text(g.eventName ?? g.name).font(.rounded(24, .heavy)).multilineTextAlignment(.center)
@@ -434,7 +458,12 @@ struct GameDetailView: View {
         }
         .padding(.horizontal, 14)
         .padding(.top, headerTopPad).padding(.bottom, 8)
-        .background(alignment: .top) { headerBackground.padding(.top, -240).overlay(GameFXOverlay(fx: fx).padding(.top, -240)) }
+        .background(alignment: .top) {
+            headerBackground.padding(.top, -240)
+                // Build 9: parallax: the team-colour wash moves at ~60% of the scroll speed.
+                .visualEffect { c, p in c.offset(y: max(0, -p.frame(in: .scrollView(axis: .vertical)).minY) * 0.4) }
+                .overlay(GameFXOverlay(fx: fx).padding(.top, -240))
+        }
         .contentShape(Rectangle())
         .simultaneousGesture(
             DragGesture(minimumDistance: 14)
@@ -593,9 +622,8 @@ struct GameDetailView: View {
                 else if store.isOffline { OfflineCard { Task { await store.loadDetail(game, force: true) } }.card() }
                 else if gaveUp { FirstMeetingCard(game: g) }
                 else { SkeletonCard(lines: 4) }
-                if g.sport == .soccer { TeamCompareCard(game: g, homeColor: homeColor, awayColor: awayColor) }
+                if g.sport == .soccer { TeamCompareCard(game: g, homeColor: homeColor, awayColor: awayColor).featureIntro(.compare) }
                 if g.state == .pre { WinVoteCard(game: g, homeColor: homeColor, awayColor: awayColor) }
-                if g.state == .pre, store.prefs.showOdds, let o = g.odds, OddsCard.hasValues(o, sport: g.sport) { OddsCard(game: g, odds: o) }
             }
         case .winprob:
             if let wp = detail?.winProbability, wp.count > 2, !hidden { WinProbCanvasCard(game: g, values: wp, awayColor: awayColor, homeColor: homeColor) }
@@ -784,7 +812,6 @@ struct StatsTab: View {
     var body: some View {
         VStack(spacing: 14) {
             if game.state == .pre, let d = detail, !d.previousMeetings.isEmpty || d.form != nil { HeadToHeadCard(game: game, detail: d) }
-            if game.state == .pre, store.prefs.showOdds, let o = game.odds { OddsCard(game: game, odds: o) }
             if game.sport != .soccer, game.competitors.contains(where: { !$0.linescores.isEmpty }), !store.scoreHidden(game) { linescore }
             if let stats = detail?.teamStats, !stats.isEmpty, !store.scoreHidden(game) {
                 VStack(spacing: 14) {
@@ -904,51 +931,6 @@ enum StatFormat {
         let fixed: [String: String] = ["Possession": "Possession", "On Target": "Shot Accuracy", "On Goal": "Shots on Goal",
                                        "Shots": "Shots", "Penalty Kicks Taken": "Penalties Taken", "Penalty Goals": "Penalty Goals"]
         return L.s(fixed[l] ?? l)
-    }
-}
-
-struct OddsCard: View {
-    @Environment(DataStore.self) private var store
-    let game: Game
-    let odds: OddsLine
-    /// Only shown when the line really has prices (never a card of dashes).
-    static func hasValues(_ o: OddsLine, sport: Sport) -> Bool {
-        guard o.homeMoneyline != nil, o.awayMoneyline != nil else { return false }
-        if sport == .soccer { return o.drawMoneyline != nil }
-        return true
-    }
-    var body: some View {
-        let f = store.prefs.oddsFormat
-        VStack(alignment: .leading, spacing: 10) {
-            Text(L.s("Odds")).font(.rounded(14, .semibold)).foregroundStyle(Theme.tertiary)
-            HStack {
-                Text("").frame(maxWidth: .infinity, alignment: .leading)
-                if game.sport != .soccer { Text(L.s("Spread")).frame(width: 70) }
-                Text(L.s("Moneyline")).frame(width: 90)
-            }
-            .font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary)
-            row(game.away, ml: odds.awayMoneyline, spread: odds.awaySpread, f: f)
-            if game.sport == .soccer, let d = odds.drawMoneyline {
-                HStack { Text(L.s("Draw")).frame(maxWidth: .infinity, alignment: .leading); Text(f.format(d)).frame(width: 90) }
-                    .font(.num(15, .regular)).monospacedDigit()
-            }
-            row(game.home, ml: odds.homeMoneyline, spread: odds.homeSpread, f: f)
-            if let ou = odds.overUnder {
-                HStack { Text(L.s("Total")); Spacer(); Text("O/U \(ou.formatted())").monospacedDigit() }.font(.num(15, .regular))
-            }
-        }
-        .foregroundStyle(Theme.secondary)
-        .card(padding: 12)
-    }
-
-    private func row(_ c: Competitor?, ml: Int?, spread: String?, f: OddsFormat) -> some View {
-        HStack {
-            HStack(spacing: 6) { TeamLogo(url: c?.logoURL, size: 18); Text(c?.shortName ?? "") }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            if game.sport != .soccer { Text(spread ?? "").frame(width: 70) }
-            Text(f.format(ml)).frame(width: 90)
-        }
-        .font(.num(15, .regular)).monospacedDigit()
     }
 }
 

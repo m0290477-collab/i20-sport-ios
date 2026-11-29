@@ -36,7 +36,7 @@ struct PolicyView: View {
     ]
     static let termsEn: [(String, String)] = [
         ("Using i20 Sport", "i20 Sport is free to use for personal, non-commercial purposes. By using the app you agree to these terms."),
-        ("Information only", "Scores, statistics, odds and other figures are shown for information and entertainment. They can be delayed or inaccurate. Do not rely on them for betting or any financial decision."),
+        ("Information only", "Scores, statistics and other figures are shown for information and entertainment. They can be delayed or inaccurate. Do not rely on them for any financial decision."),
         ("No betting or money", "The app has no betting, no payments and no prizes. Quiz and prediction games are for fun only."),
         ("Fair use", "Do not misuse the app or our server, for example by automated scraping, overloading it, or interfering with other users."),
         ("Content and trademarks", "Team names, crests and competition names belong to their owners and are used only to identify teams and competitions. Legend photos are used under their free licences, credited in Credits & Licenses. Trophy illustrations are our own generic designs."),

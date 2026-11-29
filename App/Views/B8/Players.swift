@@ -25,7 +25,9 @@ enum PlayerSearch {
     }
 
     private static func soccerHits(_ q: String) async -> [FollowHit] {
-        guard let j = await RelayClient.shared.get("players/search", ["q": q]) else { return [] }
+        guard let j = await RelayClient.shared.get("players/search", ["q": q], timeout: 4) else {
+            return SearchIndex.shared.searchPlayers(q, limit: 12).map { FollowHit(player: PlayerQuery.hit($0).followed) }
+        }
         return j["players"].array.prefix(12).compactMap { p in
             guard let id = p["id"].string, let name = p["name"].string else { return nil }
             return FollowHit(player: FollowedPlayer(playerId: id, source: "fm", name: name, team: p["team"].string, teamId: p["teamId"].string,
@@ -33,10 +35,38 @@ enum PlayerSearch {
         }
     }
 
+    /// The profile page reads the public athlete directory; find this followed soccer player there (same name,
+    /// same club when the club is known). Cached per player for the session.
+    private static var refCache: [String: PlayerRef] = [:]
+    static func profileRef(for p: FollowedPlayer) async -> PlayerRef? {
+        if let r = refCache[p.id] { return r }
+        var c = URLComponents(string: "https://site.web.api.espn.com/apis/search/v2")!
+        c.queryItems = [URLQueryItem(name: "query", value: p.name), URLQueryItem(name: "limit", value: "10"), URLQueryItem(name: "type", value: "player")]
+        guard let url = c.url, let (d, r) = try? await URLSession.shared.data(from: url), (r as? HTTPURLResponse)?.statusCode == 200,
+              let j = try? J(data: d) else { return nil }
+        func fold(_ s: String) -> String { s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).lowercased() }
+        let want = fold(p.name), club = fold(p.team ?? "")
+        var best: (score: Int, ref: PlayerRef)?
+        for group in j["results"].array {
+            for x in group["contents"].array {
+                guard x["sport"].string == "soccer", let slug = x["defaultLeagueSlug"].string, let name = x["displayName"].string,
+                      let uid = x["uid"].string, let aid = uid.components(separatedBy: "a:").last, !aid.isEmpty else { continue }
+                guard fold(name) == want || fold(name).contains(want) || want.contains(fold(name)) else { continue }
+                let sub = fold(x["subtitle"].string ?? "")
+                let score = (fold(name) == want ? 2 : 1) + (!club.isEmpty && (sub.contains(club) || club.contains(sub)) && !sub.isEmpty ? 2 : 0)
+                if best == nil || score > best!.score { best = (score, PlayerRef(leagueKey: "soccer/" + slug, athleteId: aid, name: name)) }
+            }
+        }
+        if let b = best?.ref { refCache[p.id] = b }
+        return best?.ref
+    }
+
     private static func otherHits(_ q: String) async -> [FollowHit] {
         var c = URLComponents(string: "https://site.web.api.espn.com/apis/search/v2")!
         c.queryItems = [URLQueryItem(name: "query", value: q), URLQueryItem(name: "limit", value: "10"), URLQueryItem(name: "type", value: "player")]
-        guard let url = c.url, let (d, r) = try? await URLSession.shared.data(from: url), (r as? HTTPURLResponse)?.statusCode == 200,
+        guard let url = c.url else { return [] }
+        var req = URLRequest(url: url); req.timeoutInterval = 4
+        guard let (d, r) = try? await URLSession.shared.data(for: req), (r as? HTTPURLResponse)?.statusCode == 200,
               let j = try? J(data: d) else { return [] }
         var out: [FollowHit] = []
         for group in j["results"].array {
@@ -145,6 +175,30 @@ struct FollowHitRow: View {
     }
 }
 
+extension FollowHitRow {
+    /// The same row without the follow button (Search results open the profile instead).
+    struct Content: View {
+        let player: FollowedPlayer
+        var body: some View {
+            HStack(spacing: 12) {
+                PlayerAvatar(player: player, size: 40)
+                VStack(alignment: .leading, spacing: 1) {
+                    HStack(spacing: 6) {
+                        Text(player.name).font(.rounded(16, .bold)).lineLimit(1)
+                        if let f = player.flag { Text(f).font(.system(size: 13)) }
+                    }
+                    Text([player.team, player.position.map { L.s($0.prefix(1).uppercased() + $0.dropFirst()) }].compactMap { $0 }.joined(separator: " · "))
+                        .font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary).lineLimit(1)
+                }
+                Spacer(minLength: 4)
+                I20Icon("chevron.forward", size: 12, weight: .heavy).foregroundStyle(Theme.tertiary)
+            }
+            .padding(.vertical, 7)
+            .contentShape(Rectangle())
+        }
+    }
+}
+
 /// Home: "Your Players" — a quiet horizontal row. A player whose club plays today shows the live score or kick-off.
 struct FollowedPlayersRow: View {
     @Environment(DataStore.self) private var store
@@ -186,7 +240,12 @@ struct FollowedPlayersRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .contextMenu {
+            Button { Haptics.select(); open(p, g) } label: { Label(L.s("Open profile"), systemImage: "person.crop.circle") }
+            Button(role: .destructive) { withAnimation(Theme.spring) { store.togglePlayer(p) } } label: { Label(L.s("Unfollow"), systemImage: "star.slash") }
+        }
         .accessibilityElement(children: .combine)
+        .accessibilityAction(named: L.s("Unfollow")) { store.togglePlayer(p) }
     }
 
     private func shortName(_ n: String) -> String {
@@ -203,12 +262,18 @@ struct FollowedPlayersRow: View {
         return L.s("Today") + " " + GameText.time(g.date)
     }
 
+    /// Build 9: a tap always opens the player's profile (followed soccer players are looked up by name + club in
+    /// the player directory the profile page uses). Today's game stays one tap away on the profile's club.
     private func open(_ p: FollowedPlayer, _ g: Game?) {
         Haptics.tap()
-        if let g {
-            router.open(store.games(g.leagueKey, .today), at: g)
-        } else if p.source == "espn", let k = p.leagueKey {
+        if p.source == "espn", let k = p.leagueKey {
             router.playerSheet = PlayerRef(leagueKey: k, athleteId: p.playerId, name: p.name)
+            return
+        }
+        Task {
+            if let ref = await PlayerSearch.profileRef(for: p) { router.playerSheet = ref }
+            else if let g { router.open(store.games(g.leagueKey, .today), at: g) }
+            else { ToastCenter.shared.show(L.s("Profile not available yet"), symbol: "person.fill", anchor: .center) }
         }
     }
 }

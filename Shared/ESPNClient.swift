@@ -176,6 +176,7 @@ public struct ESPNClient: Sendable {
             let t = x["team"].exists ? x["team"] : x["athlete"]
             let isAthlete = !x["team"].exists
             let logo = t["logo"].url ?? t["logos"][0]["href"].url ?? t["flag"]["href"].url
+                ?? Self.badgeFallback(name: t["displayName"].string, leagueKey: leagueKey)
             let headshot = t["headshot"]["href"].url ?? t["headshot"].url
             let record = x["records"][0]["summary"].string ?? x["record"][0]["displayValue"].string ?? x["record"].string
             let seed = x["curatedRank"]["current"].int.flatMap { $0 < 99 ? String($0) : nil } ?? x["seed"].string
@@ -229,22 +230,6 @@ public struct ESPNClient: Sendable {
         var note = c["notes"][0]["headline"].string ?? c["altGameNote"].string
         if note == nil, multi { note = c["type"]["abbreviation"].string ?? c["type"]["text"].string }
 
-        let o = c["odds"][0]
-        var odds: OddsLine?
-        if o.exists {
-            func ml(_ side: String) -> Int? {
-                o["moneyline"][side]["close"]["odds"].int ?? o["moneyline"][side]["open"]["odds"].int
-                    ?? o[side + "TeamOdds"]["moneyLine"].int
-            }
-            odds = OddsLine(provider: o["provider"]["displayName"].string ?? o["provider"]["name"].string,
-                            details: o["details"].string,
-                            overUnder: o["overUnder"].double,
-                            homeMoneyline: ml("home"), awayMoneyline: ml("away"),
-                            drawMoneyline: o["drawOdds"]["moneyLine"].int,
-                            homeSpread: o["pointSpread"]["home"]["close"]["line"].string,
-                            awaySpread: o["pointSpread"]["away"]["close"]["line"].string)
-        }
-
         let s = c["situation"]
         let situation: Situation? = s.exists ? Situation(
             downDistance: s["downDistanceText"].string ?? s["shortDownDistanceText"].string,
@@ -267,7 +252,7 @@ public struct ESPNClient: Sendable {
             shortDetail: type["shortDetail"].string ?? type["detail"].string ?? "",
             clock: status["displayClock"].string,
             period: status["period"].int,
-            competitors: competitors, odds: odds, broadcast: broadcast,
+            competitors: competitors, broadcast: broadcast,
             venue: c["venue"]["fullName"].string ?? e["venue"]["displayName"].string,
             situation: situation,
             clockSeconds: status["clock"].double,
@@ -295,21 +280,10 @@ public struct ESPNClient: Sendable {
         let header = j["header"]
         guard var game = Self.games(fromEvent: header, leagueKey: leagueKey).first ?? base else { throw ClientError.http(0) }
         if let base {
-            // Header lacks some fields the scoreboard has (odds, broadcast); keep them.
-            if game.odds == nil { game.odds = base.odds }
+            // Header lacks some fields the scoreboard has (broadcast, note); keep them.
             if game.broadcast == nil { game.broadcast = base.broadcast }
             if game.note == nil { game.note = base.note }
             if game.situation == nil { game.situation = base.situation }
-        }
-        if game.odds == nil, j["pickcenter"][0].exists {
-            let p = j["pickcenter"][0]
-            game.odds = OddsLine(provider: p["provider"]["name"].string, details: p["details"].string,
-                                 overUnder: p["overUnder"].double,
-                                 homeMoneyline: p["homeTeamOdds"]["moneyLine"].int,
-                                 awayMoneyline: p["awayTeamOdds"]["moneyLine"].int,
-                                 drawMoneyline: p["drawOdds"]["moneyLine"].int,
-                                 homeSpread: p["spread"].double.map { String(format: "%+.1f", $0) },
-                                 awaySpread: p["spread"].double.map { String(format: "%+.1f", -$0) })
         }
         let homeId = game.home?.id, awayId = game.away?.id
 
@@ -566,7 +540,7 @@ public struct ESPNClient: Sendable {
                     teamId: team["id"].string ?? e["id"].string ?? "\(i)",
                     rank: rank, name: name,
                     abbreviation: team["abbreviation"].string ?? String(name.prefix(3)).uppercased(),
-                    logoURL: team["logos"][0]["href"].url ?? e["logo"][0]["href"].url,
+                    logoURL: team["logos"][0]["href"].url ?? e["logo"][0]["href"].url ?? Self.badgeFallback(name: name, leagueKey: leagueKey),
                     values: wanted.map { stats[$0] ?? "–" },
                     zoneColorHex: noteColor, zoneName: noteName,
                     clincher: stats["CLINCH"].flatMap { $0.isEmpty || $0 == "-" ? nil : $0 })
@@ -601,11 +575,22 @@ public struct ESPNClient: Sendable {
             .sorted { $0.name < $1.name }
     }
 
+    /// Build 9: clubs the scoreboard publishes without a crest (rugby, cricket, …) get one through the relay,
+    /// which looks the badge up in a free team directory and redirects to the image (404 when there is none).
+    static func badgeFallback(name: String?, leagueKey: String) -> URL? {
+        guard let name, !name.isEmpty else { return nil }
+        let sport = String(leagueKey.split(separator: "/").first ?? "")
+        guard ["rugby", "rugby-league", "cricket", "australian-football", "lacrosse", "volleyball"].contains(sport) else { return nil }
+        var c = URLComponents(string: "https://srv.irqus.com/i20/teams/badge.png")!
+        c.queryItems = [URLQueryItem(name: "name", value: name), URLQueryItem(name: "sport", value: sport)]
+        return c.url
+    }
+
     static func team(_ t: J, leagueKey: String) -> TeamInfo {
         TeamInfo(id: t["id"].string ?? "", leagueKey: leagueKey,
                  name: t["displayName"].string ?? "", shortName: t["shortDisplayName"].string ?? t["displayName"].string ?? "",
                  abbreviation: t["abbreviation"].string ?? "",
-                 logoURL: t["logos"][0]["href"].url ?? t["logo"].url,
+                 logoURL: t["logos"][0]["href"].url ?? t["logo"].url ?? Self.badgeFallback(name: t["displayName"].string, leagueKey: leagueKey),
                  colorHex: t["color"].string, altColorHex: t["alternateColor"].string,
                  standingSummary: t["standingSummary"].string,
                  record: t["record"]["items"][0]["summary"].string)

@@ -76,24 +76,3 @@ public enum AppLanguage: String, Codable, CaseIterable, Sendable {
     public var locale: Locale { resolved == .arabic ? Locale(identifier: "ar") : Locale(identifier: "en") }
 }
 
-// MARK: - Odds formatting
-
-public enum OddsFormat: String, Codable, CaseIterable, Sendable {
-    case american, decimal, fractional
-
-    public func format(_ american: Int?) -> String {
-        guard let a = american, a != 0 else { return "–" }
-        switch self {
-        case .american: return a > 0 ? "+\(a)" : "\(a)"
-        case .decimal:
-            let d = a > 0 ? 1 + Double(a) / 100 : 1 + 100 / Double(-a)
-            return String(format: "%.2f", d)
-        case .fractional:
-            // reduce n/d where decimal-1 = n/d
-            var n = a > 0 ? a : 100, d = a > 0 ? 100 : -a
-            func gcd(_ x: Int, _ y: Int) -> Int { y == 0 ? x : gcd(y, x % y) }
-            let g = gcd(n, d); n /= g; d /= g
-            return "\(n)/\(d)"
-        }
-    }
-}

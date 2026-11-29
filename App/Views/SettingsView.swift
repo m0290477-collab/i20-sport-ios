@@ -41,10 +41,32 @@ struct SettingsView: View {
                             .padding(14).contentShape(Rectangle())
                         }
                         .buttonStyle(PressableRowStyle())
+                        RowDivider()
+                        // Build 9: every feature intro shows again on its next visit.
+                        Button { Haptics.select(); TipsCenter.shared.resetAll(); ToastCenter.shared.show(L.s("Tips will show again"), symbol: "checkmark.circle.fill", anchor: .center) } label: {
+                            HStack(spacing: 12) {
+                                IconChip(symbol: "questionmark.circle", tint: DS.mint)
+                                Text(L.s("Show tips again")).font(.rounded(16, .semibold))
+                                Spacer()
+                            }
+                            .padding(14).contentShape(Rectangle())
+                        }
+                        .buttonStyle(PressableRowStyle())
+                        RowDivider()
+                        Button { Haptics.select(); TipsCenter.shared.open(.widgets) } label: {
+                            HStack(spacing: 12) {
+                                IconChip(symbol: "square.grid.2x2", tint: DS.sky)
+                                Text(L.s("Add a widget")).font(.rounded(16, .semibold))
+                                Spacer()
+                                I20Icon("chevron.forward", size: 13, weight: .bold).foregroundStyle(Theme.tertiary)
+                            }
+                            .padding(14).contentShape(Rectangle())
+                        }
+                        .buttonStyle(PressableRowStyle())
                     }
                     MatchAlertsMasterCard(title: L.s("Match alerts"), subtitle: L.s("Arrives even when the app is closed"))
                     GroupCard {
-                        navRow("bell.badge.fill", Theme.live, L.s("Notifications"), L.s("Events, sounds, quiet hours, games & leagues")) { NotificationsView() }
+                        navRow("bell.badge.fill", Theme.live, L.s("Notifications"), L.s("Events, sounds, quiet hours, games & leagues")) { NotificationsView().featureIntro(.notifications) }
                     }
 
                     GroupLabel(text: L.s("Appearance"))
@@ -95,18 +117,6 @@ struct SettingsView: View {
                             }
                         }
                         footer(L.s("Pins the score to the Lock Screen automatically for these teams and leagues."))
-                    }
-
-                    GroupLabel(text: L.s("Odds"))
-                    GroupCard {
-                        toggleRow("chart.bar.fill", Theme.gold, L.s("Show Odds"), L.s("Prices before kick-off"), $store.prefs.showOdds)
-                        if store.prefs.showOdds {
-                            RowDivider()
-                            Segmented(items: OddsFormat.allCases, selection: $store.prefs.oddsFormat) { f in
-                                switch f { case .american: L.s("American"); case .decimal: L.s("Decimal"); case .fractional: L.s("Fractional") }
-                            }
-                            .padding(12)
-                        }
                     }
 
                     GroupLabel(text: L.s("About"))

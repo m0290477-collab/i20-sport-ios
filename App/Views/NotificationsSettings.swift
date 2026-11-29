@@ -272,11 +272,14 @@ struct SportNotifView: View {
 
                             }
                             Spacer(minLength: 6)
-                            Button { Haptics.select(); SoundFX.play(file: NotifCatalog.soundFile(ev.key)) } label: {
-                                I20Icon("play.fill", size: 13, weight: .bold)
-                                    .foregroundStyle(Theme.brand)
+                            let file = NotifCatalog.soundFile(ev.key)
+                            let playingNow = SoundPreview.shared.playing == (file.hasSuffix(".caf") ? String(file.dropLast(4)) : file)
+                            Button { Haptics.select(); SoundPreview.shared.toggle(file) } label: {
+                                I20Icon(playingNow ? "stop.fill" : "play.fill", size: 13, weight: .bold)
+                                    .foregroundStyle(playingNow ? Color.black : Theme.brand)
                                     .frame(width: 36, height: 36)
-                                    .background(Circle().fill(Theme.brand.opacity(0.15)))
+                                    .background(Circle().fill(playingNow ? Theme.brand : Theme.brand.opacity(0.15)))
+                                    .animation(DS.Motion.move, value: playingNow)
                                     .frame(width: 44, height: 44).contentShape(Circle())
                             }
                             .buttonStyle(.plain)
@@ -358,7 +361,7 @@ struct TestPushRow: View {
                 }
                 let msg = await Self.send(sound: sound)
                 sending = false
-                ToastCenter.shared.show(msg.0, symbol: msg.1)
+                ToastCenter.shared.show(msg.0, symbol: msg.1, anchor: .center)
             }
         } label: {
             HStack(spacing: 8) {

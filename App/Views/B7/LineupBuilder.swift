@@ -53,7 +53,7 @@ struct LineupBuilderView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 12) {
-                SheetHeader(title: L.s("Lineup Builder"), trailing: AnyView(CircleIconButton(systemImage: "xmark", size: 40) { dismiss() }))
+                SheetHeader(title: L.s("Lineup Builder"), trailing: AnyView(CircleIconButton(systemImage: "xmark", size: 40) { dismiss() }), info: .builder)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
                         ForEach(Self.order, id: \.self) { f in
@@ -281,15 +281,14 @@ struct SlotPicker: View {
     let onPick: (LineupBuilderView.Pick?) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var typed = ""
-    @State private var results: [PlayerHit] = []
-    @State private var searching = false
-    @State private var searched = ""
+    @State private var query = PlayerQuery()
     @State private var showTeams = false
     @FocusState private var focused: Bool
 
-    struct PlayerHit: Identifiable, Hashable {
-        let id: String; let name: String; let teamId: String?; let team: String?; let pos: String?; let number: String?; let flag: String?
-    }
+    typealias PlayerHit = PlayerQuery.Hit
+    private var results: [PlayerHit] { query.hits }
+    private var searching: Bool { query.pending }
+    private var searched: String { query.settled }
 
     var body: some View {
         NavigationStack {
@@ -327,7 +326,9 @@ struct SlotPicker: View {
                                 Button { pick(r) } label: { hitRow(r) }.buttonStyle(PressableRowStyle())
                                 Rectangle().fill(Theme.hairline).frame(height: 1).padding(.leading, 56)
                             }
-                        } else if !searching, searched == q {
+                        } else if searching {
+                            ForEach(0..<3, id: \.self) { _ in SkeletonRow() }
+                        } else if searched == q {
                             Text(L.s("No players found")).font(.rounded(14, .semibold)).foregroundStyle(Theme.secondary).padding(.vertical, 8)
                         }
                         // Fallback only when nothing matched.
@@ -370,7 +371,7 @@ struct SlotPicker: View {
             .navigationDestination(isPresented: $showTeams) {
                 TeamSquadPicker(color: color) { p in onPick(p); dismiss() }
             }
-            .task(id: typed) { await search() }
+            .task(id: typed) { await query.run(typed, timeout: 3) }   // local index at once, relay ≤3 s, never an endless spinner
             .onAppear {
                 #if DEBUG
                 if let q = UserDefaults.standard.string(forKey: "builderq") { typed = q; return }
@@ -413,22 +414,6 @@ struct SlotPicker: View {
         dismiss()
     }
 
-    /// Debounced (300 ms) search from 2 characters; a newer keystroke cancels the older request.
-    private func search() async {
-        let q = typed.trimmingCharacters(in: .whitespaces)
-        guard q.count >= 2 else { results = []; searched = ""; return }
-        try? await Task.sleep(for: .milliseconds(300))
-        guard !Task.isCancelled else { return }
-        searching = true
-        let j = await RelayClient.shared.get("players/search", ["q": q])
-        guard !Task.isCancelled else { return }
-        results = j?["players"].array.compactMap { x in
-            guard let id = x["id"].string, let n = x["name"].string else { return nil }
-            return PlayerHit(id: id, name: n, teamId: x["teamId"].string, team: x["team"].string, pos: x["pos"].string, number: x["number"].string, flag: x["flag"].string)
-        } ?? []
-        searched = q
-        searching = false
-    }
 }
 
 /// "From a team": search any club, then its squad grouped by position, with photos.
@@ -511,10 +496,18 @@ struct TeamSquadPicker: View {
         .toolbar(.hidden, for: .navigationBar)
         .task(id: q) {
             guard q.count >= 2 else { teams = []; return }
-            try? await Task.sleep(for: .milliseconds(300))
+            // Build 9: on-device team index answers on every keystroke; the relay only adds clubs it does not have.
+            SearchIndex.shared.warm()
+            let local = SearchIndex.shared.searchTeams(q).map { TeamHit(id: $0.id, name: $0.name, league: $0.league) }
+            if !local.isEmpty { teams = local }
+            try? await Task.sleep(for: .milliseconds(250))
             guard !Task.isCancelled else { return }
-            let j = await RelayClient.shared.get("teams/search", ["q": q])
-            teams = j?["teams"].array.compactMap { x in x["id"].string.map { TeamHit(id: $0, name: x["name"].string ?? "", league: x["league"].string) } } ?? []
+            loading = true
+            let j = await RelayClient.shared.get("teams/search", ["q": q], timeout: 3)
+            guard !Task.isCancelled else { return }
+            loading = false
+            let seen = Set(local.map(\.id))
+            teams = local + (j?["teams"].array.compactMap { x in x["id"].string.flatMap { seen.contains($0) ? nil : TeamHit(id: $0, name: x["name"].string ?? "", league: x["league"].string) } } ?? [])
         }
         .task {
             #if DEBUG

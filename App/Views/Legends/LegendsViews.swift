@@ -199,6 +199,7 @@ struct MatchupDetailView: View {
             .toolbar(.hidden, for: .navigationBar)
             .safeAreaInset(edge: .top, spacing: 0) {
                 SheetHeader(title: matchup.title, trailing: AnyView(CircleIconButton(systemImage: "xmark", size: 44) { dismiss() }))
+                    .pinnedTopBar()
             }
             .sheet(item: $profile) { x in Group { LegendProfileView(legendId: x.id) }.appDirection() }
         }
@@ -490,6 +491,7 @@ struct CustomCompareView: View {
             .toolbar(.hidden, for: .navigationBar)
             .safeAreaInset(edge: .top, spacing: 0) {
                 SheetHeader(title: L.s("Compare"), trailing: AnyView(CircleIconButton(systemImage: "xmark", size: 44) { dismiss() }))
+                    .pinnedTopBar()
             }
             .onChange(of: a) { _, new in
                 // Keep both picks in the same sport.
@@ -571,6 +573,7 @@ struct LegendsQuizLegacy: View {
             .toolbar(.hidden, for: .navigationBar)
             .safeAreaInset(edge: .top, spacing: 0) {
                 SheetHeader(title: L.s("Legends Quiz"), trailing: AnyView(CircleIconButton(systemImage: "xmark", size: 44) { dismiss() }))
+                    .pinnedTopBar()
             }
             .onAppear { if questions.isEmpty { start() } }
         }

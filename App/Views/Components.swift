@@ -99,12 +99,15 @@ struct SheetHeader: View {
     var subtitle: String? = nil
     var leading: AnyView? = nil
     var trailing: AnyView? = nil
+    /// Build 9: the feature's "?" (re-opens its intro), drawn on the leading side.
+    var info: FeatureTip? = nil
     var body: some View {
         VStack(spacing: 6) {
             ZStack {
                 Text(title).font(.system(size: 20, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 56)
                 HStack {
                     if let leading { leading }
+                    if let info { IntroInfoButton(tip: info) }
                     Spacer()
                     if let trailing { trailing }
                 }
@@ -139,14 +142,24 @@ struct TeamLogo: View {
     let url: URL?
     var size: CGFloat = 36
     var fallbackText: String = ""
+    /// When set and there is no text, the fallback is the sport's icon badge (never bare initials for leagues).
+    var sport: Sport? = nil
     var body: some View {
         CachedImage(urls: TeamLogo.candidates(url)) {
-            Circle().fill(fallbackColor.map { AnyShapeStyle(LinearGradient(colors: [$0, $0.opacity(0.7)], startPoint: .top, endPoint: .bottom)) } ?? AnyShapeStyle(Color.white.opacity(0.12)))
-                .overlay(Text(fallbackText.prefix(3)).font(.system(size: size * 0.3, weight: .heavy, design: .rounded)).foregroundStyle(.white.opacity(0.9)).minimumScaleFactor(0.5).padding(2))
+            if fallbackText.isEmpty, let sport {
+                SportBadge(sport: sport, color: fallbackColor ?? DS.s3, size: size)
+            } else {
+                Circle().fill(fallbackFill)
+                    .overlay(Text(fallbackText.prefix(3)).font(.system(size: size * 0.3, weight: .heavy, design: .rounded)).foregroundStyle(.white.opacity(0.9)).minimumScaleFactor(0.5).padding(2))
+            }
         }
         .frame(width: size, height: size)
     }
     var fallbackColor: Color? = nil
+    private var fallbackFill: AnyShapeStyle {
+        guard let c = fallbackColor else { return AnyShapeStyle(Color.white.opacity(0.12)) }
+        return AnyShapeStyle(LinearGradient(colors: [c, c.opacity(0.7)], startPoint: .top, endPoint: .bottom))
+    }
 
     /// ESPN publishes a "-dark" variant of most crests (light ink for dark backgrounds). Try it first.
     nonisolated static func candidates(_ url: URL?) -> [URL] {
@@ -265,12 +278,21 @@ struct Segmented<T: Hashable>: View {
     }
 }
 
-/// Row press feedback: a quiet dim, no scaling.
+/// Row press feedback (build 9): scale 0.97 + a light haptic on touch-down; Reduce Motion keeps only a dim.
 struct PressableRowStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .opacity(configuration.isPressed ? 0.6 : 1)
-            .animation(.easeInOut(duration: 0.15), value: configuration.isPressed)
+        PressBody(configuration: configuration)
+    }
+    private struct PressBody: View {
+        let configuration: ButtonStyleConfiguration
+        @Environment(\.accessibilityReduceMotion) private var reduce
+        var body: some View {
+            configuration.label
+                .scaleEffect(configuration.isPressed && !reduce ? 0.97 : 1)
+                .opacity(configuration.isPressed ? (reduce ? 0.6 : 0.88) : 1)
+                .animation(.spring(response: 0.25, dampingFraction: 0.7), value: configuration.isPressed)
+                .onChange(of: configuration.isPressed) { _, down in if down { Haptics.tap() } }
+        }
     }
 }
 
@@ -492,8 +514,36 @@ struct LeagueLogo: View {
     let league: LeagueDef?
     var size: CGFloat = 28
     var body: some View {
-        var logo = TeamLogo(url: league?.logoURL, size: size, fallbackText: league?.initials ?? "")
-        logo.fallbackColor = league.map { Color(hex: $0.colorHex) }
-        return logo
+        if let l = league, LeagueCatalog.sportBadge.contains(l.key) || l.logoURL == nil {
+            SportBadge(sport: l.sport, color: Color(hex: l.colorHex), size: size)
+        } else if let l = league, LeagueCatalog.lightPlate.contains(l.key) {
+            TeamLogo(url: l.logoURL, size: size * 0.8, fallbackText: "")
+                .frame(width: size, height: size)
+                .background(Circle().fill(Color.white.opacity(0.92)).frame(width: size * 1.12, height: size * 1.12))
+        } else {
+            TeamLogo(url: league?.logoURL, size: size, fallbackText: "", sport: league?.sport ?? .soccer,
+                     fallbackColor: league.map { Color(hex: $0.colorHex) })
+        }
+    }
+}
+
+/// Designed fallback for a league or club without a free logo: the sport's own icon on a disc in its colour.
+struct SportBadge: View {
+    let sport: Sport
+    var color: Color
+    var size: CGFloat = 28
+    static func glyph(_ s: Sport) -> String {
+        switch s {
+        case .soccer: "soccer"; case .basketball: "basketball"; case .football: "football"; case .hockey: "hockey"
+        case .baseball: "baseball"; case .mma: "mma"; case .racing: "motorsport"; case .tennis: "tennis"; case .golf: "golf"
+        case .cricket: "cricket"; case .rugby, .rugbyLeague, .aussieRules: "rugby"; case .lacrosse: "lacrosse"; case .volleyball: "volleyball"
+        }
+    }
+    var body: some View {
+        Circle().fill(LinearGradient(colors: [color, color.opacity(0.65)], startPoint: .top, endPoint: .bottom))
+            .overlay(Circle().strokeBorder(Color.white.opacity(0.14)))
+            .overlay(Glyph(name: SportBadge.glyph(sport), size: size * 0.56).foregroundStyle(.white.opacity(0.92)))
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
     }
 }

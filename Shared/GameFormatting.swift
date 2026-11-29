@@ -50,18 +50,11 @@ public enum GameText {
         }
     }
 
-    /// Line 2 of the centre column: situation, or the odds favourite before the game.
-    public static func subStatus(_ g: Game, showOdds: Bool, format: OddsFormat) -> String? {
+    /// Line 2 of the centre column: the live situation (down & distance, count).
+    public static func subStatus(_ g: Game) -> String? {
         if g.state == .live, let s = g.situation {
             if let dd = s.downDistance { return dd }
             if let b = s.balls, let st = s.strikes { return "\(b)-\(st) · \(s.outs ?? 0) out" }
-        }
-        if g.state == .pre, showOdds, let o = g.odds {
-            if format == .american, let d = o.details { return d }
-            if let h = o.homeMoneyline, let a = o.awayMoneyline, let home = g.home, let away = g.away {
-                return h < a ? "\(home.abbreviation) \(format.format(h))" : "\(away.abbreviation) \(format.format(a))"
-            }
-            return o.details
         }
         if g.state == .post, g.sport == .soccer, g.shortDetail != "FT", !g.shortDetail.isEmpty { return g.shortDetail } // "AET", "Pens"
         return nil

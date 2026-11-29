@@ -19,7 +19,17 @@ struct OnboardStepChrome<Content: View>: View {
 
     var body: some View {
         ScrollView(showsIndicators: false) {
-            LazyVStack(alignment: .leading, spacing: 0) { content() }
+            LazyVStack(alignment: .leading, spacing: 0) {
+                // The title scrolls away with the list; only back · progress · Skip stay pinned (on a solid bar).
+                VStack(spacing: 4) {
+                    Text(title).font(.rounded(30, .heavy)).multilineTextAlignment(.center)
+                    Text(subtitle).font(.rounded(15, .medium)).foregroundStyle(Theme.secondary).multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.top, 6).padding(.bottom, 8)
+                content()
+            }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 24)
         }
@@ -49,15 +59,9 @@ struct OnboardStepChrome<Content: View>: View {
                     }
                 }
                 .frame(minHeight: 40)
-                VStack(spacing: 4) {
-                    Text(title).font(.rounded(30, .heavy)).multilineTextAlignment(.center)
-                    Text(subtitle).font(.rounded(15, .medium)).foregroundStyle(Theme.secondary).multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .frame(maxWidth: .infinity)
             }
             .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 10)
-            .background(Color.black.opacity(0.001))
+            .pinnedTopBar()
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 10) {
@@ -77,11 +81,8 @@ struct OnboardStepChrome<Content: View>: View {
                 }
                 .buttonStyle(.plain)
             }
-            .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 8)
-            .background(alignment: .bottom) {
-                LinearGradient(colors: [.clear, .black.opacity(0.94), .black], startPoint: .top, endPoint: .bottom)
-                    .padding(.top, -40).ignoresSafeArea(edges: .bottom)
-            }
+            .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 8)
+            .pinnedBottomBar()
         }
         .background { ScreenBackground(tint: Theme.brand) }
     }
@@ -90,9 +91,14 @@ struct OnboardStepChrome<Content: View>: View {
 /// Section label inside a step list.
 struct OnboardSection: View {
     let title: String
+    /// Small inline spinner while more results are on their way (the list itself is never blank).
+    var pending: Bool = false
     var body: some View {
-        Text(title).font(.rounded(13, .heavy)).foregroundStyle(Theme.tertiary).textCase(.uppercase).tracking(L.isArabic ? 0 : 0.6)
-            .padding(.top, 18).padding(.bottom, 6)
+        HStack(spacing: 8) {
+            Text(title).font(.rounded(13, .heavy)).foregroundStyle(Theme.tertiary).textCase(.uppercase).tracking(L.isArabic ? 0 : 0.6)
+            if pending { ProgressView().controlSize(.mini).tint(Theme.tertiary).accessibilityLabel(L.s("Searching…")) }
+        }
+        .padding(.top, 18).padding(.bottom, 6)
     }
 }
 
@@ -106,7 +112,8 @@ struct LeaguePickStep: View {
 
     private var leagues: [LeagueDef] {
         let q = query.trimmingCharacters(in: .whitespaces).lowercased()
-        let all = store.prefs.orderedLeagues.compactMap(LeagueCatalog.league)
+        // Results-only competitions (no live data) are not offered here; they stay reachable from the leagues menu.
+        let all = store.prefs.orderedLeagues.filter { !LeagueCatalog.isResultsOnly($0) }.compactMap(LeagueCatalog.league)
         guard !q.isEmpty else { return all }
         return all.filter { $0.nameEn.lowercased().contains(q) || $0.nameAr.contains(query) || $0.shortEn.lowercased().contains(q) || L.s($0.group).lowercased().contains(q) || $0.group.lowercased().contains(q) }
     }
@@ -316,13 +323,19 @@ struct PlayerPickStep: View {
             }
         }
         .task(id: q) {
-            guard q.count >= 2 else { hits = []; return }
+            guard q.count >= 2 else { hits = []; searching = false; return }
+            // Build 9: on-device index first (every keystroke), then soccer relay + other sports after 250 ms.
+            SearchIndex.shared.warm()
+            let local = SearchIndex.shared.searchPlayers(q, limit: 12).map { FollowHit(player: PlayerQuery.hit($0).followed) }
+            if !local.isEmpty { hits = local }
             searching = true
-            try? await Task.sleep(for: .milliseconds(350))     // debounce typing
+            try? await Task.sleep(for: .milliseconds(250))
             guard !Task.isCancelled else { return }
             let r = await PlayerSearch.search(q)
             guard !Task.isCancelled else { return }
-            hits = r; searching = false
+            var seen = Set(local.map(\.id))
+            hits = local + r.filter { seen.insert($0.id).inserted }
+            searching = false
         }
         .task {
             guard suggested.isEmpty else { return }
