@@ -157,9 +157,24 @@ struct PlayerDot: View {
     let number: String
     var color: Color = .gray
     var size: CGFloat = 38
+    var name: String = ""
+    private var initials: String {
+        let parts = name.split(separator: " ").filter { !$0.isEmpty }
+        return String((parts.first?.prefix(1) ?? "") + (parts.count > 1 ? parts.last!.prefix(1) : "")).uppercased()
+    }
     var body: some View {
         CachedImage(urls: urls, contentMode: .fill, fillAlignment: .top) {
-            Circle().fill(color).overlay(Text(number).font(.system(size: size * 0.4, weight: .bold)).foregroundStyle(.white))
+            // Designed fallback: team-colour disc, shirt number, initials.
+            ZStack {
+                Circle().fill(LinearGradient(colors: [color, color.opacity(0.65)], startPoint: .top, endPoint: .bottom))
+                VStack(spacing: -1) {
+                    Text(number.isEmpty ? initials : number).font(.system(size: size * 0.38, weight: .heavy, design: .rounded)).foregroundStyle(.white)
+                    if !number.isEmpty, !initials.isEmpty, size >= 30 {
+                        Text(initials).font(.system(size: size * 0.2, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(0.8))
+                    }
+                }
+                .minimumScaleFactor(0.6)
+            }
         }
         .frame(width: size, height: size)
         .clipShape(Circle())

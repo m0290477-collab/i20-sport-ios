@@ -100,8 +100,8 @@ struct RootView: View {
         }
         .onChange(of: router.page) { _, _ in Haptics.select() }
         .fullScreenCover(item: $router.gameSheet) { ctx in
+            // Plain cover (no zoom): the zoom morph ghosted Home over the game header on open and re-rendered rows on close.
             GameSheet(context: ctx)
-                .navigationTransition(.zoom(sourceID: ctx.games[safe: ctx.index]?.id ?? "", in: gameNS))
         }
         .environment(\.gameTransitionNS, gameNS)
         .sheet(item: $router.teamSheet) { t in SheetNav { TeamPageView(ref: t) } }

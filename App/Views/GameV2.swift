@@ -198,13 +198,15 @@ struct EventsListCard: View {
     let events: [MCEvent]
     let homeColor: Color
     let awayColor: Color
+    @State private var goalsOnly = false
     var body: some View {
-        let list = Array(events.filter { ["Goal", "Card", "Substitution", "VAR", "Half"].contains($0.type) }.reversed())
+        let list = Array(events.filter { goalsOnly ? $0.type == "Goal" : ["Goal", "Card", "Substitution", "VAR", "Half"].contains($0.type) }.reversed())
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text(L.s("Events")).font(.rounded(20, .heavy))
                 Spacer()
-                Text(L.s("Newest first")).font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary)
+                Text(L.s("Goals only")).font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary)
+                Toggle("", isOn: $goalsOnly.animation(Theme.ease)).labelsHidden().tint(Theme.brand).scaleEffect(0.85)
             }
             .padding(.bottom, 8)
             ForEach(list) { e in
@@ -545,9 +547,9 @@ struct H2HV2: View {
                         HStack(spacing: 8) {
                             Text(m.date.map { $0.formatted(.dateTime.month(.abbreviated).day().year()) } ?? "").font(.rounded(13, .semibold))
                                 .foregroundStyle(Theme.tertiary).frame(width: 96, alignment: .leading)
-                            Text(m.home).font(.rounded(15, .bold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, alignment: .trailing)
+                            Text(ClubName.short(m.home, game: game)).font(.rounded(15, .bold)).lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity, alignment: .trailing)
                             Text(m.score.replacingOccurrences(of: " - ", with: "–")).font(.rounded(17, .heavy)).monospacedDigit().frame(width: 50)
-                            Text(m.away).font(.rounded(15, .bold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, alignment: .leading)
+                            Text(ClubName.short(m.away, game: game)).font(.rounded(15, .bold)).lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity, alignment: .leading)
                         }
                         .padding(.vertical, 11)
                         Rectangle().fill(Theme.hairline).frame(height: 1)
@@ -614,5 +616,34 @@ struct EventToast: View {
         .environment(\.layoutDirection, .leftToRight)
         .padding(.horizontal, 14)
         .accessibilityElement(children: .combine)
+    }
+}
+
+
+/// Short club names for rows that come with full names ("Brighton & Hove Albion" → "Brighton").
+enum ClubName {
+    static let known: [String: String] = [
+        "Manchester United": "Man United", "Manchester City": "Man City", "Brighton & Hove Albion": "Brighton",
+        "Wolverhampton Wanderers": "Wolves", "Tottenham Hotspur": "Spurs", "Newcastle United": "Newcastle",
+        "West Ham United": "West Ham", "Nottingham Forest": "Nott'm Forest", "Leeds United": "Leeds",
+        "Sheffield United": "Sheffield Utd", "Leicester City": "Leicester", "Ipswich Town": "Ipswich",
+        "AFC Bournemouth": "Bournemouth", "Crystal Palace": "C Palace", "Atletico Madrid": "Atlético", "Atlético Madrid": "Atlético",
+        "Athletic Club": "Athletic", "Real Sociedad": "R Sociedad", "Paris Saint-Germain": "PSG", "Bayern München": "Bayern",
+        "Borussia Dortmund": "Dortmund", "Bayer Leverkusen": "Leverkusen", "Borussia Mönchengladbach": "Gladbach",
+        "Internazionale": "Inter", "Inter Milan": "Inter", "AC Milan": "Milan",
+    ]
+    static func short(_ full: String, game: Game) -> String {
+        for c in game.competitors where Self.same(c.name, full) || Self.same(c.shortName, full) { return c.shortName }
+        if let k = known[full] { return k }
+        return full
+    }
+    private static func norm(_ s: String) -> String {
+        s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+            .replacingOccurrences(of: "fc", with: "").replacingOccurrences(of: "afc", with: "")
+            .filter { $0.isLetter }
+    }
+    private static func same(_ a: String, _ b: String) -> Bool {
+        let x = norm(a), y = norm(b)
+        return !x.isEmpty && (x == y || (x.count >= 5 && (y.hasPrefix(x) || x.hasPrefix(y))))
     }
 }

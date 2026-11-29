@@ -105,7 +105,7 @@ struct RatedPitch: View {
     private func face(_ p: MCPlayer) -> some View {
         VStack(spacing: 2) {
             ZStack(alignment: .topTrailing) {
-                PlayerFaceAsync(name: p.name, number: p.number, color: color, size: 38)
+                PlayerFaceAsync(name: p.name, number: p.number, color: color, size: 38, photoId: p.id)
                 if let r = p.rating { RatingBadge(rating: r, star: p.name == potm).offset(x: 10, y: -6) }
             }
             .overlay(alignment: .bottomLeading) {
@@ -115,7 +115,7 @@ struct RatedPitch: View {
                     }
                     if p.subOut != nil { Image(systemName: "arrow.down").font(.system(size: 8, weight: .heavy)).foregroundStyle(.red) }
                 }
-                .padding(2).background(Capsule().fill(.black.opacity(0.55))).offset(x: -6, y: 4)
+                .padding(2).background(Capsule().fill(.black.opacity(0.55))).offset(x: -12, y: 6)
             }
             Text("\(p.number) \(p.name.split(separator: " ").last.map(String.init) ?? p.name)")
                 .font(.system(size: 10, weight: .semibold)).lineLimit(1).frame(width: 74)
@@ -129,10 +129,17 @@ struct PlayerFaceAsync: View {
     let color: Color
     var size: CGFloat = 38
     var espn: URL? = nil
+    /// Known photo-service id (lineups from the match centre carry it): used first, no name search needed.
+    var photoId: String? = nil
     @State private var urls: [URL] = []
     var body: some View {
-        PlayerDot(urls: urls, number: number, color: color, size: size)
-            .task(id: name) { urls = await PlayerPhotos.shared.urls(name: name, espn: espn) }
+        PlayerDot(urls: urls, number: number, color: color, size: size, name: name)
+            .task(id: name) {
+                var u: [URL] = []
+                if let id = photoId, !id.isEmpty, let x = URL(string: "https://images.fotmob.com/image_resources/playerimages/\(id).png") { u.append(x) }
+                for x in await PlayerPhotos.shared.urls(name: name, espn: espn) where !u.contains(x) { u.append(x) }
+                urls = u
+            }
     }
 }
 

@@ -77,8 +77,9 @@ struct CatchUpCard: View {
         if game.sport != .soccer {
             for p in scoring.suffix(3) { out.append("• \(p.clock) \(p.text)") }
         } else {
-            for p in key.filter({ !$0.isScoring && ($0.text.localizedCaseInsensitiveContains("red card") || $0.text.localizedCaseInsensitiveContains("penalty")) }).prefix(2) {
-                out.append("• \(p.clock) \(p.text)")
+            for p in key.filter({ [PlayText.Kind.red, .penaltyMissed, .varCheck].contains(PlayText.kind($0)) }).prefix(3) {
+                let l = PlayText.line(p, game: game)
+                out.append("• \(p.clock) \(l.title)" + (l.player.map { " · " + $0 } ?? ""))
             }
         }
         if let poss = detail.teamStats.first(where: { $0.key == "possessionPct" }) {

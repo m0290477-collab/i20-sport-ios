@@ -4,7 +4,6 @@ import UserNotifications
 struct SettingsView: View {
     @Environment(DataStore.self) private var store
     @Environment(\.dismiss) private var dismiss
-    @AppStorage("i20.wys.on") private var wysOn = false
     @State private var pushNotifications: Bool = {
         #if DEBUG
         return UserDefaults.standard.string(forKey: "push") == "notifications"
@@ -12,87 +11,105 @@ struct SettingsView: View {
         return false
         #endif
     }()
-    @State private var wysTime = Calendar.current.date(bySettingHour: 7, minute: 30, second: 0, of: Date()) ?? Date()
+    @State private var showLanguage = false
+    @State private var showIcons = false
+    @State private var pushPolicy: Bool = {
+        #if DEBUG
+        return UserDefaults.standard.string(forKey: "push") == "privacy"
+        #else
+        return false
+        #endif
+    }()
 
     var body: some View {
         @Bindable var store = store
         NavigationStack {
-            Form {
-                Section {
-                    MatchAlertsMasterCard(title: L.s("Match alerts for my teams"), subtitle: L.s("Arrives even when the app is closed"))
-                        .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
-                    NavigationLink { NotificationsView() } label: {
-                        Label(L.s("Notifications"), systemImage: "bell.badge.fill").font(.rounded(17, .semibold))
+            ScrollView {
+                VStack(spacing: 12) {
+                    MatchAlertsMasterCard(title: L.s("Match alerts"), subtitle: L.s("Arrives even when the app is closed"))
+                    GroupCard {
+                        navRow("bell.badge.fill", Theme.live, L.s("Notifications"), L.s("Events, sounds, quiet hours, games & leagues")) { NotificationsView() }
                     }
-                } footer: { Text(L.s("Each alert has its own short i20 sound, so you know what happened before you look.")) }
 
-                Section(L.s("Language")) {
-                    Picker(L.s("Language"), selection: $store.prefs.language) {
-                        Text(L.s("System")).tag(AppLanguage.system)
-                        Text("English").tag(AppLanguage.english)
-                        Text("العربية").tag(AppLanguage.arabic)
-                    }
-                }
-
-                Section {
-                    Toggle(L.s("Hide All Scores"), isOn: $store.prefs.spoilerAll)
-                } header: { Text(L.s("Spoiler Mode")) } footer: {
-                    Text(L.s("Scores stay hidden until you tap them. Widgets and Live Activities show “–”."))
-                }
-
-                if FeatureFlags.whileYouSlept { Section {
-                    Toggle(L.s("While You Slept"), isOn: Binding(get: { wysOn }, set: { on in
-                        wysOn = on
-                        Task {
-                            if on, await GoalAlerts.requestPermission() {
-                                let c = Calendar.current.dateComponents([.hour, .minute], from: wysTime)
-                                WhileYouSlept.schedule(hour: c.hour ?? 7, minute: c.minute ?? 30, body: WhileYouSlept.summary(store))
-                            } else { UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["i20.wys"]) }
+                    GroupLabel(text: L.s("Appearance"))
+                    GroupCard {
+                        Button { showLanguage = true } label: {
+                            row("globe", Color(red: 0.3, green: 0.55, blue: 1.0), L.s("Language"), languageName, chevron: true)
                         }
-                    }))
-                    if wysOn { DatePicker(L.s("Wake-up time"), selection: $wysTime, displayedComponents: .hourAndMinute) }
-                } }
-                Section {
-                    Toggle(L.s("Goal Haptics"), isOn: $store.prefs.goalHaptics)
-                } footer: { Text(L.s("A firm tap when someone scores in the game you are watching.")) }
+                        .buttonStyle(PressableRowStyle())
+                        RowDivider()
+                        Button { showIcons = true } label: {
+                            HStack(spacing: 12) {
+                                Image(AppIcons.current.preview).resizable().frame(width: 34, height: 34).clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(L.s("App icon")).font(.rounded(16, .semibold))
+                                    Text(AppIcons.current.title).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary)
+                                }
+                                Spacer()
+                                Image(systemName: "chevron.forward").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.tertiary)
+                            }
+                            .padding(14).contentShape(Rectangle())
+                        }
+                        .buttonStyle(PressableRowStyle())
+                    }
 
-                Section {
-                    ForEach(store.prefs.followedTeams) { t in
-                        Toggle(isOn: Binding(
-                            get: { store.prefs.liveActivityTeams.contains(t.id) },
-                            set: { on in if on { store.prefs.liveActivityTeams.insert(t.id) } else { store.prefs.liveActivityTeams.remove(t.id) } })) {
-                            HStack(spacing: 12) { TeamLogo(url: t.logoURL, size: 28); Text(t.name).font(.rounded(17, .semibold)) }
+                    GroupLabel(text: L.s("Watching"))
+                    GroupCard {
+                        toggleRow("eye.slash.fill", Color(red: 0.55, green: 0.45, blue: 1.0), L.s("Hide All Scores"), L.s("Scores stay hidden until you tap them"), $store.prefs.spoilerAll)
+                        RowDivider()
+                        toggleRow("iphone.radiowaves.left.and.right", Theme.brand, L.s("Goal Haptics"), L.s("A firm tap when someone scores"), $store.prefs.goalHaptics)
+                        RowDivider()
+                        toggleRow("speaker.wave.2.fill", Color(red: 0.3, green: 0.55, blue: 1.0), L.s("In-app sounds"), L.s("Short i20 sounds while a game is open"), $store.prefs.inAppSounds)
+                    }
+
+                    if !store.prefs.followedTeams.isEmpty || !store.prefs.followedLeagues.isEmpty {
+                        GroupLabel(text: L.s("Lock Screen scores"))
+                        GroupCard {
+                            ForEach(Array(store.prefs.followedTeams.enumerated()), id: \.element.id) { i, t in
+                                if i > 0 { RowDivider() }
+                                logoToggle(t.logoURL, t.name, Binding(
+                                    get: { store.prefs.liveActivityTeams.contains(t.id) },
+                                    set: { on in if on { store.prefs.liveActivityTeams.insert(t.id) } else { store.prefs.liveActivityTeams.remove(t.id) } }))
+                            }
+                            ForEach(Array(store.prefs.followedLeagues.enumerated()), id: \.element) { i, k in
+                                if i > 0 || !store.prefs.followedTeams.isEmpty { RowDivider() }
+                                logoToggle(LeagueCatalog.league(k)?.logoURL, LeagueCatalog.league(k)?.name(L.language) ?? k, Binding(
+                                    get: { store.prefs.liveActivityLeagues.contains(k) },
+                                    set: { on in if on { store.prefs.liveActivityLeagues.insert(k) } else { store.prefs.liveActivityLeagues.remove(k) } }))
+                            }
+                        }
+                        footer(L.s("Pins the score to the Lock Screen automatically for these teams and leagues."))
+                    }
+
+                    GroupLabel(text: L.s("Odds"))
+                    GroupCard {
+                        toggleRow("chart.bar.fill", Theme.gold, L.s("Show Odds"), L.s("Prices before kick-off"), $store.prefs.showOdds)
+                        if store.prefs.showOdds {
+                            RowDivider()
+                            Segmented(items: OddsFormat.allCases, selection: $store.prefs.oddsFormat) { f in
+                                switch f { case .american: L.s("American"); case .decimal: L.s("Decimal"); case .fractional: L.s("Fractional") }
+                            }
+                            .padding(12)
                         }
                     }
-                    ForEach(store.prefs.followedLeagues, id: \.self) { k in
-                        Toggle(isOn: Binding(
-                            get: { store.prefs.liveActivityLeagues.contains(k) },
-                            set: { on in if on { store.prefs.liveActivityLeagues.insert(k) } else { store.prefs.liveActivityLeagues.remove(k) } })) {
-                            HStack(spacing: 12) { TeamLogo(url: LeagueCatalog.league(k)?.logoURL, size: 28); Text(LeagueCatalog.league(k)?.name(L.language) ?? k).font(.rounded(17, .semibold)) }
-                        }
-                    }
-                } header: { Text(L.s("Live Activities")) } footer: { Text(L.s("Start automatically for these teams and leagues.")) }
 
-                Section {
-                    Toggle(L.s("Show Odds"), isOn: $store.prefs.showOdds)
-                    Picker(L.s("Odds Type"), selection: $store.prefs.oddsFormat) {
-                        Text(L.s("American")).tag(OddsFormat.american)
-                        Text(L.s("Decimal")).tag(OddsFormat.decimal)
-                        Text(L.s("Fractional")).tag(OddsFormat.fractional)
+                    GroupLabel(text: L.s("About"))
+                    GroupCard {
+                        navRow("hand.raised.fill", Theme.brand, L.s("Privacy Policy"), nil) { PolicyView(kind: .privacy) }
+                        RowDivider()
+                        navRow("doc.text.fill", Color(red: 0.3, green: 0.55, blue: 1.0), L.s("Terms of Use"), nil) { PolicyView(kind: .terms) }
+                        RowDivider()
+                        navRow("camera.fill", Theme.gold, L.s("Credits & Licenses"), nil) { CreditsView() }
                     }
-                    .disabled(!store.prefs.showOdds)
+                    VStack(spacing: 4) {
+                        Image("BrandMark").resizable().frame(width: 44, height: 44).clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                        Text("i20 Sport \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""))")
+                            .font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary)
+                    }
+                    .padding(.top, 14)
                 }
-
-                Section {
-                    NavigationLink(L.s("Privacy")) { PrivacyView() }
-                    NavigationLink(L.s("Credits & Licenses")) { CreditsView() }
-                } footer: {
-                    Text("\(L.s("Version")) \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0")")
-                }
+                .padding(.horizontal, 14).padding(.bottom, 40)
             }
-            .scrollContentBackground(.hidden)
-            .listSectionSpacing(22)
-            .tint(Theme.brand)
             .background(Theme.base)
             .safeAreaInset(edge: .top, spacing: 0) {
                 SheetHeader(title: L.s("Settings"),
@@ -101,6 +118,163 @@ struct SettingsView: View {
             }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(isPresented: $pushNotifications) { NotificationsView() }
+            .navigationDestination(isPresented: $pushPolicy) { PolicyView(kind: .privacy) }
+            .sheet(isPresented: $showLanguage) { LanguageSheet().presentationDetents([.height(330)]).presentationBackground(Color(white: 0.08)) }
+            .sheet(isPresented: $showIcons) { IconPickerSheet().presentationDetents([.medium, .large]).presentationBackground(Color(white: 0.08)) }
+        }
+        .preferredColorScheme(.dark)
+        .fontDesign(.rounded)
+        .tint(Theme.brand)
+        #if DEBUG
+        .task {
+            let d = UserDefaults.standard.string(forKey: "push")
+            if d == "language" { try? await Task.sleep(for: .seconds(1)); showLanguage = true }
+            if d == "icons" { try? await Task.sleep(for: .seconds(1)); showIcons = true }
+        }
+        #endif
+    }
+
+    private var languageName: String {
+        switch store.prefs.language { case .system: L.s("System"); case .english: "English"; case .arabic: "العربية" }
+    }
+
+    private func row(_ icon: String, _ tint: Color, _ title: String, _ value: String?, chevron: Bool = false) -> some View {
+        HStack(spacing: 12) {
+            IconChip(symbol: icon, tint: tint)
+            Text(title).font(.rounded(16, .semibold))
+            Spacer()
+            if let value { Text(value).font(.rounded(15, .medium)).foregroundStyle(Theme.secondary) }
+            if chevron { Image(systemName: "chevron.forward").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.tertiary) }
+        }
+        .padding(14).contentShape(Rectangle())
+    }
+
+    private func navRow<D: View>(_ icon: String, _ tint: Color, _ title: String, _ sub: String?, @ViewBuilder dest: @escaping () -> D) -> some View {
+        NavigationLink { dest() } label: {
+            HStack(spacing: 12) {
+                IconChip(symbol: icon, tint: tint)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.rounded(16, .semibold))
+                    if let sub { Text(sub).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary).lineLimit(1) }
+                }
+                Spacer()
+                Image(systemName: "chevron.forward").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.tertiary)
+            }
+            .padding(14).contentShape(Rectangle())
+        }
+        .buttonStyle(PressableRowStyle())
+    }
+
+    private func toggleRow(_ icon: String, _ tint: Color, _ title: String, _ sub: String, _ b: Binding<Bool>) -> some View {
+        HStack(spacing: 12) {
+            IconChip(symbol: icon, tint: tint)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.rounded(16, .semibold))
+                Text(sub).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary).lineLimit(2)
+            }
+            Spacer(minLength: 6)
+            Toggle("", isOn: b).labelsHidden()
+        }
+        .padding(14)
+    }
+
+    private func logoToggle(_ url: URL?, _ title: String, _ b: Binding<Bool>) -> some View {
+        HStack(spacing: 12) {
+            TeamLogo(url: url, size: 26).frame(width: 34, height: 34).background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.white.opacity(0.07)))
+            Text(title).font(.rounded(16, .semibold)).lineLimit(1)
+            Spacer()
+            Toggle("", isOn: b).labelsHidden()
+        }
+        .padding(14)
+    }
+
+    private func footer(_ t: String) -> some View {
+        Text(t).font(.rounded(13, .medium)).foregroundStyle(Theme.tertiary).padding(.horizontal, 16).frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Language picker sheet: applied instantly in the app (no trip to iOS Settings).
+struct LanguageSheet: View {
+    @Environment(DataStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        VStack(spacing: 14) {
+            Text(L.s("Language")).font(.rounded(20, .heavy)).padding(.top, 20)
+            GroupCard {
+                ForEach(Array([AppLanguage.system, .english, .arabic].enumerated()), id: \.offset) { i, lang in
+                    if i > 0 { RowDivider() }
+                    Button {
+                        store.prefs.language = lang
+                        Haptics.select()
+                        Task { try? await Task.sleep(for: .milliseconds(250)); dismiss() }
+                    } label: {
+                        HStack(spacing: 12) {
+                            Text(flag(lang)).font(.system(size: 24)).frame(width: 34)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(name(lang)).font(.rounded(17, .bold))
+                                if lang == .system { Text(L.s("Follows your iPhone")).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary) }
+                            }
+                            Spacer()
+                            if store.prefs.language == lang {
+                                Image(systemName: "checkmark.circle.fill").font(.system(size: 20, weight: .bold)).foregroundStyle(Theme.brand)
+                            }
+                        }
+                        .padding(14).contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressableRowStyle())
+                }
+            }
+            .padding(.horizontal, 14)
+            Spacer(minLength: 0)
+        }
+        .preferredColorScheme(.dark)
+        .fontDesign(.rounded)
+    }
+    private func name(_ l: AppLanguage) -> String { switch l { case .system: L.s("System"); case .english: "English"; case .arabic: "العربية" } }
+    private func flag(_ l: AppLanguage) -> String { switch l { case .system: "📱"; case .english: "🇬🇧"; case .arabic: "🇮🇶" } }
+}
+
+/// Alternate app icons (our own colourways of the i20 icon).
+enum AppIcons {
+    struct Option: Identifiable, Hashable { let id: String?; let title: String; var preview: String }
+    static var all: [Option] {
+        [Option(id: nil, title: L.s("Emerald (default)"), preview: "IconPreview-Default")] +
+        [("Blue", L.s("Ocean")), ("Purple", L.s("Royal")), ("Gold", L.s("Gold")), ("Sunset", L.s("Sunset")),
+         ("Cyan", L.s("Ice")), ("Pink", L.s("Rose")), ("Mono", L.s("Mono"))]
+            .map { Option(id: "AppIcon-" + $0.0, title: $0.1, preview: "IconPreview-" + $0.0) }
+    }
+    @MainActor static var current: Option {
+        let name = UIApplication.shared.alternateIconName
+        return all.first { $0.id == name } ?? all[0]
+    }
+}
+
+struct IconPickerSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var current: String? = UIApplication.shared.alternateIconName
+    var body: some View {
+        VStack(spacing: 14) {
+            Text(L.s("App icon")).font(.rounded(20, .heavy)).padding(.top, 20)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: 4), spacing: 18) {
+                ForEach(AppIcons.all) { o in
+                    Button {
+                        guard UIApplication.shared.supportsAlternateIcons else { return }
+                        UIApplication.shared.setAlternateIconName(o.id) { err in
+                            if err == nil { Task { @MainActor in current = o.id; Haptics.select() } }
+                        }
+                    } label: {
+                        VStack(spacing: 6) {
+                            Image(o.preview).resizable().frame(width: 64, height: 64)
+                                .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(current == o.id ? Theme.brand : Color.white.opacity(0.1), lineWidth: current == o.id ? 3 : 1))
+                            Text(o.title).font(.rounded(12, .bold)).lineLimit(1).minimumScaleFactor(0.7)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 18)
+            Spacer(minLength: 0)
         }
         .preferredColorScheme(.dark)
         .fontDesign(.rounded)

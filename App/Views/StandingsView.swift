@@ -8,6 +8,8 @@ struct StandingsSection: View {
     let highlight: Set<String>
     var tables: [StandingsTable]? = nil   // pass to render embedded (game page) tables
     var pushTeams = false                 // inside a sheet NavigationStack: push the team page
+    /// Club colours for teams to highlight strongly (the two teams of the open game).
+    var teamColors: [String: Color] = [:]
 
     var body: some View {
         let list = tables ?? store.standings[leagueKey] ?? []
@@ -15,7 +17,7 @@ struct StandingsSection: View {
             let live = store.games(leagueKey, .today).filter(\.isLive)
             ForEach(list) { t in
                 StandingsCard(table: titled(LiveTable.adjust(t, live: live, leagueKey: leagueKey), single: list.count == 1), leagueKey: leagueKey, highlight: highlight,
-                              pushTeams: pushTeams, isLive: !live.isEmpty && leagueKey.hasPrefix("soccer"))
+                              pushTeams: pushTeams, isLive: !live.isEmpty && leagueKey.hasPrefix("soccer"), teamColors: teamColors)
             }
         }
         .task(id: leagueKey) { if tables == nil { await store.loadStandings(leagueKey) } }
@@ -35,40 +37,51 @@ struct StandingsCard: View {
     let highlight: Set<String>
     var pushTeams = false
     var isLive = false
+    var teamColors: [String: Color] = [:]
+
+    private var zones: [ZonePalette.Zone] { ZonePalette.zones(table, leagueKey: leagueKey) }
 
     var body: some View {
+        let zs = zones
         VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Text(table.name).font(.rounded(17, .bold)).lineLimit(1).minimumScaleFactor(0.8)
+            HStack(spacing: 10) {
+                TeamLogo(url: LeagueCatalog.league(leagueKey)?.logoURL, size: 24)
+                    .frame(width: 30, height: 30).background(Circle().fill(Color.white.opacity(0.08)))
+                Text(table.name).font(.rounded(18, .heavy)).lineLimit(1).minimumScaleFactor(0.8)
+                Spacer(minLength: 0)
                 if isLive {
                     Text(L.s("LIVE")).font(.caption2.weight(.heavy)).padding(.horizontal, 6).padding(.vertical, 2)
                         .background(Capsule().fill(Theme.live)).foregroundStyle(.white)
                 }
             }
-            .padding(.bottom, 10)
+            .padding(.bottom, 12)
             header
             ForEach(Array(table.rows.enumerated()), id: \.element.id) { i, r in
+                let z = ZonePalette.zone(for: r, in: zs)
                 // Dashed divider where the zone changes (e.g. after 4th: Champions League).
-                if i > 0, table.rows[i - 1].zoneName != r.zoneName {
-                    Line().stroke(style: StrokeStyle(lineWidth: 1, dash: [3, 3])).foregroundStyle(Theme.hairline).frame(height: 1)
+                if i > 0, ZonePalette.zone(for: table.rows[i - 1], in: zs)?.name != z?.name {
+                    Line().stroke(style: StrokeStyle(lineWidth: 1, dash: [3, 3])).foregroundStyle(Color.white.opacity(0.16)).frame(height: 1)
                 }
                 if pushTeams {
-                    NavigationLink(value: TeamRef(leagueKey: leagueKey, teamId: r.teamId)) { row(r) }.buttonStyle(.plain)
+                    NavigationLink(value: TeamRef(leagueKey: leagueKey, teamId: r.teamId)) { row(r, zone: z) }.buttonStyle(PressableRowStyle())
                 } else {
-                    Button { router.teamSheet = TeamRef(leagueKey: leagueKey, teamId: r.teamId) } label: { row(r) }
-                        .buttonStyle(.plain)
+                    Button { router.teamSheet = TeamRef(leagueKey: leagueKey, teamId: r.teamId) } label: { row(r, zone: z) }
+                        .buttonStyle(PressableRowStyle())
                 }
             }
-            if !table.zones.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(table.zones, id: \.name) { z in
+            if !zs.isEmpty {
+                LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)], alignment: .leading, spacing: 8) {
+                    ForEach(zs, id: \.name) { z in
                         HStack(spacing: 6) {
-                            Circle().fill(Color(hex: z.colorHex)).frame(width: 7, height: 7)
-                            Text(z.label).font(.caption2).foregroundStyle(Theme.secondary)
+                            RoundedRectangle(cornerRadius: 2).fill(z.color).frame(width: 12, height: 12)
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text(z.label).font(.rounded(12, .semibold)).foregroundStyle(.white.opacity(0.85)).lineLimit(2)
+                                Text(z.rangeText).font(.rounded(11, .medium)).foregroundStyle(Theme.tertiary).monospacedDigit()
+                            }
                         }
                     }
                 }
-                .padding(.top, 10)
+                .padding(.top, 14)
             }
         }
         .card()
@@ -86,27 +99,36 @@ struct StandingsCard: View {
 
     private var header: some View {
         HStack(spacing: 0) {
-            Text(L.s("Teams")).frame(maxWidth: .infinity, alignment: .leading)
+            Text("#").frame(width: 34, alignment: .center)
+            Text(L.s("Teams")).frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 26)
             ForEach(table.columns, id: \.self) { c in
                 Text(c).lineLimit(1).fixedSize().frame(width: Self.width(c))
             }
         }
         .font(.rounded(11, .semibold)).foregroundStyle(Theme.tertiary)
-        .padding(.bottom, 6)
+        .frame(height: 18)
+        .padding(.bottom, 4)
         .environment(\.layoutDirection, .leftToRight)
     }
 
-    private func row(_ r: StandingsRow) -> some View {
+    private func row(_ r: StandingsRow, zone: ZonePalette.Zone?) -> some View {
+        let club = teamColors[r.teamId]
         let hl = highlight.contains(r.teamId)
+        let accent: Color? = club ?? zone?.color
+        let leader = r.rank == 1
         return HStack(spacing: 0) {
-            HStack(spacing: 7) {
-                RoundedRectangle(cornerRadius: 1).fill(r.zoneColorHex.map { Color(hex: $0) } ?? .clear).frame(width: 3, height: 16)
-                Text("\(r.rank)").frame(width: 18, alignment: .leading).foregroundStyle(Theme.secondary)
+            // Position pill: fixed width, monospaced, never wraps.
+            Text("\(r.rank)")
+                .font(.system(size: 13, weight: .heavy, design: .rounded)).monospacedDigit()
+                .lineLimit(1).fixedSize()
+                .foregroundStyle(zone != nil ? Color.white : (leader ? Theme.gold : Theme.secondary))
+                .frame(width: 26, height: 22)
+                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(zone?.color.opacity(0.85) ?? (leader ? Theme.gold.opacity(0.18) : Color.clear)))
+                .frame(width: 34)
+            HStack(spacing: 8) {
                 TeamLogo(url: r.logoURL, size: 18, fallbackText: r.abbreviation)
-                ViewThatFits(in: .horizontal) {
-                    Text(r.name).lineLimit(1).fixedSize()
-                    Text(r.abbreviation).lineLimit(1).fixedSize()
-                }
+                    .shadow(color: (club ?? .clear).opacity(0.9), radius: club == nil ? 0 : 6)
+                Text(r.name).lineLimit(1).minimumScaleFactor(0.75).truncationMode(.tail)
                 if hl { Image(systemName: "star.fill").font(.system(size: 8)).foregroundStyle(Theme.gold) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -117,11 +139,67 @@ struct StandingsCard: View {
                     .fontWeight(i == r.values.count - 1 ? .bold : .regular)
             }
         }
-        .font(.rounded(14, hl ? .bold : .regular)).monospacedDigit()
+        .font(.rounded(14, hl || club != nil ? .bold : .regular)).monospacedDigit()
         .environment(\.layoutDirection, .leftToRight)
-        .padding(.vertical, 6)
-        .background(hl ? RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.08)).padding(.horizontal, -6) : nil)
+        .padding(.vertical, 7)
+        .background {
+            ZStack(alignment: .leading) {
+                if let club {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous).fill(LinearGradient(colors: [club.opacity(0.45), club.opacity(0.12)], startPoint: .leading, endPoint: .trailing))
+                } else if let z = zone {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous).fill(z.color.opacity(0.08))
+                } else if leader {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.gold.opacity(0.06))
+                }
+                if let accent { RoundedRectangle(cornerRadius: 2).fill(accent).frame(width: 4).padding(.vertical, 3) }
+            }
+            .padding(.horizontal, -8)
+        }
         .contentShape(Rectangle())
+    }
+}
+
+/// Zone colours: our palette by competition (Champions League blue, Europa orange, Conference green,
+/// relegation red, promotion/playoffs…), ranks from the feed's own notes. NBA tables get the
+/// playoff (1–6) and play-in (7–10) lines when the feed sends none.
+enum ZonePalette {
+    struct Zone { let name: String; let label: String; let color: Color; let ranks: [Int]
+        var rangeText: String {
+            guard let lo = ranks.min(), let hi = ranks.max() else { return "" }
+            return lo == hi ? "\(lo)" : "\(lo)–\(hi)"
+        }
+    }
+
+    static func color(for name: String, fallback: String?) -> Color {
+        let n = name.lowercased()
+        if n.contains("relegation playoff") || n.contains("relegation play-off") { return Color(hex: "F97316") }
+        if n.contains("relegat") { return Color(hex: "EF4444") }
+        if n.contains("champions league") && n.contains("qualif") { return Color(hex: "60A5FA") }
+        if n.contains("champions league") || n.contains("libertadores") || n.contains("champions cup") || n.contains("afc champions") { return Color(hex: "3B82F6") }
+        if n.contains("europa") || n.contains("sudamericana") { return Color(hex: "F59E0B") }
+        if n.contains("conference") { return Color(hex: "10B981") }
+        if n.contains("promot") && n.contains("play") { return Color(hex: "A855F7") }
+        if n.contains("promot") { return Color(hex: "22C55E") }
+        if n.contains("play-in") || n.contains("play in") { return Color(hex: "EAB308") }
+        if n.contains("playoff") || n.contains("play-off") || n.contains("knockout") || n.contains("round of 16") { return Color(hex: "8B5CF6") }
+        return fallback.map { Color(hex: $0) } ?? Color(hex: "64748B")
+    }
+
+    static func zones(_ t: StandingsTable, leagueKey: String) -> [Zone] {
+        if !t.zones.isEmpty {
+            return t.zones.map { z in Zone(name: z.name, label: z.name, color: color(for: z.name, fallback: z.colorHex), ranks: z.ranks) }
+                .sorted { ($0.ranks.min() ?? 0) < ($1.ranks.min() ?? 0) }
+        }
+        if leagueKey == "basketball/nba", t.rows.count >= 10, t.rows.count <= 16 {
+            return [Zone(name: "playoffs", label: L.s("Playoffs"), color: Color(hex: "3B82F6"), ranks: Array(1...6)),
+                    Zone(name: "playin", label: L.s("Play-In"), color: Color(hex: "EAB308"), ranks: Array(7...10))]
+        }
+        return []
+    }
+
+    static func zone(for r: StandingsRow, in zs: [Zone]) -> Zone? {
+        if let n = r.zoneName, let z = zs.first(where: { $0.name == n }) { return z }
+        return zs.first { $0.ranks.contains(r.rank) && r.zoneName == nil && ($0.name == "playoffs" || $0.name == "playin") }
     }
 }
 

@@ -1,0 +1,1235 @@
+import SwiftUI
+
+// Legends · Hall of Fame (build 7): cinematic hero carousel, sport sections sorted by era, an era
+// timeline, rivalries by sport, editorial profile pages and a real quiz game.
+
+enum HOF {
+    static let gold = Color(red: 0.831, green: 0.686, blue: 0.216)     // #D4AF37
+    static let goldSoft = Color(red: 0.831, green: 0.686, blue: 0.216).opacity(0.18)
+    static let ink = Color(red: 0.03, green: 0.05, blue: 0.045)
+
+    static func sportIcon(_ s: String) -> String {
+        switch s {
+        case "soccer": return "soccerball"
+        case "basketball": return "basketball.fill"
+        case "football": return "football.fill"
+        case "hockey": return "hockey.puck.fill"
+        case "baseball": return "baseball.fill"
+        case "mma": return "figure.martial.arts"
+        case "boxing": return "figure.boxing"
+        case "racing": return "flag.checkered"
+        case "tennis": return "tennisball.fill"
+        case "golf": return "figure.golf"
+        case "athletics": return "figure.run"
+        case "swimming": return "figure.pool.swim"
+        case "gymnastics": return "figure.gymnastics"
+        case "cricket": return "cricket.ball.fill"
+        default: return "star.fill"
+        }
+    }
+}
+
+/// Graded portrait: desaturated, contrast lifted, emerald shadows and a gold light, so every free-licence
+/// photo looks like part of one set.
+struct GradedPortrait: View {
+    let legend: Legend
+    var corner: CGFloat = 0
+    var blur: CGFloat = 0
+    var body: some View {
+        GeometryReader { geo in
+            CachedImage(URL(string: legend.photo.url), contentMode: .fill, fillAlignment: .top) {
+                ZStack {
+                    LinearGradient(colors: [Color(white: 0.16), Color(white: 0.07)], startPoint: .top, endPoint: .bottom)
+                    Text(String(legend.nameEn.prefix(1))).font(.system(size: min(geo.size.width, geo.size.height) * 0.4, weight: .black, design: .rounded))
+                        .foregroundStyle(HOF.gold.opacity(0.5))
+                }
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+            .saturation(0.25)
+            .contrast(1.12)
+            .blur(radius: blur)
+            .overlay(LinearGradient(colors: [Theme.brand.opacity(0.28), .clear, HOF.gold.opacity(0.16)], startPoint: .bottomLeading, endPoint: .topTrailing).blendMode(.softLight))
+            .overlay(Color(red: 0.0, green: 0.2, blue: 0.14).opacity(0.18).blendMode(.multiply))
+            .clipped()
+        }
+        .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+    }
+}
+
+struct FlagView: View {
+    let url: URL?
+    var height: CGFloat = 12
+    var body: some View {
+        if let url {
+            CachedImage(urls: [url], contentMode: .fill) { RoundedRectangle(cornerRadius: 2).fill(Color.white.opacity(0.15)) }
+                .frame(width: height * 1.5, height: height)
+                .clipShape(RoundedRectangle(cornerRadius: 2, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 2, style: .continuous).strokeBorder(Color.white.opacity(0.2), lineWidth: 0.5))
+        }
+    }
+}
+
+// MARK: - Home
+
+struct LegendsHomeView: View {
+    @Environment(LegendsStore.self) private var store
+    @State private var sport: String? = nil
+    @State private var selectedLegend: Legend?
+    @State private var selectedMatchup: Matchup?
+    @State private var showQuiz = false
+    @State private var showCompare = false
+    @State private var hero = 0
+
+    private var sports: [LegendSport] { (store.file?.sports ?? []).filter { s in store.all.contains { $0.sport == s.id } } }
+
+    private var featured: [Legend] {
+        let all = store.all
+        guard !all.isEmpty else { return [] }
+        let day = Calendar.current.ordinality(of: .day, in: .year, for: Date()) ?? 1
+        let ofDay = all[day % all.count]
+        let picks = ["messi", "ronaldo", "jordan", "gretzky", "ali"].compactMap { store.legends[$0] }
+        return [ofDay] + picks.filter { $0.id != ofDay.id }
+    }
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 18, pinnedViews: [.sectionHeaders]) {
+                heroCarousel
+                actions
+                EraTimeline(legends: store.all) { selectedLegend = $0 }
+                chips
+                ForEach(sports.filter { sport == nil || $0.id == sport }) { s in
+                    let list = store.all.filter { $0.sport == s.id }.sorted { ($0.era?.start ?? 0) < ($1.era?.start ?? 0) }
+                    Section {
+                        VStack(spacing: 10) {
+                            ForEach(list) { l in
+                                Button { selectedLegend = l } label: { LegendListCard(legend: l) }.buttonStyle(PressableRowStyle())
+                            }
+                        }
+                    } header: { sportHeader(s, count: list.count) }
+                }
+                let rivals = store.matchups
+                let rivalSports = sports.filter { s in rivals.contains { store.legends[$0.a]?.sport == s.id } }
+                    .filter { sport == nil || $0.id == sport }
+                if !rivalSports.isEmpty {
+                    Text(L.s("Rivalries")).font(.rounded(26, .black)).padding(.top, 10)
+                }
+                ForEach(rivalSports) { s in
+                    Section {
+                        VStack(spacing: 12) {
+                            ForEach(rivals.filter { store.legends[$0.a]?.sport == s.id }) { m in
+                                Button { selectedMatchup = m } label: { RivalryCard(matchup: m) }.buttonStyle(PressableRowStyle())
+                            }
+                        }
+                    } header: { sportHeader(s, count: nil, suffix: L.s("Rivalries")) }
+                }
+                if let d = store.file?.researchedOn {
+                    Text(L.f("Stats updated %@", d)).font(.rounded(12, .medium)).foregroundStyle(Theme.tertiary).frame(maxWidth: .infinity)
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.bottom, 40)
+        }
+        .scrollIndicators(.hidden)
+        .task { await store.refreshLive() }
+        .sheet(item: $selectedLegend) { l in LegendProfileView(legendId: l.id) }
+        .sheet(item: $selectedMatchup) { m in MatchupDetailView(matchup: m) }
+        .fullScreenCover(isPresented: $showQuiz) { LegendsQuizView() }
+        .sheet(isPresented: $showCompare) { CustomCompareView() }
+        #if DEBUG
+        .task {
+            if let id = UserDefaults.standard.string(forKey: "legendid") { try? await Task.sleep(for: .seconds(1)); selectedLegend = store.legends[id] }
+            if UserDefaults.standard.bool(forKey: "quiz") { try? await Task.sleep(for: .seconds(1)); showQuiz = true }
+            if let m = UserDefaults.standard.string(forKey: "matchup") { try? await Task.sleep(for: .seconds(1)); selectedMatchup = store.matchups.first { $0.id == m } }
+        }
+        #endif
+    }
+
+    private var heroCarousel: some View {
+        TabView(selection: $hero) {
+            ForEach(Array(featured.enumerated()), id: \.element.id) { i, l in
+                Button { selectedLegend = l } label: { HeroCard(legend: l, kicker: i == 0 ? L.s("Legend of the day") : L.s("Featured")) }
+                    .buttonStyle(.plain)
+                    .tag(i)
+            }
+        }
+        .tabViewStyle(.page(indexDisplayMode: .never))
+        .frame(height: 440)
+        .overlay(alignment: .bottom) {
+            HStack(spacing: 6) {
+                ForEach(0..<featured.count, id: \.self) { i in
+                    Capsule().fill(i == hero ? HOF.gold : Color.white.opacity(0.3)).frame(width: i == hero ? 18 : 6, height: 6)
+                }
+            }
+            .padding(.bottom, 14)
+            .animation(Theme.ease, value: hero)
+        }
+    }
+
+    private var actions: some View {
+        HStack(spacing: 10) {
+            Button { showQuiz = true } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "gamecontroller.fill").font(.system(size: 20, weight: .bold)).foregroundStyle(.black)
+                        .frame(width: 42, height: 42).background(Circle().fill(HOF.gold))
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(L.s("Legends Quiz")).font(.rounded(17, .heavy))
+                        Text(L.s("4 game modes")).font(.rounded(12, .semibold)).foregroundStyle(Theme.secondary)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(12)
+                .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(LinearGradient(colors: [HOF.goldSoft, Color(white: 0.1)], startPoint: .leading, endPoint: .trailing)))
+                .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(HOF.gold.opacity(0.35)))
+            }
+            .buttonStyle(PressableRowStyle())
+            Button { showCompare = true } label: {
+                VStack(spacing: 4) {
+                    Image(systemName: "arrow.left.arrow.right").font(.system(size: 18, weight: .bold)).foregroundStyle(Theme.brand)
+                    Text(L.s("Compare")).font(.rounded(13, .bold))
+                }
+                .frame(width: 92, height: 66)
+                .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color(white: 0.1)))
+                .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Theme.cardStroke))
+            }
+            .buttonStyle(PressableRowStyle())
+        }
+    }
+
+    private var chips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                chip(nil, L.s("All sports"), "square.grid.2x2.fill")
+                ForEach(sports) { s in chip(s.id, L.isArabic ? s.ar : s.en, HOF.sportIcon(s.id)) }
+            }
+        }
+    }
+
+    private func chip(_ id: String?, _ title: String, _ icon: String) -> some View {
+        let on = sport == id
+        return Button { withAnimation(Theme.ease) { sport = id }; Haptics.select() } label: {
+            HStack(spacing: 6) {
+                Image(systemName: icon).font(.system(size: 13, weight: .bold))
+                Text(title).font(.rounded(14, .bold))
+            }
+            .padding(.horizontal, 13).padding(.vertical, 9)
+            .foregroundStyle(on ? Color.black : Color.white)
+            .background(Capsule().fill(on ? HOF.gold : Color.white.opacity(0.09)))
+            .overlay(Capsule().strokeBorder(on ? Color.clear : Color.white.opacity(0.1)))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func sportHeader(_ s: LegendSport, count: Int?, suffix: String? = nil) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: HOF.sportIcon(s.id)).font(.system(size: 15, weight: .bold)).foregroundStyle(HOF.gold)
+                .frame(width: 32, height: 32).background(Circle().fill(HOF.goldSoft))
+            Text((L.isArabic ? s.ar : s.en) + (suffix.map { " · " + $0 } ?? "")).font(.rounded(20, .black))
+            Spacer()
+            if let count { Text(L.f("%d legends", count)).font(.rounded(12, .bold)).foregroundStyle(Theme.tertiary) }
+        }
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity)
+        .background(Theme.base.opacity(0.96))
+    }
+}
+
+/// Full-bleed hero card for the carousel.
+struct HeroCard: View {
+    let legend: Legend
+    let kicker: String
+    var body: some View {
+        ZStack(alignment: .bottomLeading) {
+            GradedPortrait(legend: legend, corner: 30)
+            LinearGradient(colors: [.clear, .clear, HOF.ink.opacity(0.75), HOF.ink], startPoint: .top, endPoint: .bottom)
+                .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
+            VStack(alignment: .leading, spacing: 6) {
+                Text(kicker.uppercased()).font(.rounded(11, .heavy)).kerning(1.4).foregroundStyle(.black)
+                    .padding(.horizontal, 9).padding(.vertical, 4).background(Capsule().fill(HOF.gold))
+                if let e = legend.epithet {
+                    Text("“\(e)”").font(.system(size: 17, weight: .semibold, design: .serif)).italic().foregroundStyle(HOF.gold)
+                }
+                Text(legend.name).font(.system(size: 38, weight: .black, design: .rounded)).lineLimit(2).minimumScaleFactor(0.6)
+                    .shadow(color: .black.opacity(0.5), radius: 8, y: 2)
+                HStack(spacing: 8) {
+                    FlagView(url: legend.flagURL, height: 13)
+                    Text([legend.countryName, legend.positionText, legend.eraText].compactMap { $0 }.joined(separator: " · "))
+                        .font(.rounded(14, .semibold)).foregroundStyle(.white.opacity(0.8)).lineLimit(1)
+                }
+            }
+            .padding(20).padding(.bottom, 18)
+        }
+        .overlay(RoundedRectangle(cornerRadius: 30, style: .continuous).strokeBorder(HOF.gold.opacity(0.25), lineWidth: 1))
+        .padding(.horizontal, 2)
+    }
+}
+
+/// One legend in a sport section: portrait, epithet, name, flag · era, main teams, one line of context.
+struct LegendListCard: View {
+    let legend: Legend
+    var body: some View {
+        HStack(spacing: 14) {
+            GradedPortrait(legend: legend, corner: 16).frame(width: 78, height: 98)
+            VStack(alignment: .leading, spacing: 4) {
+                if let e = legend.epithet { Text(e.uppercased()).font(.rounded(11, .heavy)).kerning(1).foregroundStyle(HOF.gold).lineLimit(1) }
+                Text(legend.name).font(.rounded(19, .heavy)).lineLimit(1).minimumScaleFactor(0.8)
+                HStack(spacing: 6) {
+                    FlagView(url: legend.flagURL, height: 11)
+                    Text([legend.countryName, legend.eraText].compactMap { $0 }.joined(separator: " · "))
+                        .font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary).lineLimit(1)
+                }
+                if !legend.mainTeams.isEmpty {
+                    Text(legend.mainTeams.joined(separator: " · ")).font(.rounded(12, .semibold)).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
+                }
+                Text(LegendText.firstSentence(legend.bio)).font(.rounded(12, .medium)).foregroundStyle(Theme.tertiary).lineLimit(2)
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.forward").font(.system(size: 13, weight: .heavy)).foregroundStyle(Theme.tertiary)
+        }
+        .padding(10)
+        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color(white: 0.095)))
+        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Theme.cardStroke))
+        .contentShape(Rectangle())
+    }
+}
+
+enum LegendText {
+    static func firstSentence(_ s: String) -> String {
+        if let r = s.range(of: ". ") { return String(s[..<r.lowerBound]) + "." }
+        return s
+    }
+}
+
+/// Horizontal era timeline: one column per decade, faces of the legends who debuted in it.
+struct EraTimeline: View {
+    let legends: [Legend]
+    let open: (Legend) -> Void
+    var body: some View {
+        let decades = Array(Set(legends.compactMap(\.debutDecade))).sorted()
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: "clock.arrow.circlepath").font(.system(size: 14, weight: .bold)).foregroundStyle(HOF.gold)
+                Text(L.s("Eras")).font(.rounded(20, .black))
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: 0) {
+                    ForEach(decades, id: \.self) { d in
+                        let group = legends.filter { $0.debutDecade == d }
+                        VStack(spacing: 8) {
+                            Text("\(String(d))s").font(.rounded(15, .black)).foregroundStyle(HOF.gold).monospacedDigit()
+                            ZStack {
+                                Rectangle().fill(HOF.gold.opacity(0.35)).frame(height: 2)
+                                Circle().fill(HOF.gold).frame(width: 9, height: 9)
+                            }
+                            .frame(width: 96)
+                            VStack(spacing: 6) {
+                                ForEach(group.prefix(4)) { l in
+                                    Button { open(l) } label: {
+                                        HStack(spacing: 6) {
+                                            GradedPortrait(legend: l, corner: 15).frame(width: 30, height: 30).clipShape(Circle())
+                                            Text(l.nameEn.split(separator: " ").last.map(String.init) ?? l.name).font(.rounded(11, .bold)).lineLimit(1)
+                                        }
+                                        .frame(width: 88, alignment: .leading)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                                if group.count > 4 { Text("+\(group.count - 4)").font(.rounded(11, .bold)).foregroundStyle(Theme.tertiary) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color(white: 0.085)))
+        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Theme.cardStroke))
+        .environment(\.layoutDirection, .leftToRight)
+    }
+}
+
+// MARK: - Rivalries
+
+struct DiagonalHalf: Shape {
+    let left: Bool
+    func path(in r: CGRect) -> Path {
+        Path { p in
+            if left {
+                p.move(to: .init(x: 0, y: 0)); p.addLine(to: .init(x: r.width * 0.58, y: 0))
+                p.addLine(to: .init(x: r.width * 0.42, y: r.height)); p.addLine(to: .init(x: 0, y: r.height))
+            } else {
+                p.move(to: .init(x: r.width * 0.58, y: 0)); p.addLine(to: .init(x: r.width, y: 0))
+                p.addLine(to: .init(x: r.width, y: r.height)); p.addLine(to: .init(x: r.width * 0.42, y: r.height))
+            }
+            p.closeSubpath()
+        }
+    }
+}
+
+/// Both portraits split diagonally, VS badge, era / teams / flag per side, one line of context.
+struct RivalryCard: View {
+    @Environment(LegendsStore.self) private var store
+    let matchup: Matchup
+    var height: CGFloat = 190
+    var body: some View {
+        if let a = store.legends[matchup.a], let b = store.legends[matchup.b] {
+            let edge = store.edge(matchup)
+            VStack(alignment: .leading, spacing: 0) {
+                ZStack {
+                    GradedPortrait(legend: a).clipShape(DiagonalHalf(left: true))
+                    GradedPortrait(legend: b).clipShape(DiagonalHalf(left: false))
+                    LinearGradient(colors: [.clear, HOF.ink.opacity(0.9)], startPoint: .center, endPoint: .bottom)
+                    Text("VS").font(.system(size: 15, weight: .black, design: .rounded)).foregroundStyle(.black)
+                        .frame(width: 42, height: 42).background(Circle().fill(HOF.gold)).shadow(color: .black.opacity(0.5), radius: 6)
+                    VStack {
+                        Spacer()
+                        HStack(alignment: .bottom) {
+                            side(a, winner: edge == true, alignment: .leading)
+                            Spacer(minLength: 30)
+                            side(b, winner: edge == false, alignment: .trailing)
+                        }
+                        .padding(14)
+                    }
+                }
+                .frame(height: height)
+                .clipped()
+                if let c = LegendExtras.rivalry[matchup.id] {
+                    Text(L.isArabic ? c.ar : c.en).font(.rounded(13, .semibold)).foregroundStyle(.white.opacity(0.78))
+                        .padding(.horizontal, 14).padding(.vertical, 11)
+                }
+            }
+            .background(Color(white: 0.09))
+            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(HOF.gold.opacity(0.22)))
+            .environment(\.layoutDirection, .leftToRight)
+        }
+    }
+
+    private func side(_ l: Legend, winner: Bool, alignment: HorizontalAlignment) -> some View {
+        VStack(alignment: alignment, spacing: 3) {
+            if winner {
+                Text(L.s("Edge")).font(.rounded(10, .heavy)).foregroundStyle(.black).padding(.horizontal, 6).padding(.vertical, 2).background(Capsule().fill(HOF.gold))
+            }
+            Text(l.nameEn.split(separator: " ").last.map(String.init) ?? l.name).font(.rounded(20, .black)).lineLimit(1).minimumScaleFactor(0.7)
+            HStack(spacing: 5) {
+                FlagView(url: l.flagURL, height: 10)
+                if let e = l.eraText { Text(e).font(.rounded(12, .bold)).foregroundStyle(.white.opacity(0.8)).monospacedDigit() }
+            }
+            if !l.mainTeams.isEmpty {
+                Text(l.mainTeams.prefix(2).joined(separator: " / ")).font(.rounded(11, .semibold)).foregroundStyle(.white.opacity(0.65)).lineLimit(1)
+            }
+        }
+        .frame(maxWidth: 150, alignment: alignment == .leading ? .leading : .trailing)
+    }
+}
+
+// MARK: - Profile
+
+struct LegendProfileView: View {
+    @Environment(LegendsStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    let legendId: String
+    @State private var showCredits = false
+    @State private var matchup: Matchup?
+    @State private var openTrophy: String?
+    @State private var shareImage: Image?
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                if let l = store.legends[legendId] {
+                    VStack(alignment: .leading, spacing: 0) {
+                        hero(l)
+                        VStack(alignment: .leading, spacing: 26) {
+                            Text(l.bio).font(.system(size: 17, weight: .regular, design: .serif)).foregroundStyle(.white.opacity(0.88))
+                                .lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+                            facts(l)
+                            numbers(l)
+                            cabinet(l)
+                            if !l.moments.isEmpty { moments(l) }
+                            if !l.records.isEmpty { records(l) }
+                            if !l.clubPath.isEmpty { careerPath(l) }
+                            rivalries(l)
+                            share(l)
+                            Text(L.f("Stats updated %@", latestAsOf(l))).font(.rounded(12, .medium)).foregroundStyle(Theme.tertiary)
+                                .frame(maxWidth: .infinity)
+                        }
+                        .padding(.horizontal, 18).padding(.top, 18).padding(.bottom, 40)
+                    }
+                }
+            }
+            .scrollIndicators(.hidden)
+            .ignoresSafeArea(edges: .top)
+            .background(Theme.base)
+            .overlay(alignment: .topTrailing) {
+                CircleIconButton(systemImage: "xmark", size: 40) { dismiss() }.padding(.trailing, 16).padding(.top, 14)
+            }
+            .toolbar(.hidden, for: .navigationBar)
+            .fontDesign(.rounded)
+            .sheet(isPresented: $showCredits) { NavigationStack { CreditsView() } }
+            .sheet(item: $matchup) { MatchupDetailView(matchup: $0) }
+            .task(id: legendId) { try? await Task.sleep(for: .seconds(1.2)); if let l = store.legends[legendId] { shareImage = LegendShare.render(l) } }
+        }
+        .preferredColorScheme(.dark)
+    }
+
+    private func hero(_ l: Legend) -> some View {
+        ZStack(alignment: .bottomLeading) {
+            GradedPortrait(legend: l)
+                .frame(height: 540)
+            LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .clear, location: 0.42),
+                                   .init(color: HOF.ink.opacity(0.85), location: 0.82), .init(color: Theme.base, location: 1)],
+                           startPoint: .top, endPoint: .bottom)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 6) {
+                    Image(systemName: HOF.sportIcon(l.sport)).font(.system(size: 11, weight: .bold))
+                    Text(L.s("Hall of Fame")).font(.rounded(11, .heavy)).kerning(1.4)
+                }
+                .foregroundStyle(.black).padding(.horizontal, 10).padding(.vertical, 5).background(Capsule().fill(HOF.gold))
+                if let e = l.epithet {
+                    Text("“\(e)”").font(.system(size: 22, weight: .semibold, design: .serif)).italic().foregroundStyle(HOF.gold)
+                }
+                Text(l.name).font(.system(size: 44, weight: .black, design: .rounded)).lineLimit(2).minimumScaleFactor(0.55)
+                    .shadow(color: .black.opacity(0.6), radius: 10, y: 3)
+                HStack(spacing: 8) {
+                    FlagView(url: l.flagURL, height: 15)
+                    Text([l.countryName, l.positionText, l.eraText].compactMap { $0 }.joined(separator: "  ·  "))
+                        .font(.rounded(15, .semibold)).foregroundStyle(.white.opacity(0.82)).lineLimit(1).minimumScaleFactor(0.8)
+                }
+                // Photo credit (licence requirement): its own small line, the only tap target for credits.
+                Button { showCredits = true } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "camera").font(.system(size: 9, weight: .bold))
+                        Text(L.s("Photo credit") + " · " + l.photo.author).font(.rounded(10, .semibold)).lineLimit(1)
+                    }
+                    .foregroundStyle(.white.opacity(0.45)).padding(.vertical, 4).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 18).padding(.bottom, 6)
+        }
+    }
+
+    private func facts(_ l: Legend) -> some View {
+        HStack(spacing: 0) {
+            fact(L.s("Born"), LegendDate.pretty(l.born))
+            if let d = l.died { fact(L.s("Died"), LegendDate.pretty(d)) }
+            if let a = l.age { fact(l.died == nil ? L.s("Age") : L.s("Aged"), "\(a)") }
+            fact(L.s("Status"), l.status == "active" ? L.s("Active") : L.s("Retired"))
+        }
+        .padding(.vertical, 12)
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(white: 0.09)))
+    }
+
+    private func fact(_ k: String, _ v: String) -> some View {
+        VStack(spacing: 3) {
+            Text(k.uppercased()).font(.rounded(10, .heavy)).kerning(0.8).foregroundStyle(Theme.tertiary)
+            Text(v).font(.rounded(14, .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func header(_ t: String, _ icon: String) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: icon).font(.system(size: 14, weight: .bold)).foregroundStyle(HOF.gold)
+            Text(t).font(.rounded(22, .black))
+        }
+    }
+
+    private func numbers(_ l: Legend) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            header(L.s("Career in numbers"), "number")
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                ForEach(Array(l.stats.enumerated()), id: \.element.id) { i, s in
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 5) {
+                            CountUpText(stat: s).font(.system(size: i < 2 ? 38 : 30, weight: .black, design: .rounded))
+                                .foregroundStyle(i < 2 ? HOF.gold : .white)
+                            if s.liveFrom != nil { Circle().fill(Theme.live).frame(width: 7, height: 7) }
+                            if s.disputed == true { Image(systemName: "asterisk").font(.system(size: 9, weight: .bold)).foregroundStyle(.orange) }
+                        }
+                        Text(s.label).font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary).lineLimit(2, reservesSpace: true)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(14)
+                    .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(i < 2 ? AnyShapeStyle(LinearGradient(colors: [HOF.goldSoft, Color(white: 0.09)], startPoint: .topLeading, endPoint: .bottomTrailing)) : AnyShapeStyle(Color(white: 0.09))))
+                    .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(i < 2 ? HOF.gold.opacity(0.3) : Theme.cardStroke))
+                }
+            }
+        }
+    }
+
+    private func cabinet(_ l: Legend) -> some View {
+        let items = l.titles.flatMap(\.items).filter { $0.count > 0 && !$0.nameEn.lowercased().hasPrefix("all trophies") }
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                header(L.s("Trophy cabinet"), "trophy.fill")
+                Spacer()
+                if let all = l.titles.flatMap(\.items).first(where: { $0.nameEn.lowercased().hasPrefix("all trophies") }) {
+                    Text(L.f("%d trophies", all.count)).font(.rounded(13, .heavy)).foregroundStyle(HOF.gold)
+                }
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    ForEach(items, id: \.nameEn) { t in TrophyTile(item: t, sport: l.sport, open: $openTrophy) }
+                }
+            }
+            if let o = openTrophy, let t = items.first(where: { $0.nameEn == o }), !t.years.isEmpty {
+                Text((L.isArabic ? t.nameAr : t.nameEn) + ": " + t.years).font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary)
+                    .transition(.opacity)
+            }
+        }
+        .animation(Theme.ease, value: openTrophy)
+    }
+
+    private func moments(_ l: Legend) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            header(L.s("Signature moments"), "sparkles")
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(l.moments.enumerated()), id: \.offset) { i, m in
+                    HStack(alignment: .top, spacing: 14) {
+                        VStack(spacing: 0) {
+                            Circle().fill(HOF.gold).frame(width: 11, height: 11).padding(.top, 6)
+                            if i < l.moments.count - 1 { Rectangle().fill(HOF.gold.opacity(0.3)).frame(width: 2).frame(maxHeight: .infinity) }
+                        }
+                        .frame(width: 12)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(String(m.year)).font(.system(size: 22, weight: .black, design: .rounded)).foregroundStyle(HOF.gold).monospacedDigit()
+                            Text(m.text).font(.rounded(15, .semibold)).foregroundStyle(.white.opacity(0.88)).fixedSize(horizontal: false, vertical: true)
+                        }
+                        .padding(.bottom, 16)
+                    }
+                }
+            }
+            .environment(\.layoutDirection, L.isArabic ? .rightToLeft : .leftToRight)
+        }
+    }
+
+    private func records(_ l: Legend) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            header(L.s("Records held"), "medal.fill")
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(l.records.enumerated()), id: \.offset) { i, r in
+                    if i > 0 { Rectangle().fill(Theme.hairline).frame(height: 1) }
+                    HStack(alignment: .top, spacing: 12) {
+                        Image("trophy_medal").resizable().scaledToFit().frame(width: 26, height: 26)
+                        Text(L.isArabic ? r.ar : r.en).font(.rounded(15, .semibold)).fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.vertical, 11)
+                }
+            }
+            .padding(.horizontal, 14)
+            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color(white: 0.09)))
+        }
+    }
+
+    private func careerPath(_ l: Legend) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            header(L.s("Career path"), "point.topleft.down.to.point.bottomright.curvepath.fill")
+            VStack(spacing: 8) {
+                ForEach(Array(l.clubPath.enumerated()), id: \.offset) { _, c in
+                    HStack(spacing: 12) {
+                        Text(Self.monogram(c.team)).font(.rounded(13, .black)).foregroundStyle(HOF.gold)
+                            .frame(width: 40, height: 40)
+                            .background(Circle().fill(HOF.goldSoft))
+                            .overlay(Circle().strokeBorder(HOF.gold.opacity(0.4)))
+                        Text(c.team).font(.rounded(16, .bold)).lineLimit(1)
+                        Spacer()
+                        Text(c.years).font(.rounded(13, .bold)).foregroundStyle(Theme.secondary).monospacedDigit()
+                    }
+                    .padding(10)
+                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(white: 0.09)))
+                }
+            }
+        }
+    }
+
+    static func monogram(_ team: String) -> String {
+        let words = team.split(separator: " ").filter { $0.first?.isLetter == true && $0.count > 2 || $0.allSatisfy(\.isUppercase) }
+        let letters = words.prefix(2).compactMap(\.first)
+        return letters.isEmpty ? String(team.prefix(2)).uppercased() : String(letters).uppercased()
+    }
+
+    @ViewBuilder
+    private func rivalries(_ l: Legend) -> some View {
+        let ms = store.matchups.filter { $0.a == l.id || $0.b == l.id }
+        if !ms.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                header(L.s("Rivalries"), "bolt.fill")
+                ForEach(ms) { m in
+                    Button { matchup = m } label: { RivalryCard(matchup: m, height: 160) }.buttonStyle(PressableRowStyle())
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func share(_ l: Legend) -> some View {
+        if let img = shareImage {
+            ShareLink(item: img, preview: SharePreview(l.name, image: img)) {
+                Label(L.s("Share legend card"), systemImage: "square.and.arrow.up")
+                    .font(.rounded(17, .heavy)).foregroundStyle(.black)
+                    .frame(maxWidth: .infinity).padding(.vertical, 14)
+                    .background(Capsule().fill(HOF.gold))
+            }
+        }
+    }
+
+    private func latestAsOf(_ l: Legend) -> String {
+        let d = l.stats.map(\.asOf).max() ?? (store.file?.researchedOn ?? "")
+        return LegendDate.pretty(d)
+    }
+}
+
+/// Big number that counts up once when it appears (instant with Reduce Motion).
+struct CountUpText: View {
+    let stat: LegendStat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shown: Double? = nil
+    var body: some View {
+        Text(text).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+            .task(id: stat.value) {
+                guard !reduceMotion, stat.value >= 10, stat.value == stat.value.rounded() else { shown = nil; return }
+                let steps = 22
+                for k in 1...steps {
+                    let t = Double(k) / Double(steps)
+                    shown = (stat.value * (1 - pow(1 - t, 3))).rounded()
+                    try? await Task.sleep(for: .milliseconds(28))
+                    if Task.isCancelled { return }
+                }
+                shown = nil
+            }
+    }
+    private var text: String {
+        guard let v = shown else { return stat.display }
+        let f = NumberFormatter(); f.numberStyle = .decimal; f.locale = L.language.locale; f.maximumFractionDigits = 0
+        return f.string(from: NSNumber(value: v)) ?? "\(Int(v))"
+    }
+}
+
+struct TrophyTile: View {
+    let item: TitleItem
+    let sport: String
+    @Binding var open: String?
+    var body: some View {
+        Button { open = open == item.nameEn ? nil : item.nameEn; Haptics.select() } label: {
+            VStack(spacing: 6) {
+                ZStack(alignment: .topTrailing) {
+                    Image(TrophyArt.image(for: item.nameEn, sport: sport)).resizable().scaledToFit().frame(width: 78, height: 78)
+                        .shadow(color: HOF.gold.opacity(0.35), radius: 10, y: 2)
+                    Text("×\(item.count)").font(.rounded(13, .black)).foregroundStyle(.black)
+                        .padding(.horizontal, 6).padding(.vertical, 2).background(Capsule().fill(HOF.gold)).offset(x: 10, y: -4)
+                }
+                Text(L.isArabic ? item.nameAr : item.nameEn).font(.rounded(12, .bold)).multilineTextAlignment(.center)
+                    .lineLimit(2, reservesSpace: true).frame(width: 104)
+            }
+            .padding(.vertical, 12).padding(.horizontal, 6)
+            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(LinearGradient(colors: [Color(white: 0.13), Color(white: 0.07)], startPoint: .top, endPoint: .bottom)))
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(open == item.nameEn ? HOF.gold.opacity(0.7) : Theme.cardStroke))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// Share card in our style (no URL): portrait, epithet, name, top numbers, i20 wordmark.
+@MainActor
+enum LegendShare {
+    static func render(_ l: Legend) -> Image? {
+        let photo = URL(string: l.photo.url).flatMap { ImageCache.shared.cached($0) }
+        let card = VStack(alignment: .leading, spacing: 10) {
+            ZStack(alignment: .bottomLeading) {
+                Group {
+                    if let photo { Image(uiImage: photo).resizable().scaledToFill().saturation(0.25).contrast(1.12) }
+                    else { Color(white: 0.12) }
+                }
+                .frame(width: 600, height: 560).clipped()
+                LinearGradient(colors: [.clear, HOF.ink], startPoint: .center, endPoint: .bottom)
+                VStack(alignment: .leading, spacing: 6) {
+                    if let e = l.epithet { Text("“\(e)”").font(.system(size: 30, weight: .semibold, design: .serif)).italic().foregroundStyle(HOF.gold) }
+                    Text(l.name).font(.system(size: 54, weight: .black, design: .rounded)).foregroundStyle(.white)
+                }
+                .padding(28)
+            }
+            HStack(spacing: 18) {
+                ForEach(l.stats.prefix(3)) { s in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(s.display).font(.system(size: 40, weight: .black, design: .rounded)).foregroundStyle(HOF.gold)
+                        Text(s.label).font(.system(size: 16, weight: .semibold, design: .rounded)).foregroundStyle(.white.opacity(0.7)).lineLimit(2)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .padding(.horizontal, 28)
+            HStack {
+                Text("i20 Sport · " + L.s("Hall of Fame")).font(.system(size: 18, weight: .heavy, design: .rounded)).foregroundStyle(Theme.brand)
+                Spacer()
+            }
+            .padding(.horizontal, 28).padding(.bottom, 24)
+        }
+        .frame(width: 600)
+        .background(HOF.ink)
+        let r = ImageRenderer(content: card)
+        r.scale = 2
+        return r.uiImage.map { Image(uiImage: $0) }
+    }
+}
+
+// MARK: - Quiz game
+
+struct LegendsQuizView: View {
+    @Environment(LegendsStore.self) private var store
+    @Environment(DataStore.self) private var data
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    enum Mode: String, CaseIterable, Identifiable {
+        case more, guess, career, year
+        var id: String { rawValue }
+        var title: String {
+            switch self { case .more: L.s("Who has more"); case .guess: L.s("Guess the legend"); case .career: L.s("Career path"); case .year: L.s("Year quiz") }
+        }
+        var icon: String {
+            switch self { case .more: "arrow.up.arrow.down"; case .guess: "eye.slash.fill"; case .career: "point.topleft.down.to.point.bottomright.curvepath.fill"; case .year: "calendar" }
+        }
+    }
+
+    struct Q: Identifiable {
+        let id = UUID()
+        let prompt: String
+        var pair: (Legend, Legend, Double, Double, String)? = nil   // who-has-more: a, b, values, display label
+        var options: [String] = []                                   // ids (legend modes) or years
+        var subject: Legend? = nil
+        var clue: [String] = []
+        let answer: String
+        let fact: String
+    }
+
+    @State private var mode: Mode? = nil
+    @State private var qs: [Q] = []
+    @State private var i = 0
+    @State private var score = 0
+    @State private var streak = 0
+    @State private var best = 0
+    @State private var picked: String?
+    @State private var timeLeft: Double = 10
+    @State private var timer = true
+    @State private var reveal: CGFloat = 0
+    @State private var result: Image?
+
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [HOF.ink, Color.black], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
+            if let mode {
+                if i < qs.count { game(mode) } else { results(mode) }
+            } else {
+                menu
+            }
+        }
+        .overlay(alignment: .topTrailing) {
+            CircleIconButton(systemImage: "xmark", size: 40) { dismiss() }.padding(.trailing, 16).padding(.top, 6)
+        }
+        .preferredColorScheme(.dark)
+        .fontDesign(.rounded)
+        #if DEBUG
+        .task {
+            if let m = UserDefaults.standard.string(forKey: "quizmode").flatMap(Mode.init(rawValue:)) {
+                start(m)
+                if UserDefaults.standard.bool(forKey: "quizreveal"), let q = qs.first { try? await Task.sleep(for: .seconds(2)); choose(q.answer) }
+            }
+        }
+        #endif
+    }
+
+    // MARK: menu
+
+    private var menu: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(L.s("Legends Quiz")).font(.system(size: 40, weight: .black, design: .rounded)).padding(.top, 50)
+            Text(L.s("Ten questions. Streaks score more pride than points.")).font(.rounded(15, .medium)).foregroundStyle(Theme.secondary)
+            ForEach(Mode.allCases) { m in
+                Button { start(m) } label: {
+                    HStack(spacing: 14) {
+                        Image(systemName: m.icon).font(.system(size: 22, weight: .bold)).foregroundStyle(.black)
+                            .frame(width: 54, height: 54).background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(HOF.gold))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(m.title).font(.rounded(19, .heavy))
+                            Text(subtitle(m)).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary)
+                        }
+                        Spacer()
+                        Image(systemName: "play.fill").foregroundStyle(HOF.gold)
+                    }
+                    .padding(14)
+                    .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color(white: 0.09)))
+                    .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(HOF.gold.opacity(0.2)))
+                }
+                .buttonStyle(PressableRowStyle())
+            }
+            Toggle(isOn: $timer) {
+                Label(L.s("10-second timer"), systemImage: "timer").font(.rounded(16, .bold))
+            }
+            .tint(HOF.gold)
+            .padding(14)
+            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(white: 0.09)))
+            Spacer()
+        }
+        .padding(.horizontal, 18)
+    }
+
+    private func subtitle(_ m: Mode) -> String {
+        switch m {
+        case .more: L.s("Pick the legend with the bigger number")
+        case .guess: L.s("Name the blurred legend")
+        case .career: L.s("Whose career path is this?")
+        case .year: L.s("When did it happen?")
+        }
+    }
+
+    // MARK: game
+
+    private func game(_ m: Mode) -> some View {
+        let q = qs[i]
+        return VStack(spacing: 14) {
+            topBar
+            Text(q.prompt).font(.rounded(22, .black)).multilineTextAlignment(.center).lineLimit(3).minimumScaleFactor(0.8)
+                .padding(.horizontal, 10)
+            Group {
+                switch m {
+                case .more: moreCards(q)
+                case .guess: guessView(q)
+                case .career: careerView(q)
+                case .year: yearView(q)
+                }
+            }
+            .frame(maxHeight: .infinity)
+            if picked != nil {
+                VStack(spacing: 10) {
+                    Text(q.fact).font(.rounded(15, .semibold)).foregroundStyle(.white.opacity(0.85)).multilineTextAlignment(.center)
+                    Button { next() } label: {
+                        Text(i + 1 < qs.count ? L.s("Next") : L.s("See results")).font(.rounded(18, .heavy)).foregroundStyle(.black)
+                            .frame(maxWidth: .infinity).padding(.vertical, 15).background(Capsule().fill(HOF.gold))
+                    }
+                    .buttonStyle(.plain)
+                }
+                .transition(.opacity)
+            }
+        }
+        .padding(.horizontal, 16).padding(.top, 50).padding(.bottom, 16)
+        .animation(Theme.ease, value: picked)
+        .task(id: i) {
+            guard timer, picked == nil else { return }
+            timeLeft = 10
+            while timeLeft > 0, picked == nil, !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(250))
+                timeLeft -= 0.25
+            }
+            if picked == nil, !Task.isCancelled { choose("__timeout__") }
+        }
+    }
+
+    private var topBar: some View {
+        HStack(spacing: 12) {
+            if timer {
+                ZStack {
+                    Circle().stroke(Color.white.opacity(0.12), lineWidth: 4)
+                    Circle().trim(from: 0, to: max(0, timeLeft / 10)).stroke(timeLeft < 3 ? Theme.live : HOF.gold, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                    Text("\(Int(ceil(timeLeft)))").font(.rounded(13, .black)).monospacedDigit()
+                }
+                .frame(width: 36, height: 36)
+            }
+            VStack(alignment: .leading, spacing: 5) {
+                HStack {
+                    Text(L.f("Question %d of %d", i + 1, qs.count)).font(.rounded(12, .bold)).foregroundStyle(Theme.secondary)
+                    Spacer()
+                    HStack(spacing: 3) {
+                        Image(systemName: "flame.fill").foregroundStyle(streak >= 2 ? .orange : Theme.tertiary)
+                        Text("\(streak)").monospacedDigit()
+                    }
+                    .font(.rounded(14, .black))
+                    Text(L.f("%d pts", score)).font(.rounded(14, .black)).foregroundStyle(HOF.gold).monospacedDigit()
+                }
+                GeometryReader { g in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Color.white.opacity(0.1))
+                        Capsule().fill(HOF.gold).frame(width: g.size.width * CGFloat(i + (picked == nil ? 0 : 1)) / CGFloat(max(qs.count, 1)))
+                    }
+                }
+                .frame(height: 6)
+            }
+        }
+        .padding(.trailing, 50)
+    }
+
+    private func moreCards(_ q: Q) -> some View {
+        guard let p = q.pair else { return AnyView(EmptyView()) }
+        let (a, b, va, vb, _) = p
+        let mx = max(va, vb, 1)
+        return AnyView(HStack(spacing: 12) {
+            ForEach(0..<2, id: \.self) { k in
+                let l = k == 0 ? a : b
+                let v = k == 0 ? va : vb
+                Button { choose(l.id) } label: {
+                    ZStack(alignment: .bottom) {
+                        GradedPortrait(legend: l, corner: 26)
+                        LinearGradient(colors: [.clear, HOF.ink.opacity(0.95)], startPoint: .center, endPoint: .bottom)
+                            .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+                        VStack(spacing: 6) {
+                            if picked != nil {
+                                Text(Self.format(v)).font(.system(size: 34, weight: .black, design: .rounded)).foregroundStyle(l.id == q.answer ? HOF.gold : .white)
+                                    .monospacedDigit().transition(.scale.combined(with: .opacity))
+                                Capsule().fill(l.id == q.answer ? HOF.gold : Color.white.opacity(0.4))
+                                    .frame(width: 120 * CGFloat(v / mx) * reveal, height: 6)
+                            }
+                            Text(l.name).font(.rounded(18, .black)).lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.7)
+                            HStack(spacing: 5) {
+                                FlagView(url: l.flagURL, height: 10)
+                                if let e = l.eraText { Text(e).font(.rounded(12, .bold)).foregroundStyle(.white.opacity(0.75)) }
+                            }
+                        }
+                        .padding(14)
+                    }
+                    .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(borderColor(l.id, q), lineWidth: 3))
+                    .scaleEffect(picked == l.id ? 1.02 : 1)
+                }
+                .buttonStyle(.plain)
+                .disabled(picked != nil)
+            }
+        })
+    }
+
+    private func borderColor(_ id: String, _ q: Q) -> Color {
+        guard let p = picked else { return HOF.gold.opacity(0.25) }
+        if id == q.answer { return Theme.brand }
+        if id == p { return Theme.live }
+        return .clear
+    }
+
+    private func guessView(_ q: Q) -> some View {
+        VStack(spacing: 12) {
+            if let s = q.subject {
+                GradedPortrait(legend: s, corner: 26, blur: picked == nil ? 18 : 0)
+                    .frame(maxWidth: .infinity).frame(height: 300)
+                    .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(HOF.gold.opacity(0.25)))
+                    .animation(.easeOut(duration: 0.5), value: picked)
+            }
+            optionGrid(q) { id in store.legends[id]?.name ?? id }
+        }
+    }
+
+    private func careerView(_ q: Q) -> some View {
+        VStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(Array(q.clue.enumerated()), id: \.offset) { k, c in
+                    HStack(spacing: 10) {
+                        Text("\(k + 1)").font(.rounded(13, .black)).foregroundStyle(.black).frame(width: 26, height: 26).background(Circle().fill(HOF.gold))
+                        Text(c).font(.rounded(16, .bold)).lineLimit(1).minimumScaleFactor(0.7)
+                        Spacer()
+                    }
+                }
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, minHeight: 220, alignment: .topLeading)
+            .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color(white: 0.09)))
+            optionGrid(q) { id in store.legends[id]?.name ?? id }
+        }
+    }
+
+    private func yearView(_ q: Q) -> some View {
+        VStack(spacing: 12) {
+            if let s = q.subject {
+                HStack(spacing: 14) {
+                    GradedPortrait(legend: s, corner: 20).frame(width: 110, height: 140)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(s.name).font(.rounded(20, .black))
+                        Text(q.clue.first ?? "").font(.rounded(16, .semibold)).foregroundStyle(.white.opacity(0.85)).fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(14)
+                .frame(minHeight: 220)
+                .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color(white: 0.09)))
+            }
+            optionGrid(q) { $0 }
+        }
+    }
+
+    private func optionGrid(_ q: Q, label: @escaping (String) -> String) -> some View {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+            ForEach(q.options, id: \.self) { o in
+                Button { choose(o) } label: {
+                    Text(label(o)).font(.rounded(16, .heavy)).lineLimit(2).minimumScaleFactor(0.7).multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity, minHeight: 58)
+                        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(fill(o, q)))
+                        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(HOF.gold.opacity(picked == nil ? 0.25 : 0)))
+                }
+                .buttonStyle(.plain)
+                .disabled(picked != nil)
+            }
+        }
+    }
+
+    private func fill(_ o: String, _ q: Q) -> Color {
+        guard let p = picked else { return Color(white: 0.11) }
+        if o == q.answer { return Theme.brand.opacity(0.55) }
+        if o == p { return Theme.live.opacity(0.55) }
+        return Color(white: 0.08)
+    }
+
+    // MARK: results
+
+    private func results(_ m: Mode) -> some View {
+        VStack(spacing: 16) {
+            Spacer()
+            Image("trophy_\(rank.art)").resizable().scaledToFit().frame(height: 150).shadow(color: HOF.gold.opacity(0.4), radius: 20)
+            Text(rank.title).font(.system(size: 34, weight: .black, design: .rounded)).foregroundStyle(HOF.gold)
+            Text("\(score) / \(qs.count * 10)").font(.system(size: 56, weight: .black, design: .rounded)).monospacedDigit()
+            HStack(spacing: 18) {
+                Label(L.f("Best streak %d", best), systemImage: "flame.fill").foregroundStyle(.orange)
+                Label(m.title, systemImage: m.icon).foregroundStyle(Theme.secondary)
+            }
+            .font(.rounded(15, .bold))
+            Spacer()
+            if let img = result {
+                ShareLink(item: img, preview: SharePreview(rank.title, image: img)) {
+                    Label(L.s("Share result"), systemImage: "square.and.arrow.up").font(.rounded(17, .heavy)).foregroundStyle(.black)
+                        .frame(maxWidth: .infinity).padding(.vertical, 15).background(Capsule().fill(HOF.gold))
+                }
+            }
+            HStack(spacing: 10) {
+                Button { start(m) } label: {
+                    Text(L.s("Play again")).font(.rounded(17, .heavy)).frame(maxWidth: .infinity).padding(.vertical, 15)
+                        .background(Capsule().fill(Color.white.opacity(0.1)))
+                }
+                Button { mode = nil } label: {
+                    Text(L.s("Modes")).font(.rounded(17, .heavy)).frame(maxWidth: .infinity).padding(.vertical, 15)
+                        .background(Capsule().fill(Color.white.opacity(0.1)))
+                }
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(18)
+        .task { result = renderResult(m) }
+    }
+
+    private var rank: (title: String, art: String) {
+        let pct = Double(score) / Double(max(qs.count * 10, 1))
+        switch pct {
+        case ..<0.3: return (L.s("Rookie"), "medal")
+        case ..<0.55: return (L.s("Starter"), "cup")
+        case ..<0.75: return (L.s("All-Star"), "goldenball")
+        case ..<0.95: return (L.s("Legend"), "continental")
+        default: return (L.s("Hall of Famer"), "worldcup")
+        }
+    }
+
+    private func renderResult(_ m: Mode) -> Image? {
+        let card = VStack(spacing: 14) {
+            Image("trophy_\(rank.art)").resizable().scaledToFit().frame(height: 220)
+            Text(rank.title).font(.system(size: 48, weight: .black, design: .rounded)).foregroundStyle(HOF.gold)
+            Text("\(score) / \(qs.count * 10)").font(.system(size: 72, weight: .black, design: .rounded)).foregroundStyle(.white)
+            Text(m.title + " · " + L.f("Best streak %d", best)).font(.system(size: 22, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(0.7))
+            Text("i20 Sport · " + L.s("Legends Quiz")).font(.system(size: 20, weight: .heavy, design: .rounded)).foregroundStyle(Theme.brand).padding(.top, 10)
+        }
+        .padding(40).frame(width: 600).background(HOF.ink)
+        let r = ImageRenderer(content: card); r.scale = 2
+        return r.uiImage.map { Image(uiImage: $0) }
+    }
+
+    // MARK: logic
+
+    private func choose(_ id: String) {
+        guard picked == nil, i < qs.count else { return }
+        let q = qs[i]
+        picked = id
+        let right = id == q.answer
+        if right {
+            streak += 1; best = max(best, streak)
+            score += 10 + (timer ? Int(max(0, timeLeft)) / 2 : 0) - (timer ? 0 : 0)
+            score = min(score, qs.count * 10)
+            if data.prefs.goalHaptics { UINotificationFeedbackGenerator().notificationOccurred(.success) }
+            if data.prefs.inAppSounds { SoundFX.play(file: "i20_kickoff.caf") }
+        } else {
+            streak = 0
+            if data.prefs.goalHaptics { UINotificationFeedbackGenerator().notificationOccurred(.error) }
+        }
+        reveal = 0
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.7)) { reveal = 1 }
+    }
+
+    private func next() { picked = nil; reveal = 0; i += 1 }
+
+    private func start(_ m: Mode) {
+        mode = m; i = 0; score = 0; streak = 0; best = 0; picked = nil; result = nil
+        qs = QuizBuilder(store: store).build(m)
+    }
+
+    static func format(_ v: Double) -> String {
+        if v == v.rounded() { let f = NumberFormatter(); f.numberStyle = .decimal; f.locale = L.language.locale; return f.string(from: NSNumber(value: v)) ?? "\(Int(v))" }
+        return String(format: v < 1 ? "%.3f" : "%.1f", v)
+    }
+}
+
+@MainActor
+struct QuizBuilder {
+    let store: LegendsStore
+
+    func build(_ m: LegendsQuizView.Mode, count: Int = 10) -> [LegendsQuizView.Q] {
+        switch m {
+        case .more: return more(count)
+        case .guess: return guess(count)
+        case .career: return career(count)
+        case .year: return year(count)
+        }
+    }
+
+    private func more(_ n: Int) -> [LegendsQuizView.Q] {
+        var out: [LegendsQuizView.Q] = []
+        for mu in store.matchups.shuffled() {
+            guard let a = store.legends[mu.a], let b = store.legends[mu.b] else { continue }
+            for r in mu.rows.shuffled() {
+                guard let w = store.winner(r, mu), let sa = a.stat(r.aKey), let sb = b.stat(r.bKey) else { continue }
+                let label = L.isArabic ? r.labelAr : r.labelEn
+                let flip = Bool.random()
+                out.append(LegendsQuizView.Q(prompt: L.f(r.higherWins ? "Who has more: %@?" : "Who has fewer: %@?", label),
+                                 pair: flip ? (b, a, sb.value, sa.value, label) : (a, b, sa.value, sb.value, label),
+                                 answer: w ? a.id : b.id,
+                                 fact: "\(a.name) \(sa.display) · \(b.name) \(sb.display)"))
+                break
+            }
+            if out.count >= n { break }
+        }
+        return out
+    }
+
+    private func options(for l: Legend, _ k: Int = 4) -> [String] {
+        let same = store.all.filter { $0.sport == l.sport && $0.id != l.id }.shuffled()
+        let other = store.all.filter { $0.sport != l.sport }.shuffled()
+        return ([l.id] + (same + other).prefix(k - 1).map(\.id)).shuffled()
+    }
+
+    private func guess(_ n: Int) -> [LegendsQuizView.Q] {
+        store.all.shuffled().prefix(n).map { l in
+            LegendsQuizView.Q(prompt: L.s("Who is this legend?"), options: options(for: l), subject: l, answer: l.id,
+                  fact: [l.epithet.map { "“\($0)”" }, l.name, l.eraText].compactMap { $0 }.joined(separator: " · "))
+        }
+    }
+
+    private func career(_ n: Int) -> [LegendsQuizView.Q] {
+        store.all.filter { $0.mainTeams.count >= 2 }.shuffled().prefix(n).map { l in
+            LegendsQuizView.Q(prompt: L.s("Whose career path is this?"), options: options(for: l), clue: l.clubPath.map { "\($0.team)  ·  \($0.years)" }.prefix(6).map { $0 },
+                  answer: l.id, fact: l.name + (l.eraText.map { " · " + $0 } ?? ""))
+        }
+    }
+
+    private func year(_ n: Int) -> [LegendsQuizView.Q] {
+        var out: [LegendsQuizView.Q] = []
+        let pool = store.all.flatMap { l in l.moments.map { (l, $0) } }.shuffled()
+        for (l, m) in pool.prefix(n) {
+            var years = Set([m.year])
+            for d in [-4, -2, 2, 3, 5, -6].shuffled() where years.count < 4 { years.insert(m.year + d) }
+            out.append(LegendsQuizView.Q(prompt: L.s("In which year?"), options: years.sorted().map(String.init), subject: l, clue: [m.text],
+                             answer: String(m.year), fact: "\(m.year): \(m.text)"))
+        }
+        return out
+    }
+}

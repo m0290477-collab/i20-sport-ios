@@ -11,6 +11,7 @@ struct ScoreboardPage: View {
     let kind: BoardKind
     @State private var day: DayTab = .today
     @State private var showWhatIf = false
+    @State private var liveOnly = false
 
     private var leagues: [String] {
         switch kind {
@@ -77,7 +78,10 @@ struct ScoreboardPage: View {
         }
         .scrollIndicators(.hidden)
         #if DEBUG
-        .onAppear { if let d = UserDefaults.standard.string(forKey: "day").flatMap(DayTab.init(rawValue:)) { day = d } }
+        .onAppear {
+            if let d = UserDefaults.standard.string(forKey: "day").flatMap(DayTab.init(rawValue:)) { day = d }
+            if UserDefaults.standard.bool(forKey: "liveonly") { liveOnly = true }
+        }
         #endif
         .sheet(isPresented: $showWhatIf) { if case .league(let k) = kind { WhatIfView(leagueKey: k) } }
         .refreshable { await store.loadViews(leagues: leagues, day: day, force: true) }
@@ -143,12 +147,29 @@ struct ScoreboardPage: View {
 
     @ViewBuilder
     private var homeStack: some View {
-        VStack(spacing: 0) {
-            TextSegments(items: DayTab.allCases, selection: $day) { $0.title }
+        let liveCount = store.prefs.followedLeagues.reduce(0) { $0 + store.games($1, .today).filter(\.isLive).count }
+        HStack(spacing: 8) {
+            TextSegments(items: DayTab.allCases, selection: Binding(get: { day }, set: { day = $0; if $0 != .today { liveOnly = false } })) { $0.title }
+                .background(CardBackground(tint: Theme.brand, radius: 24))
+            Button {
+                withAnimation(Theme.ease) { liveOnly.toggle(); if liveOnly { day = .today } }
+                Haptics.select()
+            } label: {
+                HStack(spacing: 5) {
+                    Circle().fill(liveOnly ? Color.white : Theme.live).frame(width: 7, height: 7)
+                    Text(L.s("Live")).font(.rounded(15, .heavy))
+                    if liveCount > 0 { Text("\(liveCount)").font(.rounded(13, .black)).monospacedDigit() }
+                }
+                .foregroundStyle(liveOnly ? Color.white : Theme.live)
+                .padding(.horizontal, 12).frame(height: 44)
+                .background(Capsule().fill(liveOnly ? Theme.live : Theme.live.opacity(0.14)))
+                .overlay(Capsule().strokeBorder(Theme.live.opacity(liveOnly ? 0 : 0.4)))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(L.s("Show only live games"))
         }
-        .background(CardBackground(tint: Theme.brand, radius: 24))
         .animation(Theme.spring, value: day)
-        let mine = store.myTeamsGames(day)
+        let mine = store.myTeamsGames(day).filter { !liveOnly || $0.isLive }
         if !store.prefs.followedTeams.isEmpty {
             Section {
                 LeagueSectionBody {
@@ -167,7 +188,7 @@ struct ScoreboardPage: View {
         }
         ForEach(store.prefs.followedLeagues, id: \.self) { k in
             if let def = LeagueCatalog.league(k) {
-                let games = store.games(k, day)
+                let games = store.games(k, day).filter { !liveOnly || $0.isLive }
                 if !games.isEmpty {
                     let common = Self.commonNote(games)
                     Section {
@@ -181,7 +202,16 @@ struct ScoreboardPage: View {
                 }
             }
         }
-        if mine.isEmpty && store.prefs.followedLeagues.allSatisfy({ store.games($0, day).isEmpty }) && !(day == .upcoming && !store.prefs.followedTeams.isEmpty) {
+        if liveOnly, liveCount == 0 {
+            VStack(spacing: 8) {
+                Image(systemName: "dot.radiowaves.left.and.right").font(.system(size: 26, weight: .bold)).foregroundStyle(Theme.live)
+                Text(L.s("No live games right now")).font(.rounded(17, .heavy))
+                Text(L.s("Live games show here the moment they kick off.")).font(.rounded(14, .medium)).foregroundStyle(Theme.secondary)
+            }
+            .frame(maxWidth: .infinity).padding(.vertical, 30)
+            .background(CardBackground(tint: Theme.live, radius: 26))
+        }
+        if !liveOnly, mine.isEmpty && store.prefs.followedLeagues.allSatisfy({ store.games($0, day).isEmpty }) && !(day == .upcoming && !store.prefs.followedTeams.isEmpty) {
             let all = store.prefs.followedLeagues + store.myTeamLeagues
             VStack(spacing: 0) {
                 if all.contains(where: { store.isLoading($0, day) }) {
@@ -280,7 +310,20 @@ struct ScoreboardPage: View {
                 if i > 0 { Rectangle().fill(Theme.hairline).frame(height: 1) }
                 Button { Haptics.select(); router.open(games, at: g) } label: { GameRow(game: g, showLeagueLabel: label, hideNote: hideNote) }
                     .buttonStyle(PressableRowStyle())
-                    .gameTransitionSource(g.id, ns: gameNS)
+                    .contextMenu {
+                        if g.sport.isTeamSport {
+                            ForEach(g.competitors) { c in
+                                Button { router.teamSheet = TeamRef(leagueKey: g.leagueKey, teamId: c.id) } label: {
+                                    Label(c.name, systemImage: "shield.lefthalf.filled")
+                                }
+                            }
+                        }
+                        if store.prefs.followedLeagues.contains(g.leagueKey) {
+                            Button { router.page = .league(g.leagueKey) } label: {
+                                Label(LeagueCatalog.league(g.leagueKey)?.name(L.language) ?? "", systemImage: "trophy")
+                            }
+                        }
+                    }
                     .sensoryFeedback(.impact(weight: .heavy), trigger: store.scoreTick[g.id] ?? 0) { _, _ in store.prefs.goalHaptics }
                     .id("row-" + g.id)
             }

@@ -34,6 +34,8 @@ targets:
         PRODUCT_NAME: I20Sport
         INFOPLIST_KEY_CFBundleDisplayName: "i20 Sport"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "AppIcon-Blue AppIcon-Purple AppIcon-Gold AppIcon-Sunset AppIcon-Cyan AppIcon-Pink AppIcon-Mono"
+        ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: YES
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         CODE_SIGN_ENTITLEMENTS: Config/I20Sport.entitlements
         TARGETED_DEVICE_FAMILY: "1"

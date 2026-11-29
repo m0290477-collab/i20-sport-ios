@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Legends: 27 legends across 10 sports, 12 head-to-heads (Messi vs Ronaldo pinned and live),
 /// full profiles. Exact numbers only; every figure carries its as-of date and sources.
-struct LegendsHomeView: View {
+struct LegendsHomeLegacy: View {
     @Environment(LegendsStore.self) private var legends
     @State private var sport: String? = nil
     @State private var selectedLegend: Legend?
@@ -136,13 +136,24 @@ struct MatchupRowView: View {
     let b: Legend
     var body: some View {
         let w = store.winner(row, matchup)
-        HStack {
-            value(a.stat(row.aKey), win: w == true)
-            Text(L.isArabic ? row.labelAr : row.labelEn).font(.caption).foregroundStyle(Theme.secondary).multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
-            value(b.stat(row.bKey), win: w == false)
+        let va = a.stat(row.aKey)?.value ?? 0, vb = b.stat(row.bKey)?.value ?? 0
+        let total = max(va + vb, 0.0001)
+        VStack(spacing: 6) {
+            HStack {
+                value(a.stat(row.aKey), win: w == true)
+                Text(L.isArabic ? row.labelAr : row.labelEn).font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary).multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                value(b.stat(row.bKey), win: w == false)
+            }
+            GeometryReader { g in
+                HStack(spacing: 3) {
+                    Capsule().fill(w == true ? HOF.gold : Color.white.opacity(0.3)).frame(width: max(4, (g.size.width - 3) * CGFloat(va / total)))
+                    Capsule().fill(w == false ? HOF.gold : Color.white.opacity(0.3))
+                }
+            }
+            .frame(height: 6)
         }
-        .padding(.vertical, 6).padding(.horizontal, 8)
+        .padding(.vertical, 8).padding(.horizontal, 8)
         .background(RoundedRectangle(cornerRadius: 10).fill(w == nil ? Color.clear : Theme.gold.opacity(0.08)))
     }
     private func value(_ s: LegendStat?, win: Bool) -> some View {
@@ -167,14 +178,13 @@ struct MatchupDetailView: View {
             ScrollView {
                 VStack(spacing: 16) {
                     if let a = store.legends[matchup.a], let b = store.legends[matchup.b] {
-                        let edge = store.edge(matchup)
-                        HStack {
-                            Button { profile = a } label: { LegendFace(legend: a, size: 120, ring: edge == true) }
-                            Spacer()
-                            Button { profile = b } label: { LegendFace(legend: b, size: 120, ring: edge == false) }
-                        }
-                        .buttonStyle(.plain)
-                        .padding(.horizontal, 20)
+                        RivalryCard(matchup: matchup, height: 300)
+                            .overlay {
+                                HStack(spacing: 0) {
+                                    Color.clear.contentShape(Rectangle()).onTapGesture { profile = a }
+                                    Color.clear.contentShape(Rectangle()).onTapGesture { profile = b }
+                                }
+                            }
                         VStack(spacing: 4) {
                             ForEach(Array(matchup.rows.enumerated()), id: \.offset) { _, r in MatchupRowView(matchup: matchup, row: r, a: a, b: b) }
                         }
@@ -212,7 +222,7 @@ struct SourcesFooter: View {
     }
 }
 
-struct LegendProfileView: View {
+struct LegendProfileLegacy: View {
     @Environment(LegendsStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     let legendId: String
@@ -525,7 +535,7 @@ struct CustomCompareView: View {
 
 // MARK: - Quiz (no money, just fun)
 
-struct LegendsQuizView: View {
+struct LegendsQuizLegacy: View {
     @Environment(LegendsStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var questions: [LegendsStore.QuizQuestion] = []

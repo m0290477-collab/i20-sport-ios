@@ -307,7 +307,8 @@ function apnsPush(token, payload, headers) {
 }
 // Match events → SSE for open apps + APNs alerts. Each kind has a default i20 sound; the user can pick another
 // per event in Settings (sent at registration as `sounds`). Quiet hours are honoured here, in the user's time zone.
-const SOUNDS = ['i20_goal.caf', 'i20_red.caf', 'i20_var.caf', 'i20_kickoff.caf', 'i20_half.caf', 'i20_full.caf'];
+const SOUNDS = ['i20_goal.caf', 'i20_red.caf', 'i20_var.caf', 'i20_kickoff.caf', 'i20_half.caf', 'i20_full.caf',
+  'i20_chime.caf', 'i20_bell.caf', 'i20_ping.caf', 'i20_pop.caf', 'i20_rise.caf', 'i20_crowd.caf', 'i20_drum.caf', 'i20_airhorn.caf', 'i20_swish.caf', 'i20_alert.caf'];
 const DEFAULT_SOUND = {
   'soccer.goal': 'i20_goal.caf', 'soccer.red': 'i20_red.caf', 'soccer.var': 'i20_var.caf', 'soccer.kickoff': 'i20_kickoff.caf', 'soccer.halftime': 'i20_half.caf', 'soccer.fulltime': 'i20_full.caf',
   'basketball.start': 'i20_kickoff.caf', 'basketball.lead': 'i20_var.caf', 'basketball.close': 'i20_red.caf', 'basketball.final': 'i20_full.caf',

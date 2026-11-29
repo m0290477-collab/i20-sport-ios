@@ -33,6 +33,15 @@ struct GameSheet: View {
         }
         .background(Theme.base.ignoresSafeArea())
         .onChange(of: current) { _, _ in Haptics.select() }
+        .task(id: current) {
+            // Warm the neighbouring pages so a swipe lands on data, not skeletons.
+            guard let i = context.games.firstIndex(where: { $0.id == current }) else { return }
+            try? await Task.sleep(for: .milliseconds(350))
+            for n in [i + 1, i - 1] {
+                guard !Task.isCancelled, let g = context.games[safe: n] else { continue }
+                await DataStore.shared.loadDetail(g)
+            }
+        }
         .preferredColorScheme(.dark)
     }
 }
@@ -75,7 +84,12 @@ struct GameDetailView: View {
     var bottomInset: CGFloat = 0
     @Environment(\.dismiss) private var dismiss
     @State private var tab: DetailTab
-    @State private var collapsed = false
+    /// 0 = full header, 1 = compact bar fully shown (continuous, from the scroll offset).
+    @State private var collapse: CGFloat = 0
+    @State private var headerH: CGFloat = 360
+    @State private var gaveUp = false
+    /// Height of the compact bar (status bar + one row); the tabs pin right under it.
+    private var barH: CGFloat { (topInset ?? 0) + 52 }
     @State private var pull: CGFloat = 0
     /// Where the scroll content really starts on screen (frame top + automatic content inset), so the
     /// header buttons always sit just under the status bar whatever the container does with safe areas.
@@ -93,7 +107,7 @@ struct GameDetailView: View {
     /// Top padding of the header: lands the button row 6 pt under the status bar.
     private var headerTopPad: CGFloat {
         guard let top = topInset else { return 8 }
-        let pad = top + 6 - scrollTop - contentInsetTop
+        let pad = top + 6 - scrollTop - max(0, contentInsetTop - barH)
         return min(max(pad, 4), top + 6)
     }
 
@@ -135,19 +149,30 @@ struct GameDetailView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 16) {
+            LazyVStack(spacing: 14, pinnedViews: [.sectionHeaders]) {
                 header
-                PillTabs(items: tabs, selection: $tab) { $0.title }
-                content.padding(.horizontal, 12)
-                    .animation(Theme.spring, value: tab)
+                    .padding(.top, -barH)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height.rounded() } action: { headerH = $0 }
+                Section {
+                    content.padding(.horizontal, 12)
+                        .frame(minHeight: 420, alignment: .top)
+                } header: {
+                    PillTabs(items: tabs, selection: $tab) { $0.title }
+                        .padding(.vertical, 6)
+                        .background(Theme.base.opacity(collapse > 0.02 ? 1 : 0))
+                }
             }
             .padding(.bottom, 56 + bottomInset)
         }
         .scrollIndicators(.hidden)
+        .contentMargins(.top, barH, for: .scrollContent)
         .ignoresSafeArea(edges: topInset == nil ? [] : .vertical)
-        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 250 } action: { _, v in
-            withAnimation(.easeOut(duration: 0.18)) { collapsed = v }
-        }
+        // One continuous value (0 → 1) drives the compact bar: no on/off threshold, so nothing flickers.
+        .onScrollGeometryChange(for: CGFloat.self) { geo in
+            let y = geo.contentOffset.y + geo.contentInsets.top
+            let start = max(60, headerH - barH - 90), span: CGFloat = 70
+            return ((min(max((y - start) / span, 0), 1)) * 20).rounded() / 20
+        } action: { _, v in collapse = v }
         .onScrollGeometryChange(for: CGFloat.self) { $0.contentInsets.top.rounded() } action: { _, v in
             if abs(v - contentInsetTop) >= 1 { contentInsetTop = v }
         }
@@ -174,11 +199,12 @@ struct GameDetailView: View {
             }
         }
         .overlay(alignment: .top) {
-            if collapsed {
-                compactHeader
-                    .ignoresSafeArea(edges: topInset == nil ? [] : .top)
-                    .transition(.move(edge: .top).combined(with: .opacity))
-            }
+            compactHeader
+                .opacity(collapse)
+                .offset(y: reduceMotion ? 0 : (1 - collapse) * -8)
+                .allowsHitTesting(collapse > 0.6)
+                .ignoresSafeArea(edges: topInset == nil ? [] : .top)
+                .accessibilityHidden(collapse < 0.6)
         }
         .background(Theme.base.ignoresSafeArea())
         .offset(y: pull)
@@ -193,6 +219,7 @@ struct GameDetailView: View {
             #if DEBUG
             if let t = UserDefaults.standard.string(forKey: "tab"), let dt = DetailTab(rawValue: t), tabs.contains(dt) { tab = dt }
             #endif
+            Task { try? await Task.sleep(for: .seconds(2.2)); gaveUp = true }
             async let mcLoad: Void = MatchCenterStore.shared.load(game)
             await store.loadDetail(game)
             // A first load that fails (slow TLS, flaky network) must not leave the page on skeletons:
@@ -348,6 +375,10 @@ struct GameDetailView: View {
     }
 
     private func bigSide(_ c: Competitor?) -> some View {
+        teamLink(c) { bigSideBody(c) }
+    }
+
+    private func bigSideBody(_ c: Competitor?) -> some View {
         VStack(spacing: 8) {
             if let c {
                 if g.state == .pre || g.state == .postponed {
@@ -373,8 +404,7 @@ struct GameDetailView: View {
             HStack(alignment: .top) {
                 Text((d.scorers[g.leftSide?.id ?? ""] ?? []).joined(separator: "\n")).frame(maxWidth: .infinity)
                     .multilineTextAlignment(.center)
-                Image(systemName: "soccerball").font(.system(size: 11, weight: .bold)).foregroundStyle(.white.opacity(0.55))
-                    .frame(width: 104).padding(.top, 2)
+                Color.clear.frame(width: 104, height: 1)
                 Text((d.scorers[g.rightSide?.id ?? ""] ?? []).joined(separator: "\n")).frame(maxWidth: .infinity)
                     .multilineTextAlignment(.center)
             }
@@ -385,21 +415,58 @@ struct GameDetailView: View {
     }
 
     private var compactHeader: some View {
-        HStack(spacing: 10) {
-            TeamLogo(url: g.leftSide?.logoURL, size: 28)
-            if g.state != .pre { SpoilerScore(text: g.leftSide?.score ?? "0", hidden: hidden, size: 26) { store.revealed.insert(g.id) } }
-            Spacer()
-            if g.isLive { LivePill(text: GameText.status(g), size: 16) } else {
-                Text(g.state == .pre ? GameText.time(g.date) : GameText.status(g)).font(.rounded(16, .heavy))
+        HStack(spacing: 8) {
+            teamLink(g.leftSide) {
+                HStack(spacing: 6) {
+                    TeamLogo(url: g.leftSide?.logoURL, size: 26)
+                    Text(g.leftSide?.shortName ?? "").font(.rounded(14, .bold)).lineLimit(1).minimumScaleFactor(0.7)
+                }
             }
-            Spacer()
-            if g.state != .pre { SpoilerScore(text: g.rightSide?.score ?? "0", hidden: hidden, size: 26) { store.revealed.insert(g.id) } }
-            TeamLogo(url: g.rightSide?.logoURL, size: 28)
+            Spacer(minLength: 4)
+            HStack(spacing: 8) {
+                if g.state != .pre { SpoilerScore(text: g.leftSide?.score ?? "0", hidden: hidden, size: 22) { store.revealed.insert(g.id) } }
+                if g.isLive { LivePill(text: GameText.status(g), size: 13) } else {
+                    Text(g.state == .pre ? GameText.time(g.date) : GameText.status(g)).font(.rounded(13, .heavy)).foregroundStyle(.white.opacity(0.85)).lineLimit(1)
+                }
+                if g.state != .pre { SpoilerScore(text: g.rightSide?.score ?? "0", hidden: hidden, size: 22) { store.revealed.insert(g.id) } }
+            }
+            .fixedSize()
+            Spacer(minLength: 4)
+            teamLink(g.rightSide) {
+                HStack(spacing: 6) {
+                    Text(g.rightSide?.shortName ?? "").font(.rounded(14, .bold)).lineLimit(1).minimumScaleFactor(0.7)
+                    TeamLogo(url: g.rightSide?.logoURL, size: 26)
+                }
+            }
         }
-        .padding(.horizontal, 16).padding(.vertical, 10)
+        .padding(.horizontal, 14)
+        .frame(height: 52)
         .padding(.top, topInset ?? 0)
-        .background(.ultraThinMaterial)
+        .frame(maxWidth: .infinity)
+        .background {
+            ZStack {
+                Theme.base
+                LinearGradient(colors: [leftColor.opacity(0.75), rightColor.opacity(0.75)], startPoint: .leading, endPoint: .trailing)
+                Color.black.opacity(0.25)
+            }
+        }
         .environment(\.layoutDirection, .leftToRight)
+    }
+
+    /// A team's crest/name/record as one tap target to its page (44 pt minimum, pressed state).
+    @ViewBuilder
+    func teamLink<TL: View>(_ c: Competitor?, @ViewBuilder label: () -> TL) -> some View {
+        let content = label()
+        if let c, g.sport.isTeamSport {
+            NavigationLink(value: TeamRef(leagueKey: g.leagueKey, teamId: c.id)) {
+                content.frame(minHeight: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(PressableRowStyle())
+            .accessibilityLabel(c.name)
+            .accessibilityHint(L.s("Opens the team page"))
+        } else {
+            content
+        }
     }
 
     private var shareText: String {
@@ -418,8 +485,9 @@ struct GameDetailView: View {
             VStack(spacing: 14) {
                 if mc != nil || detail != nil { H2HV2(game: g, mc: mc, detail: detail, homeColor: homeColor, awayColor: awayColor) }
                 else if store.isOffline { OfflineCard { Task { await store.loadDetail(game, force: true) } }.card() }
+                else if gaveUp { FirstMeetingCard(game: g) }
                 else { SkeletonCard(lines: 4) }
-                if g.state == .pre, store.prefs.showOdds, let o = g.odds { OddsCard(game: g, odds: o) }
+                if g.state == .pre, store.prefs.showOdds, let o = g.odds, OddsCard.hasValues(o, sport: g.sport) { OddsCard(game: g, odds: o) }
             }
         case .winprob:
             if let wp = detail?.winProbability, wp.count > 2, !hidden { WinProbCanvasCard(game: g, values: wp, awayColor: awayColor, homeColor: homeColor) }
@@ -452,7 +520,8 @@ struct GameDetailView: View {
         case .box: BoxScoreTab(game: g, tables: detail?.boxScore ?? [])
         case .table:
             StandingsSection(leagueKey: g.leagueKey, highlight: Set(g.competitors.map(\.id)),
-                             tables: (detail?.standings.isEmpty == false) ? detail?.standings : nil, pushTeams: true)
+                             tables: (detail?.standings.isEmpty == false) ? detail?.standings : nil, pushTeams: true,
+                             teamColors: [g.home?.id ?? "-": homeColor, g.away?.id ?? "--": awayColor])
         case .series: SeriesTab(game: g, detail: detail)
         case .results: ResultsTab(game: g, hidden: hidden)
         }
@@ -471,7 +540,7 @@ extension GameDetailView {
                               currentMinute: g.isLive ? g.clockSeconds.map { Int($0 / 60) } : (g.state == .post ? 90 : nil))
                 EventsListCard(game: g, events: m.events, homeColor: homeColor, awayColor: awayColor)
             } else if !hiddenNow, let d = detail { KeyMomentsCard(game: g, plays: d.plays, homeColor: homeColor, awayColor: awayColor) }
-            else if detail == nil { SkeletonCard(lines: 5) }
+            else if detail == nil, !gaveUp { SkeletonCard(lines: 5) }
             if FeatureFlags.votes { VoteCard(game: g) }
             if let m = mc {
                 UnavailableGrid(title: (m.home?.name ?? "") + " · " + L.s("Injured and suspended"), players: m.home?.unavailable ?? [], color: homeColor)
@@ -510,7 +579,7 @@ struct RatedLineupTab: View {
                 Text(L.s("Bench")).font(.rounded(18, .heavy))
                 ForEach(side.subs) { p in
                     HStack(spacing: 10) {
-                        PlayerFaceAsync(name: p.name, number: p.number, color: color, size: 30)
+                        PlayerFaceAsync(name: p.name, number: p.number, color: color, size: 30, photoId: p.id)
                         Text("\(p.number) \(p.name)").font(.subheadline)
                         Spacer()
                         if let m = p.subIn { Label("\(m)'", systemImage: "arrow.up").font(.caption.weight(.semibold)).foregroundStyle(.green) }
@@ -702,6 +771,12 @@ struct OddsCard: View {
     @Environment(DataStore.self) private var store
     let game: Game
     let odds: OddsLine
+    /// Only shown when the line really has prices (never a card of dashes).
+    static func hasValues(_ o: OddsLine, sport: Sport) -> Bool {
+        guard o.homeMoneyline != nil, o.awayMoneyline != nil else { return false }
+        if sport == .soccer { return o.drawMoneyline != nil }
+        return true
+    }
     var body: some View {
         let f = store.prefs.oddsFormat
         VStack(alignment: .leading, spacing: 10) {
@@ -730,7 +805,7 @@ struct OddsCard: View {
         HStack {
             HStack(spacing: 6) { TeamLogo(url: c?.logoURL, size: 18); Text(c?.shortName ?? "") }
                 .frame(maxWidth: .infinity, alignment: .leading)
-            if game.sport != .soccer { Text(spread ?? "–").frame(width: 70) }
+            if game.sport != .soccer { Text(spread ?? "").frame(width: 70) }
             Text(f.format(ml)).frame(width: 90)
         }
         .font(.subheadline).monospacedDigit()
@@ -746,21 +821,66 @@ struct PlaysTab: View {
     let homeColor: Color
     let hidden: Bool
     @State private var keyOnly = false
+    @State private var showAll: Set<Int> = []
 
     var body: some View {
         VStack(spacing: 10) {
             Segmented(items: [false, true], selection: $keyOnly) { $0 ? L.s("Key Plays") : L.s("All Plays") }
-            let list = keyOnly ? plays.filter(\.isKey) : plays
+            let base = plays.filter { !PlayText.isNoise($0) }
+            let list = keyOnly ? base.filter { game.sport == .soccer ? PlayText.isKeyMoment($0, subs: true) : $0.isKey } : base
             if hidden {
                 EmptyCard(title: L.s("Score hidden"), subtitle: L.s("Tap to reveal")).card()
             } else if list.isEmpty {
                 EmptyCard(title: L.s("No plays yet")).card()
             } else {
-                VStack(spacing: 8) {
-                    let shown = Self.clean(list)
-                    ForEach(Array(shown.enumerated()), id: \.offset) { _, p in card(p) }
+                let shown = Self.clean(list)
+                let periods = Self.groups(shown)
+                ForEach(periods, id: \.period) { grp in
+                    let open = keyOnly || showAll.contains(grp.period)
+                    let minor = grp.plays.filter { game.sport == .soccer && PlayText.isMinor($0) }.count
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(Self.periodTitle(grp.period, game: game)).font(.rounded(15, .heavy)).foregroundStyle(Theme.secondary)
+                            .padding(.top, 6).padding(.leading, 4)
+                        ForEach(Array(grp.plays.filter { open || game.sport != .soccer || !PlayText.isMinor($0) }.enumerated()), id: \.offset) { _, p in card(p) }
+                        if minor > 0 {
+                            Button {
+                                withAnimation(Theme.ease) { if open { showAll.remove(grp.period) } else { showAll.insert(grp.period) } }
+                            } label: {
+                                Text(open ? L.s("Show less") : L.f("Show all (%d more)", minor))
+                                    .font(.rounded(14, .bold)).foregroundStyle(Theme.secondary)
+                                    .frame(maxWidth: .infinity).padding(.vertical, 9)
+                                    .background(Capsule().fill(Color.white.opacity(0.06)))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
                 }
             }
+        }
+    }
+
+    struct PeriodGroup { let period: Int; let plays: [Play] }
+
+    /// Newest period first, plays keep the feed's order inside each period.
+    static func groups(_ plays: [Play]) -> [PeriodGroup] {
+        var order: [Int] = []
+        var map: [Int: [Play]] = [:]
+        for p in plays {
+            let k = p.period ?? 0
+            if map[k] == nil { order.append(k) }
+            map[k, default: []].append(p)
+        }
+        return order.map { PeriodGroup(period: $0, plays: map[$0] ?? []) }
+    }
+
+    static func periodTitle(_ n: Int, game: Game) -> String {
+        switch game.sport {
+        case .soccer:
+            switch n { case 1: return L.s("1st Half"); case 2: return L.s("2nd Half"); case 3, 4: return L.s("Extra Time"); case 5: return L.s("Penalties"); default: return L.s("Match") }
+        case .basketball, .football: return n > 4 ? L.s("Overtime") : L.f("Quarter %d", n)
+        case .hockey: return n > 3 ? L.s("Overtime") : L.f("Period %d", n)
+        case .baseball: return L.f("Inning %d", n)
+        default: return L.f("Period %d", n)
         }
     }
 
@@ -775,7 +895,11 @@ struct PlaysTab: View {
         let isAway = p.teamId != nil && p.teamId == game.away?.id
         let team = isHome ? game.home : isAway ? game.away : nil
         let accent = isHome ? homeColor : isAway ? awayColor : Color.white.opacity(0.18)
-        let title = p.kind.map { L.s($0) }.flatMap { $0.isEmpty || $0 == p.text ? nil : $0 }
+        let k = PlayText.kind(p)
+        let line = PlayText.line(p, game: game)
+        let soccer = game.sport == .soccer
+        let title: String? = soccer ? (line.title.isEmpty ? nil : line.title) : p.kind.map { L.s($0) }.flatMap { $0.isEmpty || $0 == p.text ? nil : $0 }
+        let big = soccer && [PlayText.Kind.goal, .penaltyGoal, .ownGoal, .red, .yellow, .penaltyMissed].contains(k)
         return HStack(alignment: .top, spacing: 12) {
             Capsule().fill(accent).frame(width: 4)
             VStack(alignment: .leading, spacing: 3) {
@@ -786,18 +910,24 @@ struct PlaysTab: View {
                     Text(game.sport == .soccer ? p.clock : p.clock + (p.period.map { " · P\($0)" } ?? ""))
                         .font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary).monospacedDigit()
                 } }
-                Text(p.text).font(.rounded(14, p.isScoring ? .semibold : .regular))
-                    .foregroundStyle(.white.opacity(0.88))
-                    .fixedSize(horizontal: false, vertical: true)
-                if p.isScoring, let a = p.awayScore, let h = p.homeScore {
-                    Text(game.homeFirst ? "\(h) – \(a)" : "\(a) – \(h)").font(.rounded(13, .bold)).monospacedDigit()
+                if soccer {
+                    if let pl = line.player { Text(pl).font(.rounded(14, big ? .bold : .medium)).foregroundStyle(.white.opacity(0.9)) }
+                    if let d = line.detail { Text(d).font(.rounded(13, .regular)).foregroundStyle(.white.opacity(0.7)) }
+                    if let sc = line.score { Text(sc).font(.rounded(15, .heavy)).monospacedDigit().foregroundStyle(Theme.brand) }
+                } else {
+                    Text(p.text).font(.rounded(14, p.isScoring ? .semibold : .regular))
+                        .foregroundStyle(.white.opacity(0.88))
+                        .fixedSize(horizontal: false, vertical: true)
+                    if p.isScoring, let a = p.awayScore, let h = p.homeScore {
+                        Text(game.homeFirst ? "\(h) – \(a)" : "\(a) – \(h)").font(.rounded(13, .bold)).monospacedDigit()
+                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.vertical, 12).padding(.horizontal, 12)
         .fixedSize(horizontal: false, vertical: true)
-        .background(CardBackground(radius: 16))
+        .background(CardBackground(tint: big ? PlayText.tint(k) : nil, radius: 16))
         .environment(\.layoutDirection, .leftToRight)
     }
 }
@@ -986,7 +1116,7 @@ struct KeyMomentsCard: View {
     let homeColor: Color
     let awayColor: Color
     var body: some View {
-        let key = Array(PlaysTab.clean(plays.filter { $0.isKey || $0.isScoring }).reversed().prefix(40))
+        let key = Array(PlaysTab.clean(plays.filter { game.sport == .soccer ? PlayText.isKeyMoment($0) : (($0.isKey || $0.isScoring) && !PlayText.isNoise($0)) }).reversed().prefix(40))
         VStack(alignment: .leading, spacing: 12) {
             Text(L.s("Key moments")).font(.rounded(17, .bold))
             if key.isEmpty {
@@ -996,15 +1126,20 @@ struct KeyMomentsCard: View {
             ForEach(Array(key.enumerated()), id: \.offset) { _, p in
                 let isHome = p.teamId != nil && p.teamId == game.home?.id
                 let team = isHome ? game.home : (p.teamId == game.away?.id ? game.away : nil)
+                let k = PlayText.kind(p)
+                let line = PlayText.line(p, game: game)
                 HStack(alignment: .top, spacing: 10) {
                     Text(p.clock).font(.rounded(13, .bold)).monospacedDigit().foregroundStyle(Theme.secondary)
                         .frame(width: 44, alignment: .leading)
-                    Image(systemName: Self.icon(p)).font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(Self.tint(p)).frame(width: 18)
+                    Image(systemName: game.sport == .soccer ? PlayText.icon(k) : Self.icon(p)).font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(game.sport == .soccer ? PlayText.tint(k) : Self.tint(p)).frame(width: 18)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(p.kind.map { L.s($0) } ?? "").font(.rounded(14, .bold))
-                        Text(p.text).font(.rounded(13, .regular)).foregroundStyle(.white.opacity(0.8))
-                            .fixedSize(horizontal: false, vertical: true)
+                        HStack(spacing: 6) {
+                            Text(line.title).font(.rounded(14, .bold))
+                            if let sc = line.score { Text(sc).font(.rounded(13, .heavy)).monospacedDigit().foregroundStyle(Theme.brand) }
+                        }
+                        if let pl = line.player { Text(pl).font(.rounded(14, .semibold)).foregroundStyle(.white.opacity(0.9)) }
+                        if let d = line.detail { Text(d).font(.rounded(13, .regular)).foregroundStyle(.white.opacity(0.7)).fixedSize(horizontal: false, vertical: true) }
                     }
                     Spacer(minLength: 0)
                     if let team { TeamLogo(url: team.logoURL, size: 18, fallbackText: team.abbreviation) }
@@ -1030,5 +1165,26 @@ struct KeyMomentsCard: View {
         if k.contains("red") { return Theme.live }
         if k.contains("yellow") { return Theme.gold }
         return .white.opacity(0.8)
+    }
+}
+
+
+/// H2H with no previous meetings in the data: a small designed state instead of an endless skeleton.
+struct FirstMeetingCard: View {
+    let game: Game
+    var body: some View {
+        VStack(spacing: 10) {
+            HStack(spacing: 18) {
+                TeamLogo(url: game.leftSide?.logoURL, size: 40, fallbackText: game.leftSide?.abbreviation ?? "")
+                Image(systemName: "sparkles").font(.system(size: 18, weight: .bold)).foregroundStyle(Theme.gold)
+                TeamLogo(url: game.rightSide?.logoURL, size: 40, fallbackText: game.rightSide?.abbreviation ?? "")
+            }
+            .environment(\.layoutDirection, .leftToRight)
+            Text(L.s("No recent meetings")).font(.rounded(17, .heavy))
+            Text(L.s("Head-to-head appears here once these teams have played.")).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .card(padding: 20)
     }
 }
