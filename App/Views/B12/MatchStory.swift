@@ -21,6 +21,9 @@ enum MatchStory {
 
     /// Model on this phone, ready, and speaking the app language.
     static var available: Bool {
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "storydemo") { return true }
+        #endif
         #if canImport(FoundationModels)
         if #available(iOS 26.0, *) {
             let m = SystemLanguageModel.default
@@ -79,6 +82,10 @@ enum MatchStory {
         guard available, !running.contains(k) else { return nil }
         let f = facts(g, detail: detail, mc: mc)
         guard f.count >= 2 else { return nil }
+        #if DEBUG
+        // Screenshot workflow only (CI simulators have no on-device model): the card's layout with the fact lines.
+        if UserDefaults.standard.bool(forKey: "storydemo") { return Array(f.prefix(3)) }
+        #endif
         running.insert(k); defer { running.remove(k) }
         #if canImport(FoundationModels)
         if #available(iOS 26.0, *) {

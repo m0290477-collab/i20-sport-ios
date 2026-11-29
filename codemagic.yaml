@@ -167,6 +167,39 @@ workflows:
               v3_cpu home_idle -screen home
               v3_cpu game_live -screen game -tab facts
             fi
+            if [ "$SHOTS" = "15" ]; then
+              # Build 12: one-row menu, Play hub (Predict · Quiz · My XI inline), Preview tab (all sports), AI story card
+              # (layout via -storydemo: CI simulators have no on-device model), natural-language search, widgets and
+              # Lock Screen with full names, Legends photos from our mirror on a fresh install, perf (build-12 paths).
+              shoot 00_warmup 20 -screen home
+              shoot n_01_menu 12 -screen menu
+              shoot n_02_menu_ar 12 -screen menu -lang ar
+              shoot n_03_play_predict 18 -screen play -nick Molier
+              shoot n_04_play_quiz 16 -screen quiz
+              shoot n_05_play_myxi 22 -screen myxi
+              shoot n_06_preview_soccer 30 -screen game -league soccer/eng.1 -prefer pre
+              shoot n_07_preview_soccer_2 32 -screen game -league soccer/eng.1 -prefer pre -scrolly 700
+              shoot n_08_preview_soccer_3 32 -screen game -league soccer/eng.1 -prefer pre -scrolly 1500
+              shoot n_09_preview_nba 28 -screen game -league basketball/nba -prefer pre
+              shoot n_10_preview_nfl 28 -screen game -league football/nfl -prefer pre
+              shoot n_11_preview_ar 30 -screen game -league soccer/eng.1 -prefer pre -lang ar
+              shoot n_12_summary_story 30 -screen game -league soccer/eng.1 -prefer post -storydemo YES
+              shoot n_13_summary_story_ar 30 -screen game -league soccer/eng.1 -prefer post -storydemo YES -lang ar
+              shoot n_14_search_nl 26 -screen search -searchq "Real Madrid games this week"
+              shoot n_15_search_ar 26 -screen search -searchq "مباريات ريال" -lang ar
+              shoot n_16_search_salah 26 -screen search -searchq "Salah goals"
+              shoot n_17_widgets 34 -screen widgets
+              shoot n_18_widgets_ar 34 -screen widgets -lang ar
+              shoot n_19_lockscreen 24 -screen liveactivity
+              shoot n_20_lockscreen_ar 24 -screen liveactivity -lang ar
+              shoot n_21_legends 14 -screen legends
+              shoot n_22_rivalries 14 -screen legends -legendspane rivalries
+              shoot n_23_legend 14 -screen legend
+              shoot p_new_1 22 -screen perf -perf YES
+              shoot p_new_2 22 -screen perf -perf YES
+              shoot p_new_3 22 -screen perf -perf YES
+              for f in "$OUT"/${P}stdout_p_*.log; do echo "== $f"; grep "PERF " "$f"; done > "$OUT/perf.txt" 2>/dev/null || true
+            fi
             if [ "$SHOTS" = "14r" ]; then
               # Build 11 re-check: rivalry cards + replaced legend photos, radar toggles, perf before/after.
               shoot 00_warmup 20 -screen home
@@ -384,7 +417,7 @@ workflows:
               shoot g_07_builder_share 30 -screen builder -builderdemo "Real Madrid" -buildershare YES
               shoot g_08_lineup_bench 32 -screen game -league soccer/ita.1 -event 401875081 -tab lineup -scrolly 1350
               shoot g_09_lineup_rating 30 -screen game -league soccer/ita.1 -event 401875081 -tab lineup
-            elif [ -n "$SHOTS" ] && [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ] && [ "$SHOTS" != "10" ] && [ "$SHOTS" != "11" ] && [ "$SHOTS" != "12" ] && [ "$SHOTS" != "13" ] && [ "$SHOTS" != "13s" ] && [ "$SHOTS" != "14" ] && [ "$SHOTS" != "14r" ]; then
+            elif [ -n "$SHOTS" ] && [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ] && [ "$SHOTS" != "10" ] && [ "$SHOTS" != "11" ] && [ "$SHOTS" != "12" ] && [ "$SHOTS" != "13" ] && [ "$SHOTS" != "13s" ] && [ "$SHOTS" != "14" ] && [ "$SHOTS" != "14r" ] && [ "$SHOTS" != "15" ]; then
               # Build-7 verification: the full build-7 list (restored) + round-2 owner fixes (f_).
               shoot 00_warmup 20 -screen home
               shoot f_01_lineup_rating 30 -screen game -league soccer/ita.1 -event 401875081 -tab lineup
@@ -442,7 +475,7 @@ workflows:
               shoot d_26_live_home 18 -screen home -liveonly YES
               shoot d_27_nba_game 26 -screen game -league basketball/nba
               shoot d_28_league_table 18 -screen league -tab table
-            elif [ "$P" = "pm_" ] && [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ] && [ "$SHOTS" != "10" ] && [ "$SHOTS" != "11" ] && [ "$SHOTS" != "12" ] && [ "$SHOTS" != "13" ] && [ "$SHOTS" != "13s" ] && [ "$SHOTS" != "14" ] && [ "$SHOTS" != "14r" ]; then
+            elif [ "$P" = "pm_" ] && [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ] && [ "$SHOTS" != "10" ] && [ "$SHOTS" != "11" ] && [ "$SHOTS" != "12" ] && [ "$SHOTS" != "13" ] && [ "$SHOTS" != "13s" ] && [ "$SHOTS" != "14" ] && [ "$SHOTS" != "14r" ] && [ "$SHOTS" != "15" ]; then
               shoot 00_offline_firstlaunch 10 -screen home -offline YES
               shoot 01_onboarding 8 -screen onboarding
               shoot 02_customize 10 -screen customize
@@ -499,7 +532,7 @@ workflows:
               cpu_sample home_idle -screen home
               cpu_sample game_live -screen game -tab facts
               cpu_sample game_stats -screen game -tab stats -league soccer/esp.1
-            elif [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ] && [ "$SHOTS" != "10" ] && [ "$SHOTS" != "11" ] && [ "$SHOTS" != "12" ] && [ "$SHOTS" != "13" ] && [ "$SHOTS" != "13s" ] && [ "$SHOTS" != "14" ] && [ "$SHOTS" != "14r" ]; then
+            elif [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ] && [ "$SHOTS" != "10" ] && [ "$SHOTS" != "11" ] && [ "$SHOTS" != "12" ] && [ "$SHOTS" != "13" ] && [ "$SHOTS" != "13s" ] && [ "$SHOTS" != "14" ] && [ "$SHOTS" != "14r" ] && [ "$SHOTS" != "15" ]; then
               # A freshly booted second simulator takes ~10 s per TLS trust check at first; warm it up.
               shoot 00_warmup 25 -screen home
               shoot 03_home 16 -screen home

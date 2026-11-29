@@ -181,7 +181,10 @@ enum ScreenRouter {
                 await store.loadScoreboard(only ?? "soccer/eng.1", .upcoming)
                 pool = (only.map { [$0] } ?? leagues).flatMap { store.games($0, .upcoming) }.filter { $0.state == .pre && $0.competitors.count == 2 } + pool
             }
-            let pick = preferPre ? pool.first(where: { $0.state == .pre }) : (pool.first(where: { $0.isLive }) ?? pool.first(where: { $0.state == .post }) ?? pool.first)
+            let preferPost = UserDefaults.standard.string(forKey: "prefer") == "post"
+            let pick = preferPre ? pool.first(where: { $0.state == .pre })
+                : preferPost ? (pool.first(where: { $0.state == .post }) ?? pool.first)
+                : (pool.first(where: { $0.isLive }) ?? pool.first(where: { $0.state == .post }) ?? pool.first)
             if let g = pick {
                 let list = pool.filter { $0.leagueKey == g.leagueKey }
                 router.open(list, at: g)
