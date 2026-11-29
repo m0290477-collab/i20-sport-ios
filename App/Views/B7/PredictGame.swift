@@ -133,10 +133,21 @@ struct PredictView: View {
         loading = true
         await store.loadViews(leagues: soccerLeagues, day: .today)
         await store.loadViews(leagues: soccerLeagues, day: .upcoming)
-        let list = soccerLeagues.flatMap { store.games($0, .today) + store.games($0, .upcoming) }
-            .filter { $0.state == .pre && $0.date > Date().addingTimeInterval(60) && $0.home != nil && $0.away != nil }
+        let cutoff = Date().addingTimeInterval(60)
+        var list: [Game] = []
+        for k in soccerLeagues {
+            let today: [Game] = store.games(k, .today)
+            let later: [Game] = store.games(k, .upcoming)
+            list.append(contentsOf: today)
+            list.append(contentsOf: later)
+        }
         var seen = Set<String>()
-        games = list.filter { seen.insert($0.id).inserted }.sorted { $0.date < $1.date }.prefix(40).map { $0 }
+        var out: [Game] = []
+        for g in list where g.state == .pre && g.date > cutoff && g.home != nil && g.away != nil {
+            if seen.insert(g.id).inserted { out.append(g) }
+        }
+        out.sort { $0.date < $1.date }
+        games = Array(out.prefix(40))
         await ps.loadPicks(games)
         await ps.refreshLeagues()
         loading = false

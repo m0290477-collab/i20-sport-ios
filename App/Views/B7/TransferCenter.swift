@@ -53,16 +53,21 @@ struct TransferCenterView: View {
     @State private var sort: Sort = .latest
     @State private var query = ""
     private var store: TransferStore { TransferStore.shared }
+    static func fold(_ s: String) -> String { s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil) }
 
     private var shown: [TransferMove] {
         var m = store.moves
         if !query.isEmpty {
-            let q = query.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
-            m = m.filter { [$0.name, $0.fromName, $0.toName].contains { $0.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).contains(q) } }
+            let q = Self.fold(query)
+            m = m.filter { (t: TransferMove) -> Bool in
+                Self.fold(t.name).contains(q) || Self.fold(t.fromName).contains(q) || Self.fold(t.toName).contains(q)
+            }
         }
         switch sort {
         case .latest: return m.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
-        case .biggest: return m.filter { !$0.loan && ($0.fee ?? 0) > 0 }.sorted { ($0.fee ?? 0) > ($1.fee ?? 0) }
+        case .biggest:
+            let paid: [TransferMove] = m.filter { (t: TransferMove) -> Bool in !t.loan && (t.fee ?? 0) > 0 }
+            return paid.sorted { (a: TransferMove, b: TransferMove) -> Bool in (a.fee ?? 0) > (b.fee ?? 0) }
         case .loans: return m.filter(\.loan)
         }
     }

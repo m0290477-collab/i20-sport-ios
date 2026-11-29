@@ -98,31 +98,32 @@ workflows:
             }
             if [ -n "$SHOTS" ]; then
               shoot 00_warmup 20 -screen home
-              shoot c_01_game_soccer 24 -screen game -league soccer/eng.1
-              shoot c_02_game_scrolled 26 -screen game -league soccer/esp.1 -tab plays -scrolly 520
-              shoot c_03_game_table 24 -screen game -league soccer/eng.1 -tab table
-              shoot c_04_game_lineup 24 -screen game -tab lineup -league soccer/esp.1
-              shoot c_05_game_h2h_pre 24 -screen game -league soccer/eng.1 -tab h2h -prefer pre
-              shoot c_06_nba_box 26 -screen game -league basketball/nba -tab box
-              shoot c_07_home 18 -screen home -withtennis YES
-              shoot c_08_home_live 18 -screen home -liveonly YES
-              shoot c_09_league_table 18 -screen league -tab table
-              shoot c_10_legends 16 -screen legends
-              shoot c_11_legend_ronaldo 18 -screen legends -legendid ronaldo
-              shoot c_12_legend_messi 18 -screen legends -legendid messi
-              shoot c_13_legend_jordan 18 -screen legends -legendid jordan
-              shoot c_14_legend_gretzky 18 -screen legends -legendid gretzky
-              shoot c_15_legend_scrolled 20 -screen legends -legendid messi -scrolly 900
-              shoot c_16_quiz_menu 14 -screen legends -quiz YES
-              shoot c_17_quiz_more 18 -screen legends -quiz YES -quizmode more -quizreveal YES
-              shoot c_18_quiz_guess 18 -screen legends -quiz YES -quizmode guess
-              shoot c_19_rivalry 16 -screen legends -matchup messi-ronaldo
-              shoot c_20_settings 12 -screen settings
-              shoot c_21_language 12 -screen settings -push language
-              shoot c_22_icons 12 -screen settings -push icons
-              shoot c_23_privacy 12 -screen settings -push privacy
-              shoot c_24_tennis 18 -screen tennis
-              shoot c_25_game_ar 22 -screen game -lang ar -league soccer/esp.1
+              shoot d_01_facts_post 26 -screen game -league soccer/esp.1 -tab facts
+              shoot d_02_facts_post_scrolled 28 -screen game -league soccer/esp.1 -tab facts -scrolly 900
+              shoot d_03_highlights 26 -screen game -league soccer/esp.1 -tab highlights
+              shoot d_04_highlights_video 30 -screen game -league soccer/esp.1 -tab highlights -autoplayvideo YES
+              shoot d_05_stats_people 28 -screen game -league soccer/esp.1 -tab stats -scrolly 2600
+              shoot d_06_lineup_header 26 -screen game -league soccer/esp.1 -tab lineup
+              shoot d_07_h2h_pre 28 -screen game -league soccer/eng.1 -tab h2h -prefer pre
+              shoot d_08_h2h_pre_compare 30 -screen game -league soccer/eng.1 -tab h2h -prefer pre -scrolly 700
+              shoot d_09_h2h_pre_compare2 30 -screen game -league soccer/eng.1 -tab h2h -prefer pre -scrolly 1400
+              shoot d_10_referee 28 -screen game -league soccer/esp.1 -info referee
+              shoot d_11_venue 28 -screen game -league soccer/esp.1 -info venue
+              shoot d_12_coach 28 -screen game -league soccer/esp.1 -info coach
+              shoot d_13_tracker 26 -screen game -follow soccer/mex.1,soccer/usa.1,soccer/arg.1,soccer/bra.1 -tab tracker
+              shoot d_14_home 18 -screen home
+              shoot d_15_calendar 22 -screen home -calendar YES -calday -1
+              shoot d_16_menu 12 -screen menu
+              shoot d_17_transfers 18 -screen transfers
+              shoot d_18_predict 20 -screen predict -nick Molier
+              shoot d_19_builder 20 -screen builder -builderteam YES
+              shoot d_20_team_honours 26 -screen team -teamscrolly 900
+              shoot d_21_quiz_more 18 -screen legends -quiz YES -quizmode more -quizreveal YES
+              shoot d_22_privacy 12 -screen settings -push privacy
+              shoot d_23_highlights_ar 26 -screen game -lang ar -league soccer/esp.1 -tab highlights
+              shoot d_24_predict_ar 20 -screen predict -nick Molier -lang ar
+              shoot d_25_h2h_post 28 -screen game -league soccer/eng.1 -tab h2h -scrolly 600
+              shoot d_26_live_home 18 -screen home -liveonly YES
             elif [ "$P" = "pm_" ]; then
               shoot 00_offline_firstlaunch 10 -screen home -offline YES
               shoot 01_onboarding 8 -screen onboarding

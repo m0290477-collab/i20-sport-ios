@@ -42,6 +42,10 @@ struct TeamPageView: View {
     private var color: Color { Color(hex: TeamColor.usable(page?.team.colorHex, page?.team.altColorHex)) }
     private var key: String { ref.leagueKey + "#" + ref.teamId }
 
+    #if DEBUG
+    @State private var debugScroll = ScrollPosition(edge: .top)
+    #endif
+
     var body: some View {
         ScrollView {
             VStack(spacing: 14) {
@@ -63,6 +67,15 @@ struct TeamPageView: View {
             }
             .padding(.bottom, 40)
         }
+        #if DEBUG
+        .scrollPosition($debugScroll)
+        .task {
+            let y = UserDefaults.standard.integer(forKey: "teamscrolly")
+            guard y > 0 else { return }
+            try? await Task.sleep(for: .seconds(8))
+            debugScroll.scrollTo(y: CGFloat(y))
+        }
+        #endif
         .background(ScreenBackground(tint: color))
         .pageChrome()
         .task {

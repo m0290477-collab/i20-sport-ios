@@ -181,9 +181,11 @@ struct GameDetailView: View {
         }
         #if DEBUG
         .task(id: isCurrent) {
-            guard isCurrent, UserDefaults.standard.integer(forKey: "scrolly") > 0 else { return }
+            let y = UserDefaults.standard.integer(forKey: "scrolly")
+            guard isCurrent, y > 0 else { return }
             try? await Task.sleep(for: .seconds(9))
-            withAnimation(nil) { proxy.scrollTo("dbg-mid", anchor: .top) }
+            if y == 1 { withAnimation(nil) { proxy.scrollTo("dbg-mid", anchor: .top) } }
+            else { withAnimation(nil) { scrollPos.scrollTo(y: CGFloat(y)) } }
         }
         #endif
         .scrollIndicators(.hidden)
