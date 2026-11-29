@@ -64,47 +64,12 @@ enum AlertKind: String, CaseIterable, Identifiable {
 
 // MARK: - Sounds
 
-/// In-app effect sounds: the same quiet real-sound files the alerts use (≈ −30 LUFS, peak −18 dBFS).
-/// Played through an `.ambient` audio session: mixes with the user's music, follows the silent switch and the
-/// media volume, and never interrupts anything. Players are created once per file and reused.
+/// Build 10 (owner, 2026-11-29: "we don't need them"): no custom sounds anywhere. Alerts use the phone's default
+/// sound; inside the app there are no effect sounds. Kept as no-ops so older call sites stay simple.
 @MainActor
 enum SoundFX {
-    private static var players: [String: AVAudioPlayer] = [:]
-    private static var sessionReady = false
-
-    private static func prepareSession() {
-        guard !sessionReady else { return }
-        sessionReady = true
-        try? AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default, options: [.mixWithOthers])
-    }
-
-    private static func player(_ resource: String) -> AVAudioPlayer? {
-        if let p = players[resource] { return p }
-        guard let url = Bundle.main.url(forResource: resource, withExtension: "caf"),
-              let p = try? AVAudioPlayer(contentsOf: url) else { return nil }
-        p.prepareToPlay()
-        players[resource] = p
-        return p
-    }
-
-    /// In-app effect sound for an event key ("soccer.goal"): the event's own sound, if the user's switches allow it.
-    static func play(key: String, prefs: UserPrefs) {
-        guard prefs.inAppSounds, prefs.soundMode != .off, prefs.alertKinds.contains(key) else { return }
-        play(file: NotifCatalog.soundFile(key))
-    }
-
-    /// ▶︎ preview in Settings (plays even when the event is switched off, never when the phone is on silent).
-    static func play(file: String) {
-        let res = file.hasSuffix(".caf") ? String(file.dropLast(4)) : file
-        prepareSession()
-        try? AVAudioSession.sharedInstance().setActive(true, options: [])
-        guard let p = player(res) else { return }
-        p.currentTime = 0
-        p.volume = 1
-        p.play()
-    }
-
-    static func preview(_ k: AlertKind) { play(file: k.file + ".caf") }
+    static func play(key: String, prefs: UserPrefs) {}
+    static func play(file: String) {}
 }
 
 // MARK: - Live match events (from the relay, or detected locally when the relay is down)
@@ -222,13 +187,15 @@ enum MatchAlerts {
             "teams": p.followedTeams.map { $0.leagueKey + "#" + $0.teamId },
             "leagues": p.followedLeagues, "onlyTeams": p.onlyTeams,
             // Each event's sound is fixed (relay EVENT_SOUND); only the one switch is sent.
-            "events": Array(p.alertKinds), "soundMode": p.soundMode.rawValue,
+            "events": Array(p.alertKinds), "soundMode": SoundMode.systemDefault.rawValue,
             "device": RelayClient.shared.deviceId, "lang": L.isArabic ? "ar" : "en",
             "muted": Array(p.mutedTeams),
             // Build 8: followed players (their goals, red cards, full-time rating) and Match Day.
             "players": players,
             "playerKinds": Array(p.playerAlertKinds),
             "matchDay": p.matchDay,
+            // Build 10: "lineups are out" ~1 h before a followed team's game.
+            "lineups": p.lineupAlerts,
             "leagueNames": leagueNames,
         ]
         if p.quietHours {
@@ -298,52 +265,3 @@ struct GameFXOverlay: View {
     }
 }
 
-// MARK: - ▶︎ sound previews (Settings → Notifications)
-
-/// Build 9: previews play through `.playback` (mixWithOthers) so they are heard even with the silent switch on,
-/// at the files' own quiet level. One preview at a time; the button shows which one is playing.
-@MainActor
-@Observable
-final class SoundPreview: NSObject, AVAudioPlayerDelegate {
-    static let shared = SoundPreview()
-    private(set) var playing: String?
-    @ObservationIgnored private var player: AVAudioPlayer?
-
-    func toggle(_ file: String) {
-        let res = file.hasSuffix(".caf") ? String(file.dropLast(4)) : file
-        if playing == res { stop(); return }
-        stop()
-        guard let url = Bundle.main.url(forResource: res, withExtension: "caf") else {
-            print("[SoundPreview] missing in bundle: \(res).caf"); return
-        }
-        do {
-            let s = AVAudioSession.sharedInstance()
-            try s.setCategory(.playback, mode: .default, options: [.mixWithOthers])
-            try s.setActive(true)
-            let p = try AVAudioPlayer(contentsOf: url)
-            p.delegate = self
-            p.volume = 1
-            p.prepareToPlay()
-            guard p.play() else { print("[SoundPreview] play() returned false for \(res)"); return }
-            player = p
-            playing = res
-        } catch {
-            print("[SoundPreview] \(res): \(error.localizedDescription)")
-        }
-    }
-
-    func stop() {
-        player?.stop()
-        player = nil
-        if playing != nil { playing = nil; restore() }
-    }
-
-    nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
-        Task { @MainActor in self.player = nil; self.playing = nil; self.restore() }
-    }
-
-    /// Back to the in-app effects session (follows the silent switch).
-    private func restore() {
-        try? AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default, options: [.mixWithOthers])
-    }
-}

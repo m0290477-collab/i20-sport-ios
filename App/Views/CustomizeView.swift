@@ -10,6 +10,8 @@ struct CustomizeView: View {
     var onFinish: (() -> Void)? = nil
     @State private var query = ""
     @State private var path: [LeagueDef] = []
+    @Environment(\.i20InStack) private var inStack
+    @Environment(\.i20Main) private var isMain
     @State private var showPlayers = false
     @State private var chevronTap = EditModeTap()
     @FocusState private var searching: Bool
@@ -29,7 +31,7 @@ struct CustomizeView: View {
 
     var body: some View {
         @Bindable var store = store
-        NavigationStack(path: $path) {
+        CustomizeStack(path: $path) {
             List {
                 Section {
                     if query.isEmpty {
@@ -111,7 +113,7 @@ struct CustomizeView: View {
                 .pinnedBottomBar()
             }
             .toolbar(.hidden, for: .navigationBar)
-            .navigationDestination(for: LeagueDef.self) { TeamPicker(league: $0) }
+            .navigationDestination(for: LeagueDef.self) { TeamPicker(league: $0).detailScreen() }
         }
         .task { await status.refresh() }
         .sheet(isPresented: $showPlayers) { Group {
@@ -122,7 +124,23 @@ struct CustomizeView: View {
         .preferredColorScheme(.dark)
     }
 
+    /// Teams of a league: pushed on the shell's stack when Customize is a main screen, on its own stack otherwise.
+    private func openTeams(_ l: LeagueDef) {
+        if inStack { router.push(l) } else { path.append(l) }
+    }
+
+    @ViewBuilder
     private var header: some View {
+        if isMain {
+            MainTitle(title: L.s("Customize"), glyph: "filter", tint: DS.mint,
+                      subtitle: L.s("Star what you follow. Drag ≡ to set the order on Home and in the menu."), tip: .customize)
+                .padding(.horizontal, 16)
+        } else {
+            sheetHeader
+        }
+    }
+
+    private var sheetHeader: some View {
         VStack(spacing: 8) {
             HStack {
                 if onFinish == nil {
@@ -161,12 +179,12 @@ struct CustomizeView: View {
             }
             Spacer(minLength: 4)
             if l.sport.isTeamSport {
-                Button { chevronTap.fire { path.append(l) } } label: {
+                Button { chevronTap.fire { openTeams(l) } } label: {
                     I20Icon("chevron.forward", size: 14, weight: .heavy).foregroundStyle(Theme.tertiary)
                         .frame(width: 40, height: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .simultaneousGesture(TapGesture().onEnded { chevronTap.fire { path.append(l) } })
+                .simultaneousGesture(TapGesture().onEnded { chevronTap.fire { openTeams(l) } })
                 .accessibilityLabel(L.f("%@ teams", l.name(L.language)))
             }
         }
@@ -240,7 +258,11 @@ struct SearchField: View {
 /// Full-screen black background with a soft colour wash at the top.
 struct ScreenBackground: View {
     var tint: Color
+    @Environment(\.i20Main) private var isMain
     var body: some View {
+        if isMain { Color.clear } else { wash }
+    }
+    private var wash: some View {
         LinearGradient(stops: [.init(color: tint.opacity(0.55), location: 0),
                                .init(color: tint.opacity(0.18), location: 0.25),
                                .init(color: .black, location: 0.5)],
@@ -330,5 +352,20 @@ struct TeamPicker: View {
         }
         .toolbar(.hidden, for: .navigationBar)
         .task { await store.loadTeams(league.key) }
+    }
+}
+
+
+/// Customize keeps its own stack only when it is not already inside one (onboarding cover vs. main screen).
+private struct CustomizeStack<C: View>: View {
+    @Binding var path: [LeagueDef]
+    @Environment(\.i20InStack) private var inStack
+    @ViewBuilder var content: () -> C
+    var body: some View {
+        if inStack {
+            content()
+        } else {
+            NavigationStack(path: $path) { content() }
+        }
     }
 }

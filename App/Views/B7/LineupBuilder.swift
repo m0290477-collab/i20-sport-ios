@@ -103,10 +103,13 @@ struct LineupBuilderView: View {
             .padding(.horizontal, 12).padding(.bottom, 40)
         }
         .scrollIndicators(.hidden)
-        .background(Theme.base.ignoresSafeArea())
+        .background(MainAwareBase())
+        // Picking a player for a spot: a small bottom drawer (pull down to close, no X).
         .sheet(item: $editing) { s in Group {
             SlotPicker(slot: s, roster: roster, current: picks[s.id], color: color) { p in picks[s.id] = p }
                 .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(DS.s1)
         }.appDirection() }
         #if DEBUG
         .sheet(isPresented: $showExport) { Group {
@@ -294,7 +297,7 @@ struct SlotPicker: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
-                    SheetHeader(title: L.s("Choose a player"), trailing: AnyView(CircleIconButton(systemImage: "xmark", size: 36) { dismiss() }))
+                    SheetHeader(title: L.s("Choose a player"))
                     HStack(spacing: 10) {
                         I20Icon("magnifyingglass", size: 16, weight: .semibold).foregroundStyle(Theme.secondary)
                         TextField(L.s("Search any player"), text: $typed)

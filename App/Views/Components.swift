@@ -47,16 +47,19 @@ struct CardBackground: View {
     var radius: CGFloat = DS.R.card
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        // Opaque fill, no blur: dozens of cards on a page would otherwise each run a live blur pass (GPU heat).
+        // Build 10 "glass look" without a live blur: a translucent night fill over the section backdrop, a soft
+        // top sheen and a light edge (dozens of real blur passes in a scrolling list would heat the phone; the
+        // real Liquid Glass is kept for controls, the menu and the one big card per screen).
         ZStack {
-            shape.fill(DS.s1)
+            shape.fill(Color(hex: "0C1216").opacity(0.62))
+            shape.fill(LinearGradient(colors: [Color.white.opacity(0.07), Color.white.opacity(0.0)], startPoint: .top, endPoint: .center))
             if let tint {
                 // Team / league colour only as a quiet halo from the top.
                 shape.fill(RadialGradient(colors: [tint.opacity(0.22), tint.opacity(0.06), .clear],
                                           center: .init(x: 0.15, y: 0), startRadius: 0, endRadius: 360))
             }
         }
-        .overlay(shape.strokeBorder(DS.hairline, lineWidth: 1))
+        .overlay(shape.strokeBorder(LinearGradient(colors: [Color.white.opacity(0.16), Color.white.opacity(0.05)], startPoint: .top, endPoint: .bottom), lineWidth: 1))
     }
 }
 
@@ -265,29 +268,9 @@ struct Segmented<T: Hashable>: View {
     let items: [T]
     @Binding var selection: T
     let title: (T) -> String
+    /// Build 10: one segmented control app-wide, the glass one.
     var body: some View {
-        HStack(spacing: 2) {
-            ForEach(items, id: \.self) { item in
-                Button {
-                    guard item != selection else { return }
-                    withAnimation(Theme.ease) { selection = item }
-                    Haptics.select()
-                } label: {
-                    Text(title(item))
-                        .font(.system(size: 14, weight: item == selection ? .semibold : .medium))
-                        .foregroundStyle(item == selection ? DS.pearl : DS.mist)
-                        .lineLimit(1).minimumScaleFactor(0.8)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
-                        .background(Capsule().fill(DS.s3).opacity(item == selection ? 1 : 0))
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .padding(3)
-        .background(Capsule().fill(Color.white.opacity(0.06)))
-        .overlay(Capsule().strokeBorder(DS.hairline))
+        GlassSegmented(items: items, selection: $selection, tint: DS.emerald, title: title)
     }
 }
 

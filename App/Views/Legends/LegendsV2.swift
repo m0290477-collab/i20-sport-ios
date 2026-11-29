@@ -1172,7 +1172,7 @@ struct LegendsQuizView: View {
             score += 10 + (timer ? Int(max(0, timeLeft)) / 2 : 0) - (timer ? 0 : 0)
             score = min(score, qs.count * 10)
             if data.prefs.goalHaptics { UINotificationFeedbackGenerator().notificationOccurred(.success) }
-            if data.prefs.inAppSounds { SoundFX.play(file: "i20_kickoff.caf") }
+
         } else {
             streak = 0
             if data.prefs.goalHaptics { UINotificationFeedbackGenerator().notificationOccurred(.error) }

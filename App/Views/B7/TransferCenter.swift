@@ -107,7 +107,7 @@ struct TransferCenterView: View {
         }
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.immediately)
-        .background(Theme.base.ignoresSafeArea())
+        .background(MainAwareBase())
         .task { await store.load() }
         .preferredColorScheme(.dark)
     }

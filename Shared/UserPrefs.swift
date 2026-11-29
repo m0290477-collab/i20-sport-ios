@@ -102,6 +102,10 @@ public struct UserPrefs: Codable, Equatable, Sendable {
     public var playerAlertKinds: Set<String> = ["goal", "card", "rating"]
     /// Match Day: a Live Activity starts by itself about an hour before a followed team's game (relay push-to-start).
     public var matchDay: Bool = false
+    /// Build 10 smart alerts (opt-in): "lineups are out" about an hour before a followed team's game (relay push),
+    /// and a reminder 10 minutes before kick-off (scheduled on this phone).
+    public var lineupAlerts: Bool = false
+    public var kickoffReminder: Bool = false
     /// Onboarding version the user finished (2 = build 8: leagues → teams → players).
     public var onboardingVersion: Int = 0
     /// Bump when onboarding changes enough that existing users should see it once more (2 = build 8 favourites).
@@ -131,7 +135,8 @@ public struct UserPrefs: Codable, Equatable, Sendable {
         case followedLeagues, followedTeams, language, spoilerTeams, spoilerAll,
              liveActivityTeams, liveActivityLeagues, goalHaptics, onboarded, dismissedTips, goalAlertTeams,
              matchAlerts, alertKinds, inAppSounds, morningRecap, alertSounds, quietHours, quietStart, quietEnd, onlyTeams, alertSubs, mutedTeams,
-             leagueOrder, menuHidden, followedPlayers, playerAlertKinds, matchDay, onboardingVersion, soundMode
+             leagueOrder, menuHidden, followedPlayers, playerAlertKinds, matchDay, onboardingVersion, soundMode,
+             lineupAlerts, kickoffReminder
     }
 
     /// Tolerant decoding: a field added in a later version never wipes the user's follows.
@@ -169,6 +174,8 @@ public struct UserPrefs: Codable, Equatable, Sendable {
         matchDay = (try? c.decodeIfPresent(Bool.self, forKey: .matchDay)) ?? d.matchDay
         onboardingVersion = (try? c.decodeIfPresent(Int.self, forKey: .onboardingVersion)) ?? d.onboardingVersion
         soundMode = (try? c.decodeIfPresent(SoundMode.self, forKey: .soundMode)) ?? d.soundMode
+        lineupAlerts = (try? c.decodeIfPresent(Bool.self, forKey: .lineupAlerts)) ?? d.lineupAlerts
+        kickoffReminder = (try? c.decodeIfPresent(Bool.self, forKey: .kickoffReminder)) ?? d.kickoffReminder
     }
 
     public func sub(_ scope: AlertSub.Scope, _ leagueKey: String, _ target: String) -> AlertSub? {

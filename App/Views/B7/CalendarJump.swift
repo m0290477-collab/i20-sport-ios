@@ -2,26 +2,23 @@ import SwiftUI
 
 /// Calendar button for the Home header: our own month grid (not the stock picker), then that day's games.
 struct CalendarJumpButton: View {
-    @State private var show = false
+    @Environment(Router.self) private var router
     var body: some View {
-        Button { Haptics.select(); show = true } label: {
-            I20Icon("calendar", size: 17, weight: .bold)
+        // Build 10: Calendar is a main screen (no sheet).
+        Button { Haptics.select(); router.go(.calendar) } label: {
+            Glyph(name: "calendar", size: 20).foregroundStyle(DS.pearl)
                 .frame(width: 44, height: 44)
-                .background(Circle().fill(Color.white.opacity(0.1)))
-                .overlay(Circle().strokeBorder(Color.white.opacity(0.12)))
                 .contentShape(Circle())
+                .i20Glass(Circle(), interactive: true)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(L.s("Jump to a date"))
-        .sheet(isPresented: $show) { Group { SheetNav { CalendarJumpView() } }.appDirection() }
-        #if DEBUG
-        .task { if UserDefaults.standard.bool(forKey: "calendar") { try? await Task.sleep(for: .seconds(3)); show = true } }
-        #endif
     }
 }
 
 struct CalendarJumpView: View {
     @Environment(DataStore.self) private var store
+    @Environment(Router.self) private var router
     @Environment(\.dismiss) private var dismiss
     @State private var month: Date = Calendar.current.date(from: Calendar.current.dateComponents([.year, .month], from: Date())) ?? Date()
     @State private var picked: Date = Calendar.current.startOfDay(for: Date())
@@ -43,7 +40,7 @@ struct CalendarJumpView: View {
             .padding(.horizontal, 12).padding(.bottom, 40)
         }
         .scrollIndicators(.hidden)
-        .background(Theme.base.ignoresSafeArea())
+        .background(MainAwareBase())
         .toolbar(.hidden, for: .navigationBar)
         .task(id: picked) { await load() }
         #if DEBUG
@@ -133,7 +130,7 @@ struct CalendarJumpView: View {
                     }
                     .padding(.bottom, 6)
                     ForEach(pair.1) { g in
-                        NavigationLink(value: g) { GameRow(game: g) }.buttonStyle(PressableRowStyle())
+                        Button { Haptics.select(); router.open(pair.1, at: g) } label: { GameRow(game: g) }.buttonStyle(PressableRowStyle())
                         if g.id != pair.1.last?.id { Rectangle().fill(Theme.hairline).frame(height: 1) }
                     }
                 }

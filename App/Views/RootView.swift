@@ -322,9 +322,11 @@ struct RootView: View {
     var body: some View {
         @Bindable var router = router
         ZStack(alignment: .top) {
-            SectionBackdrop(palette: router.main.palette)
             NavigationStack(path: $router.path) {
                 MainShellScreen()
+                    // The section colour sits inside the stack's root (a container behind the stack would be
+                    // covered by the stack's own opaque background).
+                    .background(SectionBackdrop(palette: router.main.palette))
                     .toolbar(.hidden, for: .navigationBar)
                     .background(SwipeBackEnabler().frame(width: 0, height: 0))
                     .i20Destinations()
@@ -386,7 +388,6 @@ struct MainShellScreen: View {
                 .zIndex(5)
             }
         }
-        .background(Color.clear)
     }
 
     private var contentID: String {

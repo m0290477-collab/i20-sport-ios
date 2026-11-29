@@ -3,7 +3,9 @@ import UserNotifications
 
 struct SettingsView: View {
     @Environment(DataStore.self) private var store
+    @Environment(Router.self) private var router
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.i20Main) private var isMain
     @State private var pushNotifications: Bool = {
         #if DEBUG
         return UserDefaults.standard.string(forKey: "push") == "notifications"
@@ -24,7 +26,7 @@ struct SettingsView: View {
 
     var body: some View {
         @Bindable var store = store
-        NavigationStack {
+        MaybeNavigationStack {
             ScrollView {
                 VStack(spacing: 12) {
                     GroupCard {
@@ -53,7 +55,7 @@ struct SettingsView: View {
                         }
                         .buttonStyle(PressableRowStyle())
                         RowDivider()
-                        Button { Haptics.select(); TipsCenter.shared.open(.widgets) } label: {
+                        Button { Haptics.select(); router.go(.widgets) } label: {
                             HStack(spacing: 12) {
                                 IconChip(symbol: "square.grid.2x2", tint: DS.sky)
                                 Text(L.s("Add a widget")).font(.rounded(16, .semibold))
@@ -64,9 +66,12 @@ struct SettingsView: View {
                         }
                         .buttonStyle(PressableRowStyle())
                     }
-                    MatchAlertsMasterCard(title: L.s("Match alerts"), subtitle: L.s("Arrives even when the app is closed"))
                     GroupCard {
-                        navRow("bell.badge.fill", Theme.live, L.s("Notifications"), L.s("Events, sounds, quiet hours, games & leagues")) { NotificationsView().featureIntro(.notifications) }
+                        // De-dup (build 10): match alerts, events and quiet hours live in ONE place, the Alerts screen.
+                        Button { Haptics.select(); router.go(.alerts) } label: {
+                            row("bell.badge.fill", Theme.live, L.s("Alerts"), nil, chevron: true)
+                        }
+                        .buttonStyle(PressableRowStyle())
                     }
 
                     GroupLabel(text: L.s("Appearance"))
@@ -96,8 +101,7 @@ struct SettingsView: View {
                         toggleRow("eye.slash.fill", DS.lilac, L.s("Hide All Scores"), L.s("Scores stay hidden until you tap them"), $store.prefs.spoilerAll)
                         RowDivider()
                         toggleRow("iphone.radiowaves.left.and.right", Theme.brand, L.s("Goal Haptics"), L.s("A firm tap when someone scores"), $store.prefs.goalHaptics)
-                        RowDivider()
-                        toggleRow("speaker.wave.2.fill", DS.sky, L.s("In-app sounds"), L.s("Short i20 sounds while a game is open"), $store.prefs.inAppSounds)
+
                     }
 
                     if !store.prefs.followedTeams.isEmpty || !store.prefs.followedLeagues.isEmpty {
@@ -136,26 +140,28 @@ struct SettingsView: View {
                 }
                 .padding(.horizontal, 14).padding(.bottom, 40)
             }
-            .background(Theme.base)
+            .background(MainAwareBase())
             .safeAreaInset(edge: .top, spacing: 0) {
-                HStack(spacing: 14) {
-                    CircleIconButton(systemImage: "chevron.down", size: 44) { dismiss() }
-                        .accessibilityLabel(L.s("Close"))
-                    Text(L.s("Settings")).font(.system(size: 30, weight: .bold)).foregroundStyle(DS.pearl)
-                    Spacer()
+                if isMain {
+                    MainTitle(title: L.s("Settings"), glyph: "settings", tint: DS.mist).padding(.horizontal, 16)
+                } else {
+                    HStack(spacing: 14) {
+                        CircleIconButton(systemImage: "chevron.backward", size: 44) { dismiss() }
+                            .accessibilityLabel(L.s("Back"))
+                        Text(L.s("Settings")).font(.system(size: 30, weight: .bold)).foregroundStyle(DS.pearl)
+                        Spacer()
+                    }
+                    .padding(.horizontal, 18).padding(.top, 14).padding(.bottom, 8)
+                    .background(Theme.base)
                 }
-                .padding(.horizontal, 18).padding(.top, 14).padding(.bottom, 8)
-                .background(Theme.base)
             }
             .toolbar(.hidden, for: .navigationBar)
-            .navigationDestination(isPresented: $pushNotifications) { NotificationsView() }
-            .navigationDestination(isPresented: $pushPolicy) { PolicyView(kind: .privacy) }
+            .navigationDestination(isPresented: $pushNotifications) { NotificationsView().detailScreen() }
+            .navigationDestination(isPresented: $pushPolicy) { PolicyView(kind: .privacy).detailScreen() }
             .sheet(isPresented: $showLanguage) { Group { LanguageSheet().presentationDetents([.height(330)]).presentationBackground(DS.night) }.appDirection() }
             .sheet(isPresented: $showIcons) { Group { IconPickerSheet().presentationDetents([.medium, .large]).presentationBackground(DS.night) }.appDirection() }
-            .fullScreenCover(isPresented: $showFavourites) { Group {
-                // Leagues → teams → players, pre-filled with what is followed now; Skip/Done close it.
-                OnboardingView(startStep: 1, onClose: { showFavourites = false })
-            }.appDirection() }
+            // De-dup (build 10): favourites (leagues, teams, players) are edited in ONE place, Customize.
+            .pushOnTrue($showFavourites) { router.go(.customize) }
         }
         .preferredColorScheme(.dark)
         .tint(Theme.brand)
@@ -190,7 +196,7 @@ struct SettingsView: View {
     }
 
     private func navRow<D: View>(_ icon: String, _ tint: Color, _ title: String, _ sub: String?, @ViewBuilder dest: @escaping () -> D) -> some View {
-        NavigationLink { dest() } label: {
+        NavigationLink { dest().toolbar(.hidden, for: .navigationBar).detailScreen() } label: {
             HStack(spacing: 12) {
                 IconChip(symbol: icon, tint: tint)
                 VStack(alignment: .leading, spacing: 2) {

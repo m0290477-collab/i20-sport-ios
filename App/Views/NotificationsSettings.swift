@@ -77,6 +77,7 @@ struct MatchAlertsMasterCard: View {
 
 struct NotificationsView: View {
     @Environment(DataStore.self) private var store
+    @Environment(Router.self) private var router
     @Environment(\.dismiss) private var dismiss
     @State private var showQuiet = false
     @State private var showCustomize = false
@@ -95,30 +96,7 @@ struct NotificationsView: View {
                 TestPushRow()
                 GroupLabel(text: L.s("General"))
                 GroupCard {
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack(spacing: 12) {
-                            IconChip(symbol: "speaker.wave.2.fill", tint: Theme.brand)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(L.s("Sounds")).font(.rounded(16, .semibold))
-                                Text(soundModeNote).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                        }
-                        Segmented(items: SoundMode.allCases, selection: $store.prefs.soundMode) { Self.soundModeTitle($0) }
-                    }
-                    .padding(14)
-                    RowDivider()
-                    HStack(spacing: 12) {
-                        IconChip(symbol: "speaker.wave.2.fill", tint: Color(red: 0.3, green: 0.55, blue: 1.0))
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(L.s("In-app sounds")).font(.rounded(16, .semibold))
-                            Text(L.s("Quiet event sounds while a game is open (follows the silent switch)")).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary)
-                        }
-                        Spacer()
-                        Toggle("", isOn: $store.prefs.inAppSounds).labelsHidden()
-                    }
-                    .padding(14)
-                    RowDivider()
+                    // Build 10: no custom sounds and no sound settings; alerts use the phone's default sound.
                     Button { showQuiet = true } label: {
                         HStack(spacing: 12) {
                             IconChip(symbol: "moon.fill", tint: Color(red: 0.55, green: 0.45, blue: 1.0))
@@ -147,13 +125,15 @@ struct NotificationsView: View {
                     .padding(14)
                 }
 
+                SmartAlertsGroup()
+
                 MatchDayPlayersGroup()
 
                 SubscriptionsSection()
 
                 GroupLabel(text: L.s("Teams you follow"))
                 GroupCard {
-                    FlowChips(teams: store.prefs.followedTeams) { showCustomize = true }
+                    FlowChips(teams: store.prefs.followedTeams) { router.go(.customize) }
                         .padding(14)
                 }
 
@@ -162,7 +142,7 @@ struct NotificationsView: View {
                     let sports = NotifCatalog.sports
                     ForEach(Array(sports.enumerated()), id: \.element.id) { i, sp in
                         if i > 0 { RowDivider() }
-                        NavigationLink { SportNotifView(sport: sp) } label: {
+                        NavigationLink { SportNotifView(sport: sp).detailScreen() } label: {
                             HStack(spacing: 12) {
                                 IconChip(symbol: sp.symbol ?? "", tint: sp.tint, text: sp.symbol == nil ? sp.badge : nil)
                                 VStack(alignment: .leading, spacing: 2) {
@@ -185,36 +165,20 @@ struct NotificationsView: View {
             }
             .padding(.horizontal, 14).padding(.bottom, 40)
         }
-        .background(Theme.base)
+        .background(MainAwareBase())
         .toolbar(.hidden, for: .navigationBar)
         .safeAreaInset(edge: .top, spacing: 0) {
-            SheetHeader(title: L.s("Notifications"), leading: AnyView(CircleIconButton(systemImage: "chevron.backward", size: 44) { dismiss() }))
-                .background(Theme.base)
+            SheetHeader(title: L.s("Alerts"), leading: AnyView(CircleIconButton(systemImage: "chevron.backward", size: 44) { dismiss() }))
+                .padding(.horizontal, 12)
         }
-        .sheet(isPresented: $showQuiet) { Group { QuietHoursSheet().presentationDetents([.medium]) }.appDirection() }
-        .sheet(isPresented: $showCustomize) { Group { CustomizeView() }.appDirection() }
+        // Quiet hours: a small bottom drawer (pull down to close).
+        .sheet(isPresented: $showQuiet) { Group { QuietHoursSheet().presentationDetents([.medium]).presentationDragIndicator(.visible) }.appDirection() }
         .navigationDestination(item: $debugSport) { SportNotifView(sport: $0) }
         .onChange(of: store.prefs) { o, n in
-            if o.alertKinds != n.alertKinds || o.soundMode != n.soundMode || o.onlyTeams != n.onlyTeams || o.quietHours != n.quietHours
+            if o.alertKinds != n.alertKinds || o.onlyTeams != n.onlyTeams || o.quietHours != n.quietHours
                 || o.quietStart != n.quietStart || o.quietEnd != n.quietEnd || o.followedTeams != n.followedTeams { MatchAlerts.scheduleSync() }
         }
         .tint(Theme.brand)
-    }
-
-    static func soundModeTitle(_ m: SoundMode) -> String {
-        switch m {
-        case .on: return L.s("On")
-        case .systemDefault: return L.s("System default")
-        case .off: return L.s("Off")
-        }
-    }
-
-    private var soundModeNote: String {
-        switch store.prefs.soundMode {
-        case .on: return L.s("Every event has its own quiet sport sound. Tap ▶︎ next to an event to hear it.")
-        case .systemDefault: return L.s("Alerts use the standard iPhone sound.")
-        case .off: return L.s("Banners only, no sound.")
-        }
     }
 
     static func clock(_ minutes: Int) -> String {
@@ -272,18 +236,6 @@ struct SportNotifView: View {
 
                             }
                             Spacer(minLength: 6)
-                            let file = NotifCatalog.soundFile(ev.key)
-                            let playingNow = SoundPreview.shared.playing == (file.hasSuffix(".caf") ? String(file.dropLast(4)) : file)
-                            Button { Haptics.select(); SoundPreview.shared.toggle(file) } label: {
-                                I20Icon(playingNow ? "stop.fill" : "play.fill", size: 13, weight: .bold)
-                                    .foregroundStyle(playingNow ? Color.black : Theme.brand)
-                                    .frame(width: 36, height: 36)
-                                    .background(Circle().fill(playingNow ? Theme.brand : Theme.brand.opacity(0.15)))
-                                    .animation(DS.Motion.move, value: playingNow)
-                                    .frame(width: 44, height: 44).contentShape(Circle())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(L.f("Play the %@ sound", ev.title))
                             Toggle("", isOn: Binding(get: { on }, set: { v in
                                 if v { store.prefs.alertKinds.insert(ev.key) } else { store.prefs.alertKinds.remove(ev.key) }
                             }))
@@ -353,13 +305,7 @@ struct TestPushRow: View {
             sending = true
             Haptics.select()
             Task {
-                let sound: String
-                switch store.prefs.soundMode {
-                case .on: sound = "i20_goal.caf"
-                case .systemDefault: sound = "default"
-                case .off: sound = "none"
-                }
-                let msg = await Self.send(sound: sound)
+                let msg = await Self.send(sound: "default")
                 sending = false
                 ToastCenter.shared.show(msg.0, symbol: msg.1, anchor: .center)
             }

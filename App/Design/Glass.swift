@@ -115,3 +115,12 @@ struct GlassChip: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
+
+/// Page background that steps aside on a main screen (the shell's section backdrop shows instead).
+struct MainAwareBase: View {
+    var color: Color = Theme.base
+    @Environment(\.i20Main) private var isMain
+    var body: some View {
+        if isMain { Color.clear } else { color.ignoresSafeArea() }
+    }
+}

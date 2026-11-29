@@ -88,19 +88,8 @@ struct PredictView: View {
     var body: some View {
         ScrollView {
             LazyVStack(spacing: 12) {
-                if embedded {
-                    PlayGamesRow(showQuiz: $showQuiz)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(L.s("Predict")).font(.system(size: 22, weight: .semibold)).foregroundStyle(DS.pearl)
-                        Text(L.s("Exact score 3 points, right result 1. Just for fun, no money."))
-                            .font(.system(size: 14.5, weight: .medium)).foregroundStyle(DS.mist)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.top, 6)
-                } else {
-                    SheetHeader(title: L.s("Predict"), subtitle: L.s("Exact score 3 points, right result 1. Just for fun, no money."),
-                                trailing: AnyView(CircleIconButton(systemImage: "xmark", size: 40) { dismiss() }), info: .predict)
-                }
+                SheetHeader(title: L.s("Predict"), subtitle: L.s("Exact score 3 points, right result 1. Just for fun, no money."),
+                            trailing: AnyView(CircleIconButton(systemImage: "xmark", size: 40) { dismiss() }), info: .predict)
                 if ps.nickname.isEmpty {
                     nicknameCard
                 } else {
@@ -108,12 +97,11 @@ struct PredictView: View {
                     if tab == .picks { picksList } else { PredictLeaguesView() }
                 }
             }
-            .padding(.horizontal, embedded ? 16 : 12).padding(.bottom, embedded ? DS.S.tabBarClearance : 40)
+            .padding(.horizontal, 14).padding(.bottom, DS.S.tabBarClearance)
         }
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.immediately)
-        .background(NightBackground(glow: embedded ? DS.lilac : DS.emerald))
-        .fullScreenCover(isPresented: $showQuiz) { Group { LegendsQuizView() }.appDirection() }
+        .background(NightBackground(glow: DS.lilac))
         .task { await loadGames() }
         .preferredColorScheme(.dark)
     }
