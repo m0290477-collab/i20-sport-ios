@@ -160,8 +160,11 @@ struct TeamLogo: View {
     var fallbackText: String = ""
     /// When set and there is no text, the fallback is the sport's icon badge (never bare initials for leagues).
     var sport: Sport? = nil
+    /// Build 13 (league-page scroll): crests are decoded at the size they are drawn (≤ 48 pt → 160 px),
+    /// not at 480 px; fewer bytes to decode, scale and keep in memory while rows scroll in.
+    private var decodePx: Int { B13Legacy.on ? 480 : (size <= 48 ? 160 : 480) }
     var body: some View {
-        CachedImage(urls: TeamLogo.candidates(url)) {
+        CachedImage(urls: TeamLogo.candidates(url), maxPixel: decodePx) {
             if fallbackText.isEmpty, let sport {
                 SportBadge(sport: sport, color: fallbackColor ?? DS.s3, size: size)
             } else {

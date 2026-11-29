@@ -127,8 +127,12 @@ struct H3LeagueHeader: View {
     }
 }
 
-/// One H3 game row (two-team sports).
-struct H3GameRow: View {
+/// One H3 game row (two-team sports). Build 13: Equatable — a list re-render skips rows whose game didn't change
+/// (the row still updates itself from what it observes: spoiler setting, follows).
+struct H3GameRow: View, Equatable {
+    nonisolated static func == (a: H3GameRow, b: H3GameRow) -> Bool {
+        MainActor.assumeIsolated { a.game == b.game && a.showDay == b.showDay && a.showLeague == b.showLeague }
+    }
     @Environment(DataStore.self) private var store
     let game: Game
     /// Upcoming tab: the day goes under the time.

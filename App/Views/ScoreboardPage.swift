@@ -83,8 +83,13 @@ struct ScoreboardPage: View {
                         }
                         Color.clear.frame(height: 14).h3Segment(.bottom)
                     }
-                    if case .league(let k) = kind, let def = LeagueCatalog.league(k) { leagueExtras(k, def) }
+                    if case .league(let k) = kind, let def = LeagueCatalog.league(k) {
+                        // Build 13 (owner: league pages stutter): each extra is its own lazy child (built when it
+                        // scrolls in), not one big block built in a single frame.
+                        if B13Legacy.on { leagueExtras(k, def) } else { leagueExtrasLazy(k, def) }
+                    }
                 }
+                Color.clear.frame(height: 1).id("bottom")
             }
             .padding(.horizontal, 14)
             .padding(.top, 4)
@@ -136,6 +141,14 @@ struct ScoreboardPage: View {
             guard case .home = kind, let d = n.object as? DayTab else { return }
             withAnimation(DS.Motion.move) { day = d }
             PerfProbe.endAfterFrame("day_switch_ms")
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .perfLeagueDay)) { n in
+            guard case .league = kind, onScreen, let d = n.object as? DayTab else { return }
+            day = d
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .perfScrollLeague)) { n in
+            guard case .league = kind, onScreen else { return }
+            withAnimation(.linear(duration: 2)) { proxy.scrollTo((n.object as? String) == "up" ? "top" : "bottom", anchor: (n.object as? String) == "up" ? .top : .bottom) }
         }
         .onReceive(NotificationCenter.default.publisher(for: .perfScroll)) { _ in
             guard case .home = kind else { return }
@@ -304,7 +317,8 @@ struct ScoreboardPage: View {
     @ViewBuilder
     private func row(_ g: Game, showLeague: Bool) -> some View {
         if g.sport.isTeamSport, g.competitors.count == 2 {
-            H3GameRow(game: g, showDay: day == .upcoming, showLeague: showLeague)
+            if B13Legacy.on { H3GameRow(game: g, showDay: day == .upcoming, showLeague: showLeague) }
+            else { H3GameRow(game: g, showDay: day == .upcoming, showLeague: showLeague).equatable() }
         } else if g.sport == .racing, g.competitors.count > 2 {
             H3GridBlock(game: g)
         } else {
@@ -326,6 +340,40 @@ struct ScoreboardPage: View {
         }
         .padding(.horizontal, 16)
         .h3Segment(.middle)
+    }
+
+    /// Build 13: the same extras as separate lazy children; standings tables one child each, rows lazy inside.
+    @ViewBuilder
+    private func leagueExtrasLazy(_ k: String, _ def: LeagueDef) -> some View {
+        if AlertSubs.supports(k) {
+            HStack(spacing: 10) {
+                Text(L.s("Alerts for this league")).font(.system(size: 15, weight: .semibold)).foregroundStyle(DS.pearl)
+                Spacer()
+                NotifyBellButton(target: .league(k), size: 40).id("bell-" + k)
+            }
+            .padding(.horizontal, 16).padding(.vertical, 8)
+            .background(CardBackground(tint: tint, radius: 22))
+            .padding(.top, 14)
+        }
+        if def.hasBracket && BracketSeason.isActive(k) {
+            Button { router.push(DetailRoute.bracket(k)) } label: {
+                HStack(spacing: 12) {
+                    I20Icon("trophy.fill", size: 18, weight: .bold).foregroundStyle(Theme.gold)
+                    Text(L.s("Bracket")).font(.rounded(19, .heavy))
+                    Spacer()
+                    I20Icon("chevron.forward", size: 15, weight: .heavy).foregroundStyle(Theme.tertiary)
+                }
+                .card(padding: 18, tint: tint)
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 14)
+        }
+        if def.hasStandings {
+            StandingsSection(leagueKey: k, highlight: Set(store.prefs.followedTeams.filter { $0.leagueKey == k }.map(\.teamId)), lazy: true)
+                .id("standings")
+                .padding(.top, 14)
+        }
+        if CentreStore.supports(k) { LeagueLeadersCard(leagueKey: k).id("leaders").padding(.top, 14) }
     }
 
     @ViewBuilder

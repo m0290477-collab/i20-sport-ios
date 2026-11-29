@@ -10,6 +10,8 @@ struct StandingsSection: View {
     var pushTeams = false                 // inside a sheet NavigationStack: push the team page
     /// Club colours for teams to highlight strongly (the two teams of the open game).
     var teamColors: [String: Color] = [:]
+    /// Build 13: league pages draw each table's rows lazily (they sit in the page's lazy stack).
+    var lazy = false
 
     var body: some View {
         let list = tables ?? store.standings[leagueKey] ?? []
@@ -17,7 +19,7 @@ struct StandingsSection: View {
             let live = store.games(leagueKey, .today).filter(\.isLive)
             ForEach(list) { t in
                 StandingsCard(table: titled(LiveTable.adjust(t, live: live, leagueKey: leagueKey), single: list.count == 1), leagueKey: leagueKey, highlight: highlight,
-                              pushTeams: pushTeams, isLive: !live.isEmpty && leagueKey.hasPrefix("soccer"), teamColors: teamColors)
+                              pushTeams: pushTeams, isLive: !live.isEmpty && leagueKey.hasPrefix("soccer"), teamColors: teamColors, lazyRows: lazy)
             }
         }
         .task(id: leagueKey) { if tables == nil { await store.loadStandings(leagueKey) } }
@@ -38,6 +40,7 @@ struct StandingsCard: View {
     var pushTeams = false
     var isLive = false
     var teamColors: [String: Color] = [:]
+    var lazyRows = false
 
     private var zones: [ZonePalette.Zone] { ZonePalette.zones(table, leagueKey: leagueKey) }
 
@@ -56,19 +59,7 @@ struct StandingsCard: View {
             }
             .padding(.bottom, 12)
             header
-            ForEach(Array(table.rows.enumerated()), id: \.element.id) { i, r in
-                let z = ZonePalette.zone(for: r, in: zs)
-                // Dashed divider where the zone changes (e.g. after 4th: Champions League).
-                if i > 0, ZonePalette.zone(for: table.rows[i - 1], in: zs)?.name != z?.name {
-                    Line().stroke(style: StrokeStyle(lineWidth: 1, dash: [3, 3])).foregroundStyle(Color.white.opacity(0.16)).frame(height: 1)
-                }
-                if pushTeams {
-                    NavigationLink(value: TeamRef(leagueKey: leagueKey, teamId: r.teamId)) { row(r, zone: z) }.buttonStyle(PressableRowStyle())
-                } else {
-                    Button { router.teamSheet = TeamRef(leagueKey: leagueKey, teamId: r.teamId) } label: { row(r, zone: z) }
-                        .buttonStyle(PressableRowStyle())
-                }
-            }
+            if lazyRows { LazyVStack(spacing: 0) { tableRows(zs) } } else { tableRows(zs) }
             if !zs.isEmpty {
                 LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)], alignment: .leading, spacing: 8) {
                     ForEach(zs, id: \.name) { z in
@@ -85,6 +76,23 @@ struct StandingsCard: View {
             }
         }
         .card()
+    }
+
+    @ViewBuilder
+    private func tableRows(_ zs: [ZonePalette.Zone]) -> some View {
+            ForEach(Array(table.rows.enumerated()), id: \.element.id) { i, r in
+                let z = ZonePalette.zone(for: r, in: zs)
+                // Dashed divider where the zone changes (e.g. after 4th: Champions League).
+                if i > 0, ZonePalette.zone(for: table.rows[i - 1], in: zs)?.name != z?.name {
+                    Line().stroke(style: StrokeStyle(lineWidth: 1, dash: [3, 3])).foregroundStyle(Color.white.opacity(0.16)).frame(height: 1)
+                }
+                if pushTeams {
+                    NavigationLink(value: TeamRef(leagueKey: leagueKey, teamId: r.teamId)) { row(r, zone: z) }.buttonStyle(PressableRowStyle())
+                } else {
+                    Button { router.teamSheet = TeamRef(leagueKey: leagueKey, teamId: r.teamId) } label: { row(r, zone: z) }
+                        .buttonStyle(PressableRowStyle())
+                }
+            }
     }
 
     /// Narrow numeric columns so the team name gets the room; PCT/GD/GB a little wider. Never wraps.

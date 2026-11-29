@@ -208,11 +208,18 @@ workflows:
                     -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/b12/build \
                     CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > "$OUT/b12_build.log" 2>&1 ) || echo "B12 BUILD FAILED" >> "$OUT/errors.txt"
               fi
-              for i in 1 2 3; do
-                xcrun simctl install "$UDID" "$B12APP"; shoot ab_b12_$i 24 -screen perf -perf YES
-                xcrun simctl install "$UDID" "$APP"; shoot ab_b13_$i 24 -screen perf -perf YES
+              for i in 1 2; do
+                xcrun simctl install "$UDID" "$B12APP"; shoot ab_b12_$i 26 -screen perf -perf YES
+                xcrun simctl install "$UDID" "$APP"; shoot ab_b13_$i 26 -screen perf -perf YES
               done
-              for f in "$OUT"/${P}stdout_ab_*.log; do echo "== $f"; grep "PERF " "$f"; done > "$OUT/perf_ab.txt" 2>/dev/null || true
+              # League pages (soccer, NBA, NFL, NHL; Today + Upcoming; table/leaders to the bottom and back):
+              # build-12 paths (-legacy13) vs build 13, alternating on the same simulator.
+              xcrun simctl install "$UDID" "$APP"
+              for i in 1 2 3; do
+                shoot lg_old_$i 95 -screen perf -perf YES -legacy13 YES
+                shoot lg_new_$i 95 -screen perf -perf YES
+              done
+              for f in "$OUT"/${P}stdout_ab_*.log "$OUT"/${P}stdout_lg_*.log; do echo "== $f"; grep "PERF " "$f"; done > "$OUT/perf_ab.txt" 2>/dev/null || true
             fi
             if [ "$SHOTS" = "15p" ]; then
               # Build 12 vs build 11 on the SAME simulator: build 11 (c9f5805) is built here too, then the two apps

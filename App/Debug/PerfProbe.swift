@@ -14,6 +14,18 @@ enum B11Legacy {
     }
 }
 
+/// Build 13: `-legacy13 YES` (debug only) runs the build-12 league-page paths (eager extras, 480 px crests,
+/// non-equatable rows) for before/after scroll numbers on the same simulator.
+enum B13Legacy {
+    @MainActor static var on: Bool {
+        #if DEBUG
+        UserDefaults.standard.bool(forKey: "legacy13")
+        #else
+        false
+        #endif
+    }
+}
+
 #if DEBUG
 /// Build 9 simulator performance probe (debug builds only). Launch with `-perf YES` (and `-legacy YES` for the
 /// build-8 code paths: no launch gate, launch work not deferred, blur bars). It drives the app by itself and prints
@@ -119,6 +131,28 @@ enum PerfProbe {
             router.go(.home)
             try? await Task.sleep(for: .seconds(1))
         }
+        // Build 13 (owner): league pages of every sport — Today and Upcoming lists, then on down through the
+        // table / leaders / bracket to the bottom and back up. Dropped frames per page and list.
+        for (k, name) in [("soccer/eng.1", "soccer"), ("basketball/nba", "nba"), ("football/nfl", "nfl"), ("hockey/nhl", "nhl")] {
+            router.go(.league(k))
+            await store.loadViews(leagues: [k], day: .today)
+            await store.loadViews(leagues: [k], day: .upcoming)
+            await store.loadStandings(k)
+            try? await Task.sleep(for: .seconds(2.5))
+            for day in [DayTab.today, DayTab.upcoming] {
+                NotificationCenter.default.post(name: .perfLeagueDay, object: day)
+                try? await Task.sleep(for: .seconds(1.2))
+                let mon = FrameMonitor(); mon.start()
+                NotificationCenter.default.post(name: .perfScrollLeague, object: "down")
+                try? await Task.sleep(for: .seconds(2.4))
+                NotificationCenter.default.post(name: .perfScrollLeague, object: "up")
+                try? await Task.sleep(for: .seconds(2.4))
+                let (f, h) = mon.stop()
+                report("\(name)_\(day.rawValue)_scroll_frames", Double(f)); report("\(name)_\(day.rawValue)_scroll_hitches", Double(h))
+            }
+        }
+        router.go(.home)
+        try? await Task.sleep(for: .seconds(1))
         // Tab switch: Home → first followed league page.
         if let k = store.prefs.homeLeagues.first {
             mark("tab_switch_ms")
@@ -143,6 +177,8 @@ extension Notification.Name {
     static let perfScroll = Notification.Name("i20.perfScroll")
     static let perfPage = Notification.Name("i20.perfPage")
     static let perfDay = Notification.Name("i20.perfDay")
+    static let perfScrollLeague = Notification.Name("i20.perfScrollLeague")
+    static let perfLeagueDay = Notification.Name("i20.perfLeagueDay")
 }
 
 @MainActor
