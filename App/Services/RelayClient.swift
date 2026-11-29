@@ -229,3 +229,15 @@ final class WatchParty {
         Task { try? await Task.sleep(for: .seconds(2.2)); bursts.removeAll { $0 == b } }
     }
 }
+
+/// Build 10: refreshes the Arabic club-name table (daily; the file lives in the App Group for widgets too).
+enum TeamNamesLoader {
+    static func refresh() async {
+        let f = TeamNames.fileURL
+        if let a = try? FileManager.default.attributesOfItem(atPath: f.path)[.modificationDate] as? Date, Date().timeIntervalSince(a) < 86_400 { return }
+        let url = await MainActor.run { RelayClient.shared.base }.appendingPathComponent("names/ar")
+        var req = URLRequest(url: url); req.timeoutInterval = 15
+        guard let (d, r) = try? await URLSession.shared.data(for: req), (r as? HTTPURLResponse)?.statusCode == 200 else { return }
+        TeamNames.install(d)
+    }
+}

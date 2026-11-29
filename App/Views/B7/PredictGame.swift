@@ -181,10 +181,10 @@ struct PredictView: View {
         let p = ps.picks[PredictStore.key(g)]
         return HStack(spacing: 8) {
             TeamLogo(url: g.home?.logoURL, size: 22, fallbackText: g.home?.abbreviation ?? "")
-            Text(g.home?.shortName ?? "").font(.rounded(15, .bold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, alignment: .leading)
+            Text(g.home?.displayShort ?? "").font(.rounded(15, .bold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, alignment: .leading)
             Text(L.s("v")).font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary)
             TeamLogo(url: g.away?.logoURL, size: 22, fallbackText: g.away?.abbreviation ?? "")
-            Text(g.away?.shortName ?? "").font(.rounded(15, .bold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, alignment: .leading)
+            Text(g.away?.displayShort ?? "").font(.rounded(15, .bold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, alignment: .leading)
             Text(GameText.time(g.date)).font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary)
             box(p.map { "\($0.home)" }); Text("–").foregroundStyle(Theme.tertiary); box(p.map { "\($0.away)" })
         }
@@ -277,7 +277,7 @@ struct PredictRow: View {
     private func side(_ c: Competitor?) -> some View {
         VStack(spacing: 6) {
             TeamLogo(url: c?.logoURL, size: 50, fallbackText: c?.abbreviation ?? "")
-            Text(c?.shortName ?? "").font(.rounded(15, .heavy)).lineLimit(1).minimumScaleFactor(0.7)
+            Text(c?.displayShort ?? "").font(.rounded(15, .heavy)).lineLimit(1).minimumScaleFactor(0.7)
         }
         .frame(maxWidth: .infinity)
     }

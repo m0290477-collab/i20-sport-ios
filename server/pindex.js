@@ -113,7 +113,7 @@ function make({ fetchJSON, UA, FM, flagOf, cache, dataDir, log }) {
   setInterval(() => { if (stale()) crawl().catch(() => {}); }, 3600000);
 
   return {
-    search, searchTeams, toApi, get: (id) => players.get(String(id)),
+    search, searchTeams, toApi, get: (id) => players.get(String(id)), allTeams: () => [...teams.values()],
     size: () => players.size, version: () => version, crawling: () => crawling,
     indexRoute: (req, res) => {
       if (!gz) { res.writeHead(503, { 'Content-Type': 'application/json', 'Retry-After': '60' }); return res.end('{"error":"building"}'); }

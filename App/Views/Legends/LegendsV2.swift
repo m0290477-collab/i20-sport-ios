@@ -956,6 +956,10 @@ struct LegendsQuizView: View {
             if let m = UserDefaults.standard.string(forKey: "quizmode").flatMap(Mode.init(rawValue:)) {
                 start(m)
                 if UserDefaults.standard.bool(forKey: "quizreveal"), let q = qs.first { try? await Task.sleep(for: .seconds(2)); choose(q.answer) }
+                if UserDefaults.standard.bool(forKey: "quizresult") {
+                    // Q2 result screen: 7 of 10 right.
+                    answers = (0..<qs.count).map { $0 % 3 != 2 }; score = answers.filter { $0 }.count * 100; i = qs.count
+                }
             }
         }
         #endif

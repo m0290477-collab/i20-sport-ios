@@ -99,7 +99,7 @@ struct TeamCompareCard: View {
     private func legend(_ c: Competitor?, _ color: Color) -> some View {
         HStack(spacing: 6) {
             Circle().fill(color).frame(width: 10, height: 10)
-            Text(c?.shortName ?? "").font(.rounded(14, .bold)).lineLimit(1)
+            Text(c?.displayShort ?? "").font(.rounded(14, .bold)).lineLimit(1)
         }
     }
 
@@ -141,7 +141,7 @@ struct TeamCompareCard: View {
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
                 TeamLogo(url: c?.logoURL, size: 22, fallbackText: c?.abbreviation ?? "")
-                Text(c?.shortName ?? "").font(.rounded(15, .bold)).lineLimit(1)
+                Text(c?.displayShort ?? "").font(.rounded(15, .bold)).lineLimit(1)
                 Spacer()
                 Text(L.f("%dW %dD %dL", w, d, l)).font(.num(14, .heavy)).monospacedDigit().foregroundStyle(Theme.secondary)
             }

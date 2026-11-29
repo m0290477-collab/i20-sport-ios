@@ -28,14 +28,14 @@ enum FaceCrop {
     static func framed(_ img: UIImage, url: URL, maxPixel: Int) async -> UIImage {
         if let hit = images.object(forKey: nsKey(url, maxPixel)) { return hit }
         let k = key(url, maxPixel)
-        lock.lock(); let known = rects[k]; lock.unlock()
+        let known = lock.withLock { rects[k] }
         let result: (UIImage, CGRect) = await Task.detached(priority: .utility) { () -> (UIImage, CGRect) in
             let r = known ?? cropRect(img)
             return (render(img, r) ?? img, r)
         }.value
         images.setObject(result.0, forKey: nsKey(url, maxPixel))
         if known == nil {
-            lock.lock(); rects[k] = result.1; dirty += 1; let save = dirty % 10 == 1; lock.unlock()
+            let save = lock.withLock { () -> Bool in rects[k] = result.1; dirty += 1; return dirty % 10 == 1 }
             if save { saveRects() }
         }
         return result.0

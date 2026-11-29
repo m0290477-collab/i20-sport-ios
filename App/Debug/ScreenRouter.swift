@@ -110,7 +110,26 @@ enum ScreenRouter {
             router.tool = .predict
         case "builder": router.tool = .builder
         case "team": router.teamSheet = TeamRef(leagueKey: "soccer/esp.1", teamId: "86")
-        case "player": router.playerSheet = PlayerRef(leagueKey: "basketball/nba", athleteId: "1966", name: "LeBron James")
+        case "player":
+            // `-pfm <id> -pname <name> -pleague <key>`: any football player by the free-data id (P2 profile).
+            if let fm = UserDefaults.standard.string(forKey: "pfm") {
+                router.playerSheet = PlayerRef(leagueKey: UserDefaults.standard.string(forKey: "pleague") ?? "soccer/esp.1", athleteId: "fm" + fm,
+                                               name: UserDefaults.standard.string(forKey: "pname") ?? "", fmId: fm)
+            } else {
+                router.playerSheet = PlayerRef(leagueKey: "basketball/nba", athleteId: "1966", name: "LeBron James")
+            }
+        case "quiz": router.go(.quiz)
+        case "myxi": router.go(.myXI)
+        case "section":
+            // `-section transfers|predict|quiz|myXI|…` any main section by name.
+            let n = UserDefaults.standard.string(forKey: "section") ?? ""
+            let all: [MainSection] = [.home, .myTeams, .search, .moments, .legends, .play, .predict, .quiz, .myXI, .transfers, .myPlayers,
+                                      .calendar, .compare, .rivalries, .onThisDay, .customize, .widgets, .alerts, .settings]
+            router.go(all.first { String(describing: $0) == n } ?? .home)
+        case "menuslow":
+            // Pill → panel morph frames: opens the menu with a slow (6 s) spring after 4 s.
+            try? await Task.sleep(for: .seconds(4))
+            withAnimation(.linear(duration: 6)) { router.showMenu = true }
         case "tennis": router.page = .league(UserDefaults.standard.string(forKey: "league") ?? "tennis/wta")
         case "anyleague":
             // Build 8: any catalogue league page (`-league rugby/270557`), followed for the shot.

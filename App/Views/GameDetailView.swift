@@ -627,7 +627,7 @@ struct GameDetailView: View {
                     .frame(width: 78, height: 78)
                     .background(Circle().fill(RadialGradient(colors: [col.opacity(0.35), DS.s1], center: .center, startRadius: 0, endRadius: 52)))
                     .overlay(Circle().strokeBorder(DS.hairline))
-                Text((c.seed.map { $0 + " " } ?? "") + c.shortName).font(.system(size: 16, weight: .semibold)).foregroundStyle(DS.pearl)
+                Text((c.seed.map { $0 + " " } ?? "") + c.displayShort).font(.system(size: 16, weight: .semibold)).foregroundStyle(DS.pearl)
                     .lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.85)
                     .fixedSize(horizontal: false, vertical: true)
                 if let r = c.record, !r.isEmpty {
@@ -659,7 +659,7 @@ struct GameDetailView: View {
             teamLink(g.leftSide) {
                 HStack(spacing: 6) {
                     TeamLogo(url: g.leftSide?.logoURL, size: 26)
-                    Text(g.leftSide?.shortName ?? "").font(.rounded(14, .bold)).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(g.leftSide?.displayShort ?? "").font(.rounded(14, .bold)).lineLimit(1).minimumScaleFactor(0.7)
                 }
             }
             Spacer(minLength: 4)
@@ -674,7 +674,7 @@ struct GameDetailView: View {
             Spacer(minLength: 4)
             teamLink(g.rightSide) {
                 HStack(spacing: 6) {
-                    Text(g.rightSide?.shortName ?? "").font(.rounded(14, .bold)).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(g.rightSide?.displayShort ?? "").font(.rounded(14, .bold)).lineLimit(1).minimumScaleFactor(0.7)
                     TeamLogo(url: g.rightSide?.logoURL, size: 26)
                 }
             }
@@ -1328,7 +1328,7 @@ struct ResultsTab: View {
                     Text("\(i + 1)").font(.rounded(15, .bold)).frame(width: 26).foregroundStyle(Theme.secondary)
                     TeamLogo(url: c.headshotURL ?? c.logoURL, size: 26, fallbackText: c.abbreviation)
                     VStack(alignment: .leading) {
-                        Text(c.name).font(.subheadline.weight(c.isWinner == true ? .bold : .regular))
+                        Text(c.displayName).font(.subheadline.weight(c.isWinner == true ? .bold : .regular))
                         if let r = c.record { Text(r).font(.rounded(12, .regular)).foregroundStyle(Theme.tertiary) }
                     }
                     Spacer()

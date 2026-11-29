@@ -97,6 +97,10 @@ struct ScoreboardPage: View {
                 try? await Task.sleep(for: .seconds(3))
                 proxy.scrollTo("standings", anchor: .top)
             }
+            if UserDefaults.standard.string(forKey: "tab") == "leaders", case .league = kind {
+                try? await Task.sleep(for: .seconds(6))
+                proxy.scrollTo("leaders", anchor: .top)
+            }
             #endif
             if case .home = kind, store.prefs.kickoffReminder {
                 if day == .today { await store.loadViews(leagues: store.myTeamLeagues, day: .upcoming) }
@@ -286,7 +290,7 @@ struct ScoreboardPage: View {
                 StandingsSection(leagueKey: k, highlight: Set(store.prefs.followedTeams.filter { $0.leagueKey == k }.map(\.teamId)))
                     .id("standings")
             }
-            if CentreStore.supports(k) { LeagueLeadersCard(leagueKey: k) }
+            if CentreStore.supports(k) { LeagueLeadersCard(leagueKey: k).id("leaders") }
         }
         .padding(.top, 14)
     }

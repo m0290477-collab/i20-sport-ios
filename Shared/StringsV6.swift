@@ -20,7 +20,7 @@ extension L {
         "BIG PLAY": "لقطة كبيرة", "TRY": "محاولة", "%d goals": "%d أهداف", "Hottest": "الأكثر تفاعلاً",
         "Fan heat": "حرارة الجمهور", "Calm": "هادئة", "Warming up": "تسخن", "Hot": "حامية", "On fire": "مشتعلة", "Quick chants": "هتافات سريعة",
         "Fire": "نار", "Wow": "واو", "Applause": "تصفيق", "Funny": "مضحك", "Heartbreak": "حسرة",
-        "Moment of the match": "لحظة المباراة", "Vote": "صوّت", "%d votes": "%d صوت",
+        "Moment of the match": "لحظة المباراة", "Vote": "صوّت", 
         // Match Day + player alerts
         "Match Day": "يوم المباراة", "Match Day & players": "يوم المباراة واللاعبون", "Match Day on": "يوم المباراة مفعّل",
         "Live Activity starts by itself about an hour before your team plays": "يبدأ النشاط المباشر تلقائياً قبل مباراة فريقك بساعة تقريباً",

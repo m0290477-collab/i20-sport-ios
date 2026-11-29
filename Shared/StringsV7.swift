@@ -12,7 +12,7 @@ extension L {
         "Quiet event sounds while a game is open (follows the silent switch)": "أصوات هادئة للأحداث أثناء فتح المباراة (تتبع زر الصامت)",
         "Play the %@ sound": "تشغيل صوت %@",
         "Each event has its own sound. Turned-off events never alert.": "لكل حدث صوته الخاص. الأحداث المطفأة لا تنبّه أبداً.",
-        "Goals": "الأهداف", "Assist: %@": "صناعة: %@", "Pen": "ركلة جزاء", "OG": "عكسي",
+        "Assist: %@": "صناعة: %@", "Pen": "ركلة جزاء", "OG": "عكسي",
         "Ball in the net": "الكرة في الشباك", "Whistle and card": "صافرة وبطاقة", "Double whistle": "صافرة مزدوجة", "One whistle": "صافرة واحدة",
     ]
 }

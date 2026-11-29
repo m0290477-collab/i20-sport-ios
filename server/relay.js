@@ -927,14 +927,16 @@ function newCode() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c; do { c
 
 // ---------------------------------------------------------------- player search + squads (lineup builder), league status (menu)
 async function squadOf2(teamId) {
-  return cached('sq:' + teamId, 12 * 3600000, async () => {
+  return cached('sq:' + teamId, 6 * 3600000, async () => {
     const j = await fetchJSON(`${FM}/teams?id=${teamId}`, 9000, UA_MC);
     const groups = (j?.squad?.squad || []).filter((g) => g.title !== 'coach').map((g) => ({
       key: ({ keepers: 'keeper', defenders: 'defender', midfielders: 'midfielder', attackers: 'forward' })[g.title] || g.title,
       players: (g.members || []).map((m) => ({ id: String(m.id), name: m.name, number: m.shirtNumber != null ? String(m.shirtNumber) : null,
-        flag: flagOf(m.ccode), country: m.cname || null, age: m.age ?? null })),
+        flag: flagOf(m.ccode), country: m.cname || null, age: m.age ?? null,
+        rating: typeof m.rating === 'number' ? m.rating : null, goals: m.goals ?? 0, assists: m.assists ?? 0,
+        injured: !!(m.injury || m.injured), pos: m.positionIdsDesc || null, back: m.injury?.expectedReturn || null, susp: m.injury?.id === '-1' })),
     })).filter((g) => g.players.length);
-    return { team: { id: String(teamId), name: j?.details?.name || null }, groups };
+    return { team: { id: String(teamId), name: j?.details?.name || null, color: (typeof j?.details?.teamColor === 'string' ? j.details.teamColor : null) || j?.details?.teamColors?.lightMode || null, league: j?.details?.primaryLeagueName || null }, groups };
   });
 }
 async function suggest(term) {
@@ -993,6 +995,25 @@ const extraRoutes = {
     send(res, 200, { players: out.slice(0, 20), partial });
   },
   'GET /players/index': async (req, res) => pidx.indexRoute(req, res),
+  // Build 10: Arabic team names (free translation table of the football data source), keyed by the folded English
+  // name (and short name) of every club in the player index, plus by source team id. Refreshed daily.
+  'GET /names/ar': async (req, res) => {
+    try {
+      const v = await cached('names:ar', 24 * 3600000, async () => {
+        const j = await fetchJSON('https://www.fotmob.com/api/translationmapping?locale=ar', 15000, UA_MC);
+        const P = j?.Participants || {};
+        const byName = {}, byId = {};
+        for (const t of pidx.allTeams()) {
+          const ar = P[t.i]; if (!ar || typeof ar !== 'string') continue;
+          byId[t.i] = ar;
+          for (const n of [t.n, t.s]) { const k = norm(n); if (k && !byName[k]) byName[k] = ar; }
+        }
+        return { v: Object.keys(byId).length, teams: byName, ids: byId };
+      });
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=43200' });
+      res.end(JSON.stringify(v));
+    } catch (e) { send(res, 502, { error: e.message }); }
+  },
   // Build 9: crest for a club the scoreboard publishes without one (rugby, cricket …): free team directory lookup,
   // cached 30 days (misses 1 day), answered as a redirect to the image so the app treats it like any logo URL.
   'GET /teams/badge.png': async (req, res, url) => {

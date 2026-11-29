@@ -210,7 +210,7 @@ struct TransferCenterView: View {
     private func club(_ id: String, _ name: String) -> some View {
         VStack(spacing: 6) {
             TeamLogo(url: TransferMove.crest(id), size: 46, fallbackText: String(name.prefix(3)).uppercased())
-            Text(name).font(.rounded(13, .bold)).lineLimit(1).minimumScaleFactor(0.7)
+            Text(TeamNames.arabic(id: id) ?? name).font(.rounded(13, .bold)).lineLimit(1).minimumScaleFactor(0.7)
         }
         .frame(width: 92)
     }
@@ -221,8 +221,8 @@ struct TransferCenterView: View {
         var net: [String: Net] = [:]
         for m in week where !m.loan {
             let f = m.fee ?? 0
-            var a = net[m.fromId] ?? Net(name: m.fromName, value: 0, inN: 0, outN: 0); a.value += f; a.outN += 1; net[m.fromId] = a
-            var b = net[m.toId] ?? Net(name: m.toName, value: 0, inN: 0, outN: 0); b.value -= f; b.inN += 1; net[m.toId] = b
+            var a = net[m.fromId] ?? Net(name: TeamNames.arabic(id: m.fromId) ?? m.fromName, value: 0, inN: 0, outN: 0); a.value += f; a.outN += 1; net[m.fromId] = a
+            var b = net[m.toId] ?? Net(name: TeamNames.arabic(id: m.toId) ?? m.toName, value: 0, inN: 0, outN: 0); b.value -= f; b.inN += 1; net[m.toId] = b
         }
         return Array(net.filter { $0.value.value != 0 }.sorted { abs($0.value.value) > abs($1.value.value) }.prefix(6))
     }
@@ -302,7 +302,7 @@ struct TransferRow: View {
     private func club(_ id: String, _ name: String) -> some View {
         HStack(spacing: 6) {
             TeamLogo(url: TransferMove.crest(id), size: 22, fallbackText: String(name.prefix(3)).uppercased())
-            Text(name).font(.rounded(14, .bold)).lineLimit(1).minimumScaleFactor(0.75)
+            Text(TeamNames.arabic(id: id) ?? name).font(.rounded(14, .bold)).lineLimit(1).minimumScaleFactor(0.75)
         }
         .padding(.horizontal, 8).frame(height: 32)
         .background(Capsule().fill(Color.white.opacity(0.06)))

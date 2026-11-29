@@ -129,7 +129,7 @@ struct MyTeamsSummaryCard: View {
                 TeamLogo(url: t.logoURL, size: 40, fallbackText: t.abbreviation).frame(width: 44, height: 44)
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
-                        Text(t.name).font(.system(size: 16, weight: .semibold)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.8)
+                        Text(t.displayName).font(.system(size: 16, weight: .semibold)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.8)
                         if let st = standing(t) { Text(st).font(.num(12, .medium)).foregroundStyle(DS.slate).lineLimit(1) }
                     }
                     if let next { Text(nextLine(t, next)).font(.system(size: 12.5, weight: .medium)).foregroundStyle(DS.mist).lineLimit(1).minimumScaleFactor(0.8) }

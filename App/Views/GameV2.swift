@@ -605,7 +605,7 @@ struct H2HV2: View {
     private func formRowBody(_ c: Competitor?, _ f: [String]) -> some View {
         HStack(spacing: 8) {
             TeamLogo(url: c?.logoURL, size: 24, fallbackText: c?.abbreviation ?? "")
-            Text(c?.shortName ?? "").font(.rounded(16, .bold)).lineLimit(1).frame(width: 110, alignment: .leading)
+            Text(c?.displayShort ?? "").font(.rounded(16, .bold)).lineLimit(1).frame(width: 110, alignment: .leading)
             Spacer(minLength: 0)
             ForEach(Array(f.prefix(5).enumerated()), id: \.offset) { _, r in
                 Text(L.s(r)).font(.rounded(14, .heavy)).foregroundStyle(.white).frame(width: 32, height: 32)

@@ -133,7 +133,7 @@ struct GameRow: View {
                 HStack(spacing: 8) {
                     if game.competitors.count > 2 { Text("\(idx + 1)").font(.rounded(12, .bold)).foregroundStyle(Theme.tertiary).frame(width: 16) }
                     TeamLogo(url: c.headshotURL ?? c.logoURL, size: 26, fallbackText: c.abbreviation)
-                    Text(c.shortName).font(.rounded(16, c.isWinner == true ? .bold : .medium)).lineLimit(1)
+                    Text(c.displayShort).font(.rounded(16, c.isWinner == true ? .bold : .medium)).lineLimit(1)
                     if let r = c.record { Text(r).font(.rounded(12, .medium)).foregroundStyle(Theme.tertiary) }
                     Spacer()
                     if !hidden, game.state != .pre {

@@ -259,13 +259,13 @@ struct GateLine: View {
     var body: some View {
         let mine = game.competitors.first { $0.id == team.teamId }
         let other = game.competitors.first { $0.id != team.teamId }
-        let oppName = other?.shortName ?? other?.name ?? ""
+        let oppName = other?.displayShort ?? ""
         HStack(spacing: 10) {
             if game.isLive {
                 Circle().fill(DS.coral).frame(width: 9, height: 9)
                     .scaleEffect(breathe ? 1.35 : 1)
                     .shadow(color: DS.coral.opacity(0.7), radius: 4)
-                Text("\(mine?.shortName ?? team.name) \(mine?.score ?? "0")–\(other?.score ?? "0") \(oppName)")
+                Text("\(mine?.displayShort ?? team.displayName) \(mine?.score ?? "0")–\(other?.score ?? "0") \(oppName)")
                     .font(.num(22, .heavy))
                 Text("· " + GameText.status(game)).font(.num(18, .bold)).foregroundStyle(DS.coral)
             } else if game.state == .pre {

@@ -10,7 +10,7 @@ public enum L {
 
     public static func s(_ key: String) -> String {
         guard isArabic else { return key }
-        return ar[key] ?? ar2[key] ?? ar3[key] ?? ar4[key] ?? ar5[key] ?? ar6[key] ?? ar7[key] ?? ar8[key] ?? ar9[key] ?? ar10[key] ?? key
+        return ar[key] ?? ar2[key] ?? ar3[key] ?? ar4[key] ?? ar5[key] ?? ar6[key] ?? ar7[key] ?? ar8[key] ?? ar9[key] ?? ar10[key] ?? ar11[key] ?? key
     }
 
     /// Format with arguments: L.f("%d games", 3)
@@ -79,7 +79,6 @@ public enum L {
         "Roster": "قائمة اللاعبين", "Position": "المركز", "Age": "العمر",
         "Spoiler Mode": "وضع منع الحرق", "Hide scores for this team": "أخفِ نتائج هذا الفريق",
         // Settings
-        
 
         "Language": "اللغة", "System": "النظام", "English": "English", "Arabic": "العربية",
         "Hide All Scores": "إخفاء كل النتائج",

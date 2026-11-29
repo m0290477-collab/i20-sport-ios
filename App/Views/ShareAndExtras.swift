@@ -98,7 +98,7 @@ struct ShareCardView: View {
                     Text(c?.abbreviation ?? "").font(.system(size: 26, weight: .heavy, design: .rounded))
                 }
             }
-            Text(c?.shortName ?? "").font(.system(size: 17, weight: .heavy, design: .rounded)).lineLimit(1).minimumScaleFactor(0.6)
+            Text(c?.displayShort ?? "").font(.system(size: 17, weight: .heavy, design: .rounded)).lineLimit(1).minimumScaleFactor(0.6)
             if let r = c?.record, !r.isEmpty { Text(r).font(.system(size: 12, weight: .semibold, design: .rounded)).opacity(0.65) }
         }
         .frame(maxWidth: .infinity)

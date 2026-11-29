@@ -94,7 +94,7 @@ struct TeamPageView: View {
         VStack(spacing: 10) {
             TeamLogo(url: page?.team.logoURL, size: 84, fallbackText: page?.team.abbreviation ?? "")
                 .padding(.top, 40)
-            Text(page?.team.name ?? " ").font(.rounded(28, .bold)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8)
+            Text(page?.team.displayName ?? " ").font(.rounded(28, .bold)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8)
             Text(summaryLine).font(.rounded(15, .medium)).foregroundStyle(.white.opacity(0.75)).lineLimit(1).minimumScaleFactor(0.8)
             HStack(spacing: 10) {
                 if let t = page?.team {

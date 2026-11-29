@@ -167,6 +167,70 @@ workflows:
               v3_cpu home_idle -screen home
               v3_cpu game_live -screen game -tab facts
             fi
+            if [ "$SHOTS" = "13s" ]; then
+              # Build 10 on the 6.1" iPhone 17 Pro: spacing check of the busiest screens.
+              shoot 00_warmup 20 -screen home
+              shoot s_01_home 22 -screen home -demoplayers YES
+              shoot s_02_menu 12 -screen menu
+              shoot s_03_game 28 -screen game -league soccer/eng.1 -event 401879226 -tab facts
+              shoot s_04_myxi 26 -screen builder -builderdemo "Real Madrid"
+              shoot s_05_player 24 -screen player -pfm 1077894 -pname "Jude Bellingham"
+              shoot s_06_transfers 18 -screen transfers
+              shoot s_07_predict 18 -screen predict -nick Molier
+              shoot s_08_home_ar 22 -screen home -lang ar
+            fi
+            if [ "$SHOTS" = "13" ]; then
+              # Build 10: every new/changed screen (EN for the owner + AR checks).
+              shoot 00_warmup 20 -screen home
+              shoot b_01_home 22 -screen home -demoplayers YES
+              shoot b_02_home_live 22 -screen home -liveonly YES
+              shoot b_03_home_ar 22 -screen home -lang ar
+              shoot b_04_menu 12 -screen menu
+              shoot b_05_morph_a 5 -screen menuslow
+              shoot b_06_morph_b 7 -screen menuslow
+              shoot b_07_morph_c 9 -screen menuslow
+              shoot b_08_menu_ar 12 -screen menu -lang ar
+              shoot b_09_search 15 -screen search
+              shoot b_10_search_q 15 -screen search -searchq mbap
+              shoot b_11_game 28 -screen game -league soccer/eng.1 -event 401879226 -tab facts
+              shoot b_12_game_live 26 -screen game -tab facts
+              shoot b_13_plays 30 -screen game -league soccer/eng.1 -event 401879226 -tab plays
+              shoot b_14_plays_ar 30 -screen game -league soccer/eng.1 -event 401879226 -tab plays -lang ar
+              shoot b_15_goals 30 -screen game -league soccer/eng.1 -event 401879226 -tab highlights
+              shoot b_16_game_ar 28 -screen game -league soccer/eng.1 -event 401879226 -tab facts -lang ar
+              shoot b_17_lineup 28 -screen game -league soccer/eng.1 -event 401879226 -tab lineup
+              shoot b_18_coach 32 -screen game -league soccer/eng.1 -event 401879226 -tab lineup -info coach
+              shoot b_19_referee 34 -screen game -league soccer/eng.1 -event 401879226 -info referee
+              shoot b_20_stadium 32 -screen game -league soccer/eng.1 -event 401879226 -info venue
+              shoot b_21_bell 26 -screen game -league soccer/eng.1 -event 401879226 -bell game
+              shoot b_22_league_pl 18 -screen leaguepage -league soccer/eng.1
+              shoot b_23_league_nba 18 -screen leaguepage -league basketball/nba
+              shoot b_24_top_scorers 28 -screen leaguepage -league soccer/eng.1 -tab leaders
+              shoot b_25_transfers 18 -screen transfers
+              shoot b_26_transfers_ar 18 -screen transfers -lang ar
+              shoot b_27_myxi 26 -screen builder -builderdemo "Real Madrid"
+              shoot b_28_myxi_ar 26 -screen builder -builderdemo "Real Madrid" -lang ar
+              shoot b_29_quiz 14 -screen quiz
+              shoot b_30_quiz_q 16 -screen quiz -quizmode guess
+              shoot b_31_quiz_result 16 -screen quiz -quizmode guess -quizresult YES
+              shoot b_32_predict 18 -screen predict -nick Molier
+              shoot b_33_player_out 24 -screen player -pfm 1077894 -pname "Jude Bellingham"
+              shoot b_34_player_keeper 24 -screen player -pfm 170323 -pname "Thibaut Courtois"
+              shoot b_35_player_nba 22 -screen player
+              shoot b_36_player_ar 24 -screen player -pfm 1077894 -pname "Jude Bellingham" -lang ar
+              shoot b_37_legends 16 -screen legends
+              shoot b_38_legend_arab 18 -screen legends -legendid radhi
+              shoot b_39_legends_ar 16 -screen legends -lang ar
+              shoot b_40_gate_a 2 -screen gateteam
+              shoot b_41_gate_b 9 -screen gateteam
+              shoot b_42_language 12 -screen settings -push language
+              shoot b_43_settings 10 -screen settings
+              shoot b_44_settings_ar 10 -screen settings -lang ar
+              shoot b_45_myteams 18 -screen myteams
+              shoot b_46_team 18 -screen team
+              shoot b_47_team_ar 18 -screen team -lang ar
+              shoot b_48_alerts 12 -screen section -section alerts
+            fi
             if [ "$SHOTS" = "12" ]; then
               # Build 9 check: perf before/after (-legacy = build-8 launch paths), gate, replay games, search, builder,
               # intro coach, toasts, goal effects, table, menu, EN + AR.
@@ -273,7 +337,7 @@ workflows:
               shoot g_07_builder_share 30 -screen builder -builderdemo "Real Madrid" -buildershare YES
               shoot g_08_lineup_bench 32 -screen game -league soccer/ita.1 -event 401875081 -tab lineup -scrolly 1350
               shoot g_09_lineup_rating 30 -screen game -league soccer/ita.1 -event 401875081 -tab lineup
-            elif [ -n "$SHOTS" ] && [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ] && [ "$SHOTS" != "10" ] && [ "$SHOTS" != "11" ] && [ "$SHOTS" != "12" ]; then
+            elif [ -n "$SHOTS" ] && [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ] && [ "$SHOTS" != "10" ] && [ "$SHOTS" != "11" ] && [ "$SHOTS" != "12" ] && [ "$SHOTS" != "13" ] && [ "$SHOTS" != "13s" ]; then
               # Build-7 verification: the full build-7 list (restored) + round-2 owner fixes (f_).
               shoot 00_warmup 20 -screen home
               shoot f_01_lineup_rating 30 -screen game -league soccer/ita.1 -event 401875081 -tab lineup
@@ -331,7 +395,7 @@ workflows:
               shoot d_26_live_home 18 -screen home -liveonly YES
               shoot d_27_nba_game 26 -screen game -league basketball/nba
               shoot d_28_league_table 18 -screen league -tab table
-            elif [ "$P" = "pm_" ] && [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ] && [ "$SHOTS" != "10" ] && [ "$SHOTS" != "11" ] && [ "$SHOTS" != "12" ]; then
+            elif [ "$P" = "pm_" ] && [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ] && [ "$SHOTS" != "10" ] && [ "$SHOTS" != "11" ] && [ "$SHOTS" != "12" ] && [ "$SHOTS" != "13" ] && [ "$SHOTS" != "13s" ]; then
               shoot 00_offline_firstlaunch 10 -screen home -offline YES
               shoot 01_onboarding 8 -screen onboarding
               shoot 02_customize 10 -screen customize
@@ -388,7 +452,7 @@ workflows:
               cpu_sample home_idle -screen home
               cpu_sample game_live -screen game -tab facts
               cpu_sample game_stats -screen game -tab stats -league soccer/esp.1
-            elif [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ] && [ "$SHOTS" != "10" ] && [ "$SHOTS" != "11" ] && [ "$SHOTS" != "12" ]; then
+            elif [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ] && [ "$SHOTS" != "10" ] && [ "$SHOTS" != "11" ] && [ "$SHOTS" != "12" ] && [ "$SHOTS" != "13" ] && [ "$SHOTS" != "13s" ]; then
               # A freshly booted second simulator takes ~10 s per TLS trust check at first; warm it up.
               shoot 00_warmup 25 -screen home
               shoot 03_home 16 -screen home
@@ -401,6 +465,10 @@ workflows:
           }
           PM=$(udid_for "iPhone 17 Pro Max" "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro-Max")
           run_device "$PM" pm_
+          if [ "$SHOTS" = "13" ]; then
+            PRO=$(udid_for "iPhone 17 Pro" "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro")
+            SHOTS=13s run_device "$PRO" pro_
+          fi
           if [ -z "$SHOTS" ]; then
             PRO=$(udid_for "iPhone 17 Pro" "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro")
             run_device "$PRO" pro_

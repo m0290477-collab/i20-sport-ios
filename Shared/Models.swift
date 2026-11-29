@@ -26,6 +26,10 @@ public struct Competitor: Codable, Hashable, Sendable, Identifiable {
     public var id: String
     public var name: String            // "Leeds United" / "Kimi Antonelli"
     public var shortName: String       // "Leeds" / "K. Antonelli"
+    /// Build 10: names for display — the Arabic club name in Arabic when the free data has it (stored names stay English,
+    /// they are what lookups and matching use).
+    public var displayName: String { isAthlete ? name : (TeamNames.arabic(name, alt: shortName) ?? name) }
+    public var displayShort: String { isAthlete ? shortName : (TeamNames.arabic(name, alt: shortName) ?? shortName) }
     public var abbreviation: String    // "LEE"
     public var logoURL: URL?           // team logo or country flag
     public var headshotURL: URL?
@@ -281,6 +285,8 @@ public struct TeamInfo: Codable, Hashable, Sendable, Identifiable {
     public var altColorHex: String?
     public var standingSummary: String?
     public var record: String?
+    public var displayName: String { TeamNames.arabic(name, alt: shortName) ?? name }
+    public var displayShort: String { TeamNames.arabic(name, alt: shortName) ?? shortName }
 }
 
 public struct RosterPlayer: Codable, Hashable, Sendable, Identifiable {
@@ -309,4 +315,5 @@ public struct FollowedTeam: Codable, Hashable, Sendable, Identifiable {
     public var abbreviation: String
     public var logoURL: URL?
     public var colorHex: String?
+    public var displayName: String { TeamNames.arabic(name) ?? name }
 }

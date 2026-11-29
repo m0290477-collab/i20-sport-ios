@@ -158,7 +158,7 @@ struct H3GameRow: View {
 
     private func displayName(_ c: Competitor) -> String {
         // Full names (owner rule: no abbreviations); college sports keep their school name.
-        let base = game.sport == .soccer ? c.name : c.shortName
+        let base = game.sport == .soccer ? c.displayName : c.displayShort
         return (c.seed.map { $0 + " " } ?? "") + base
     }
 
@@ -299,7 +299,7 @@ struct H3GridBlock: View {
                             }
                             HStack(spacing: 4) {
                                 Text("\(i + 1)").font(.num(15, .bold)).foregroundStyle(i == 0 ? DS.champagne : DS.pearl)
-                                Text(c.shortName).font(.system(size: 14.5, weight: .semibold)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.7)
+                                Text(c.displayShort).font(.system(size: 14.5, weight: .semibold)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.7)
                             }
                         }
                         .frame(maxWidth: .infinity)
