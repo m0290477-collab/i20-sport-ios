@@ -435,9 +435,9 @@ struct SpoilerScore: View {
     let hidden: Bool
     var size: CGFloat = 30
     var dim: Bool = false
-    var animated: Bool = false
     /// Build 13: winner heavy + bright, loser semibold at 45 %.
     var tone: ResultTone = .plain
+    var animated: Bool = false
     var reveal: () -> Void
     private var t: ResultTone { dim && tone == .plain ? .loss : tone }
     var body: some View {
