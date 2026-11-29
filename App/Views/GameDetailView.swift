@@ -809,7 +809,6 @@ struct GameDetailView: View {
     /// column between them is known and a 3-digit score can never reach a crest.
     static let sideWidth: CGFloat = 108
 
-    @ViewBuilder
     /// Build 13 (owner addition 3): a slim momentum bar on the game card (home pressure up, away down),
     /// from the match's own per-minute momentum; only when that data exists.
     @ViewBuilder private var headerMomentum: some View {
@@ -842,6 +841,7 @@ struct GameDetailView: View {
         }
     }
 
+    @ViewBuilder
     private var scorersLine: some View {
         if let d = detail, !hidden, !d.scorers.isEmpty {
             HStack(alignment: .top) {
