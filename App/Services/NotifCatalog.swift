@@ -19,6 +19,14 @@ struct NotifSport: Identifiable, Hashable {
     let badge: String
     let tint: Color
     let events: [NotifEvent]
+    var symbol: String? {
+        switch id {
+        case "soccer": return "soccerball"
+        case "tennis": return "tennisball.fill"
+        case "boxing": return "figure.boxing"
+        default: return nil
+        }
+    }
     var isIndividual: Bool { ["tennis", "racing", "mma", "boxing"].contains(id) }
 }
 

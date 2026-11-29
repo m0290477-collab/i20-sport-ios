@@ -146,7 +146,7 @@ struct NotificationsView: View {
                         if i > 0 { RowDivider() }
                         NavigationLink { SportNotifView(sport: sp) } label: {
                             HStack(spacing: 12) {
-                                IconChip(symbol: "", tint: sp.tint, text: sp.badge)
+                                IconChip(symbol: sp.symbol ?? "", tint: sp.tint, text: sp.symbol == nil ? sp.badge : nil)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(sp.title).font(.rounded(16, .semibold))
                                     Text(sp.events.filter { store.prefs.alertKinds.contains($0.key) }.map(\.title).prefix(3).joined(separator: " · "))

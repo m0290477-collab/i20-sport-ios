@@ -99,12 +99,24 @@ struct LAGameBody: View {
         let sides = laSides(attrs, state)
         let pre = !state.isLive && !state.isFinal && attrs.kickoff != nil
         VStack(spacing: 6) {
-            VStack(spacing: 1) {
-                Text(attrs.leagueName).font(.system(size: 13, weight: .semibold, design: .rounded))
-                    .foregroundStyle(Color.white.opacity(0.7)).lineLimit(1)
-                if pre, let sub = attrs.subtitle, !sub.isEmpty {
-                    Text(sub).font(.system(size: 11, weight: .medium, design: .rounded))
-                        .foregroundStyle(Color.white.opacity(0.55)).lineLimit(1)
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(attrs.leagueName.uppercased()).font(.system(size: 12, weight: .heavy, design: .rounded)).tracking(1)
+                        .foregroundStyle(Color.white.opacity(0.75)).lineLimit(1)
+                    if pre, let sub = attrs.subtitle, !sub.isEmpty {
+                        Text(sub).font(.system(size: 11, weight: .medium, design: .rounded))
+                            .foregroundStyle(Color.white.opacity(0.55)).lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 6)
+                if state.isLive || state.isFinal {
+                    HStack(spacing: 4) {
+                        if state.isLive { Circle().fill(Color(red: 1, green: 0.23, blue: 0.19)).frame(width: 6, height: 6) }
+                        Text(state.isLive ? "LIVE" : "FINAL").font(.system(size: 11, weight: .heavy, design: .rounded))
+                    }
+                    .foregroundStyle(state.isLive ? Color(red: 1, green: 0.35, blue: 0.3) : .white)
+                    .padding(.horizontal, 8).padding(.vertical, 3)
+                    .background(Capsule().fill(Color.white.opacity(0.12)))
                 }
             }
             HStack(alignment: .center, spacing: 10) {
@@ -119,7 +131,8 @@ struct LAGameBody: View {
             }
             if let p = state.lastPlay, !state.hidden, !p.isEmpty {
                 HStack(alignment: .top, spacing: 8) {
-                    Capsule().fill(Color.white.opacity(0.45)).frame(width: 3)
+                    Capsule().fill(state.lastPlayTeamIsHome == nil ? Color.white.opacity(0.45)
+                                   : Color(hex: state.lastPlayTeamIsHome == true ? attrs.homeColorHex : attrs.awayColorHex)).frame(width: 3)
                     Text(p).font(.system(size: 14, weight: .medium, design: .rounded)).foregroundStyle(.white)
                         .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)

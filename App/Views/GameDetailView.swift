@@ -158,6 +158,9 @@ struct GameDetailView: View {
         }
         .onChange(of: tab) { _, t in GameTabMemory.tabs[game.id] = t }
         .onChange(of: tabs) { _, ts in
+            #if DEBUG
+            if let t = UserDefaults.standard.string(forKey: "tab"), let dt = DetailTab(rawValue: t), ts.contains(dt), tab != dt { tab = dt; return }
+            #endif
             if !ts.contains(tab) { tab = GameTabMemory.tabs[game.id].flatMap { ts.contains($0) ? $0 : nil } ?? ts.first ?? .stats }
         }
 

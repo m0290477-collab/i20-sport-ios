@@ -146,14 +146,17 @@ struct MatchFlowCard: View {
                             .position(x: w * min(1, Double(m) / end) / 2, y: mid)
                     }
                     Rectangle().fill(Color.white.opacity(0.3)).frame(width: 1, height: 14).position(x: w * 45 / end, y: mid)
+                    let lanes = Self.lanes(shown, width: w, end: end)
                     ForEach(shown) { e in
                         let x = w * min(1, Double(e.minute) / end)
+                        let lane = CGFloat(lanes[e.id] ?? 0)
                         VStack(spacing: 2) {
-                            if !e.isHome { Text(e.clock).font(.rounded(10, .bold)).foregroundStyle(Theme.secondary) }
+                            if !e.isHome && lane == 0 { Text(e.clock).font(.rounded(10, .bold)).foregroundStyle(Theme.secondary) }
                             icon(e).frame(width: 22, height: 22)
-                            if e.isHome { Text(e.clock).font(.rounded(10, .bold)).foregroundStyle(Theme.secondary) }
+                            if e.isHome && lane == 0 { Text(e.clock).font(.rounded(10, .bold)).foregroundStyle(Theme.secondary) }
                         }
                         .position(x: min(max(x, 12), w - 12), y: e.isHome ? mid - 22 : mid + 22)
+                        .offset(x: lane * 13)
                     }
                 }
             }
@@ -163,6 +166,21 @@ struct MatchFlowCard: View {
         }
         .environment(\.layoutDirection, .leftToRight)
         .card()
+    }
+
+    /// Events closer than one icon width on the same side step sideways so nothing overlaps.
+    static func lanes(_ events: [MCEvent], width: CGFloat, end: Double) -> [String: Int] {
+        var out: [String: Int] = [:]
+        for home in [true, false] {
+            var lastX: CGFloat = -100; var lane = 0
+            for e in events.filter({ $0.isHome == home }).sorted(by: { $0.minute < $1.minute }) {
+                let x = width * min(1, Double(e.minute) / end)
+                lane = (x - lastX < 20) ? lane + 1 : 0
+                if lane == 0 { lastX = x }
+                out[e.id] = min(lane, 3)
+            }
+        }
+        return out
     }
 
     @ViewBuilder private func icon(_ e: MCEvent) -> some View {

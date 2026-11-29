@@ -111,22 +111,16 @@ struct SheetHeader: View {
     }
 }
 
-/// Red live pill: dot + minute / period. The dot breathes softly (opacity only, off with Reduce Motion).
+/// Red live pill: dot + minute / period. Static on purpose: a looping animation would keep the display
+/// pipeline busy for as long as a live game is on screen (battery + heat).
 struct LivePill: View {
     let text: String
     var size: CGFloat = 17
-    @State private var dim = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         HStack(spacing: 5) {
             Circle().fill(Theme.live).frame(width: size * 0.42, height: size * 0.42)
-                .opacity(dim ? 0.45 : 1)
             Text(text).font(.rounded(size, .bold)).foregroundStyle(Theme.live).monospacedDigit()
                 .lineLimit(1).minimumScaleFactor(0.7)
-        }
-        .onAppear {
-            guard !reduceMotion else { return }
-            withAnimation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true)) { dim = true }
         }
     }
 }

@@ -65,6 +65,7 @@ struct ScoreboardPage: View {
                             StandingsSection(leagueKey: k, highlight: Set(store.prefs.followedTeams.filter { $0.leagueKey == k }.map(\.teamId)))
                                 .id("standings")
                         }
+                        if CentreStore.supports(k) { LeagueLeadersCard(leagueKey: k) }
                     }
                 }
             }

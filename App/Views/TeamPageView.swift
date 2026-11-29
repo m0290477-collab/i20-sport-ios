@@ -6,13 +6,14 @@ struct TeamPageView: View {
     @Environment(DataStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     let ref: TeamRef
-    @State private var section: TeamSection = .schedule
+    @State private var section: TeamSection = .overview
     @State private var calendarNote: String?
 
     enum TeamSection: Hashable {
-        case schedule, results, roster
+        case overview, schedule, results, roster
         var title: String {
             switch self {
+            case .overview: return L.s("Overview")
             case .schedule: return L.s("Schedule")
             case .results: return L.s("Results")
             case .roster: return L.s("Roster")
@@ -45,9 +46,12 @@ struct TeamPageView: View {
         ScrollView {
             VStack(spacing: 14) {
                 header
-                PillTabs(items: [TeamSection.schedule, .results, .roster], selection: $section) { $0.title }
+                PillTabs(items: CentreStore.supports(ref.leagueKey) ? [TeamSection.overview, .schedule, .results, .roster] : [TeamSection.schedule, .results, .roster],
+                         selection: $section) { $0.title }
                 Group {
                     switch section {
+                    case .overview:
+                        if let p = page { TeamOverviewCards(leagueKey: ref.leagueKey, teamName: p.team.name, color: color) } else { SkeletonCard(lines: 4) }
                     case .schedule: games(upcoming: true)
                     case .results: games(upcoming: false)
                     case .roster: roster
@@ -62,6 +66,7 @@ struct TeamPageView: View {
         .background(ScreenBackground(tint: color))
         .pageChrome()
         .task {
+            if !CentreStore.supports(ref.leagueKey), section == .overview { section = .schedule }
             async let sb: Void = store.loadViews(leagues: [ref.leagueKey], day: .today)
             async let st: Void = store.loadStandings(ref.leagueKey)
             await store.loadTeamPage(ref.leagueKey, teamId: ref.teamId)
