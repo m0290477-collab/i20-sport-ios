@@ -3,7 +3,7 @@ import UserNotifications
 
 // Settings → Notifications: master switch, general, followed teams, sports (each with its events + sound).
 
-private struct IconChip: View {
+struct IconChip: View {
     let symbol: String
     let tint: Color
     var text: String? = nil
@@ -17,7 +17,7 @@ private struct IconChip: View {
     }
 }
 
-private struct GroupCard<Content: View>: View {
+struct GroupCard<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
         VStack(spacing: 0) { content }
@@ -26,7 +26,7 @@ private struct GroupCard<Content: View>: View {
     }
 }
 
-private struct GroupLabel: View {
+struct GroupLabel: View {
     let text: String
     var body: some View {
         Text(text.uppercased()).font(.rounded(13, .bold)).foregroundStyle(Theme.tertiary)
@@ -34,7 +34,7 @@ private struct GroupLabel: View {
     }
 }
 
-private struct RowDivider: View {
+struct RowDivider: View {
     var body: some View { Rectangle().fill(Theme.hairline).frame(height: 1).padding(.leading, 62) }
 }
 
@@ -132,6 +132,8 @@ struct NotificationsView: View {
                     }
                     .padding(14)
                 }
+
+                SubscriptionsSection()
 
                 GroupLabel(text: L.s("Teams you follow"))
                 GroupCard {

@@ -208,11 +208,13 @@ enum MatchAlerts {
             "leagues": p.followedLeagues, "onlyTeams": p.onlyTeams,
             "events": Array(p.alertKinds), "sounds": p.alertSounds,
             "device": RelayClient.shared.deviceId, "lang": L.isArabic ? "ar" : "en",
+            "muted": Array(p.mutedTeams),
         ]
         if p.quietHours {
             body["quiet"] = ["start": p.quietStart, "end": p.quietEnd, "tz": TimeZone.current.secondsFromGMT() / 60]
         }
         _ = await RelayClient.shared.post("register/device", body)
+        await AlertSubs.syncAll(token: token)
     }
 
     /// Debounced re-sync after a settings change (one request, not one per toggle).
@@ -224,6 +226,8 @@ enum MatchAlerts {
 
     /// Re-registers on launch when alerts are on (tokens can change).
     static func refreshOnLaunch() {
+        var p = DataStore.shared.prefs
+        if p.pruneExpiredSubs() { DataStore.shared.prefs = p }
         guard DataStore.shared.prefs.matchAlerts else { return }
         Task {
             let s = await UNUserNotificationCenter.current().notificationSettings()

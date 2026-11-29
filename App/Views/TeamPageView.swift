@@ -107,12 +107,15 @@ struct TeamPageView: View {
                     else { store.prefs.liveActivityTeams.insert(key) }
                 } label: {
                     let on = store.prefs.liveActivityTeams.contains(key)
-                    Image(systemName: on ? "bell.and.waves.left.and.right.fill" : "bell")
+                    Image(systemName: "rectangle.inset.filled")
                         .font(.system(size: 16, weight: .bold)).frame(width: 40, height: 40)
                         .foregroundStyle(on ? Color.black : Color.white)
                         .background(Circle().fill(on ? Color.white : Color.white.opacity(0.15)))
                 }
                 .accessibilityLabel(L.s("Live Activities"))
+                if let t = page?.team, AlertSubs.supports(t.leagueKey) {
+                    NotifyBellButton(target: .team(t), size: 40)
+                }
                 if FeatureFlags.goalAlerts { Button {
                     Task {
                         if store.prefs.goalAlertTeams.contains(key) { store.prefs.goalAlertTeams.remove(key) }

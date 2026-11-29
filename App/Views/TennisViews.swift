@@ -1,0 +1,273 @@
+import SwiftUI
+
+// Tennis: names with flags (doubles show both players), a fixed right-aligned set grid
+// (one column per set, monospaced, tiebreak as a small superscript), the winner arrow in its own column.
+
+enum TennisGrid {
+    static func setCount(_ g: Game) -> Int { max(1, g.competitors.map(\.linescores.count).max() ?? 0) }
+
+    /// Whether competitor `i` won set `s` (compares the games in that set).
+    static func wonSet(_ g: Game, _ i: Int, _ s: Int) -> Bool {
+        guard g.competitors.count == 2 else { return false }
+        let mine = Int(Double(g.competitors[i].linescores[safe: s] ?? "") ?? -1)
+        let other = Int(Double(g.competitors[1 - i].linescores[safe: s] ?? "") ?? -1)
+        if mine == other, let a = Int(g.competitors[i].tiebreaks?[safe: s] ?? ""), let b = Int(g.competitors[1 - i].tiebreaks?[safe: s] ?? "") { return a > b }
+        return mine > other && mine >= 0
+    }
+
+    static func games(_ v: String) -> String {
+        if let d = Double(v) { return String(Int(d)) }
+        return v
+    }
+}
+
+/// Flags for a singles player (one) or a doubles pair (two, stacked).
+struct TennisFlags: View {
+    let c: Competitor
+    var width: CGFloat = 22
+    var body: some View {
+        let flags = c.flags ?? (c.logoURL.map { [$0] } ?? [])
+        Group {
+            if flags.count >= 2 {
+                VStack(spacing: 2) {
+                    ForEach(Array(flags.prefix(2).enumerated()), id: \.offset) { _, u in flag(u, h: width * 0.5) }
+                }
+            } else if let u = flags.first {
+                flag(u, h: width * 0.68)
+            } else {
+                RoundedRectangle(cornerRadius: 2).fill(Color.white.opacity(0.12)).frame(width: width, height: width * 0.68)
+            }
+        }
+        .frame(width: width)
+    }
+
+    private func flag(_ u: URL, h: CGFloat) -> some View {
+        CachedImage(urls: [u], contentMode: .fill) { RoundedRectangle(cornerRadius: 2).fill(Color.white.opacity(0.12)) }
+            .frame(width: width, height: h)
+            .clipShape(RoundedRectangle(cornerRadius: 2, style: .continuous))
+    }
+}
+
+/// Fixed-width set grid shared by the list row and the match page.
+struct TennisSetCells: View {
+    let game: Game
+    let index: Int
+    var cell: CGFloat = 20
+    var size: CGFloat = 16
+    var body: some View {
+        let c = game.competitors[index]
+        HStack(spacing: 2) {
+            ForEach(0..<TennisGrid.setCount(game), id: \.self) { s in
+                let won = TennisGrid.wonSet(game, index, s)
+                let v = c.linescores[safe: s].map(TennisGrid.games) ?? ""
+                let tb = c.tiebreaks?[safe: s] ?? ""
+                HStack(alignment: .top, spacing: 0) {
+                    Text(v).font(.system(size: size, weight: won ? .heavy : .semibold, design: .rounded)).monospacedDigit()
+                        .foregroundStyle(won ? Color.white : Color.white.opacity(0.55))
+                    if !tb.isEmpty {
+                        Text(tb).font(.system(size: size * 0.55, weight: .bold, design: .rounded)).monospacedDigit()
+                            .foregroundStyle(Theme.secondary).baselineOffset(size * 0.45)
+                    }
+                }
+                .lineLimit(1).fixedSize()
+                .frame(width: tb.isEmpty ? cell : cell + size * 0.6, alignment: .trailing)
+            }
+        }
+        .fixedSize()
+    }
+}
+
+struct TennisRow: View {
+    @Environment(DataStore.self) private var store
+    let game: Game
+
+    private var hidden: Bool { store.scoreHidden(game) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 6) {
+                Text(game.note ?? "").font(.rounded(13, .bold)).foregroundStyle(Theme.tertiary).lineLimit(1)
+                Spacer(minLength: 8)
+                if game.isLive { Circle().fill(Theme.live).frame(width: 6, height: 6) }
+                Text(game.state == .pre ? GameText.dayTime(game.date) : GameText.status(game))
+                    .font(.rounded(12, .semibold)).foregroundStyle(game.isLive ? Theme.live : Theme.secondary)
+                    .lineLimit(1).fixedSize()
+                    .padding(.trailing, 14)    // sits over the set grid, not over the arrow column
+            }
+            ForEach(Array(game.competitors.prefix(2).enumerated()), id: \.offset) { i, c in
+                HStack(spacing: 8) {
+                    TennisFlags(c: c)
+                    Text(c.pairName ?? c.shortName)
+                        .font(.rounded(16, c.isWinner == true ? .bold : .medium))
+                        .foregroundStyle(c.isWinner == false && game.state == .post ? Color.white.opacity(0.7) : .white)
+                        .lineLimit(1).minimumScaleFactor(0.75).truncationMode(.tail)
+                    if let s = c.seed, !s.isEmpty { Text("(\(s))").font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary).fixedSize() }
+                    Spacer(minLength: 6)
+                    if game.state != .pre {
+                        if hidden {
+                            Image(systemName: "eye.slash").font(.caption).foregroundStyle(Theme.tertiary)
+                        } else {
+                            TennisSetCells(game: game, index: i).layoutPriority(2)
+                        }
+                    }
+                    Group {
+                        if c.isWinner == true, !hidden { Image(systemName: "arrowtriangle.left.fill").font(.system(size: 8, weight: .bold)) }
+                        else { Color.clear }
+                    }
+                    .frame(width: 10)
+                }
+                .frame(minHeight: 26)
+            }
+        }
+        .environment(\.layoutDirection, .leftToRight)
+        .padding(.vertical, 10)
+        .contentShape(Rectangle())
+        .onTapGesture { if hidden { store.revealed.insert(game.id) } }
+    }
+}
+
+/// Match page score card: a "Set" header aligned to the same grid.
+struct TennisScoreCard: View {
+    let game: Game
+    let hidden: Bool
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Text(game.note ?? "").font(.rounded(14, .bold)).foregroundStyle(Theme.secondary).lineLimit(1)
+                Spacer(minLength: 6)
+                HStack(spacing: 2) {
+                    ForEach(0..<TennisGrid.setCount(game), id: \.self) { s in
+                        Text("\(s + 1)").font(.rounded(12, .bold)).foregroundStyle(Theme.tertiary).monospacedDigit()
+                            .frame(width: setWidth(s), alignment: .trailing)
+                    }
+                }
+                .fixedSize()
+                Color.clear.frame(width: 14)
+            }
+            ForEach(Array(game.competitors.prefix(2).enumerated()), id: \.offset) { i, c in
+                HStack(spacing: 10) {
+                    TennisFlags(c: c, width: 28)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(c.pairName ?? c.name).font(.rounded(17, c.isWinner == true ? .heavy : .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                        if c.pairName != nil { Text(c.name).font(.rounded(12, .medium)).foregroundStyle(Theme.tertiary).lineLimit(1).minimumScaleFactor(0.7) }
+                    }
+                    Spacer(minLength: 6)
+                    if !hidden, game.state != .pre { TennisSetCells(game: game, index: i, cell: 26, size: 20).layoutPriority(2) }
+                    Group {
+                        if c.isWinner == true, !hidden { Image(systemName: "trophy.fill").font(.system(size: 11)).foregroundStyle(Theme.gold) }
+                        else { Color.clear }
+                    }
+                    .frame(width: 14)
+                }
+            }
+        }
+        .environment(\.layoutDirection, .leftToRight)
+        .card()
+    }
+
+    /// Header cells match the widest tiebreak cell in that column.
+    private func setWidth(_ s: Int) -> CGFloat {
+        let tb = game.competitors.contains { !($0.tiebreaks?[safe: s] ?? "").isEmpty }
+        return tb ? 26 + 12 : 26
+    }
+}
+
+/// Tennis list: grouped by tournament, the main tournaments first, lesser ones (ITF, Challenger,
+/// qualifying) collapsed behind "Show N more". Each tournament shows its first matches, live first.
+struct TennisGroupedList<Row: View>: View {
+    let games: [Game]
+    @ViewBuilder let row: (Game, [Game]) -> Row
+    @State private var showLesser = false
+    @State private var expanded: Set<String> = []
+    private var perTournament: Int { 6 }
+
+    struct Tournament: Identifiable { let id: String; let games: [Game]; let rank: Int }
+
+    static func rank(_ name: String) -> Int {
+        let n = name.lowercased()
+        if ["australian open", "roland garros", "french open", "wimbledon", "us open"].contains(where: n.contains) { return 0 }
+        if n.contains("finals") || n.contains("davis cup") || n.contains("billie jean") || n.contains("united cup") { return 1 }
+        if n.contains("itf") || n.contains("challenger") || n.contains("qualif") || n.contains("w15") || n.contains("w35")
+            || n.contains("w50") || n.contains("w75") || n.contains("m15") || n.contains("m25") || n.contains("125") { return 9 }
+        if n.contains("1000") || n.contains("masters") { return 2 }
+        return 4
+    }
+
+    private var tournaments: [Tournament] {
+        var order: [String] = []
+        var map: [String: [Game]] = [:]
+        for g in games {
+            let k = g.eventName ?? g.name
+            if map[k] == nil { order.append(k) }
+            map[k, default: []].append(g)
+        }
+        let stateRank: (Game) -> Int = { $0.isLive ? 0 : $0.state == .pre ? 1 : 2 }
+        return order.map { k in
+            let gs = (map[k] ?? []).enumerated().sorted { (stateRank($0.element), $0.offset) < (stateRank($1.element), $1.offset) }.map(\.element)
+            return Tournament(id: k, games: gs, rank: Self.rank(k))
+        }
+        .sorted { ($0.rank, $0.games.contains(where: \.isLive) ? 0 : 1, -$0.games.count) < ($1.rank, $1.games.contains(where: \.isLive) ? 0 : 1, -$1.games.count) }
+    }
+
+    var body: some View {
+        let all = tournaments
+        let top = all.filter { $0.rank < 9 }
+        let main = top.isEmpty ? Array(all.prefix(1)) : top
+        let lesser = all.filter { t in !main.contains { $0.id == t.id } }
+        VStack(spacing: 0) {
+            ForEach(main) { t in section(t) }
+            if !lesser.isEmpty {
+                if showLesser {
+                    ForEach(lesser) { t in section(t) }
+                }
+                Button {
+                    withAnimation(Theme.ease) { showLesser.toggle() }
+                    Haptics.select()
+                } label: {
+                    HStack(spacing: 6) {
+                        Text(showLesser ? L.s("Show less") : L.f("Show %d more", lesser.count))
+                        Text(showLesser ? "" : (lesser.count == 1 ? L.s("tournament") : L.s("tournaments"))).foregroundStyle(Theme.secondary)
+                        Image(systemName: showLesser ? "chevron.up" : "chevron.down").font(.system(size: 12, weight: .bold))
+                    }
+                    .font(.rounded(15, .bold)).foregroundStyle(Theme.brand)
+                    .frame(maxWidth: .infinity).padding(.vertical, 12)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func section(_ t: Tournament) -> some View {
+        let open = expanded.contains(t.id)
+        let shown = open ? t.games : Array(t.games.prefix(perTournament))
+        VStack(spacing: 0) {
+            HStack(spacing: 6) {
+                Image(systemName: "tennisball.fill").font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.brand)
+                Text(t.id).font(.rounded(14, .heavy)).lineLimit(1)
+                Spacer()
+                Text(L.f("%d matches", t.games.count)).font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary)
+            }
+            .padding(.top, 12).padding(.bottom, 2)
+            ForEach(Array(shown.enumerated()), id: \.element.id) { i, g in
+                if i > 0 { Rectangle().fill(Theme.hairline).frame(height: 1) }
+                row(g, t.games)
+            }
+            if t.games.count > perTournament {
+                Button {
+                    withAnimation(Theme.ease) { if open { expanded.remove(t.id) } else { expanded.insert(t.id) } }
+                } label: {
+                    Text(open ? L.s("Show less") : L.f("Show %d more", t.games.count - perTournament))
+                        .font(.rounded(14, .bold)).foregroundStyle(Theme.secondary)
+                        .frame(maxWidth: .infinity).padding(.vertical, 9)
+                        .background(Capsule().fill(Color.white.opacity(0.06)))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .padding(.vertical, 6)
+            }
+            Rectangle().fill(Theme.hairline).frame(height: 1)
+        }
+    }
+}

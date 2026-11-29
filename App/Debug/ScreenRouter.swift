@@ -27,6 +27,27 @@ enum ScreenRouter {
                                             logoURL: URL(string: "https://a.espncdn.com/i/teamlogos/soccer/500/86.png"), colorHex: "FEBE10")]
         }
         if screen == "empty", !p.followedLeagues.contains("baseball/mlb") { p.followedLeagues.append("baseball/mlb") }
+        if screen == "tennis" || screen == "tennisgame" || UserDefaults.standard.bool(forKey: "withtennis") {
+            for k in ["tennis/wta", "tennis/atp"] where !p.followedLeagues.contains(k) { p.followedLeagues.append(k) }
+        }
+        if let extra = UserDefaults.standard.string(forKey: "follow") {
+            for k in extra.split(separator: ",").map(String.init) where !p.followedLeagues.contains(k) { p.followedLeagues.insert(k, at: 0) }
+        }
+        if UserDefaults.standard.bool(forKey: "demosubs") {
+            p.matchAlerts = true
+            await store.loadScoreboard("soccer/eng.1", .today)
+            var subs: [AlertSub] = []
+            let pool = store.games("soccer/eng.1", .today)
+            if let g = pool.first(where: { $0.state != .post }) ?? pool.first {
+                var s = AlertSubs.draft(.game(g), prefs: p); s.liveActivity = true; subs.append(s)
+            }
+            subs.append(AlertSubs.draft(.league("basketball/nba"), prefs: p))
+            var t = AlertSubs.draft(.league("soccer/uefa.champions"), prefs: p); t.kinds = ["soccer.goal", "soccer.red", "soccer.fulltime"]; subs.append(t)
+            subs.append(AlertSub(scope: .team, leagueKey: "soccer/esp.1", targetId: "86", title: "Real Madrid", subtitle: "LaLiga",
+                                 logoURL: URL(string: "https://a.espncdn.com/i/teamlogos/soccer/500/86.png"),
+                                 kinds: ["soccer.goal", "soccer.red", "soccer.kickoff", "soccer.fulltime"]))
+            p.alertSubs = subs
+        }
         store.prefs = p
         switch screen {
         case "empty": router.page = .league("baseball/mlb")
@@ -41,6 +62,18 @@ enum ScreenRouter {
         case "customize": router.showCustomize = true
         case "team": router.teamSheet = TeamRef(leagueKey: "soccer/esp.1", teamId: "86")
         case "player": router.playerSheet = PlayerRef(leagueKey: "basketball/nba", athleteId: "1966", name: "LeBron James")
+        case "tennis": router.page = .league(UserDefaults.standard.string(forKey: "league") ?? "tennis/wta")
+        case "tennisgame":
+            var pool: [Game] = []
+            for k in ["tennis/wta", "tennis/atp"] {
+                for day in [DayTab.today, .yesterday] {
+                    await store.loadScoreboard(k, day)
+                    pool += store.games(k, day).filter { $0.competitors.count == 2 }
+                }
+            }
+            let pick = pool.first(where: { $0.state != .pre && $0.competitors.contains { $0.pairName != nil } })
+                ?? pool.first(where: { $0.state != .pre }) ?? pool.first
+            if let g = pick { router.open([g], at: g) }
         case "game":
             // Prefer a live game, then a finished one, then anything. `-league` narrows the pool.
             var pool: [Game] = []

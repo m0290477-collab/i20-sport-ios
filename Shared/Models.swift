@@ -36,6 +36,12 @@ public struct Competitor: Codable, Hashable, Sendable, Identifiable {
     public var order: Int?
     public var linescores: [String]
     public var isAthlete: Bool
+    /// Tennis: tiebreak points per set ("" when the set had none), parallel to `linescores`.
+    public var tiebreaks: [String]? = nil
+    /// Tennis doubles: one flag per player (singles use `logoURL`).
+    public var flags: [URL]? = nil
+    /// Tennis doubles: "Riera / Herrero".
+    public var pairName: String? = nil
 
     public init(id: String, name: String, shortName: String, abbreviation: String, logoURL: URL? = nil,
                 headshotURL: URL? = nil, colorHex: String? = nil, altColorHex: String? = nil, homeAway: String? = nil,

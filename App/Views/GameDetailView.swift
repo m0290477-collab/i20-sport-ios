@@ -246,6 +246,9 @@ struct GameDetailView: View {
                 CircleIconButton(systemImage: topInset == nil ? "chevron.backward" : "chevron.down", size: 44) { dismiss() }
                     .accessibilityLabel(L.s("Close"))
                 Spacer()
+                if AlertSubs.supports(g.leagueKey) {
+                    NotifyBellButton(target: .game(g), disabled: g.state == .post || g.state == .postponed)
+                }
                 LiveActivityButton(game: g)
                 ShareLink(item: ScoreCardImage(game: g), message: Text(ShareCard.text(g, hidden: hidden)), preview: SharePreview(ShareCard.text(g, hidden: hidden), image: Image("BrandMark"))) {
                     Image(systemName: "square.and.arrow.up").font(.system(size: 17, weight: .bold))
@@ -800,34 +803,84 @@ struct BoxScoreTab: View {
             }
             let mine = tables.filter { $0.teamId == teamId }
             if mine.isEmpty { EmptyCard(title: L.s("No stats yet")).card() }
-            ForEach(mine) { t in
-                VStack(alignment: .leading, spacing: 6) {
+            ForEach(ordered(mine)) { t in
+                VStack(alignment: .leading, spacing: 8) {
                     Text(t.title == "Starters" ? L.s("Starters") : t.title == "Bench" ? L.s("Bench") : t.title).font(.rounded(18, .heavy))
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        Grid(alignment: .trailing, horizontalSpacing: 12, verticalSpacing: 8) {
-                            GridRow {
-                                Text("").gridColumnAlignment(.leading)
-                                ForEach(t.labels, id: \.self) { Text($0) }
-                            }
-                            .font(.caption.weight(.semibold)).foregroundStyle(Theme.tertiary)
-                            ForEach(t.rows) { r in
-                                GridRow {
-                                    NavigationLink(value: PlayerRef(leagueKey: game.leagueKey, athleteId: r.id, name: r.name)) {
-                                        Text(r.name).lineLimit(1).frame(minWidth: 110, alignment: .leading)
-                                    }
-                                    .buttonStyle(.plain)
-                                    ForEach(Array(r.values.enumerated()), id: \.offset) { _, v in Text(v) }
-                                }
-                                .font(.subheadline).monospacedDigit()
-                            }
-                        }
-                    }
+                    BoxScoreGrid(game: game, table: t)
                 }
                 .card()
             }
         }
         .environment(\.layoutDirection, .leftToRight)
         .onAppear { if teamId.isEmpty { teamId = game.leftSide?.id ?? "" } }
+    }
+}
+
+extension BoxScoreTab {
+    /// Debug: `-box Defenses` puts that table first for the screenshot run.
+    func ordered(_ ts: [BoxScoreTable]) -> [BoxScoreTable] {
+        #if DEBUG
+        if let k = UserDefaults.standard.string(forKey: "box") {
+            return ts.filter { $0.title.localizedCaseInsensitiveContains(k) } + ts.filter { !$0.title.localizedCaseInsensitiveContains(k) }
+        }
+        #endif
+        return ts
+    }
+}
+
+/// Box score table: the player column stays put; the stat columns (header + values in one Grid, so they
+/// always line up) scroll sideways, with a fade at the right edge while more columns are hidden.
+struct BoxScoreGrid: View {
+    let game: Game
+    let table: BoxScoreTable
+    @State private var moreRight = true
+    private let rowH: CGFloat = 30
+    private let headH: CGFloat = 22
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
+                Color.clear.frame(height: headH)
+                ForEach(table.rows) { r in
+                    NavigationLink(value: PlayerRef(leagueKey: game.leagueKey, athleteId: r.id, name: r.name)) {
+                        Text(r.name).font(.rounded(15, .medium)).lineLimit(1).minimumScaleFactor(0.8)
+                            .frame(height: rowH, alignment: .leading)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .frame(width: 118, alignment: .leading)
+            ScrollView(.horizontal, showsIndicators: false) {
+                Grid(alignment: .trailing, horizontalSpacing: 14, verticalSpacing: 0) {
+                    GridRow {
+                        ForEach(Array(table.labels.enumerated()), id: \.offset) { _, l in
+                            Text(l).font(.rounded(12, .bold)).foregroundStyle(Theme.tertiary).lineLimit(1).fixedSize()
+                                .frame(height: headH)
+                        }
+                    }
+                    ForEach(table.rows) { r in
+                        GridRow {
+                            ForEach(Array(r.values.enumerated()), id: \.offset) { _, v in
+                                Text(v).font(.rounded(15, .medium)).monospacedDigit().lineLimit(1).fixedSize()
+                                    .frame(height: rowH)
+                            }
+                        }
+                    }
+                }
+                .padding(.leading, 4).padding(.trailing, 18)
+            }
+            .onScrollGeometryChange(for: Bool.self) { g in
+                g.contentOffset.x + g.containerSize.width < g.contentSize.width - 6
+            } action: { _, v in moreRight = v }
+            .overlay(alignment: .trailing) {
+                LinearGradient(colors: [Color(white: 0.105).opacity(0), Color(white: 0.105)], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: 30)
+                    .allowsHitTesting(false)
+                    .opacity(moreRight ? 1 : 0)
+                    .animation(.easeOut(duration: 0.15), value: moreRight)
+            }
+        }
+        .environment(\.layoutDirection, .leftToRight)
     }
 }
 
@@ -856,6 +909,14 @@ struct ResultsTab: View {
     let game: Game
     let hidden: Bool
     var body: some View {
+        if game.sport == .tennis, game.competitors.count == 2 {
+            TennisScoreCard(game: game, hidden: hidden)
+        } else {
+            list
+        }
+    }
+
+    private var list: some View {
         VStack(spacing: 0) {
             ForEach(Array(game.competitors.enumerated()), id: \.offset) { i, c in
                 HStack(spacing: 10) {

@@ -40,6 +40,45 @@ function store(name, init) {
 }
 const votes = store('votes', {});            // game -> { device: pick }
 const tokens = store('tokens', { activities: {}, devices: {} });
+// Bell subscriptions keyed by push token: [{ scope: game|league|team, league, id, events:[sport.kind], until, at }]
+const subsStore = store('subs', {});
+const SCOPES = ['game', 'league', 'team'];
+function cleanSub(x) {
+  if (!x || !SCOPES.includes(x.scope)) return null;
+  const league = clean(x.league, 40); const id = clean(x.id, 40);
+  if (!/^[a-z]+\/[a-z0-9.\-]+$/.test(league) || !id) return null;
+  const events = (Array.isArray(x.events) ? x.events : []).map((k) => clean(k, 30)).filter((k) => ALL_KINDS.includes(k)).slice(0, 20);
+  const until = Number.isFinite(+x.until) && +x.until > 0 ? Math.min(+x.until, Date.now() + 30 * 864e5) : null;
+  return { scope: x.scope, league, id, events, until, at: Date.now() };
+}
+const subKey = (x) => x.scope + '|' + x.league + '|' + x.id;
+function pruneSubs() {
+  const all = subsStore.get(); let changed = false;
+  for (const [tok, list] of Object.entries(all)) {
+    const keep = list.filter((x) => !(x.until && x.until < Date.now()));
+    if (keep.length !== list.length) { changed = true; if (keep.length) all[tok] = keep; else delete all[tok]; }
+  }
+  if (changed) subsStore.save();
+}
+setInterval(pruneSubs, 10 * 60000);
+// Per-game subscriptions end at full time / final / result.
+function endGameSubs(league, eventId) {
+  const all = subsStore.get(); let changed = false;
+  for (const [tok, list] of Object.entries(all)) {
+    const keep = list.filter((x) => !(x.scope === 'game' && x.league === league && x.id === String(eventId)));
+    if (keep.length !== list.length) { changed = true; if (keep.length) all[tok] = keep; else delete all[tok]; }
+  }
+  if (changed) subsStore.save();
+}
+// The most specific matching subscription decides (game > team > league); null = none matches.
+function subFor(list, league, eventId, teams) {
+  if (!list || !list.length) return null;
+  const now = Date.now();
+  const live = list.filter((x) => x.league === league && !(x.until && x.until < now));
+  return live.find((x) => x.scope === 'game' && x.id === String(eventId))
+    || live.find((x) => x.scope === 'team' && teams.includes(league + '#' + x.id))
+    || live.find((x) => x.scope === 'league') || null;
+}
 
 // ---------------------------------------------------------------- HTTP helpers
 async function fetchJSON(url, timeoutMs = 8000, ua = UA) {
@@ -86,6 +125,7 @@ function wantedLeagues() {
   for (const c of clients) for (const l of c.leagues) s.add(l);
   for (const t of Object.values(tokens.get().activities)) s.add(t.league);
   for (const d of Object.values(tokens.get().devices)) { for (const l of d.leagues || []) s.add(l); for (const t of d.teams || []) s.add(String(t).split('#')[0]); }
+  for (const list of Object.values(subsStore.get())) for (const x of list) s.add(x.league);
   return [...s].filter((l) => /^[a-z]+\/[a-z0-9.\-]+$/.test(l)).slice(0, 60);
 }
 // A "unit" is what one alert is about: the game (team sports) or each bout / race session / tennis match.
@@ -204,6 +244,7 @@ async function pollLeague(league) {
         if (prev && prev.sig !== now.sig) {
           changed.add(e.id);
           for (const [kind, side] of unitEvents(sportOf(league), prev, now, now.flags)) onMatchEvent(league, u, kind, side);
+          if (prev.state === 'in' && now.state === 'post' && !INDIVIDUAL.test(league)) endGameSubs(league, e.id);
           if (!INDIVIDUAL.test(league)) onActivityUpdate(league, e);
         }
         st.snap.set(u.id, now);
@@ -258,7 +299,7 @@ function apnsPush(token, payload, headers) {
     req.on('end', () => {
       log('apns', code, body.slice(0, 120));
       // Uninstalled app / stale token: forget it so we never push to it again.
-      if (code === 410 || /BadDeviceToken|Unregistered/.test(body)) { delete tokens.get().devices[token]; delete tokens.get().activities[token]; tokens.save(); }
+      if (code === 410 || /BadDeviceToken|Unregistered/.test(body)) { delete tokens.get().devices[token]; delete tokens.get().activities[token]; tokens.save(); if (subsStore.get()[token]) { delete subsStore.get()[token]; subsStore.save(); } }
     });
   });
   req.on('error', (e) => log('apns err', e.message));
@@ -319,12 +360,23 @@ function onMatchEvent(league, u, kind) {
   // `kind` keeps the soccer names the app already understands (goal, red, var…); `key` is the full sport.kind.
   broadcast({ type: 'event', kind, key, league, eventId: e.id, text: line, who }, (cl) => cl.leagues.has(league));
   const teams = (c.competitors || []).map((x) => league + '#' + (x.id || x.team?.id));
-  for (const [tok, d] of Object.entries(tokens.get().devices)) {
+  const devices = tokens.get().devices, allSubs = subsStore.get();
+  const toks = new Set([...Object.keys(devices), ...Object.keys(allSubs)]);
+  for (const tok of toks) {
+    const d = devices[tok] || { teams: [], leagues: [], master: true };
     if (d.master === false) continue;
-    const inLeague = (d.leagues || []).includes(league);
-    const follows = INDIVIDUAL.test(league) ? inLeague : (d.teams.some((t) => teams.includes(t)) || (d.onlyTeams === false && inLeague));
-    if (!follows) continue;
-    const kinds = Array.isArray(d.events) ? d.events : DEFAULT_KINDS;
+    const sub = subFor(allSubs[tok], league, e.id, teams);
+    let kinds;
+    if (sub) kinds = sub.events;
+    else {
+      if (!devices[tok]) continue;
+      const inLeague = (d.leagues || []).includes(league);
+      const muted = d.muted || [];
+      const myTeams = (d.teams || []).filter((t) => !muted.includes(t));
+      const follows = INDIVIDUAL.test(league) ? inLeague : (myTeams.some((t) => teams.includes(t)) || (d.onlyTeams === false && inLeague));
+      if (!follows) continue;
+      kinds = Array.isArray(d.events) ? d.events : DEFAULT_KINDS;
+    }
     if (!kinds.includes(key) && !(sport === 'soccer' && kinds.includes(kind))) continue;
     if (inQuiet(d)) continue;
     const lang = d.lang === 'ar' ? 'ar' : 'en';
@@ -334,6 +386,7 @@ function onMatchEvent(league, u, kind) {
     apnsPush(tok, { aps: { alert: { title, body: who || line }, ...(chosen ? { sound: chosen } : {}), 'thread-id': e.id, 'interruption-level': ['goal', 'red', 'td', 'hr'].includes(kind) ? 'time-sensitive' : 'active' },
       kind, key, league, eventId: e.id }, { 'apns-topic': APNS.topic, 'apns-push-type': 'alert', 'apns-priority': '10', 'apns-collapse-id': (u.id + kind).slice(0, 60) });
   }
+  if (['fulltime', 'final', 'finish', 'result', 'match'].includes(kind) && !INDIVIDUAL.test(league)) endGameSubs(league, e.id);
 }
 const laLast = new Map(); // token -> { at, score }
 function onActivityUpdate(league, e) {
@@ -554,8 +607,40 @@ const routes = {
     const evs = Array.isArray(b.events) ? b.events.map((k) => (KINDS.soccer.includes(k) ? 'soccer.' + k : k)).filter((k) => ALL_KINDS.includes(k)) : DEFAULT_KINDS;
     tokens.get().devices[tok] = { teams: (Array.isArray(b.teams) ? b.teams : []).map((t) => clean(t)).slice(0, 80),
       leagues: (Array.isArray(b.leagues) ? b.leagues : []).map((t) => clean(t, 40)).slice(0, 40),
-      events: evs, sounds, quiet: q, master: b.master !== false, onlyTeams: b.onlyTeams !== false, lang: b.lang === 'ar' ? 'ar' : 'en', at: Date.now() }; tokens.save();
+      events: evs, sounds, quiet: q, master: b.master !== false,
+      muted: (Array.isArray(b.muted) ? b.muted : []).map((t) => clean(t)).slice(0, 80), onlyTeams: b.onlyTeams !== false, lang: b.lang === 'ar' ? 'ar' : 'en', at: Date.now() }; tokens.save();
     send(res, 200, { ok: true, apns: apnsEnabled() });
+  },
+  // Bell subscriptions (keyed by push token; no account).
+  'POST /subscribe': async (req, res) => {
+    const b = await readBody(req); const tok = clean(b.token, 200);
+    if (!/^[0-9a-f]{32,200}$/.test(tok)) return send(res, 400, { error: 'bad token' });
+    if (!allow('sub:' + tok, 60, 60000)) return send(res, 429, { error: 'slow down' });
+    const x = cleanSub(b); if (!x) return send(res, 400, { error: 'bad subscription' });
+    const all = subsStore.get(); const list = (all[tok] || []).filter((y) => subKey(y) !== subKey(x));
+    list.push(x); all[tok] = list.slice(-200); subsStore.save();
+    send(res, 200, { ok: true, count: all[tok].length });
+  },
+  'POST /unsubscribe': async (req, res) => {
+    const b = await readBody(req); const tok = clean(b.token, 200);
+    if (!/^[0-9a-f]{32,200}$/.test(tok)) return send(res, 400, { error: 'bad token' });
+    const k = subKey({ scope: b.scope, league: clean(b.league, 40), id: clean(b.id, 40) });
+    const all = subsStore.get(); const list = (all[tok] || []).filter((y) => subKey(y) !== k);
+    if (list.length) all[tok] = list; else delete all[tok];
+    subsStore.save(); send(res, 200, { ok: true, count: list.length });
+  },
+  'POST /subs/sync': async (req, res) => {
+    const b = await readBody(req, 64 * 1024); const tok = clean(b.token, 200);
+    if (!/^[0-9a-f]{32,200}$/.test(tok)) return send(res, 400, { error: 'bad token' });
+    if (!allow('sub:' + tok, 60, 60000)) return send(res, 429, { error: 'slow down' });
+    const list = (Array.isArray(b.subs) ? b.subs : []).map(cleanSub).filter(Boolean).slice(0, 200);
+    const all = subsStore.get(); if (list.length) all[tok] = list; else delete all[tok];
+    subsStore.save(); send(res, 200, { ok: true, count: list.length });
+  },
+  'GET /subs': (req, res, url) => {
+    const tok = clean(url.searchParams.get('token'), 200);
+    if (!/^[0-9a-f]{32,200}$/.test(tok)) return send(res, 400, { error: 'bad token' });
+    send(res, 200, { subs: subsStore.get()[tok] || [] });
   },
   'GET /mc/find': async (req, res, url) => {
     const date = clean(url.searchParams.get('date'), 8), home = clean(url.searchParams.get('home')), away = clean(url.searchParams.get('away'));
@@ -593,4 +678,4 @@ if (require.main === module) {
   server.listen(PORT, HOST, () => log(`i20 relay on ${HOST}:${PORT} · apns ${apnsEnabled() ? 'ON' : 'off'} · leagues ${DEFAULT_LEAGUES.length}`));
   loop();
 }
-module.exports = { unitEvents, snapOf, ALL_KINDS, DEFAULT_KINDS, inQuiet, alertText, server, trimMatch, findMatch, sim, sig, matchEvents, leagueCentre, teamCentre, fmDate };
+module.exports = { subFor, cleanSub, endGameSubs, subsStore, onMatchEvent, tokens, unitEvents, snapOf, ALL_KINDS, DEFAULT_KINDS, inQuiet, alertText, server, trimMatch, findMatch, sim, sig, matchEvents, leagueCentre, teamCentre, fmDate };

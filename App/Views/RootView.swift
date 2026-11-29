@@ -123,6 +123,11 @@ struct RootView: View {
         HStack {
             Wordmark()
             Spacer()
+            if !router.showMenu, case .league(let k) = router.page, AlertSubs.supports(k) {
+                NotifyBellButton(target: .league(k), size: 40)
+                    .id("bell-" + k)
+                    .padding(.trailing, 4)
+            }
             if !router.showMenu {
                 Button {
                     withAnimation(Theme.ease) { router.showMenu = true }

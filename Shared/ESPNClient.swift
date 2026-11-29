@@ -173,7 +173,36 @@ public struct ESPNClient: Sendable {
             let record = x["records"][0]["summary"].string ?? x["record"][0]["displayValue"].string ?? x["record"].string
             let seed = x["curatedRank"]["current"].int.flatMap { $0 < 99 ? String($0) : nil } ?? x["seed"].string
             let lines = x["linescores"].array.compactMap { $0["displayValue"].string ?? $0["value"].string }
-            return Competitor(
+            let tbs = x["linescores"].array.map { l -> String in l["tiebreak"].int.map(String.init) ?? "" }
+            // Doubles: no team/athlete, a roster of two players with their own flags.
+            let roster = x["roster"]
+            if !x["team"].exists, !x["athlete"].exists, roster.exists {
+                let players = roster["athletes"].array
+                let flags = players.compactMap { $0["flag"]["href"].url }
+                let lastNames = players.map { p -> String in
+                    let full = p["displayName"].string ?? p["shortName"].string ?? ""
+                    let short = p["shortName"].string ?? full
+                    // "A. Herrero Linana" -> "Herrero Linana"
+                    if let dot = short.firstIndex(of: "."), short.distance(from: short.startIndex, to: dot) <= 2 {
+                        return String(short[short.index(after: dot)...]).trimmingCharacters(in: .whitespaces)
+                    }
+                    return full.split(separator: " ").last.map(String.init) ?? full
+                }
+                let pair = lastNames.filter { !$0.isEmpty }.joined(separator: " / ")
+                var comp = Competitor(
+                    id: x["id"].string ?? UUID().uuidString,
+                    name: roster["displayName"].string ?? pair,
+                    shortName: pair.isEmpty ? (roster["shortDisplayName"].string ?? "") : pair,
+                    abbreviation: lastNames.map { String($0.prefix(3)).uppercased() }.joined(separator: "/"),
+                    logoURL: flags.first, homeAway: x["homeAway"].string, score: x["score"].displayValue,
+                    isWinner: x["winner"].bool, seed: x["seed"].string, order: x["order"].int,
+                    linescores: lines, isAthlete: true)
+                comp.tiebreaks = tbs
+                comp.flags = flags
+                comp.pairName = pair
+                return comp
+            }
+            var comp = Competitor(
                 id: x["id"].string ?? t["id"].string ?? UUID().uuidString,
                 name: t["displayName"].string ?? t["fullName"].string ?? t["name"].string ?? "",
                 shortName: t["shortDisplayName"].string ?? t["shortName"].string ?? t["displayName"].string ?? "",
@@ -185,6 +214,8 @@ public struct ESPNClient: Sendable {
                 isWinner: x["winner"].bool,
                 record: record, seed: seed, order: x["order"].int,
                 linescores: lines, isAthlete: isAthlete)
+            if tbs.contains(where: { !$0.isEmpty }) { comp.tiebreaks = tbs }
+            return comp
         }
         .sorted { ($0.homeAway == "away" ? 0 : 1, $0.order ?? 0) < ($1.homeAway == "away" ? 0 : 1, $1.order ?? 0) }
 

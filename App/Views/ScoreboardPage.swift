@@ -23,7 +23,7 @@ struct ScoreboardPage: View {
     var body: some View {
         ScrollViewReader { proxy in
         ScrollView {
-            LazyVStack(spacing: 16, pinnedViews: []) {
+            LazyVStack(spacing: 16, pinnedViews: [.sectionHeaders]) {
                 if Connectivity.shared.isOffline, leagues.contains(where: { !store.games($0, day).isEmpty }) { OfflineBanner().transition(.opacity) }
                 if case .home = kind, store.prefs.followedLeagues.isEmpty && store.prefs.followedTeams.isEmpty {
                     welcome
@@ -31,6 +31,8 @@ struct ScoreboardPage: View {
                     EmptyCard(title: L.f("%@ Returns Next Season", LeagueCatalog.league(k)?.name(L.language) ?? ""))
                         .card(tint: tint)
                     if LeagueCatalog.league(k)?.hasStandings == true { StandingsSection(leagueKey: k, highlight: []) }
+                } else if case .home = kind {
+                    homeStack
                 } else {
                     gamesCard
                     if case .league(let k) = kind, let def = LeagueCatalog.league(k) {
@@ -87,6 +89,15 @@ struct ScoreboardPage: View {
                 proxy.scrollTo("standings", anchor: .top)
             }
             #endif
+            #if DEBUG
+            if case .home = kind, let n = UserDefaults.standard.string(forKey: "homescroll").flatMap(Int.init) {
+                try? await Task.sleep(for: .seconds(4))
+                let ks = store.prefs.followedLeagues.filter { !store.games($0, day).isEmpty }
+                if let k = ks[safe: n], let g = store.games(k, day)[safe: min(2, store.games(k, day).count - 1)] {
+                    withAnimation(nil) { proxy.scrollTo("row-" + g.id, anchor: .top) }
+                }
+            }
+            #endif
             if day == .today { await store.pollLive(leagues: leagues) }
         }
         }
@@ -126,6 +137,72 @@ struct ScoreboardPage: View {
         .padding(.horizontal, 14).padding(.bottom, 8)
         .background(CardBackground(tint: tint, radius: 30))
         .animation(Theme.spring, value: day)
+    }
+
+    // MARK: home: one card per league with a pinned, league-tinted header band
+
+    @ViewBuilder
+    private var homeStack: some View {
+        VStack(spacing: 0) {
+            TextSegments(items: DayTab.allCases, selection: $day) { $0.title }
+        }
+        .background(CardBackground(tint: Theme.brand, radius: 24))
+        .animation(Theme.spring, value: day)
+        let mine = store.myTeamsGames(day)
+        if !store.prefs.followedTeams.isEmpty {
+            Section {
+                LeagueSectionBody {
+                    if mine.isEmpty, day == .upcoming, !store.myTeamLeagues.contains(where: { store.isLoading($0, day) }) {
+                        NextFixtures()
+                    } else if mine.isEmpty {
+                        Text(day.emptyText).font(.rounded(15, .semibold)).foregroundStyle(Theme.secondary)
+                            .frame(maxWidth: .infinity).padding(.vertical, 18)
+                    } else {
+                        list(mine, label: true, compactEmpty: true, leagues: store.myTeamLeagues)
+                    }
+                }
+            } header: {
+                LeagueBand(title: L.s("My Teams"), systemImage: "star.fill", tint: Theme.gold) { router.page = .myTeams }
+            }
+        }
+        ForEach(store.prefs.followedLeagues, id: \.self) { k in
+            if let def = LeagueCatalog.league(k) {
+                let games = store.games(k, day)
+                if !games.isEmpty {
+                    let common = Self.commonNote(games)
+                    Section {
+                        LeagueSectionBody { list(games, label: false, leagues: [k], hideNote: common != nil) }
+                    } header: {
+                        LeagueBand(title: def.name(L.language), logo: store.scoreboard(k, day)?.logo ?? def.logoURL,
+                                   subtitle: common, tint: Color(hex: def.colorHex),
+                                   live: games.filter(\.isLive).count) { router.page = .league(k) }
+                    }
+                    .id("sec-" + k)
+                }
+            }
+        }
+        if mine.isEmpty && store.prefs.followedLeagues.allSatisfy({ store.games($0, day).isEmpty }) && !(day == .upcoming && !store.prefs.followedTeams.isEmpty) {
+            let all = store.prefs.followedLeagues + store.myTeamLeagues
+            VStack(spacing: 0) {
+                if all.contains(where: { store.isLoading($0, day) }) {
+                    skeletonRows
+                } else if all.contains(where: { store.hasFailed($0, day) }) {
+                    OfflineCard { Task { await store.loadViews(leagues: leagues, day: day, force: true) } }
+                } else {
+                    emptyState
+                }
+            }
+            .padding(.horizontal, 14)
+            .background(CardBackground(radius: 26))
+        }
+    }
+
+    /// The round/stage line when every game in the section shares it ("CONMEBOL Libertadores, Final").
+    static func commonNote(_ games: [Game]) -> String? {
+        guard games.first?.sport.isTeamSport == true else { return nil }
+        let notes = games.map { GameText.note($0) }
+        guard let first = notes.first ?? nil, notes.allSatisfy({ $0 == first }) else { return nil }
+        return first
     }
 
     @ViewBuilder
@@ -180,7 +257,7 @@ struct ScoreboardPage: View {
     }
 
     @ViewBuilder
-    private func list(_ games: [Game], label: Bool, compactEmpty: Bool = false, leagues: [String] = []) -> some View {
+    private func list(_ games: [Game], label: Bool, compactEmpty: Bool = false, leagues: [String] = [], hideNote: Bool = false) -> some View {
         if games.isEmpty {
             if !compactEmpty {
                 if leagues.contains(where: { store.isLoading($0, day) }) {
@@ -191,13 +268,21 @@ struct ScoreboardPage: View {
                     emptyState
                 }
             }
+        } else if games.count > 8, games.allSatisfy({ $0.sport == .tennis }) {
+            TennisGroupedList(games: games) { g, group in
+                Button { Haptics.select(); router.open(group, at: g) } label: { GameRow(game: g, showLeagueLabel: label) }
+                    .buttonStyle(PressableRowStyle())
+                    .gameTransitionSource(g.id, ns: gameNS)
+                    .id("row-" + g.id)
+            }
         } else {
             ForEach(Array(games.enumerated()), id: \.element.id) { i, g in
                 if i > 0 { Rectangle().fill(Theme.hairline).frame(height: 1) }
-                Button { Haptics.select(); router.open(games, at: g) } label: { GameRow(game: g, showLeagueLabel: label) }
+                Button { Haptics.select(); router.open(games, at: g) } label: { GameRow(game: g, showLeagueLabel: label, hideNote: hideNote) }
                     .buttonStyle(PressableRowStyle())
                     .gameTransitionSource(g.id, ns: gameNS)
                     .sensoryFeedback(.impact(weight: .heavy), trigger: store.scoreTick[g.id] ?? 0) { _, _ in store.prefs.goalHaptics }
+                    .id("row-" + g.id)
             }
         }
     }
@@ -276,5 +361,74 @@ struct NextFixtures: View {
             }
             loaded = true
         }
+    }
+}
+
+
+/// Home section header: league logo (28 pt), bold name, the shared round/stage line, a league-colour
+/// strip. Opaque so it can stay pinned over the rows while scrolling inside that league.
+struct LeagueBand: View {
+    let title: String
+    var logo: URL? = nil
+    var systemImage: String? = nil
+    var subtitle: String? = nil
+    var tint: Color = Theme.brand
+    var live: Int = 0
+    var action: () -> Void
+    var body: some View {
+        let shape = UnevenRoundedRectangle(topLeadingRadius: 24, bottomLeadingRadius: 0, bottomTrailingRadius: 0, topTrailingRadius: 24, style: .continuous)
+        Button(action: { Haptics.select(); action() }) {
+            HStack(spacing: 12) {
+                if let systemImage {
+                    Image(systemName: systemImage).font(.system(size: 18, weight: .bold)).foregroundStyle(tint)
+                        .frame(width: 34, height: 34).background(Circle().fill(tint.opacity(0.18)))
+                } else {
+                    TeamLogo(url: logo, size: 28)
+                        .frame(width: 34, height: 34).background(Circle().fill(Color.white.opacity(0.08)))
+                }
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title).font(.rounded(19, .heavy)).lineLimit(1).minimumScaleFactor(0.75)
+                    if let subtitle, !subtitle.isEmpty {
+                        Text(subtitle).font(.rounded(12, .semibold)).foregroundStyle(.white.opacity(0.7)).lineLimit(1).minimumScaleFactor(0.8)
+                    }
+                }
+                Spacer(minLength: 6)
+                if live > 0 {
+                    HStack(spacing: 4) {
+                        Circle().fill(Theme.live).frame(width: 6, height: 6)
+                        Text(L.f("%d live", live)).font(.rounded(12, .bold)).foregroundStyle(Theme.live)
+                    }
+                    .padding(.horizontal, 8).padding(.vertical, 4)
+                    .background(Capsule().fill(Theme.live.opacity(0.14)))
+                }
+                Image(systemName: "chevron.forward").font(.system(size: 13, weight: .heavy)).foregroundStyle(.white.opacity(0.5))
+            }
+            .padding(.horizontal, 14).padding(.vertical, 11)
+            .frame(maxWidth: .infinity)
+            .background {
+                ZStack {
+                    shape.fill(Color(white: 0.09))
+                    shape.fill(LinearGradient(colors: [tint.opacity(0.42), tint.opacity(0.16)], startPoint: .leading, endPoint: .trailing))
+                }
+            }
+            .overlay(alignment: .bottom) { Rectangle().fill(Color.white.opacity(0.10)).frame(height: 1) }
+            .overlay(shape.strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
+            .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .padding(.top, 6)
+    }
+}
+
+/// Rows of one home section: the lower half of the league card.
+struct LeagueSectionBody<Content: View>: View {
+    @ViewBuilder var content: Content
+    var body: some View {
+        let shape = UnevenRoundedRectangle(topLeadingRadius: 0, bottomLeadingRadius: 24, bottomTrailingRadius: 24, topTrailingRadius: 0, style: .continuous)
+        VStack(spacing: 0) { content }
+            .padding(.horizontal, 14).padding(.bottom, 4)
+            .background(shape.fill(Color(white: 0.105)))
+            .overlay(shape.strokeBorder(Theme.cardStroke, lineWidth: 1))
+            .padding(.top, -16)     // sits flush under its header (cancels the stack spacing)
     }
 }

@@ -5,10 +5,14 @@ struct GameRow: View {
     @Environment(DataStore.self) private var store
     let game: Game
     var showLeagueLabel: Bool = false
+    /// The section header already shows this note (round/stage shared by every game in the league).
+    var hideNote: Bool = false
 
     var body: some View {
         if game.sport.isTeamSport, game.competitors.count == 2 {
             teamRow
+        } else if game.sport == .tennis, game.competitors.count == 2 {
+            TennisRow(game: game)
         } else {
             eventRow
         }
@@ -18,8 +22,8 @@ struct GameRow: View {
 
     private var teamRow: some View {
         VStack(spacing: 4) {
-            if showLeagueLabel || GameText.note(game) != nil {
-                Text([showLeagueLabel ? LeagueCatalog.league(game.leagueKey)?.name(L.language) : nil, GameText.note(game)]
+            if showLeagueLabel || (GameText.note(game) != nil && !hideNote) {
+                Text([showLeagueLabel ? LeagueCatalog.league(game.leagueKey)?.name(L.language) : nil, hideNote ? nil : GameText.note(game)]
                         .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary).lineLimit(1)
             }

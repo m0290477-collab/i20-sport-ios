@@ -183,6 +183,7 @@ final class DataStore {
         failed.remove(key)
         isOffline = false
         LiveActivityManager.shared.sync(with: fresh.games, store: self)
+        AlertSubs.onScoreboard(fresh.games, store: self)
     }
 
     /// Loads every scoreboard the given view needs, in parallel.

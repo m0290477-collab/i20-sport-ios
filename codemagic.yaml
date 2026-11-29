@@ -96,7 +96,24 @@ workflows:
               xcrun simctl io "$UDID" screenshot "$OUT/$P$NAME.png" || echo "SHOT FAILED $P$NAME" >> "$OUT/errors.txt"
               xcrun simctl spawn "$UDID" launchctl list | grep -q "com.i20i.sport" || echo "NOT RUNNING after $P$NAME (crash?)" >> "$OUT/errors.txt"
             }
-            if [ "$P" = "pm_" ]; then
+            if [ -n "$SHOTS" ]; then
+              shoot 00_warmup 20 -screen home
+              shoot b_01_game_bell 24 -screen game -league hockey/nhl
+              shoot b_02_game_sheet 26 -screen game -league hockey/nhl -bell game
+              shoot b_03_league_bell 16 -screen league
+              shoot b_04_league_sheet 18 -screen league -bell league
+              shoot b_05_team_bell 16 -screen team
+              shoot b_06_settings_subs 16 -screen settings -push notifications -demosubs YES -swipe YES
+              shoot b_07_nhl_box 26 -screen game -league hockey/nhl -tab box -box Defenses
+              shoot b_08_tennis_list 18 -screen tennis
+              shoot b_09_tennis_doubles 22 -screen tennisgame
+              shoot b_10_home_sections 18 -screen home -withtennis YES -follow soccer/conmebol.libertadores
+              shoot b_11_home_scrolled 20 -screen home -homescroll 1
+              shoot b_12_home_tennis 20 -screen home -withtennis YES -homescroll 4
+              shoot b_13_home_ar 18 -screen home -lang ar
+              shoot b_14_tennis_atp 18 -screen tennis -league tennis/atp
+              shoot b_15_game_soccer 22 -screen game -league soccer/eng.1
+            elif [ "$P" = "pm_" ]; then
               shoot 00_offline_firstlaunch 10 -screen home -offline YES
               shoot 01_onboarding 8 -screen onboarding
               shoot 02_customize 10 -screen customize
@@ -166,8 +183,10 @@ workflows:
           }
           PM=$(udid_for "iPhone 17 Pro Max" "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro-Max")
           run_device "$PM" pm_
-          PRO=$(udid_for "iPhone 17 Pro" "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro")
-          run_device "$PRO" pro_
+          if [ -z "$SHOTS" ]; then
+            PRO=$(udid_for "iPhone 17 Pro" "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro")
+            run_device "$PRO" pro_
+          fi
           find ~/Library/Logs/DiagnosticReports -name "*I20Sport*" -exec cp {} "$OUT/" \; 2>/dev/null || true
           ls -la "$OUT"
           cd "$CM_BUILD_DIR" && zip -qr screens.zip screens

@@ -1,5 +1,31 @@
 import Foundation
 
+/// A bell subscription. `targetId` is the event id (game), the league key (league) or the team id (team).
+public struct AlertSub: Codable, Hashable, Sendable, Identifiable {
+    public enum Scope: String, Codable, Sendable { case game, league, team }
+    public var scope: Scope
+    public var leagueKey: String
+    public var targetId: String
+    public var title: String
+    public var subtitle: String?
+    public var logoURL: URL?
+    public var logo2URL: URL?
+    /// "sport.kind" keys (see NotifCatalog).
+    public var kinds: [String]
+    public var liveActivity: Bool = false
+    /// Game subscriptions only: safety expiry (kick-off + 8 h). They are also removed at full time.
+    public var expires: Date?
+    public var gameDate: Date?
+    public var id: String { scope.rawValue + "|" + leagueKey + "|" + targetId }
+
+    public init(scope: Scope, leagueKey: String, targetId: String, title: String, subtitle: String? = nil, logoURL: URL? = nil,
+                logo2URL: URL? = nil, kinds: [String], liveActivity: Bool = false, expires: Date? = nil, gameDate: Date? = nil) {
+        self.scope = scope; self.leagueKey = leagueKey; self.targetId = targetId; self.title = title; self.subtitle = subtitle
+        self.logoURL = logoURL; self.logo2URL = logo2URL; self.kinds = kinds; self.liveActivity = liveActivity
+        self.expires = expires; self.gameDate = gameDate
+    }
+}
+
 /// Everything the user chooses. Stored as one JSON blob in the App Group so the widget
 /// extension and Live Activity read exactly what the app wrote.
 public struct UserPrefs: Codable, Equatable, Sendable {
@@ -41,13 +67,17 @@ public struct UserPrefs: Codable, Equatable, Sendable {
     public var inAppSounds: Bool = true
     /// Morning recap notification (one quiet summary at 7:30).
     public var morningRecap: Bool = false
+    /// Bell subscriptions: one game, a whole league, or a team, each with its own events.
+    public var alertSubs: [AlertSub] = []
+    /// Followed teams whose bell the user turned off (still followed, no alerts).
+    public var mutedTeams: Set<String> = []
 
     public init() {}
 
     enum CodingKeys: String, CodingKey {
         case followedLeagues, followedTeams, showOdds, oddsFormat, language, spoilerTeams, spoilerAll,
              liveActivityTeams, liveActivityLeagues, goalHaptics, onboarded, dismissedTips, goalAlertTeams,
-             matchAlerts, alertKinds, inAppSounds, morningRecap, alertSounds, quietHours, quietStart, quietEnd, onlyTeams
+             matchAlerts, alertKinds, inAppSounds, morningRecap, alertSounds, quietHours, quietStart, quietEnd, onlyTeams, alertSubs, mutedTeams
     }
 
     /// Tolerant decoding: a field added in a later version never wipes the user's follows.
@@ -78,6 +108,20 @@ public struct UserPrefs: Codable, Equatable, Sendable {
         onlyTeams = try c.decodeIfPresent(Bool.self, forKey: .onlyTeams) ?? d.onlyTeams
         inAppSounds = try c.decodeIfPresent(Bool.self, forKey: .inAppSounds) ?? d.inAppSounds
         morningRecap = try c.decodeIfPresent(Bool.self, forKey: .morningRecap) ?? d.morningRecap
+        alertSubs = (try? c.decodeIfPresent([AlertSub].self, forKey: .alertSubs)) ?? d.alertSubs
+        mutedTeams = (try? c.decodeIfPresent(Set<String>.self, forKey: .mutedTeams)) ?? d.mutedTeams
+    }
+
+    public func sub(_ scope: AlertSub.Scope, _ leagueKey: String, _ target: String) -> AlertSub? {
+        alertSubs.first { $0.scope == scope && $0.leagueKey == leagueKey && $0.targetId == target }
+    }
+
+    /// Drops game subscriptions whose game is over (or whose safety expiry passed).
+    @discardableResult
+    public mutating func pruneExpiredSubs(now: Date = Date()) -> Bool {
+        let before = alertSubs.count
+        alertSubs.removeAll { $0.scope == .game && ($0.expires.map { $0 < now } ?? false) }
+        return alertSubs.count != before
     }
 
     public func isFollowing(teamId: String, leagueKey: String) -> Bool {
