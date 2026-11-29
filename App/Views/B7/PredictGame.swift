@@ -122,13 +122,79 @@ struct PredictView: View {
         .card(tint: Theme.gold.opacity(0.5))
     }
 
+    @State private var focus: String?
+
+    // Build 10 (approved P1): a stats strip, the next match as a big pick card, then the day's other games as
+    // compact rows (tap one to pick it in the big card).
     @ViewBuilder
     private var picksList: some View {
         if loading && games.isEmpty { SkeletonCard(lines: 5) }
         else if games.isEmpty { EmptyCard(title: L.s("No upcoming matches"), subtitle: L.s("Follow a soccer league to predict its matches.")).card() }
         else {
-            ForEach(games) { g in PredictRow(game: g) }
+            statsStrip
+            let featured = games.first { $0.id == focus } ?? games.first { ps.picks[PredictStore.key($0)] == nil } ?? games[0]
+            PredictRow(game: featured).id(featured.id)
+            let rest = games.filter { $0.id != featured.id }
+            if !rest.isEmpty {
+                VStack(spacing: 0) {
+                    HStack {
+                        Text(L.f("Next games · %d of %d picked", games.filter { ps.picks[PredictStore.key($0)] != nil }.count, games.count))
+                            .font(.rounded(13, .heavy)).foregroundStyle(Theme.secondary)
+                        Spacer()
+                    }
+                    .padding(.bottom, 6)
+                    ForEach(rest.prefix(20)) { g in
+                        Button { withAnimation(Theme.ease) { focus = g.id }; Haptics.select() } label: { compactRow(g) }.buttonStyle(PressableRowStyle())
+                        if g.id != rest.prefix(20).last?.id { Rectangle().fill(Theme.hairline).frame(height: 1) }
+                    }
+                }
+                .padding(14).glassCard(radius: 24)
+            }
         }
+    }
+
+    private var statsStrip: some View {
+        let mine = ps.picks.values
+        let week = games.filter { ps.picks[PredictStore.key($0)] != nil && $0.date < Date().addingTimeInterval(7 * 86400) }.count
+        let pts = mine.compactMap(\.points).reduce(0, +), exact = mine.filter { $0.points == 3 }.count
+        return HStack(spacing: 0) {
+            stat("\(week)", L.s("Picked this week"))
+            Rectangle().fill(Theme.hairline).frame(width: 1, height: 34)
+            stat("\(pts)", L.s("Points"))
+            Rectangle().fill(Theme.hairline).frame(width: 1, height: 34)
+            stat("\(exact)", L.s("Exact scores"))
+            Rectangle().fill(Theme.hairline).frame(width: 1, height: 34)
+            stat("\(ps.leagues.count)", L.s("Leagues"))
+        }
+        .padding(.vertical, 12).glassCard(radius: 22)
+    }
+
+    private func stat(_ v: String, _ t: String) -> some View {
+        VStack(spacing: 2) {
+            Text(v).font(.num(22, .heavy)).foregroundStyle(Theme.gold)
+            Text(t).font(.rounded(11, .bold)).foregroundStyle(Theme.secondary).lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func compactRow(_ g: Game) -> some View {
+        let p = ps.picks[PredictStore.key(g)]
+        return HStack(spacing: 8) {
+            TeamLogo(url: g.home?.logoURL, size: 22, fallbackText: g.home?.abbreviation ?? "")
+            Text(g.home?.shortName ?? "").font(.rounded(15, .bold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, alignment: .leading)
+            Text(L.s("v")).font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary)
+            TeamLogo(url: g.away?.logoURL, size: 22, fallbackText: g.away?.abbreviation ?? "")
+            Text(g.away?.shortName ?? "").font(.rounded(15, .bold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, alignment: .leading)
+            Text(GameText.time(g.date)).font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary)
+            box(p.map { "\($0.home)" }); Text("–").foregroundStyle(Theme.tertiary); box(p.map { "\($0.away)" })
+        }
+        .frame(minHeight: 46).contentShape(Rectangle())
+        .environment(\.layoutDirection, .leftToRight)
+    }
+
+    private func box(_ v: String?) -> some View {
+        Text(v ?? "·").font(.num(16, .heavy)).frame(width: 30, height: 32)
+            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(v == nil ? Color.white.opacity(0.18) : DS.mint.opacity(0.7), lineWidth: 1.5))
     }
 
     private func loadGames() async {
@@ -160,48 +226,58 @@ struct PredictRow: View {
     let game: Game
     @State private var home = 1
     @State private var away = 1
-    @State private var saved = false
     @State private var busy = false
     private var ps: PredictStore { PredictStore.shared }
     var body: some View {
         let existing = ps.picks[PredictStore.key(game)]
-        VStack(spacing: 10) {
+        let mins = Int(game.date.timeIntervalSinceNow / 60)
+        VStack(spacing: 14) {
             HStack {
-                Text(LeagueCatalog.league(game.leagueKey)?.name(L.language) ?? "").font(.rounded(12, .heavy)).foregroundStyle(Theme.tertiary)
+                LeagueLogo(league: LeagueCatalog.league(game.leagueKey), size: 18)
+                Text([LeagueCatalog.league(game.leagueKey)?.name(L.language), GameText.dayTime(game.date)].compactMap { $0 }.joined(separator: " · "))
+                    .font(.rounded(13, .bold)).foregroundStyle(Theme.secondary).lineLimit(1)
                 Spacer()
-                Text(GameText.dayTime(game.date)).font(.rounded(12, .bold)).foregroundStyle(Theme.secondary)
+                if mins < 180 {
+                    Label(L.f("Locks in %@", mins >= 60 ? "\(mins / 60) h \(mins % 60) min" : "\(max(1, mins)) min"), systemImage: "clock")
+                        .font(.rounded(12, .heavy)).foregroundStyle(Theme.live)
+                        .padding(.horizontal, 8).padding(.vertical, 4).background(Capsule().fill(Theme.live.opacity(0.14)))
+                }
             }
-            HStack(spacing: 10) {
+            HStack(alignment: .center, spacing: 6) {
                 side(game.home)
-                Stepper2(value: $home)
-                Text("–").font(.rounded(22, .heavy)).foregroundStyle(Theme.tertiary)
-                Stepper2(value: $away)
+                HStack(spacing: 4) {
+                    Stepper2(value: $home)
+                    Text("–").font(.rounded(26, .heavy)).foregroundStyle(Theme.tertiary)
+                    Stepper2(value: $away)
+                }
                 side(game.away)
             }
             .environment(\.layoutDirection, .leftToRight)
             Button {
                 guard !busy else { return }
                 busy = true; Haptics.select()
-                Task { saved = await ps.save(game, home: home, away: away); busy = false }
+                Task { _ = await ps.save(game, home: home, away: away); busy = false }
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: existing != nil ? "checkmark.circle.fill" : "paperplane.fill")
                     Text(existing.map { L.f("Saved %d–%d · Update", $0.home, $0.away) } ?? L.s("Save pick"))
                 }
-                .font(.rounded(15, .heavy)).foregroundStyle(existing != nil ? .white : .black)
-                .frame(maxWidth: .infinity).frame(height: 42)
+                .font(.rounded(16, .heavy)).foregroundStyle(existing != nil ? .white : .black)
+                .frame(maxWidth: .infinity).frame(height: 46)
                 .background(Capsule().fill(existing != nil ? Color.white.opacity(0.1) : Theme.brand))
             }
             .buttonStyle(.plain)
         }
-        .card(padding: 14)
+        .padding(16)
+        .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(LinearGradient(colors: [Color(hex: game.home?.colorHex, fallback: DS.lilac).opacity(0.35), Color(hex: game.away?.colorHex, fallback: DS.lilac).opacity(0.35)], startPoint: .leading, endPoint: .trailing)))
+        .glassCard(radius: 28)
         .onAppear { if let e = existing { home = e.home; away = e.away } }
         .onChange(of: existing) { _, e in if let e { home = e.home; away = e.away } }
     }
     private func side(_ c: Competitor?) -> some View {
-        VStack(spacing: 4) {
-            TeamLogo(url: c?.logoURL, size: 34, fallbackText: c?.abbreviation ?? "")
-            Text(c?.shortName ?? "").font(.rounded(13, .bold)).lineLimit(1).minimumScaleFactor(0.7)
+        VStack(spacing: 6) {
+            TeamLogo(url: c?.logoURL, size: 50, fallbackText: c?.abbreviation ?? "")
+            Text(c?.shortName ?? "").font(.rounded(15, .heavy)).lineLimit(1).minimumScaleFactor(0.7)
         }
         .frame(maxWidth: .infinity)
     }

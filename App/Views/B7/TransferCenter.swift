@@ -48,59 +48,65 @@ final class TransferStore {
 }
 
 struct TransferCenterView: View {
-    @Environment(\.dismiss) private var dismiss
-    enum Sort: Hashable { case latest, biggest, loans }
-    @State private var sort: Sort = .latest
+    enum Filter: Hashable { case all, myTeams, biggest, loans }
+    @State private var filter: Filter = .all
     @State private var query = ""
+    @Environment(DataStore.self) private var data
+    @Environment(Router.self) private var router
     private var store: TransferStore { TransferStore.shared }
     static func fold(_ s: String) -> String { s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil) }
+
+    private var week: [TransferMove] { store.moves.filter { ($0.date ?? .distantPast) > Date().addingTimeInterval(-7 * 86400) } }
 
     private var shown: [TransferMove] {
         var m = store.moves
         if !query.isEmpty {
             let q = Self.fold(query)
-            m = m.filter { (t: TransferMove) -> Bool in
-                Self.fold(t.name).contains(q) || Self.fold(t.fromName).contains(q) || Self.fold(t.toName).contains(q)
-            }
+            m = m.filter { Self.fold($0.name).contains(q) || Self.fold($0.fromName).contains(q) || Self.fold($0.toName).contains(q) }
         }
-        switch sort {
-        case .latest: return m.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
-        case .biggest:
-            let paid: [TransferMove] = m.filter { (t: TransferMove) -> Bool in !t.loan && (t.fee ?? 0) > 0 }
-            return paid.sorted { (a: TransferMove, b: TransferMove) -> Bool in (a.fee ?? 0) > (b.fee ?? 0) }
+        switch filter {
+        case .all: return m.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
+        case .myTeams:
+            let mine = Set(data.prefs.followedTeams.map { Self.fold($0.name) })
+            return m.filter { mine.contains(Self.fold($0.fromName)) || mine.contains(Self.fold($0.toName)) }
+        case .biggest: return m.filter { !$0.loan && ($0.fee ?? 0) > 0 }.sorted { ($0.fee ?? 0) > ($1.fee ?? 0) }
         case .loans: return m.filter(\.loan)
         }
     }
 
+    // Build 10 (approved T1): biggest move of the week up top, quick filters, club balance, then the latest moves.
     var body: some View {
         ScrollView {
-            LazyVStack(spacing: 12) {
-                SheetHeader(title: L.s("Transfer Center"), subtitle: L.s("Completed moves only. No rumours."),
-                            trailing: AnyView(CircleIconButton(systemImage: "xmark", size: 40) { dismiss() }), info: .transfers)
-                Segmented(items: [Sort.latest, .biggest, .loans], selection: $sort) {
-                    switch $0 { case .latest: L.s("Latest"); case .biggest: L.s("Biggest fees"); case .loans: L.s("Loans") }
-                }
-                HStack(spacing: 8) {
-                    I20Icon("magnifyingglass", size: 15, weight: .bold).foregroundStyle(Theme.tertiary)
-                    TextField(L.s("Player or club"), text: $query).font(.rounded(16, .semibold)).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    if !query.isEmpty { Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.tertiary) }.buttonStyle(.plain) }
-                }
-                .padding(.horizontal, 14).frame(height: 46)
-                .background(Capsule().fill(Color.white.opacity(0.08)))
+            LazyVStack(alignment: .leading, spacing: 12) {
+                SheetHeader(title: L.s("Transfer Center"), subtitle: subtitle, info: .transfers)
+                filters
                 if store.moves.isEmpty && !store.failed {
                     SkeletonCard(lines: 6)
                 } else if store.failed {
                     OfflineCard { Task { await store.load() } }.card()
-                } else if shown.isEmpty {
-                    EmptyCard(title: L.s("Nothing matches")).card()
                 } else {
-                    VStack(spacing: 0) {
-                        ForEach(shown) { m in
-                            TransferRow(move: m)
-                            if m.id != shown.last?.id { Rectangle().fill(Theme.hairline).frame(height: 1) }
+                    if filter == .all, query.isEmpty, let big = week.filter({ !$0.loan && ($0.fee ?? 0) > 0 }).max(by: { ($0.fee ?? 0) < ($1.fee ?? 0) }) { hero(big) }
+                    if filter == .all, query.isEmpty { balance }
+                    Text(L.s("Latest")).font(.rounded(13, .heavy)).foregroundStyle(Theme.secondary).padding(.horizontal, 6).padding(.top, 4)
+                    if shown.isEmpty {
+                        EmptyCard(title: filter == .myTeams ? L.s("No moves for your teams yet") : L.s("Nothing matches")).card()
+                    } else {
+                        VStack(spacing: 0) {
+                            ForEach(shown.prefix(60)) { m in
+                                Button { open(m) } label: { TransferRow(move: m) }.buttonStyle(PressableRowStyle())
+                                if m.id != shown.prefix(60).last?.id { Rectangle().fill(Theme.hairline).frame(height: 1) }
+                            }
                         }
+                        .padding(.horizontal, 14).padding(.vertical, 4)
+                        .glassCard(radius: 26)
                     }
-                    .card(padding: 12, tint: Theme.brand.opacity(0.5))
+                    HStack(spacing: 8) {
+                        I20Icon("magnifyingglass", size: 15, weight: .bold).foregroundStyle(Theme.tertiary)
+                        TextField(L.s("Player or club"), text: $query).font(.rounded(16, .semibold)).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        if !query.isEmpty { Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.tertiary) }.buttonStyle(.plain) }
+                    }
+                    .padding(.horizontal, 14).frame(height: 46)
+                    .i20Glass(Capsule())
                 }
             }
             .padding(.horizontal, 12).padding(.bottom, 40)
@@ -109,7 +115,155 @@ struct TransferCenterView: View {
         .scrollDismissesKeyboard(.immediately)
         .background(MainAwareBase())
         .task { await store.load() }
-        .preferredColorScheme(.dark)
+    }
+
+    private var subtitle: String {
+        let fees = week.compactMap { $0.loan ? nil : $0.fee }.reduce(0, +)
+        return L.f("Completed moves only · %d this week · %@ in fees", week.count, Money.short(fees))
+    }
+
+    private var filters: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                chip(.all, L.s("All"), nil)
+                chip(.myTeams, L.s("My teams"), "star.fill")
+                chip(.biggest, L.s("Biggest fees"), "arrow.up.right")
+                chip(.loans, L.s("Loans"), "arrow.triangle.2.circlepath")
+            }
+            .padding(.horizontal, 2)
+        }
+    }
+
+    private func chip(_ f: Filter, _ t: String, _ icon: String?) -> some View {
+        Button { withAnimation(Theme.ease) { filter = f }; Haptics.select() } label: {
+            HStack(spacing: 6) {
+                if let icon { I20Icon(icon, size: 12, weight: .bold) }
+                Text(t).font(.rounded(15, .bold))
+            }
+            .foregroundStyle(filter == f ? Color.black : Color.white)
+            .padding(.horizontal, 14).frame(height: 38)
+            .background(Capsule().fill(filter == f ? Color.white : Color.clear))
+            .i20Glass(Capsule(), interactive: true)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func hero(_ m: TransferMove) -> some View {
+        let to = Color(hex: m.toColor?.replacingOccurrences(of: "#", with: "") ?? "", fallback: DS.emerald)
+        let from = Color(hex: m.fromColor?.replacingOccurrences(of: "#", with: "") ?? "", fallback: DS.s3)
+        return Button { open(m) } label: {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 6) {
+                    Circle().fill(Theme.live).frame(width: 7, height: 7)
+                    Text(L.s("Biggest move this week")).font(.rounded(13, .heavy)).foregroundStyle(Theme.live)
+                    Spacer()
+                    if let d = m.date { Text(d.formatted(.dateTime.day().month(.abbreviated))).font(.rounded(13, .bold)).foregroundStyle(Theme.secondary) }
+                }
+                HStack(alignment: .center) {
+                    club(m.fromId, m.fromName)
+                    Spacer()
+                    VStack(spacing: 4) {
+                        PPFace(urls: CentrePhoto.url(m.playerId).map { [$0] } ?? [], name: m.name, size: 78, ring: .white.opacity(0.6))
+                        Text(m.name).font(.rounded(21, .heavy)).lineLimit(1).minimumScaleFactor(0.7)
+                        if let p = m.position { Text(p).font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary) }
+                    }
+                    Spacer()
+                    club(m.toId, m.toName)
+                }
+                .environment(\.layoutDirection, .leftToRight)
+                HStack(alignment: .bottom) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(L.s("Fee")).font(.rounded(12, .semibold)).foregroundStyle(Theme.secondary)
+                        Text(m.feeText).font(.num(34, .heavy))
+                    }
+                    Spacer()
+                    if let v = m.marketValue, v > 0 {
+                        VStack(alignment: .trailing, spacing: 0) {
+                            Text(L.s("Market value")).font(.rounded(12, .semibold)).foregroundStyle(Theme.secondary)
+                            Text(Money.short(v)).font(.num(20, .heavy))
+                        }
+                    }
+                }
+                if let v = m.marketValue, v > 0, let f = m.fee, f > 0 {
+                    let r = f / v
+                    VStack(alignment: .leading, spacing: 4) {
+                        GeometryReader { g in
+                            ZStack(alignment: .leading) {
+                                Capsule().fill(Color.white.opacity(0.12))
+                                Capsule().fill(r <= 1 ? Color(red: 0.3, green: 0.88, blue: 0.55) : Theme.gold).frame(width: g.size.width * min(1, r / max(1, r)))
+                            }
+                        }
+                        .frame(height: 8)
+                        .environment(\.layoutDirection, .leftToRight)
+                        Text(r < 0.9 ? L.f("%d%% of value · a bargain", Int(r * 100)) : r > 1.1 ? L.f("%d%% of value · a premium", Int(r * 100)) : L.s("About market value"))
+                            .font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary)
+                    }
+                }
+            }
+            .padding(16)
+            .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(LinearGradient(colors: [from.opacity(0.45), to.opacity(0.45)], startPoint: .leading, endPoint: .trailing)))
+            .glassCard(radius: 28)
+        }
+        .buttonStyle(PressableRowStyle())
+    }
+
+    private func club(_ id: String, _ name: String) -> some View {
+        VStack(spacing: 6) {
+            TeamLogo(url: TransferMove.crest(id), size: 46, fallbackText: String(name.prefix(3)).uppercased())
+            Text(name).font(.rounded(13, .bold)).lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .frame(width: 92)
+    }
+
+    /// Club balance over the last 7 days: fees in (sold) minus fees out (bought), biggest swings first.
+    private struct Net { var name: String; var value: Double; var inN: Int; var outN: Int }
+    private var clubNet: [(key: String, value: Net)] {
+        var net: [String: Net] = [:]
+        for m in week where !m.loan {
+            let f = m.fee ?? 0
+            var a = net[m.fromId] ?? Net(name: m.fromName, value: 0, inN: 0, outN: 0); a.value += f; a.outN += 1; net[m.fromId] = a
+            var b = net[m.toId] ?? Net(name: m.toName, value: 0, inN: 0, outN: 0); b.value -= f; b.inN += 1; net[m.toId] = b
+        }
+        return Array(net.filter { $0.value.value != 0 }.sorted { abs($0.value.value) > abs($1.value.value) }.prefix(6))
+    }
+
+    @ViewBuilder private var balance: some View {
+        let top = clubNet
+        if !top.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text(L.s("Club balance · 7 days")).font(.rounded(13, .heavy)).foregroundStyle(Theme.secondary)
+                    Spacer()
+                    Text(L.s("Fees in − fees out")).font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary)
+                }
+                .padding(.horizontal, 6)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(Array(top), id: \.key) { id, v in
+                            Button { Links.team(v.name, leagueKey: nil, store: data, router: router) } label: {
+                                HStack(spacing: 8) {
+                                    TeamLogo(url: TransferMove.crest(id), size: 28, fallbackText: "")
+                                    VStack(alignment: .leading, spacing: 0) {
+                                        Text((v.value > 0 ? "+" : "−") + Money.short(abs(v.value))).font(.num(16, .heavy))
+                                            .foregroundStyle(v.value > 0 ? Color(red: 0.3, green: 0.88, blue: 0.55) : Color(red: 1, green: 0.45, blue: 0.4))
+                                        Text(L.f("%@ · %d in · %d out", v.name, v.inN, v.outN)).font(.rounded(11, .semibold)).foregroundStyle(Theme.secondary).lineLimit(1)
+                                    }
+                                }
+                                .padding(.horizontal, 12).frame(height: 54)
+                                .glassCard(radius: 18)
+                            }
+                            .buttonStyle(PressableRowStyle())
+                        }
+                    }
+                    .padding(.horizontal, 2)
+                }
+            }
+        }
+    }
+
+    private func open(_ m: TransferMove) {
+        Haptics.tap()
+        router.push(PlayerRef(leagueKey: "soccer/fm", athleteId: "fm" + m.playerId, name: m.name, fmId: m.playerId))
     }
 }
 

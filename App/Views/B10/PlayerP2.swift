@@ -364,6 +364,12 @@ enum StrengthsCardTitle {
 }
 
 struct RadarShape: View {
+    static func point(_ i: Int, _ v: Double, n: Int, c: CGPoint, r: CGFloat) -> CGPoint {
+        let a: Double = -Double.pi / 2 + Double(i) * 2 * Double.pi / Double(max(n, 1))
+        let dx: CGFloat = CGFloat(cos(a) * v) * r
+        let dy: CGFloat = CGFloat(sin(a) * v) * r
+        return CGPoint(x: c.x + dx, y: c.y + dy)
+    }
     let values: [Double]
     let labels: [String]
     let pcts: [Int]
@@ -373,10 +379,7 @@ struct RadarShape: View {
             let c = CGPoint(x: geo.size.width / 2, y: geo.size.height / 2)
             let r = min(geo.size.width, geo.size.height) / 2 - 34
             let n = values.count
-            let pt: (Int, Double) -> CGPoint = { i, v in
-                CGPoint(x: c.x + CGFloat(cos(-Double.pi / 2 + Double(i) * 2 * .pi / Double(n)) * v) * r,
-                        y: c.y + CGFloat(sin(-Double.pi / 2 + Double(i) * 2 * .pi / Double(n)) * v) * r)
-            }
+            let pt: (Int, Double) -> CGPoint = { i, v in RadarShape.point(i, v, n: n, c: c, r: r) }
             ZStack {
                 ForEach([0.25, 0.5, 0.75, 1.0], id: \.self) { s in
                     Path { p in for i in 0..<n { i == 0 ? p.move(to: pt(i, s)) : p.addLine(to: pt(i, s)) }; p.closeSubpath() }

@@ -930,6 +930,9 @@ struct LegendsQuizView: View {
     @State private var timer = true
     @State private var reveal: CGFloat = 0
     @State private var result: Image?
+    /// Build 10 (Q2): right/wrong per question, shown as the answers row on the result.
+    @State private var answers: [Bool] = []
+    @State private var daily = false
 
     var body: some View {
         ZStack {
@@ -960,37 +963,101 @@ struct LegendsQuizView: View {
 
     // MARK: menu
 
+    // Build 10 (approved Q1): today's challenge on top (one mode a day, rotating), then the four modes with your
+    // best score, the timer switch, and your streak / badges. Everything inline (no sheets).
+    private static var todayMode: Mode { Mode.allCases[(Calendar.current.ordinality(of: .day, in: .year, for: Date()) ?? 0) % Mode.allCases.count] }
+    private static func bestKey(_ m: Mode) -> String { "i20.quiz.best." + m.rawValue }
+    private static var dailyStreak: Int { UserDefaults.standard.integer(forKey: "i20.quiz.dailyStreak") }
+    private static var playedToday: Bool { UserDefaults.standard.string(forKey: "i20.quiz.dailyDay") == QuizDay.today }
+
     private var menu: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text(L.s("Legends Quiz")).font(.system(size: 40, weight: .black, design: .rounded)).padding(.top, 50)
-            Text(L.s("Ten questions. Streaks score more pride than points.")).font(.rounded(15, .medium)).foregroundStyle(Theme.secondary)
-            ForEach(Mode.allCases) { m in
-                Button { start(m) } label: {
-                    HStack(spacing: 14) {
-                        I20Icon(m.icon, size: 22, weight: .bold).foregroundStyle(.black)
-                            .frame(width: 54, height: 54).background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(HOF.gold))
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(m.title).font(.serif(19))
-                            Text(subtitle(m)).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary)
-                        }
-                        Spacer()
-                        Image(systemName: "play.fill").foregroundStyle(HOF.gold)
-                    }
-                    .padding(14)
-                    .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(DS.s1))
-                    .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(HOF.gold.opacity(0.2)))
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                if isMain {
+                    MainTitle(title: L.s("Quiz"), glyph: "quiz", tint: HOF.gold, subtitle: L.f("Legends of %d sports · a new challenge every day", Set(store.all.map(\.sport)).count))
+                } else {
+                    Text(L.s("Legends Quiz")).font(.system(size: 40, weight: .black, design: .rounded)).padding(.top, 50)
                 }
-                .buttonStyle(PressableRowStyle())
+                dailyCard
+                Toggle(isOn: $timer) { Label(L.s("10-second timer"), systemImage: "timer").font(.rounded(16, .bold)) }
+                    .tint(HOF.gold).padding(.horizontal, 16).frame(height: 54).glassCard(radius: 20)
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                    ForEach(Mode.allCases) { m in
+                        Button { start(m) } label: {
+                            VStack(alignment: .leading, spacing: 8) {
+                                I20Icon(m.icon, size: 22, weight: .bold).foregroundStyle(HOF.gold)
+                                    .frame(width: 46, height: 46).background(Circle().fill(HOF.goldSoft))
+                                Spacer(minLength: 0)
+                                Text(m.title).font(.serif(19)).lineLimit(2).minimumScaleFactor(0.8)
+                                let b = UserDefaults.standard.integer(forKey: Self.bestKey(m))
+                                Text(b > 0 ? L.f("Best %d/10", b) : subtitle(m)).font(.rounded(12, .semibold)).foregroundStyle(Theme.secondary).lineLimit(2)
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 150, alignment: .leading)
+                            .padding(14)
+                            .glassCard(radius: 24)
+                        }
+                        .buttonStyle(PressableRowStyle())
+                    }
+                }
+                badges
             }
-            Toggle(isOn: $timer) {
-                Label(L.s("10-second timer"), systemImage: "timer").font(.rounded(16, .bold))
-            }
-            .tint(HOF.gold)
-            .padding(14)
-            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(DS.s1))
-            Spacer()
+            .padding(.horizontal, 16).padding(.bottom, 40)
         }
-        .padding(.horizontal, 18)
+        .scrollIndicators(.hidden)
+    }
+
+    private var dailyCard: some View {
+        let m = Self.todayMode
+        let faces = Array(store.all.shuffledDaily().prefix(5))
+        let mins = Int(Calendar.current.startOfDay(for: Date().addingTimeInterval(86400)).timeIntervalSinceNow / 60)
+        return VStack(alignment: .leading, spacing: 12) {
+            Text(L.s("Daily 10") + " · " + Date().formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())).font(.rounded(12, .heavy)).foregroundStyle(HOF.gold)
+            Text(L.f("Today's challenge: %@", m.title)).font(.serif(26)).lineLimit(2).minimumScaleFactor(0.8)
+            HStack(spacing: 8) {
+                if Self.dailyStreak > 0 { Label(L.f("Streak %d days", Self.dailyStreak), systemImage: "flame.fill").font(.rounded(13, .heavy)).foregroundStyle(.orange).padding(.horizontal, 10).frame(height: 30).background(Capsule().fill(Color.orange.opacity(0.14))) }
+                Label(L.f("%dh %dm left", mins / 60, mins % 60), systemImage: "clock").font(.rounded(13, .bold)).foregroundStyle(Theme.secondary).padding(.horizontal, 10).frame(height: 30).background(Capsule().fill(Color.white.opacity(0.07)))
+            }
+            HStack {
+                HStack(spacing: -10) {
+                    ForEach(faces) { l in GradedPortrait(legend: l, corner: 17).frame(width: 34, height: 34).clipShape(Circle()).overlay(Circle().strokeBorder(Color.black, lineWidth: 2)) }
+                }
+                Text(L.s("10 questions")).font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary).padding(.leading, 6)
+                Spacer()
+                Button { start(m, daily: true) } label: {
+                    Label(Self.playedToday ? L.s("Play again") : L.s("Play"), systemImage: "gamecontroller.fill").font(.rounded(17, .heavy)).foregroundStyle(.black)
+                        .padding(.horizontal, 18).frame(height: 46).background(Capsule().fill(HOF.gold))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(16)
+        .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(LinearGradient(colors: [HOF.gold.opacity(0.28), DS.s1.opacity(0.4)], startPoint: .topLeading, endPoint: .bottomTrailing)))
+        .glassCard(radius: 28)
+    }
+
+    private var badges: some View {
+        let b: [(String, String, Bool)] = [("flame.fill", L.s("7 days in a row"), Self.dailyStreak >= 7),
+                                           ("checkmark.seal.fill", L.s("Perfect 10"), Mode.allCases.contains { UserDefaults.standard.integer(forKey: Self.bestKey($0)) >= 10 }),
+                                           ("bolt.fill", L.s("All four modes"), Mode.allCases.allSatisfy { UserDefaults.standard.integer(forKey: Self.bestKey($0)) > 0 }),
+                                           ("crown.fill", L.s("Legend judge"), Mode.allCases.allSatisfy { UserDefaults.standard.integer(forKey: Self.bestKey($0)) >= 8 })]
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text(L.s("Badges")).font(.rounded(13, .heavy)).foregroundStyle(Theme.secondary)
+                Spacer()
+                Text(L.f("%d of %d", b.filter(\.2).count, b.count)).font(.rounded(13, .bold)).foregroundStyle(Theme.tertiary)
+            }
+            HStack(spacing: 10) {
+                ForEach(Array(b.enumerated()), id: \.offset) { _, x in
+                    VStack(spacing: 6) {
+                        I20Icon(x.0, size: 20, weight: .bold).foregroundStyle(x.2 ? .black : Theme.tertiary)
+                            .frame(width: 52, height: 52).background(Circle().fill(x.2 ? HOF.gold : Color.white.opacity(0.07)))
+                        Text(x.1).font(.rounded(11, .bold)).foregroundStyle(x.2 ? .white : Theme.tertiary).multilineTextAlignment(.center).lineLimit(2)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+        }
+        .padding(14).glassCard(radius: 24)
     }
 
     private func subtitle(_ m: Mode) -> String {
@@ -1195,38 +1262,66 @@ struct LegendsQuizView: View {
 
     // MARK: results
 
+    private var correct: Int { answers.filter { $0 }.count }
+
+    // Build 10 (approved Q2): the result inline — score ring (x/10), new best, the answers row, then share / next.
     private func results(_ m: Mode) -> some View {
-        VStack(spacing: 16) {
-            Spacer()
-            Image("trophy_\(rank.art)").resizable().scaledToFit().frame(height: 150).shadow(color: HOF.gold.opacity(0.4), radius: 20)
-            Text(rank.title).font(.system(size: 34, weight: .black, design: .rounded)).foregroundStyle(HOF.gold)
-            Text("\(score) / \(qs.count * 10)").font(.system(size: 56, weight: .black, design: .rounded)).monospacedDigit()
-            HStack(spacing: 18) {
-                Label(L.f("Best streak %d", best), systemImage: "flame.fill").foregroundStyle(.orange)
-                Label(m.title, systemImage: m.icon).foregroundStyle(Theme.secondary)
-            }
-            .font(.rounded(15, .bold))
-            Spacer()
-            if let img = result {
-                ShareLink(item: img, preview: SharePreview(rank.title, image: img)) {
-                    Label(L.s("Share result"), systemImage: "square.and.arrow.up").font(.serif(17)).foregroundStyle(.black)
-                        .frame(maxWidth: .infinity).padding(.vertical, 15).background(Capsule().fill(HOF.gold))
+        let prev = UserDefaults.standard.integer(forKey: Self.bestKey(m))
+        return ScrollView {
+            VStack(spacing: 16) {
+                ZStack {
+                    Circle().stroke(Color.white.opacity(0.1), lineWidth: 12)
+                    Circle().trim(from: 0, to: CGFloat(correct) / CGFloat(max(qs.count, 1))).stroke(HOF.gold, style: StrokeStyle(lineWidth: 12, lineCap: .round)).rotationEffect(.degrees(-90))
+                    VStack(spacing: 0) {
+                        Text("\(correct)").font(.system(size: 64, weight: .black, design: .rounded)) + Text("/\(qs.count)").font(.system(size: 26, weight: .heavy, design: .rounded)).foregroundColor(Theme.secondary)
+                        if correct > prev { Text(L.s("New best")).font(.rounded(13, .heavy)).foregroundStyle(HOF.gold) }
+                    }
                 }
-            }
-            HStack(spacing: 10) {
-                Button { start(m) } label: {
-                    Text(L.s("Play again")).font(.serif(17)).frame(maxWidth: .infinity).padding(.vertical, 15)
-                        .background(Capsule().fill(Color.white.opacity(0.1)))
+                .frame(width: 180, height: 180).padding(.top, 50)
+                Text(rank.title).font(.serif(30)).foregroundStyle(HOF.gold)
+                Text(L.f("%d points · %@", score, m.title)).font(.rounded(15, .semibold)).foregroundStyle(Theme.secondary)
+                HStack(spacing: 8) {
+                    if best > 1 { Label(L.f("Best streak %d", best), systemImage: "flame.fill").font(.rounded(13, .heavy)).foregroundStyle(.orange).padding(.horizontal, 10).frame(height: 30).background(Capsule().fill(Color.orange.opacity(0.14))) }
+                    if daily, Self.dailyStreak > 0 { Label(L.f("Streak %d days", Self.dailyStreak), systemImage: "calendar").font(.rounded(13, .heavy)).foregroundStyle(HOF.gold).padding(.horizontal, 10).frame(height: 30).background(Capsule().fill(HOF.goldSoft)) }
                 }
-                Button { mode = nil } label: {
-                    Text(L.s("Modes")).font(.serif(17)).frame(maxWidth: .infinity).padding(.vertical, 15)
-                        .background(Capsule().fill(Color.white.opacity(0.1)))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(L.s("Your answers")).font(.rounded(13, .heavy)).foregroundStyle(Theme.secondary)
+                    HStack(spacing: 6) {
+                        ForEach(Array(answers.enumerated()), id: \.offset) { k, ok in
+                            Text("\(k + 1)").font(.num(14, .heavy)).foregroundStyle(.black).frame(maxWidth: .infinity).frame(height: 32)
+                                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(ok ? Color(red: 0.3, green: 0.85, blue: 0.5) : Color(red: 1, green: 0.42, blue: 0.35)))
+                        }
+                    }
+                    .environment(\.layoutDirection, .leftToRight)
                 }
+                .padding(14).glassCard(radius: 22)
+                if let img = result {
+                    ShareLink(item: img, preview: SharePreview(rank.title, image: img)) {
+                        Label(L.s("Share result"), systemImage: "square.and.arrow.up").font(.serif(17)).foregroundStyle(.black)
+                            .frame(maxWidth: .infinity).padding(.vertical, 15).background(Capsule().fill(HOF.gold))
+                    }
+                }
+                HStack(spacing: 10) {
+                    Button { start(m) } label: {
+                        Text(L.s("Play again")).font(.serif(17)).frame(maxWidth: .infinity).padding(.vertical, 15).i20Glass(Capsule(), interactive: true)
+                    }
+                    Button { mode = nil } label: {
+                        Text(L.s("Modes")).font(.serif(17)).frame(maxWidth: .infinity).padding(.vertical, 15).i20Glass(Capsule(), interactive: true)
+                    }
+                }
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
+            .padding(18)
         }
-        .padding(18)
-        .task { result = renderResult(m) }
+        .task {
+            result = renderResult(m)
+            let d = UserDefaults.standard
+            if correct > d.integer(forKey: Self.bestKey(m)) { d.set(correct, forKey: Self.bestKey(m)) }
+            if daily, d.string(forKey: "i20.quiz.dailyDay") != QuizDay.today {
+                d.set(d.string(forKey: "i20.quiz.dailyDay") == QuizDay.yesterday ? d.integer(forKey: "i20.quiz.dailyStreak") + 1 : 1, forKey: "i20.quiz.dailyStreak")
+                d.set(QuizDay.today, forKey: "i20.quiz.dailyDay")
+            }
+        }
     }
 
     private var rank: (title: String, art: String) {
@@ -1260,6 +1355,7 @@ struct LegendsQuizView: View {
         let q = qs[i]
         picked = id
         let right = id == q.answer
+        answers.append(right)
         if right {
             streak += 1; best = max(best, streak)
             score += 10 + (timer ? Int(max(0, timeLeft)) / 2 : 0) - (timer ? 0 : 0)
@@ -1276,8 +1372,8 @@ struct LegendsQuizView: View {
 
     private func next() { picked = nil; reveal = 0; i += 1 }
 
-    private func start(_ m: Mode) {
-        mode = m; i = 0; score = 0; streak = 0; best = 0; picked = nil; result = nil
+    private func start(_ m: Mode, daily: Bool = false) {
+        mode = m; i = 0; score = 0; streak = 0; best = 0; picked = nil; result = nil; answers = []; self.daily = daily
         qs = QuizBuilder(store: store).build(m)
     }
 
@@ -1357,4 +1453,24 @@ private struct OptionalKenBurns: ViewModifier {
     func body(content: Content) -> some View {
         if on { content.kenBurns() } else { content }
     }
+}
+
+
+enum QuizDay {
+    static func key(_ d: Date) -> String { let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"; return f.string(from: d) }
+    static var today: String { key(Date()) }
+    static var yesterday: String { key(Date().addingTimeInterval(-86400)) }
+}
+
+extension Array where Element == Legend {
+    /// Same order all day (changes at midnight): a light daily shuffle for the faces on the Daily card.
+    func shuffledDaily() -> [Legend] {
+        let seed = Calendar.current.ordinality(of: .day, in: .era, for: Date()) ?? 1
+        return sorted { (abs($0.id.hashValue2 &+ seed) % 997) < (abs($1.id.hashValue2 &+ seed) % 997) }
+    }
+}
+
+extension String {
+    /// Stable (non-random) hash for daily ordering.
+    var hashValue2: Int { unicodeScalars.reduce(5381) { ($0 &<< 5) &+ $0 &+ Int($1.value) } }
 }
