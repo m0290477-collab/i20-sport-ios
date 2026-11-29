@@ -30,7 +30,15 @@ Then `sudo nginx -t && sudo systemctl reload nginx`.
 Put `AuthKey_<KEYID>.p8` in `/opt/i20-relay/secrets/`, set `APNS_KEY_FILE=/secrets/AuthKey_<KEYID>.p8`, `APNS_KEY_ID`, `APNS_TEAM_ID` (and `APNS_ENV=development` for debug builds) in `.env`, then `sudo docker compose -p i20-relay up -d`. `/health` shows `"apns": true`.
 
 ## Endpoints (all under /i20/)
-`GET /health` · `GET /events?leagues=a,b&party=CODE` (SSE) · `GET|POST /vote` · `POST /react` · `POST /register/activity` · `POST /register/device` · `GET /mc/find?date=YYYYMMDD&home=&away=` · `GET /mc/match?id=&live=1`
+`GET /health` · `GET /events?leagues=a,b&party=CODE` (SSE) · `GET|POST /vote` · `POST /react` · `POST /register/activity` · `POST /register/device` · `GET /mc/find?date=YYYYMMDD&home=&away=` · `GET /mc/match?id=&live=1` · `GET /mc/league?key=soccer/esp.1` · `GET /mc/team?key=&name=` · `GET /kinds`
 
 ## Test
 `node test.js`
+
+## Match alerts (build 5)
+The poller diffs every game (team sports) or every bout / session / match (tennis, racing, MMA, boxing) and emits
+`sport.kind` events: soccer goal/red/var/kickoff/halftime/fulltime · basketball start/lead/close/final ·
+football td/fg/turnover/final · hockey goal/final · baseball hr/close/final · tennis match · racing start/finish ·
+mma & boxing start/result. Each goes out over SSE (`type: "event"`) and as an APNs alert to devices that follow the
+team (or the league, for individual sports / "only teams I follow" off), with the user's per-event sound
+(`i20_*.caf`, `default` or `none`) and quiet hours (local minutes + tz offset). Stale tokens (410) are dropped.

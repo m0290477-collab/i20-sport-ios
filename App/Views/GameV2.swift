@@ -392,11 +392,13 @@ struct WinProbCanvasCard: View {
             V2CardHeader(symbol: "percent", tint: Theme.brand, title: L.s("Win probability"),
                          trailing: "\(game.home?.abbreviation ?? "") \(Int((last * 100).rounded()))%")
             HStack {
-                Text("\(game.away?.abbreviation ?? "") \(Int(((1 - last) * 100).rounded()))%").foregroundStyle(awayColor)
+                HStack(spacing: 6) { Circle().fill(awayColor).frame(width: 10, height: 10).overlay(Circle().strokeBorder(.white.opacity(0.5)))
+                    Text("\(game.away?.abbreviation ?? "") \(Int(((1 - last) * 100).rounded()))%") }
                 Spacer()
-                Text("\(game.home?.abbreviation ?? "") \(Int((last * 100).rounded()))%").foregroundStyle(homeColor)
+                HStack(spacing: 6) { Text("\(game.home?.abbreviation ?? "") \(Int((last * 100).rounded()))%")
+                    Circle().fill(homeColor).frame(width: 10, height: 10).overlay(Circle().strokeBorder(.white.opacity(0.5))) }
             }
-            .font(.rounded(28, .heavy)).monospacedDigit()
+            .font(.rounded(28, .heavy)).monospacedDigit().foregroundStyle(.white)
             Canvas { ctx, size in
                 guard values.count > 1 else { return }
                 let mid = size.height / 2
