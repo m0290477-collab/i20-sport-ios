@@ -251,7 +251,7 @@ async function pollLeague(league) {
           if (prev.state === 'in' && now.state === 'post' && !INDIVIDUAL.test(league)) endGameSubs(league, e.id);
         }
         if (!INDIVIDUAL.test(league) && hasActivity(league, e.id)) onActivityUpdate(league, e, prev, now);
-        if (!INDIVIDUAL.test(league) && now.state === 'pre') matchDayCheck(league, e);
+        if (!INDIVIDUAL.test(league) && now.state === 'pre') { matchDayCheck(league, e); if (league.startsWith('soccer/')) lineupsCheck(league, e).catch((x) => log('lineups', x.message)); }
         st.snap.set(u.id, now);
       }
     }
@@ -764,7 +764,7 @@ const routes = {
       events: evs, sounds, soundMode, quiet: q, master: b.master !== false,
       muted: (Array.isArray(b.muted) ? b.muted : []).map((t) => clean(t)).slice(0, 80), onlyTeams: b.onlyTeams !== false, lang: b.lang === 'ar' ? 'ar' : 'en', at: Date.now(),
       // Build 8: followed players (alerts for their goals, red cards and full-time rating) and Match Day.
-      device: clean(b.device, 64), matchDay: b.matchDay === true,
+      device: clean(b.device, 64), matchDay: b.matchDay === true, lineups: b.lineups === true,
       players: (Array.isArray(b.players) ? b.players : []).slice(0, 40).map((x) => ({ id: clean(x && x.id, 20), name: clean(x && x.name, 60), team: clean(x && x.team, 60) })).filter((x) => x.name),
       playerKinds: (Array.isArray(b.playerKinds) ? b.playerKinds : ['goal', 'card', 'rating']).filter((k) => ['goal', 'card', 'rating'].includes(k)),
       leagueNames: Object.fromEntries(Object.entries(b.leagueNames && typeof b.leagueNames === 'object' ? b.leagueNames : {}).slice(0, 80).map(([k, v]) => [clean(k, 40), String(v || '').slice(0, 40)])) }; tokens.save();
@@ -1236,6 +1236,52 @@ function matchDayCheck(league, e) {
   }
   if (changed) { for (const [k, t] of Object.entries(sent)) if (Date.now() - t > 3 * 864e5) delete sent[k]; mdSent.save(); }
 }
+
+// ---------------------------------------------------------------- build 10: "lineups are out" (opt-in, followed teams)
+const luSent = store('lineupsent', {}); // "token|event" -> at
+const luState = new Map();              // event -> { at, out }
+async function lineupsCheck(league, e) {
+  if (!apnsEnabled()) return;
+  const c = e.competitions?.[0]; if (!c) return;
+  const ko = Date.parse(c.date || e.date); const mins = (ko - Date.now()) / 60000;
+  if (!(mins > 0 && mins <= 75)) return;                       // line-ups are usually published ~60 min before
+  const comp = c.competitors || [];
+  const teamKeys = comp.map((x) => league + '#' + (x.id || x.team?.id));
+  const sent = luSent.get();
+  const want = Object.entries(tokens.get().devices).filter(([tok, d]) => d.lineups && d.master !== false && (d.teams || []).some((t) => teamKeys.includes(t) && !(d.muted || []).includes(t)) && !sent[tok + '|' + e.id]);
+  if (!want.length) return;
+  const st = luState.get(e.id) || { at: 0, out: false };
+  if (!st.out && Date.now() - st.at < 4 * 60000) return;         // check FotMob at most every 4 min per game
+  st.at = Date.now(); luState.set(e.id, st);
+  if (!st.out) {
+    const home = comp.find((x) => x.homeAway === 'home') || comp[0] || {}, away = comp.find((x) => x.homeAway === 'away') || comp[1] || {};
+    const day = new Date(ko).toISOString().slice(0, 10).replace(/-/g, '');
+    const m = await findMatch(day, home.team?.displayName || '', away.team?.displayName || '', c.date || e.date).catch(() => null);
+    if (!m) return;
+    const j = await fetchJSON(`${FM}/matchDetails?matchId=${m.matchId}`, 8000, UA_MC).catch(() => null);
+    const lu = j?.content?.lineup || {};
+    const n = (t) => (t?.starters || []).length;
+    st.out = lu.lineupType !== 'predicted' && n(lu.homeTeam) >= 11 && n(lu.awayTeam) >= 11;
+    if (!st.out) return;
+  }
+  const home = comp.find((x) => x.homeAway === 'home') || comp[0] || {}, away = comp.find((x) => x.homeAway === 'away') || comp[1] || {};
+  const who = `${home.team?.shortDisplayName || ''} – ${away.team?.shortDisplayName || ''}`;
+  for (const [tok, d] of want) {
+    if (inQuiet(d)) continue;
+    sent[tok + '|' + e.id] = Date.now();
+    const ar = d.lang === 'ar';
+    apnsPush(tok, { aps: { alert: { title: ar ? 'التشكيلات صدرت' : 'Line-ups are out', body: ar ? `${who} · تبدأ بعد ${Math.round(mins)} دقيقة` : `${who} · kick-off in ${Math.round(mins)} min` }, sound: 'default', 'thread-id': String(e.id) },
+      kind: 'lineups', league, eventId: String(e.id) }, { 'apns-topic': APNS.topic, 'apns-push-type': 'alert', 'apns-priority': '10', 'apns-collapse-id': ('lu' + e.id).slice(0, 60) }, 'lineups ' + e.id);
+  }
+  for (const [k, t] of Object.entries(sent)) if (Date.now() - t > 3 * 864e5) delete sent[k];
+  luSent.save(); log('lineups out', league, e.id, want.length);
+}
+
+// ---------------------------------------------------------------- build 10: people & place pages, crash log
+const b10 = require('./b10').make({ fetchJSON, UA: UA_MC, FM, cached, send, readBody: (req, limit) => new Promise((ok, no) => { let n = 0, b = ''; req.on('data', (c) => { n += c.length; if (n > limit) { no(new Error('big')); req.destroy(); } else b += c; }); req.on('end', () => ok(b)); req.on('error', no); }),
+  clean, allow, store, log, dataDir: DATA, fmLeague, FM_LEAGUE, findTeamId, flagOf });
+b10.setCacheDel((k) => cache.delete(k));
+Object.assign(routes, b10.routes);
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
