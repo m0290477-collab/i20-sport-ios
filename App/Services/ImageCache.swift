@@ -152,13 +152,23 @@ struct CachedImage<Placeholder: View>: View {
         self.placeholder = placeholder
     }
 
+    /// Build 10: a face picture (fill, top-aligned) is framed around the face (head and shoulders), app-wide.
+    /// Big portraits (hero pictures, decoded larger than 480 px) keep their own framing.
+    private var faceMode: Bool { contentMode == .fill && fillAlignment == .top && maxPixel <= 480 }
+
+    private var ready: UIImage? {
+        if let image { return image }
+        if faceMode { return urls.lazy.compactMap { FaceCrop.cached($0, maxPixel: maxPixel) }.first }
+        return urls.lazy.compactMap { ImageCache.shared.cached($0, maxPixel: maxPixel) }.first
+    }
+
     var body: some View {
         Group {
-            if let image = image ?? urls.lazy.compactMap({ ImageCache.shared.cached($0, maxPixel: maxPixel) }).first {
+            if let image = ready {
                 if contentMode == .fill {
                     // Fill without growing the layout: the picture never spills over neighbouring views.
                     Color.clear
-                        .overlay(alignment: fillAlignment) {
+                        .overlay(alignment: faceMode ? .center : fillAlignment) {
                             Image(uiImage: image).resizable().interpolation(.high).scaledToFill()
                         }
                         .clipped()
@@ -172,10 +182,11 @@ struct CachedImage<Placeholder: View>: View {
             }
         }
         .task(id: (urls.first?.absoluteString ?? "") + "#\(maxPixel)") {
-            if urls.contains(where: { ImageCache.shared.cached($0, maxPixel: maxPixel) != nil }) { return }
+            if ready != nil { return }
             for u in urls {
                 if let img = await ImageCache.shared.image(u, maxPixel: maxPixel) {
-                    withAnimation(.easeInOut(duration: 0.2)) { image = img }
+                    let shown = faceMode ? await FaceCrop.framed(img, url: u, maxPixel: maxPixel) : img
+                    withAnimation(.easeInOut(duration: 0.2)) { image = shown }
                     return
                 }
             }

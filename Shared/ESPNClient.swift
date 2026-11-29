@@ -241,7 +241,7 @@ public struct ESPNClient: Sendable {
         let broadcast = c["broadcast"].string ?? c["broadcasts"][0]["names"][0].string
             ?? c["geoBroadcasts"][0]["media"]["shortName"].string
 
-        return Game(
+        var game = Game(
             id: id, eventId: e["id"].string ?? id, leagueKey: leagueKey,
             date: ESPNDate.parse(c["date"].string ?? c["startDate"].string ?? e["date"].string) ?? Date(),
             name: e["name"].string ?? "",
@@ -257,6 +257,19 @@ public struct ESPNClient: Sendable {
             situation: situation,
             clockSeconds: status["clock"].double,
             fetchedAt: Date())
+        // Build 10: goals listed on the scoreboard (soccer), for the scorer lines on Home rows.
+        if leagueKey.hasPrefix("soccer/") {
+            let goals: [RowGoal] = c["details"].array.compactMap { d in
+                guard d["scoringPlay"].bool == true, let tid = d["team"]["id"].string else { return nil }
+                let who = d["athletesInvolved"][0]
+                let name = who["shortName"].string ?? who["displayName"].string ?? ""
+                guard !name.isEmpty else { return nil }
+                return RowGoal(teamId: tid, name: name, minute: d["clock"]["displayValue"].string ?? "",
+                               ownGoal: d["ownGoal"].bool ?? false, penalty: d["penaltyKick"].bool ?? false)
+            }
+            if !goals.isEmpty { game.goals = goals }
+        }
+        return game
     }
 
     /// "Kimi Antonelli" -> "ANT" (F1 / tennis style three-letter code).

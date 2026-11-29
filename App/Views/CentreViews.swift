@@ -147,7 +147,7 @@ struct TeamOverviewCards: View {
 
     private func topScorer(_ n: String, id: String?, goals: Int, assists: Int) -> some View {
         HStack(spacing: 12) {
-            CachedImage(urls: CentrePhoto.url(id).map { [$0] } ?? []) { Circle().fill(color.opacity(0.4)) }
+            CachedImage(urls: CentrePhoto.url(id).map { [$0] } ?? [], contentMode: .fill, fillAlignment: .top) { Circle().fill(color.opacity(0.4)) }
                 .frame(width: 52, height: 52).clipShape(Circle())
             VStack(alignment: .leading, spacing: 2) {
                 Text(L.s("Top scorer")).font(.rounded(12, .semibold)).foregroundStyle(Theme.secondary)

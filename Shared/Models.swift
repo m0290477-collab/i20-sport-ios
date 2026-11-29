@@ -89,12 +89,26 @@ public struct Game: Codable, Hashable, Sendable, Identifiable {
     /// Raw game clock in seconds and when it was read, so the UI can tick the soccer minute locally between polls.
     public var clockSeconds: Double? = nil
     public var fetchedAt: Date? = nil
+    /// Build 10: soccer goals from the scoreboard itself (scorer + minute per team), so Home rows can show
+    /// "Hugo Duro 14'" without loading the game. Nil when the feed has none.
+    public var goals: [RowGoal]? = nil
 
     public var home: Competitor? { competitors.first { $0.homeAway == "home" } ?? competitors.last }
     public var away: Competitor? { competitors.first { $0.homeAway == "away" } ?? competitors.first }
     public var isLive: Bool { state == .live }
     public var sport: Sport { Sport(rawValue: String(leagueKey.split(separator: "/").first ?? "")) ?? .soccer }
     public var involvedTeamIds: [String] { competitors.map(\.id) }
+}
+
+public struct RowGoal: Codable, Hashable, Sendable {
+    public var teamId: String
+    public var name: String
+    public var minute: String
+    public var ownGoal: Bool
+    public var penalty: Bool
+    public init(teamId: String, name: String, minute: String, ownGoal: Bool, penalty: Bool) {
+        self.teamId = teamId; self.name = name; self.minute = minute; self.ownGoal = ownGoal; self.penalty = penalty
+    }
 }
 
 extension Game {

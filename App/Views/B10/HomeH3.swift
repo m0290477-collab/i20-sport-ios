@@ -1,0 +1,332 @@
+import SwiftUI
+
+// MARK: - Home H3 (approved 2026-11-29, i20-menu 32/33) — also used by league pages (12–14)
+//
+// One glass card: Yesterday · Today · Upcoming on top, then each league inline (logo, name ›, "1 LIVE"), rows with
+// the crest above the FULL team name and the record beside the crest, time / score in the centre, a ticking live
+// clock, scorer lines under live and finished football rows, a starting-grid block for motorsport. No odds.
+// The card is drawn in segments (top · sections · bottom) that join seamlessly, so the rows stay lazy.
+
+enum H3Segment { case top, middle, bottom, single }
+
+/// Background of one segment of the big Home card.
+struct H3CardSegment: ViewModifier {
+    let segment: H3Segment
+    var tint: Color? = nil
+    func body(content: Content) -> some View {
+        let r: CGFloat = 28
+        let shape: UnevenRoundedRectangle = {
+            switch segment {
+            case .top: return UnevenRoundedRectangle(topLeadingRadius: r, bottomLeadingRadius: 0, bottomTrailingRadius: 0, topTrailingRadius: r, style: .continuous)
+            case .middle: return UnevenRoundedRectangle(topLeadingRadius: 0, bottomLeadingRadius: 0, bottomTrailingRadius: 0, topTrailingRadius: 0, style: .continuous)
+            case .bottom: return UnevenRoundedRectangle(topLeadingRadius: 0, bottomLeadingRadius: r, bottomTrailingRadius: r, topTrailingRadius: 0, style: .continuous)
+            case .single: return UnevenRoundedRectangle(topLeadingRadius: r, bottomLeadingRadius: r, bottomTrailingRadius: r, topTrailingRadius: r, style: .continuous)
+            }
+        }()
+        content
+            .background {
+                ZStack {
+                    shape.fill(Color(hex: "0C1216").opacity(0.55))
+                    if segment == .top || segment == .single {
+                        shape.fill(LinearGradient(colors: [Color.white.opacity(0.08), .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.35)))
+                    }
+                    if let tint { shape.fill(tint.opacity(0.10)) }
+                }
+            }
+            .overlay {
+                // Light edge on the outer sides only (segments join without seams).
+                GeometryReader { g in
+                    Path { p in
+                        let w = g.size.width, h = g.size.height
+                        switch segment {
+                        case .top:
+                            p.move(to: CGPoint(x: 0, y: h)); p.addLine(to: CGPoint(x: 0, y: r))
+                            p.addQuadCurve(to: CGPoint(x: r, y: 0), control: .zero)
+                            p.addLine(to: CGPoint(x: w - r, y: 0))
+                            p.addQuadCurve(to: CGPoint(x: w, y: r), control: CGPoint(x: w, y: 0))
+                            p.addLine(to: CGPoint(x: w, y: h))
+                        case .middle:
+                            p.move(to: .zero); p.addLine(to: CGPoint(x: 0, y: h))
+                            p.move(to: CGPoint(x: w, y: 0)); p.addLine(to: CGPoint(x: w, y: h))
+                        case .bottom:
+                            p.move(to: .zero); p.addLine(to: CGPoint(x: 0, y: h - r))
+                            p.addQuadCurve(to: CGPoint(x: r, y: h), control: CGPoint(x: 0, y: h))
+                            p.addLine(to: CGPoint(x: w - r, y: h))
+                            p.addQuadCurve(to: CGPoint(x: w, y: h - r), control: CGPoint(x: w, y: h))
+                            p.addLine(to: CGPoint(x: w, y: 0))
+                        case .single:
+                            p.addRoundedRect(in: CGRect(origin: .zero, size: g.size), cornerSize: CGSize(width: r, height: r), style: .continuous)
+                        }
+                    }
+                    .stroke(Color.white.opacity(0.12), lineWidth: 1)
+                }
+                .allowsHitTesting(false)
+            }
+    }
+}
+
+extension View {
+    func h3Segment(_ s: H3Segment, tint: Color? = nil) -> some View { modifier(H3CardSegment(segment: s, tint: tint)) }
+}
+
+/// Inline league header inside the card: logo · name › · "1 LIVE".
+struct H3LeagueHeader: View {
+    @Environment(Router.self) private var router
+    let leagueKey: String
+    var title: String? = nil
+    var glyph: String? = nil
+    var live: Int = 0
+    var subtitle: String? = nil
+    var body: some View {
+        let def = LeagueCatalog.league(leagueKey)
+        Button {
+            Haptics.select()
+            if glyph != nil { router.go(.myTeams) } else { router.go(.league(leagueKey)) }
+        } label: {
+            HStack(spacing: 10) {
+                if let glyph {
+                    Glyph(name: glyph, size: 22).foregroundStyle(DS.champagne).frame(width: 30, height: 30)
+                } else {
+                    LeagueLogo(league: def, size: 26).frame(width: 30, height: 30)
+                }
+                VStack(alignment: .leading, spacing: 1) {
+                    HStack(spacing: 6) {
+                        Text(title ?? def?.name(L.language) ?? "").font(.system(size: 18, weight: .bold)).foregroundStyle(DS.pearl).lineLimit(1)
+                        Glyph(name: "chev", size: 15).foregroundStyle(DS.mist)
+                    }
+                    if let subtitle, !subtitle.isEmpty {
+                        Text(subtitle).font(.system(size: 12.5, weight: .medium)).foregroundStyle(DS.slate).lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 6)
+                if live > 0 {
+                    HStack(spacing: 6) {
+                        LiveDot(size: 7)
+                        Text(L.f("%d LIVE", live)).font(.system(size: 13, weight: .heavy)).foregroundStyle(DS.coralText)
+                    }
+                    .padding(.horizontal, 11).frame(height: 28)
+                    .background(Capsule().fill(DS.coral.opacity(0.18)))
+                    .overlay(Capsule().stroke(DS.coral.opacity(0.35), lineWidth: 1))
+                }
+            }
+            .padding(.horizontal, 18).padding(.top, 16).padding(.bottom, 4)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(L.s("Opens the league"))
+    }
+}
+
+/// One H3 game row (two-team sports).
+struct H3GameRow: View {
+    @Environment(DataStore.self) private var store
+    let game: Game
+    /// Upcoming tab: the day goes under the time.
+    var showDay: Bool = false
+    var showLeague: Bool = false
+
+    private var hidden: Bool { store.scoreHidden(game) }
+
+    var body: some View {
+        VStack(spacing: 6) {
+            if showLeague, let n = LeagueCatalog.league(game.leagueKey)?.name(L.language) {
+                Text(n).font(.system(size: 12, weight: .semibold)).foregroundStyle(DS.slate)
+                    .frame(maxWidth: .infinity, alignment: .center)
+            }
+            HStack(alignment: .center, spacing: 6) {
+                side(game.leftSide, leading: true)
+                center.frame(width: 118)
+                side(game.rightSide, leading: false)
+            }
+            if !hidden, game.state != .pre, let goals = game.goals, !goals.isEmpty { scorers(goals) }
+        }
+        .environment(\.layoutDirection, .leftToRight)   // home · score · away, same in Arabic
+        .padding(.horizontal, 18).padding(.vertical, 14)
+        .background {
+            if game.isLive {
+                Rectangle().fill(LinearGradient(colors: [DS.coral.opacity(0.10), DS.coral.opacity(0.04)], startPoint: .leading, endPoint: .trailing))
+            }
+        }
+        .overlay(alignment: .leading) {
+            if game.isLive {
+                Capsule().fill(DS.coral).frame(width: 3).padding(.vertical, 12)
+            }
+        }
+        .goalFlash(game, left: GameRow.color(game.leftSide), right: GameRow.color(game.rightSide))
+        .contentShape(Rectangle())
+    }
+
+    private func displayName(_ c: Competitor) -> String {
+        // Full names (owner rule: no abbreviations); college sports keep their school name.
+        let base = game.sport == .soccer ? c.name : c.shortName
+        return (c.seed.map { $0 + " " } ?? "") + base
+    }
+
+    @ViewBuilder
+    private func side(_ c: Competitor?, leading: Bool) -> some View {
+        if let c {
+            let loser = game.state == .post && GameText.isLoser(c, in: game) && !hidden
+            let mine = store.prefs.isFollowing(teamId: c.id, leagueKey: game.leagueKey)
+            let crest = TeamLogo(url: c.logoURL, size: 46, fallbackText: c.abbreviation)
+                .frame(width: 50, height: 50)
+                .overlay(alignment: leading ? .topTrailing : .topLeading) {
+                    if mine {
+                        Glyph(name: "star_on", size: 11).foregroundStyle(DS.mint)
+                            .padding(2).background(Circle().fill(DS.night))
+                            .offset(x: leading ? 5 : -5, y: -4)
+                            .accessibilityLabel(L.s("Following"))
+                    }
+                }
+            let record = c.record.flatMap { $0.isEmpty ? nil : $0 }
+            VStack(alignment: leading ? .leading : .trailing, spacing: 6) {
+                HStack(spacing: 10) {
+                    if !leading, let record, game.state != .post { recordText(record) }
+                    crest
+                    if leading, let record, game.state != .post { recordText(record) }
+                }
+                Text(displayName(c))
+                    .font(.system(size: 16.5, weight: .semibold))
+                    .foregroundStyle(loser ? DS.mist : DS.pearl)
+                    .lineLimit(1).minimumScaleFactor(0.72)
+            }
+            .frame(maxWidth: .infinity, alignment: leading ? .leading : .trailing)
+        } else {
+            Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
+        }
+    }
+
+    private func recordText(_ r: String) -> some View {
+        Text(r).font(.num(14, .semibold)).foregroundStyle(DS.pearl.opacity(0.55)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+    }
+
+    @ViewBuilder
+    private var center: some View {
+        VStack(spacing: 4) {
+            switch game.state {
+            case .pre:
+                Text(GameText.time(game.date)).font(.num(22, .bold)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.6)
+                if let sub = preSub { Text(sub).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1).minimumScaleFactor(0.7) }
+            case .postponed, .unknown:
+                Text(GameText.status(game)).font(.num(16, .bold)).foregroundStyle(DS.mist).lineLimit(1).minimumScaleFactor(0.6)
+            case .live, .post:
+                let len = (game.leftSide?.score ?? "0").count + (game.rightSide?.score ?? "0").count
+                let size: CGFloat = len >= 5 ? 24 : (len == 4 ? 28 : 32)
+                HStack(spacing: 7) {
+                    SpoilerScore(text: game.leftSide?.score ?? "0", hidden: hidden, size: size,
+                                 dim: game.state == .post && game.leftSide.map { GameText.isLoser($0, in: game) } == true, animated: true) { store.revealed.insert(game.id) }
+                    Text("–").font(.num(20, .medium)).foregroundStyle(DS.slate)
+                    SpoilerScore(text: game.rightSide?.score ?? "0", hidden: hidden, size: size,
+                                 dim: game.state == .post && game.rightSide.map { GameText.isLoser($0, in: game) } == true, animated: true) { store.revealed.insert(game.id) }
+                }
+                .fixedSize()
+                if game.isLive {
+                    LiveClockPill(game: game, size: 14).pulseOnChange(game.competitors.map { $0.score ?? "" })
+                } else {
+                    Text(GameText.subStatus(game) ?? GameText.status(game)).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(DS.slate)
+                        .lineLimit(1).minimumScaleFactor(0.6)
+                }
+            }
+            if game.isLive, game.sport == .baseball, let s = game.situation { BasesView(s: s) }
+            if game.isLive, let dd = game.situation?.downDistance {
+                Text(dd).font(.system(size: 11.5, weight: .medium)).foregroundStyle(DS.slate).lineLimit(1).minimumScaleFactor(0.7)
+            }
+        }
+    }
+
+    /// "in 12 min" in the last hour; the day on the Upcoming tab.
+    private var preSub: String? {
+        let mins = Int(game.date.timeIntervalSinceNow / 60)
+        if mins >= 0, mins < 60 { return mins <= 1 ? L.s("Starting") : L.f("in %d min", mins) }
+        if showDay || !Calendar.current.isDateInToday(game.date) { return GameText.shortDate(game.date) }
+        return nil
+    }
+
+    private func scorers(_ goals: [RowGoal]) -> some View {
+        let l = game.leftSide?.id, r = game.rightSide?.id
+        func line(_ id: String?) -> String {
+            goals.filter { $0.teamId == id }.map { g in
+                g.name + " " + g.minute + (g.penalty ? " (" + L.s("pen") + ")" : "") + (g.ownGoal ? " (" + L.s("OG") + ")" : "")
+            }.joined(separator: ", ")
+        }
+        let a = line(l), b = line(r)
+        return HStack(alignment: .top, spacing: 8) {
+            if !a.isEmpty {
+                HStack(spacing: 6) {
+                    Glyph(name: "soccer", size: 14).foregroundStyle(DS.mist)
+                    Text(a).lineLimit(2)
+                }
+            }
+            Spacer(minLength: 8)
+            if !b.isEmpty {
+                HStack(spacing: 6) {
+                    Text(b).lineLimit(2).multilineTextAlignment(.trailing)
+                    Glyph(name: "soccer", size: 14).foregroundStyle(DS.mist)
+                }
+            }
+        }
+        .font(.system(size: 13.5, weight: .medium)).foregroundStyle(DS.pearl.opacity(0.75))
+        .padding(.top, 2)
+    }
+}
+
+/// Motorsport inside the card: session, time, and the top three of the grid (pre), the race (live) or the result.
+struct H3GridBlock: View {
+    @Environment(Router.self) private var router
+    let game: Game
+    var body: some View {
+        let top = Array(game.competitors.sorted { ($0.order ?? 99) < ($1.order ?? 99) }.prefix(3))
+        VStack(spacing: 6) {
+            Text(game.eventName ?? game.name).font(.system(size: 14, weight: .medium)).foregroundStyle(DS.mist).lineLimit(1)
+            Text(sessionLine).font(.system(size: 17, weight: .bold)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.7)
+            if !top.isEmpty {
+                Text(game.state == .pre ? L.s("Starting grid") : (game.isLive ? L.s("Running order") : L.s("Result"))).overlineStyle().padding(.top, 6)
+                HStack(alignment: .top, spacing: 8) {
+                    ForEach(Array(top.enumerated()), id: \.element.id) { i, c in
+                        VStack(spacing: 8) {
+                            CachedImage(urls: [c.headshotURL, c.logoURL].compactMap { $0 }, contentMode: .fill, fillAlignment: .top) {
+                                Circle().fill(Color.white.opacity(0.08)).overlay(Text(c.abbreviation).font(.num(13, .bold)).foregroundStyle(DS.mist))
+                            }
+                            .frame(width: 58, height: 58)
+                            .clipShape(Circle())
+                            .background(Circle().fill(Color.white.opacity(0.08)))
+                            .overlay(alignment: .bottomTrailing) {
+                                if c.headshotURL != nil, let flag = c.logoURL {
+                                    CachedImage(urls: [flag], contentMode: .fill) { Color.clear }
+                                        .frame(width: 22, height: 22).clipShape(Circle())
+                                        .overlay(Circle().stroke(DS.night, lineWidth: 2))
+                                        .offset(x: 3, y: 3)
+                                }
+                            }
+                            HStack(spacing: 4) {
+                                Text("\(i + 1)").font(.num(15, .bold)).foregroundStyle(i == 0 ? DS.champagne : DS.pearl)
+                                Text(c.shortName).font(.system(size: 14.5, weight: .semibold)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.7)
+                            }
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 18).padding(.vertical, 12)
+        .frame(maxWidth: .infinity)
+        .contentShape(Rectangle())
+    }
+
+    private var sessionLine: String {
+        let s = game.note ?? L.s("Race")
+        switch game.state {
+        case .pre: return s + " · " + GameText.time(game.date)
+        case .live: return s + " · " + L.s("Live")
+        default: return s + " · " + GameText.status(game)
+        }
+    }
+}
+
+/// Card divider between sections (full width) and between rows (inset).
+struct H3Divider: View {
+    var inset: Bool = true
+    var body: some View {
+        Rectangle().fill(Color.white.opacity(inset ? 0.08 : 0.10)).frame(height: 1)
+            .padding(.horizontal, inset ? 18 : 0)
+    }
+}
