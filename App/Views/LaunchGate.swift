@@ -193,10 +193,12 @@ struct LaunchGateView: View {
                 }
                 Text("SPORT").font(.system(size: 17, weight: .semibold)).tracking(7).foregroundStyle(DS.mist)
                     .opacity(sportIn ? 1 : 0)
+                // Build 13 (owner, IMG_8921): the whole match or nothing — both crests, both full names, league and
+                // local kick-off (or live score/minute, or final). Never a half line while data is still loading.
                 Group {
-                    if let p = pick, let g = p.game { GateLine(team: p.team, game: g, breathe: false) }
+                    if let p = pick, let g = p.game, GateMatchCard.ready(g) { GateMatchCard(game: g) }
                 }
-                .frame(height: 48)
+                .frame(height: 132)
                 .opacity(sportIn ? 1 : 0)
                 .offset(y: sportIn || reduce ? 0 : 12)
             }
@@ -250,6 +252,67 @@ struct HaloMark: View {
     }
 }
 
+/// Build 13: the featured game as a small card — league, crest + full name on both sides, centre = kick-off
+/// (day + local time), live score + minute, or final score (winner bright, loser dimmed).
+struct GateMatchCard: View {
+    let game: Game
+    static func ready(_ g: Game) -> Bool {
+        guard g.competitors.count == 2, let l = g.leftSide, let r = g.rightSide else { return false }
+        return !l.displayName.isEmpty && !r.displayName.isEmpty
+    }
+    var body: some View {
+        let league = LeagueCatalog.league(game.leagueKey)?.name(L.language)
+        VStack(spacing: 10) {
+            if let league, !league.isEmpty {
+                Text(league).font(.system(size: 13, weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1)
+            }
+            HStack(alignment: .top, spacing: 8) {
+                side(game.leftSide)
+                centre.frame(width: 104).padding(.top, 6)
+                side(game.rightSide)
+            }
+            .environment(\.layoutDirection, .leftToRight)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 12)
+        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(DS.s2))
+        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color.white.opacity(0.08)))
+        .padding(.horizontal, 22)
+    }
+    private func side(_ c: Competitor?) -> some View {
+        let tone = GameText.tone(c, in: game)
+        return VStack(spacing: 6) {
+            TeamLogo(url: c?.logoURL, size: 38, fallbackText: c?.abbreviation ?? "")
+            Text(c?.displayName ?? "").font(.system(size: 14, weight: tone.weight(.semibold))).foregroundStyle(DS.pearl)
+                .opacity(tone.opacity)
+                .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.75)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity)
+    }
+    @ViewBuilder private var centre: some View {
+        VStack(spacing: 4) {
+            if game.state == .pre {
+                Text(game.date.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L.language.locale)))
+                    .font(.num(22, .heavy)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.6)
+                Text(GateLine.day(game.date)).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1).minimumScaleFactor(0.7)
+            } else if game.state == .live || game.state == .post {
+                GameText.toneScore(game, hidden: false, sep: " – ", base: DS.pearl, sepColor: DS.slate)
+                    .font(.num(26, .heavy)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+                if game.isLive {
+                    HStack(spacing: 5) {
+                        Circle().fill(DS.coral).frame(width: 7, height: 7)
+                        Text(GameText.status(game)).font(.num(13, .bold)).foregroundStyle(DS.coral).lineLimit(1).minimumScaleFactor(0.7)
+                    }
+                } else {
+                    Text(GameText.status(game)).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1)
+                }
+            } else {
+                Text(GameText.status(game)).font(.num(15, .bold)).foregroundStyle(DS.mist).lineLimit(1).minimumScaleFactor(0.6)
+            }
+        }
+    }
+}
+
 /// "Real Madrid 1–0 Barça · 63'" (live dot) · "vs Barça · Today 12:00" · "1–2 Final vs Alavés".
 struct GateLine: View {
     let team: FollowedTeam
@@ -284,6 +347,14 @@ struct GateLine: View {
         .background(Capsule().fill(DS.s2))
         .overlay(Capsule().strokeBorder(Color.white.opacity(0.08)))
         .padding(.horizontal, 24)
+    }
+
+    /// "Today" · "Tomorrow" · "Tue 2 Dec"
+    static func day(_ d: Date) -> String {
+        let cal = Calendar.current
+        if cal.isDateInToday(d) { return L.s("Today") }
+        if cal.isDateInTomorrow(d) { return L.s("Tomorrow") }
+        return d.formatted(Date.FormatStyle().weekday(.abbreviated).day().month(.abbreviated).locale(L.language.locale))
     }
 
     static func when(_ d: Date) -> String {
