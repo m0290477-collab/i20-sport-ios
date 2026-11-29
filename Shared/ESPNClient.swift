@@ -524,7 +524,7 @@ public struct ESPNClient: Sendable {
                                       guard let top = cat["leaders"].array.first, let n = top["athlete"]["displayName"].string else { continue }
                                       ls.append(KeyLeader(title: cat["displayName"].string ?? cat["name"].string ?? "", name: n,
                                                           value: top["displayValue"].string ?? "", athleteId: top["athlete"]["id"].string,
-                                                          headshot: top["athlete"]["headshot"]["href"].string.flatMap(URL.init(string:))))
+                                                          headshot: top["athlete"]["headshot"]["href"].url))
                                   }
                                   if !ls.isEmpty { out[id] = ls }
                               }
