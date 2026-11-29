@@ -26,6 +26,7 @@ struct CalendarJumpView: View {
     @State private var month: Date = Calendar.current.date(from: Calendar.current.dateComponents([.year, .month], from: Date())) ?? Date()
     @State private var picked: Date = Calendar.current.startOfDay(for: Date())
     @State private var results: [(String, [Game])] = []
+    private var knownResults: [(String, [Game])] { results.filter { LeagueCatalog.league($0.0) != nil } }
     @State private var loading = false
 
     private var cal: Calendar { var c = Calendar.current; c.locale = L.language.locale; return c }
@@ -120,7 +121,8 @@ struct CalendarJumpView: View {
         } else if results.isEmpty {
             EmptyCard(title: L.s("No games for your leagues on this day")).card()
         } else {
-            ForEach(results, id: \.0) { pair in
+            // Only leagues the app knows, so a header never shows a raw league key.
+            ForEach(knownResults, id: \.0) { pair in
                 let def = LeagueCatalog.league(pair.0)
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 10) {

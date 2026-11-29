@@ -141,8 +141,15 @@ final class RelayClient {
         if !query.isEmpty { c.queryItems = query.map { URLQueryItem(name: $0.key, value: $0.value) } }
         guard let url = c.url else { return nil }
         var req = URLRequest(url: url); req.timeoutInterval = 8
-        guard let (d, r) = try? await URLSession.shared.data(for: req), (r as? HTTPURLResponse)?.statusCode == 200 else { return nil }
-        return try? J(data: d)
+        // The relay answers 503 "busy" when a game page fires many match-centre lookups at once (it rate-limits
+        // its upstream). Those are retried a few times with a short, jittered back-off instead of leaving a card empty.
+        for attempt in 0..<4 {
+            guard let (d, r) = try? await URLSession.shared.data(for: req), let http = r as? HTTPURLResponse else { return nil }
+            if http.statusCode == 200 { return try? J(data: d) }
+            guard http.statusCode == 503, attempt < 3, !Task.isCancelled else { return nil }
+            try? await Task.sleep(for: .milliseconds(Int.random(in: 600...1100) * (attempt + 1)))
+        }
+        return nil
     }
 
     /// Live Activity push-to-update token (used once APNs is enabled on the relay).

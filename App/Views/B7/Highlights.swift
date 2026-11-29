@@ -12,7 +12,7 @@ struct HighlightsTab: View {
     let awayColor: Color
     var body: some View {
         VStack(spacing: 14) {
-            if let m = mc, m.hasVideo, let id = m.matchId, game.state == .post { OfficialVideoCard(matchId: id, game: game) }
+            if FeatureFlags.officialVideo, let m = mc, m.hasVideo, let id = m.matchId, game.state == .post { OfficialVideoCard(matchId: id, game: game) }
             if let m = mc, let hid = m.home?.id {
                 let goals = m.shots.filter { $0.isGoal }.sorted { ($0.minute, $0.added ?? 0) < ($1.minute, $1.added ?? 0) }
                 if goals.isEmpty {

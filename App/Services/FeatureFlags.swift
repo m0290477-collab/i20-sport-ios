@@ -11,6 +11,9 @@ enum FeatureFlags {
     static let whileYouSlept = false
     /// Goal notifications only fire while the app is running; off until server push covers them.
     static let goalAlerts = false
+    /// Official league highlight embeds: rights holders block playback in third-party apps (the player shows its own
+    /// error page with branding and an outside link), so off until playback is verified per channel.
+    static let officialVideo = false
 }
 
 /// The bracket entry only shows while a knockout stage can actually exist, so it is never an empty screen.

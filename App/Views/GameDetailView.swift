@@ -147,8 +147,8 @@ struct GameDetailView: View {
         case .soccer:
             if g.state == .pre { return [.h2h, .lineup, .table] }
             if g.state == .post { return [.facts, .highlights, .stats, .lineup, .plays, .h2h, .table] }
-            // The live pitch needs momentum data; leagues whose match centre has none never show the tab.
-            if let m = mc, m.momentum.isEmpty { return [.facts, .stats, .lineup, .plays, .h2h, .table] }
+            // The live pitch needs momentum data: the tab appears once it has arrived, never as a stuck skeleton.
+            if mc?.momentum.isEmpty ?? true { return [.facts, .stats, .lineup, .plays, .h2h, .table] }
             return [.facts, .tracker, .stats, .lineup, .plays, .h2h, .table]
         default:
             let wp = (detail?.winProbability?.count ?? 0) > 2
