@@ -1,0 +1,155 @@
+import SwiftUI
+#if canImport(FoundationModels)
+import FoundationModels
+#endif
+
+// MARK: - AI match story (build 12)
+//
+// Three short lines about a finished game, written ON THE PHONE by Apple's on-device model (iOS 26 Foundation
+// Models) from our own match data only: score, scorers, cards, a few stats. In the app language. Cached per game
+// (memory + disk). Not a chat. Phones without the model (or without the app language) never see the card.
+
+@MainActor
+enum MatchStory {
+    private static var memory: [String: [String]] = [:]
+    private static var running: Set<String> = []
+    private static let file: URL = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("i20-stories.json")
+    private static var disk: [String: [String]] = {
+        guard let d = try? Data(contentsOf: file), let m = try? JSONDecoder().decode([String: [String]].self, from: d) else { return [:] }
+        return m
+    }()
+
+    /// Model on this phone, ready, and speaking the app language.
+    static var available: Bool {
+        #if canImport(FoundationModels)
+        if #available(iOS 26.0, *) {
+            let m = SystemLanguageModel.default
+            guard case .available = m.availability else { return false }
+            return m.supportsLocale(Locale(identifier: L.isArabic ? "ar" : "en"))
+        }
+        #endif
+        return false
+    }
+
+    private static func key(_ g: Game) -> String { g.id + "|" + (L.isArabic ? "ar" : "en") + "|" + (g.leftSide?.score ?? "") + "-" + (g.rightSide?.score ?? "") }
+
+    static func cached(_ g: Game) -> [String]? { memory[key(g)] ?? disk[key(g)] }
+
+    /// Facts handed to the model (and the only numbers it may use).
+    static func facts(_ g: Game, detail: GameDetail?, mc: MatchCenterData?) -> [String] {
+        guard let l = g.leftSide, let r = g.rightSide else { return [] }
+        var out: [String] = []
+        let league = LeagueCatalog.league(g.leagueKey)?.name(.english) ?? ""
+        out.append("Final score: \(l.name) \(l.score ?? "0") – \(r.score ?? "0") \(r.name)" + (league.isEmpty ? "" : " (\(league))") + ".")
+        if let m = mc, !m.events.isEmpty {
+            let home = g.home?.name ?? "", away = g.away?.name ?? ""
+            for e in m.events where e.type == "Goal" {
+                let who = e.player ?? "?"
+                out.append("Goal \(e.clock) \(e.isHome ? home : away): \(who)" + (e.penalty ? " (penalty)" : "") + (e.ownGoal ? " (own goal)" : "")
+                           + (e.assist.map { ", assist \($0)" } ?? "") + ".")
+            }
+            for e in m.events where e.card != nil {
+                out.append("\(e.isRed ? "Red" : "Yellow") card \(e.clock) \(e.isHome ? home : away): \(e.player ?? "?").")
+            }
+            for s in m.topStats.prefix(5) { out.append("\(s.title): \(home) \(s.home), \(away) \(s.away).") }
+        } else if let d = detail {
+            for c in [l, r] { if let s = d.scorers[c.id], !s.isEmpty { out.append("Scorers \(c.name): " + s.joined(separator: ", ") + ".") } }
+            for p in d.plays.filter(\.isScoring).suffix(8) where !p.text.isEmpty { out.append("Scoring play: \(p.text)") }
+            for s in d.teamStats.prefix(5) { out.append("\(s.label): \(g.home?.name ?? "") \(s.home), \(g.away?.name ?? "") \(s.away).") }
+        }
+        return out
+    }
+
+    /// Every number in the story must appear in the facts (no invented minutes, scores or stats).
+    static func grounded(_ lines: [String], facts: [String]) -> Bool {
+        let src = facts.joined(separator: " ")
+        let western = { (s: String) -> String in
+            String(s.map { ch in
+                if let v = ch.unicodeScalars.first?.value, (0x0660...0x0669).contains(v) { return Character(String(v - 0x0660)) }
+                return ch
+            })
+        }
+        let nums = lines.flatMap { western($0).components(separatedBy: CharacterSet.decimalDigits.inverted).filter { !$0.isEmpty } }
+        return nums.allSatisfy { src.contains($0) }
+    }
+
+    static func generate(_ g: Game, detail: GameDetail?, mc: MatchCenterData?) async -> [String]? {
+        let k = key(g)
+        if let c = cached(g) { return c }
+        guard available, !running.contains(k) else { return nil }
+        let f = facts(g, detail: detail, mc: mc)
+        guard f.count >= 2 else { return nil }
+        running.insert(k); defer { running.remove(k) }
+        #if canImport(FoundationModels)
+        if #available(iOS 26.0, *) {
+            let lang = L.isArabic ? "Modern Standard Arabic" : "English"
+            let session = LanguageModelSession(instructions: """
+            You write a three-line summary of a finished game for a sports scores app. Use ONLY the facts given. \
+            Never invent players, minutes, quotes, injuries or numbers. No betting talk. Write in \(lang). \
+            Exactly three lines, each one plain sentence of at most 18 words, no bullets, no numbering, no title.
+            """)
+            for attempt in 0..<2 {
+                do {
+                    let r = try await session.respond(to: "Facts:\n" + f.joined(separator: "\n"), options: GenerationOptions(temperature: attempt == 0 ? 0.3 : 0.1))
+                    let lines = r.content.split(whereSeparator: \.isNewline)
+                        .map { String($0).replacingOccurrences(of: #"^\s*(?:[-•*·]|\d{1,2}[.)])\s*"#, with: "", options: .regularExpression) }
+                        .map { $0.trimmingCharacters(in: .whitespaces) }
+                        .filter { $0.count > 8 }
+                    guard lines.count >= 3 else { continue }
+                    let three = Array(lines.prefix(3))
+                    guard three.allSatisfy({ $0.count < 220 }), grounded(three, facts: f) else { continue }
+                    memory[k] = three
+                    disk[k] = three
+                    if disk.count > 300 { disk = Dictionary(uniqueKeysWithValues: disk.suffix(200).map { ($0.key, $0.value) }) }
+                    if let d = try? JSONEncoder().encode(disk) { try? d.write(to: file, options: .atomic) }
+                    return three
+                } catch { return nil }
+            }
+        }
+        #endif
+        return nil
+    }
+}
+
+/// Shown in Summary, under the 30-second catch-up. Hidden entirely when the phone has no on-device model.
+struct MatchStoryCard: View {
+    let game: Game
+    let detail: GameDetail?
+    let mc: MatchCenterData?
+    @State private var lines: [String]?
+    @State private var failed = false
+
+    var body: some View {
+        if game.state == .post, MatchStory.available, !failed {
+            VStack(alignment: .leading, spacing: 10) {
+                V2CardHeader(symbol: "sparkles", tint: DS.lilac, title: L.s("The story"), trailing: L.s("Written on this phone"))
+                if let lines {
+                    VStack(alignment: .leading, spacing: 7) {
+                        ForEach(Array(lines.enumerated()), id: \.offset) { _, l in
+                            HStack(alignment: .firstTextBaseline, spacing: 9) {
+                                Circle().fill(DS.lilac).frame(width: 5, height: 5)
+                                Text(l).font(.rounded(15.5, .medium)).foregroundStyle(DS.pearl).fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                    }
+                } else {
+                    VStack(alignment: .leading, spacing: 8) {
+                        ForEach(0..<3, id: \.self) { i in
+                            RoundedRectangle(cornerRadius: 5).fill(Color.white.opacity(0.08)).frame(height: 12)
+                                .frame(maxWidth: i == 2 ? 180 : .infinity, alignment: .leading)
+                        }
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .card(tint: DS.lilac.opacity(0.35))
+            .task(id: game.id + (game.leftSide?.score ?? "") + (game.rightSide?.score ?? "") + "\(mc?.events.count ?? -1)") {
+                if let c = MatchStory.cached(game) { lines = c; return }
+                // Let the page settle first (never compete with the open animation or first paint).
+                try? await Task.sleep(for: .milliseconds(700))
+                guard !Task.isCancelled else { return }
+                if let t = await MatchStory.generate(game, detail: detail, mc: mc) { lines = t } else if lines == nil { failed = true }
+            }
+        }
+    }
+}

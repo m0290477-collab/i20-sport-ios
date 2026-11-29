@@ -945,6 +945,8 @@ extension GameDetailView {
             let hiddenNow = store.scoreHidden(g)
             if FeatureFlags.moments, !hiddenNow, let m = MomentFactory.latest(game: g, detail: detail) { MomentPlayer(game: g, moment: m).id(m.id) }
             if g.state == .post, let d = detail, !hiddenNow { CatchUpCard(game: g, detail: d) }
+            // Build 12: three lines written on the phone (on-device model only; hidden where there is none).
+            if g.state == .post, !hiddenNow { MatchStoryCard(game: g, detail: detail, mc: mc) }
             if let m = mc, !hiddenNow, !m.events.isEmpty {
                 MatchFlowCard(game: g, events: m.events, homeColor: homeColor, awayColor: awayColor,
                               currentMinute: g.isLive ? g.clockSeconds.map { Int($0 / 60) } : (g.state == .post ? 90 : nil))

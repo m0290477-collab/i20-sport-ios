@@ -18,7 +18,9 @@ struct PreviewTab: View {
     var body: some View {
         VStack(spacing: 14) {
             KickoffCard(game: game, info: mc?.info)
-            if mc != nil || detail != nil {
+            if !game.sport.isTeamSport {
+                EmptyView()
+            } else if mc != nil || detail != nil {
                 H2HV2(game: game, mc: mc, detail: detail, homeColor: DS.pearl.opacity(0.85), awayColor: DS.sky)
             } else if offline {
                 EmptyCard(title: L.s("No connection")).card()
@@ -59,7 +61,7 @@ struct KickoffCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            V2CardHeader(symbol: "clock", tint: DS.amber, title: L.s("Kick-off"), trailing: GameText.dayTime(game.date))
+            V2CardHeader(symbol: "clock", tint: DS.amber, title: game.sport == .soccer ? L.s("Kick-off") : L.s("Starts"), trailing: GameText.dayTime(game.date))
             // Seconds only in the last hour; otherwise the line changes once a minute (no idle redraws).
             let soon = game.date.timeIntervalSinceNow < 3600
             TimelineView(.periodic(from: .now, by: soon ? 1 : 30)) { ctx in
