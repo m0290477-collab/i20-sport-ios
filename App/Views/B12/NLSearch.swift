@@ -235,7 +235,7 @@ struct NLSearchResults: View {
                                     HStack(spacing: 10) {
                                         Glyph(name: "soccer", size: 16).foregroundStyle(DS.mint)
                                         Text(x.1.clock).font(.num(14, .bold)).foregroundStyle(DS.pearl).frame(width: 48, alignment: .leading)
-                                        Text((x.0.home?.displayShort ?? "") + " " + "\(x.1.homeScore)–\(x.1.awayScore)" + " " + (x.0.away?.displayShort ?? ""))
+                                        Text(goalLine(x.0, x.1))
                                             .font(.rounded(14, .semibold)).foregroundStyle(Theme.secondary).lineLimit(1).minimumScaleFactor(0.75)
                                         Spacer(minLength: 0)
                                         Text(GameText.dayTime(x.0.date)).font(.rounded(12, .medium)).foregroundStyle(Theme.tertiary).lineLimit(1)
@@ -273,6 +273,12 @@ struct NLSearchResults: View {
             filter = m
             await loadFor(m)
         }
+    }
+
+    private func goalLine(_ g: Game, _ e: GoalEvent) -> String {
+        let h: String = g.home?.displayShort ?? ""
+        let a: String = g.away?.displayShort ?? ""
+        return h + " \(e.homeScore)–\(e.awayScore) " + a
     }
 
     /// Makes sure the relevant scoreboards are loaded (yesterday / today / next 7 days).
