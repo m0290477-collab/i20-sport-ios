@@ -28,7 +28,7 @@ struct LeagueLeadersCard: View {
                                     .font(.rounded(12, .medium)).foregroundStyle(Theme.secondary).lineLimit(1)
                             }
                             Spacer()
-                            Text("\(Int(p.value))").font(.rounded(22, .heavy)).monospacedDigit()
+                            Text("\(Int(p.value))").font(.num(22, .heavy)).monospacedDigit()
                         }
                         .padding(.vertical, 4)
                     }
@@ -163,7 +163,7 @@ struct TeamOverviewCards: View {
 
     private func tile(_ v: String, _ t: String) -> some View {
         VStack(spacing: 2) {
-            Text(v).font(.rounded(24, .heavy)).monospacedDigit()
+            Text(v).font(.num(24, .heavy)).monospacedDigit()
             Text(t).font(.rounded(12, .semibold)).foregroundStyle(Theme.secondary).lineLimit(1).minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity).padding(.vertical, 10)
@@ -186,7 +186,7 @@ struct TeamHonoursCard: View {
                                 Image(TrophyArt.image(for: t.name, sport: "soccer")).resizable().scaledToFit().frame(height: 74)
                                     .shadow(color: Theme.gold.opacity(0.25), radius: 10)
                                     .frame(width: 96)
-                                Text("×\(t.won)").font(.rounded(13, .black)).monospacedDigit().foregroundStyle(.black)
+                                Text("×\(t.won)").font(.num(13, .black)).monospacedDigit().foregroundStyle(.black)
                                     .padding(.horizontal, 6).frame(height: 20)
                                     .background(Capsule().fill(Theme.gold))
                             }

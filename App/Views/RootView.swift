@@ -23,8 +23,8 @@ enum Page: Hashable, Identifiable {
     }
     var tintHex: String {
         switch self {
-        case .search, .home, .myTeams: "0B6E4F"
-        case .legends: "6B5310"
+        case .search, .home, .myTeams: "00D084"
+        case .legends: "E9CF95"
         case .league(let k): LeagueCatalog.league(k)?.colorHex ?? "333333"
         }
     }
@@ -34,6 +34,9 @@ enum Page: Hashable, Identifiable {
 @MainActor
 @Observable
 final class Router {
+    /// v3: the floating tab bar's section (Scores · Moments · Legends · Play).
+    var section: AppSection = .scores
+    var showSearch = false
     var page: Page = .home
     var gameSheet: GameSheetContext?
     var teamSheet: TeamRef?
@@ -68,7 +71,7 @@ struct RootView: View {
 
     private var pages: [Page] {
         // Only leagues the app knows (name, logo, colour); an unknown key would show as raw text in the menu.
-        var out: [Page] = [.search, .home, .myTeams, .legends] + store.prefs.homeLeagues.filter { LeagueCatalog.league($0) != nil }.map { .league($0) }
+        var out: [Page] = [.home, .myTeams] + store.prefs.homeLeagues.filter { LeagueCatalog.league($0) != nil }.map { .league($0) }
         // A league opened from the menu without following it gets a page too (at the end).
         if case .league(let k) = router.page, !out.contains(router.page), LeagueCatalog.league(k) != nil { out.append(router.page) }
         return out
@@ -76,43 +79,27 @@ struct RootView: View {
 
     var body: some View {
         @Bindable var router = router
-        ZStack(alignment: .top) {
-            // Full-screen tint: page colour at the top fading to near-black. While swiping, the two pages'
-            // colours cross-fade with the finger (only this background re-renders).
-            PageTintBackground(current: router.page)
-                .ignoresSafeArea()
-
-            VStack(spacing: 0) {
-                header
-                TabView(selection: $router.page) {
-                    ForEach(pages) { p in
-                        // .tag must be the outermost modifier: with it under onGeometryChange the selection
-                        // (.home) matched no page and the TabView showed page 0 (Search) under a "Home" header.
-                        pageView(p)
-                            .onGeometryChange(for: Double.self) { g in
-                                let w = max(g.size.width, 1)
-                                return (max(0, 1 - abs(Double(g.frame(in: .global).minX) / Double(w))) * 20).rounded() / 20
-                            } action: { v in PageTint.shared.set(p, v) }
-                            .tag(p)
-                    }
+        ZStack(alignment: .bottom) {
+            Group {
+                switch router.section {
+                case .scores: scores
+                case .moments: MomentsFeedView()
+                case .legends: LegendsHomeView()
+                case .play: PlayHubView()
                 }
-                .tabViewStyle(.page(indexDisplayMode: .never))
-                .ignoresSafeArea(edges: .bottom)
-                // A paging TabView whose page list changes under it can drift to page 0 (Search) while the
-                // header still says Home. Rebuild it when the list changes so it opens on the selected page.
-                .id(pages.map(\.id).joined(separator: "|"))
             }
-
-            if router.showMenu {
-                Color.black.opacity(0.6).ignoresSafeArea()
-                    .onTapGesture { withAnimation(Theme.ease) { router.showMenu = false } }
-                MenuPanel(ns: menuNS)
-                    .padding(.top, 6).padding(.horizontal, 12).padding(.bottom, 10)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                    .transition(.opacity)
-            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            FloatingTabBar(section: $router.section)
         }
-        .onChange(of: router.page) { _, _ in Haptics.select() }
+        .ignoresSafeArea(.keyboard)
+        .background(DS.night.ignoresSafeArea())
+        .onChange(of: router.page) { _, p in
+            // Legends and Search left the page swipe in v3: route old callers to their new homes.
+            if p == .legends { router.section = .legends; router.page = .home; return }
+            if p == .search { router.showSearch = true; router.page = .home; return }
+            if case .league = p, router.section != .scores { router.section = .scores }
+            Haptics.select()
+        }
         .fullScreenCover(item: $router.gameSheet) { ctx in
             // Plain cover (no zoom): the zoom morph ghosted Home over the game header on open and re-rendered rows on close.
             GameSheet(context: ctx)
@@ -126,6 +113,12 @@ struct RootView: View {
             LegendProfileView(legendId: l.id)
         }
         .sheet(isPresented: $router.showCredits) { NavigationStack { CreditsView() } }
+        .sheet(isPresented: $router.showMenu) { LeaguesSheet() }
+        .sheet(isPresented: $router.showSearch) {
+            SheetNav { SearchView() }
+                .presentationDragIndicator(.visible)
+                .presentationBackground(DS.night)
+        }
         .sheet(item: $router.tool) { t in
             switch t {
             case .transfers: TransferCenterView()
@@ -137,41 +130,54 @@ struct RootView: View {
         .fullScreenCover(item: Binding(get: { router.bracketLeague.map { TeamRef(leagueKey: $0, teamId: "") } },
                                        set: { router.bracketLeague = $0?.leagueKey })) { r in BracketView(leagueKey: r.leagueKey) }
         .preferredColorScheme(.dark)
-        .fontDesign(.rounded)
+    }
+
+    /// Scores: the paging scoreboard (Home, My Teams, then each followed league; swipe sideways).
+    private var scores: some View {
+        @Bindable var router = router
+        return ZStack(alignment: .top) {
+            PageTintBackground(current: router.page)
+                .ignoresSafeArea()
+            VStack(spacing: 0) {
+                header
+                TabView(selection: $router.page) {
+                    ForEach(pages) { p in
+                        // .tag must be the outermost modifier: with it under onGeometryChange the selection
+                        // (.home) matched no page and the TabView showed page 0 under a "Home" header.
+                        pageView(p)
+                            .onGeometryChange(for: Double.self) { g in
+                                let w = max(g.size.width, 1)
+                                return (max(0, 1 - abs(Double(g.frame(in: .global).minX) / Double(w))) * 20).rounded() / 20
+                            } action: { v in PageTint.shared.set(p, v) }
+                            .tag(p)
+                    }
+                }
+                .tabViewStyle(.page(indexDisplayMode: .never))
+                .ignoresSafeArea(edges: .bottom)
+                // A paging TabView whose page list changes under it can drift to page 0 while the header still
+                // says Home. Rebuild it when the list changes so it opens on the selected page.
+                .id(pages.map(\.id).joined(separator: "|"))
+            }
+        }
     }
 
     private var header: some View {
-        HStack {
+        HStack(spacing: 10) {
             Wordmark()
             Spacer()
-            if !router.showMenu, case .league(let k) = router.page, AlertSubs.supports(k) {
-                NotifyBellButton(target: .league(k), size: 40)
+            if case .league(let k) = router.page, AlertSubs.supports(k) {
+                NotifyBellButton(target: .league(k), size: 44)
                     .id("bell-" + k)
                     .padding(.trailing, 4)
             }
-            if !router.showMenu {
-                Button {
-                    withAnimation(Theme.ease) { router.showMenu = true }
-                    Haptics.select()
-                } label: {
-                    HStack(spacing: 8) {
-                        pageIcon(router.page, size: 20)
-                        Text(router.page.title).font(.rounded(16, .semibold)).lineLimit(1).minimumScaleFactor(0.7)
-                        Image(systemName: "line.3.horizontal").font(.system(size: 15, weight: .semibold))
-                    }
-                    .padding(.horizontal, 14).padding(.vertical, 9)
-                    .background(Capsule().fill(.ultraThinMaterial))
-                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.16)))
-                    .matchedGeometryEffect(id: "menu", in: menuNS)
-                }
-                .buttonStyle(.plain)
-                .layoutPriority(1)
-                .accessibilityLabel(L.s("Edit or Add Favorites"))
-            }
+            RoundGlyphButton(glyph: "search") { Haptics.select(); router.showSearch = true }
+                .accessibilityLabel(L.s("Search"))
+            RoundGlyphButton(glyph: "leagues") { Haptics.select(); router.showMenu = true }
+                .accessibilityLabel(L.s("Leagues"))
         }
-        .padding(.horizontal, 18)
-        .padding(.top, 4).padding(.bottom, 8)
-        .frame(height: 56)
+        .padding(.horizontal, DS.S.margin)
+        .padding(.top, 4).padding(.bottom, 6)
+        .frame(height: 58)
     }
 
     @ViewBuilder
@@ -217,12 +223,11 @@ struct PageTintBackground: View {
         let sorted: [(Page, Double)] = vis.isEmpty ? [(current, 1)] : vis.sorted { $0.value > $1.value }.map { ($0.key, $0.value) }
         let layers: [(Page, Double)] = sorted.enumerated().map { i, x in (x.0, i == 0 ? 1 : x.1) }
         ZStack {
-            Color.black
+            DS.night
+            // v3: the page colour is only a soft halo from the top-left corner, never a full wash.
             ForEach(layers, id: \.0) { pair in
-                LinearGradient(stops: [.init(color: Color(hex: pair.0.tintHex), location: 0),
-                                       .init(color: Color(hex: pair.0.tintHex).opacity(0.55), location: 0.22),
-                                       .init(color: .black, location: 0.55)],
-                               startPoint: .top, endPoint: .bottom)
+                RadialGradient(colors: [Color(hex: pair.0.tintHex).opacity(0.34), Color(hex: pair.0.tintHex).opacity(0.08), .clear],
+                               center: .init(x: 0.12, y: -0.04), startRadius: 0, endRadius: 560)
                     .opacity(pair.1)
             }
         }
@@ -230,14 +235,13 @@ struct PageTintBackground: View {
     }
 }
 
-/// Own wordmark, matching the app icon: white italic "i20" whose dot is the red live dot, an emerald
-/// accent line, then "Sport".
+/// Own wordmark, matching the Halo app icon: rounded pearl "ı20" whose dot is the coral live dot, then "Sport".
 struct Wordmark: View {
-    var size: CGFloat = 27
+    var size: CGFloat = 26
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: size * 0.22) {
+        HStack(alignment: .firstTextBaseline, spacing: size * 0.2) {
             I20Logotype(size: size)
-            Text("Sport").font(.system(size: size, weight: .bold, design: .rounded))
+            Text("Sport").font(.system(size: size * 0.92, weight: .medium)).foregroundStyle(DS.mist)
         }
         .lineLimit(1)
         .fixedSize()
@@ -248,22 +252,17 @@ struct Wordmark: View {
 }
 
 struct I20Logotype: View {
-    var size: CGFloat = 27
+    var size: CGFloat = 26
     var body: some View {
-        // Dotless "ı": the dot is drawn as the red live dot, like the icon.
+        // Dotless "ı": the dot is drawn as the coral live dot, like the icon.
         Text("\u{0131}20")
-            .font(.system(size: size, weight: .black)).italic()
-            .foregroundStyle(.white)
+            .font(.system(size: size, weight: .heavy, design: .rounded))
+            .foregroundStyle(DS.pearl)
             .overlay(alignment: .topLeading) {
-                Circle().fill(Theme.live)
-                    .frame(width: size * 0.25, height: size * 0.25)
-                    .shadow(color: Theme.live.opacity(0.75), radius: size * 0.12)
-                    .offset(x: size * 0.10, y: size * 0.04)
-            }
-            .overlay(alignment: .bottomLeading) {
-                Capsule().fill(LinearGradient(colors: [Theme.brand, Theme.brand.opacity(0.15)], startPoint: .leading, endPoint: .trailing))
-                    .frame(height: max(2, size * 0.07))
-                    .offset(y: size * 0.12)
+                Circle().fill(DS.coral)
+                    .frame(width: size * 0.2, height: size * 0.2)
+                    .shadow(color: DS.coral.opacity(0.6), radius: size * 0.1)
+                    .offset(x: size * 0.035, y: size * 0.1)
             }
             .accessibilityLabel("i20")
     }
@@ -323,7 +322,7 @@ struct MenuPanel: View {
         VStack(spacing: 0) {
             HStack {
                 Button { close(); router.showSettings = true } label: {
-                    Image(systemName: "gearshape.fill").font(.rounded(19, .regular)).frame(width: 40, height: 40)
+                    I20Icon("gearshape.fill", size: 19, weight: .regular).frame(width: 40, height: 40)
                         .background(Circle().fill(Color.white.opacity(0.12)))
                 }
                 .accessibilityLabel(L.s("Settings"))
@@ -367,7 +366,7 @@ struct MenuPanel: View {
         }
         .frame(width: 300)
         .frame(maxHeight: .infinity)
-        .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Color(white: 0.09)))
+        .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(DS.s1))
         .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).stroke(Color.white.opacity(0.14)))
         .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
         .matchedGeometryEffect(id: "menu", in: ns)
@@ -399,7 +398,7 @@ struct MenuPanel: View {
                 leagueContent(l, hidden: hidden)
                 // Its own 44 pt target, left of the system drag handle; never inside the handle's area.
                 Button { toggleHidden(l.key) } label: {
-                    Image(systemName: hidden ? "eye.slash" : "eye").font(.system(size: 15, weight: .bold))
+                    I20Icon(hidden ? "eye.slash" : "eye", size: 15, weight: .bold)
                         .foregroundStyle(hidden ? Theme.tertiary : .white)
                         .contentTransition(.symbolEffect(.replace))
                         .frame(width: 44, height: 44).contentShape(Rectangle())
@@ -429,7 +428,7 @@ struct MenuPanel: View {
                 if live > 0 {
                     HStack(spacing: 4) {
                         Circle().fill(Theme.live).frame(width: 6, height: 6)
-                        Text(live > 1 ? L.f("Live %d", live) : L.s("Live")).font(.rounded(12, .heavy)).monospacedDigit()
+                        Text(live > 1 ? L.f("Live %d", live) : L.s("Live")).font(.num(12, .heavy)).monospacedDigit()
                     }
                     .foregroundStyle(Theme.live)
                 } else if off {
@@ -448,7 +447,7 @@ struct MenuPanel: View {
     private func toolRow(_ t: ToolSheet, _ symbol: String, _ title: String, _ tint: Color) -> some View {
         Button { close(); router.tool = t; Haptics.select() } label: {
             HStack(spacing: 12) {
-                Image(systemName: symbol).font(.system(size: 16, weight: .bold)).foregroundStyle(tint).frame(width: 26, height: 26)
+                I20Icon(symbol, size: 16, weight: .bold).foregroundStyle(tint).frame(width: 26, height: 26)
                 Text(title).font(.rounded(17, .bold)).lineLimit(1)
                 Spacer(minLength: 0)
             }

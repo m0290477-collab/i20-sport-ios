@@ -5,7 +5,7 @@ struct CalendarJumpButton: View {
     @State private var show = false
     var body: some View {
         Button { Haptics.select(); show = true } label: {
-            Image(systemName: "calendar").font(.system(size: 17, weight: .bold))
+            I20Icon("calendar", size: 17, weight: .bold)
                 .frame(width: 44, height: 44)
                 .background(Circle().fill(Color.white.opacity(0.1)))
                 .overlay(Circle().strokeBorder(Color.white.opacity(0.12)))
@@ -75,7 +75,7 @@ struct CalendarJumpView: View {
                         let isPicked = cal.isDate(d, inSameDayAs: picked)
                         let isToday = cal.isDateInToday(d)
                         Button { Haptics.select(); picked = d } label: {
-                            Text("\(cal.component(.day, from: d))").font(.rounded(16, isPicked || isToday ? .heavy : .semibold)).monospacedDigit()
+                            Text("\(cal.component(.day, from: d))").font(.num(16, isPicked || isToday ? .heavy : .semibold)).monospacedDigit()
                                 .frame(maxWidth: .infinity).frame(height: 40)
                                 .foregroundStyle(isPicked ? Color.black : isToday ? Theme.brand : .white)
                                 .background(Circle().fill(isPicked ? Theme.brand : Color.clear).frame(width: 40, height: 40))

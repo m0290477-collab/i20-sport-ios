@@ -161,7 +161,7 @@ struct MatchupRowView: View {
             if s?.liveFrom != nil { Circle().fill(Theme.live).frame(width: 5, height: 5) }
             Text(s?.display ?? "–").font(.system(size: 18, weight: .heavy)).fontWidth(.condensed).monospacedDigit()
                 .foregroundStyle(win ? Theme.gold : .white)
-            if s?.disputed == true { Image(systemName: "asterisk").font(.system(size: 8)).foregroundStyle(Theme.tertiary) }
+            if s?.disputed == true { I20Icon("asterisk", size: 8).foregroundStyle(Theme.tertiary) }
         }
         .frame(width: 92)
     }
@@ -200,7 +200,6 @@ struct MatchupDetailView: View {
             .safeAreaInset(edge: .top, spacing: 0) {
                 SheetHeader(title: matchup.title, trailing: AnyView(CircleIconButton(systemImage: "xmark", size: 44) { dismiss() }))
             }
-            .fontDesign(.rounded)
             .sheet(item: $profile) { LegendProfileView(legendId: $0.id) }
         }
         .preferredColorScheme(.dark)
@@ -251,12 +250,12 @@ struct LegendProfileLegacy: View {
                             if let a = l.age { info(L.s("Age"), "\(a)") }
                         }
 
-                        Text(L.s("Key Numbers")).font(.rounded(18, .heavy))
+                        Text(L.s("Key Numbers")).font(.serif(18))
                         LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
                             ForEach(l.stats) { s in
                                 VStack(alignment: .leading, spacing: 4) {
                                     HStack(spacing: 5) {
-                                        Text(s.display).font(.rounded(24, .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+                                        Text(s.display).font(.num(24, .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
                                         if s.liveFrom != nil { Circle().fill(Theme.live).frame(width: 6, height: 6) }
                                     }
                                     Text(s.label).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary)
@@ -271,13 +270,13 @@ struct LegendProfileLegacy: View {
                             }
                         }
 
-                        Text(L.s("Titles")).font(.rounded(18, .heavy))
+                        Text(L.s("Titles")).font(.serif(18))
                         ForEach(l.titles, id: \.groupEn) { g in
                             VStack(alignment: .leading, spacing: 6) {
                                 Text(L.isArabic ? g.groupAr : g.groupEn).font(.rounded(15, .semibold)).foregroundStyle(Theme.gold)
                                 ForEach(g.items, id: \.nameEn) { t in
                                     HStack(alignment: .firstTextBaseline) {
-                                        Text("\(t.count)×").font(.rounded(15, .bold)).monospacedDigit().frame(width: 40, alignment: .leading)
+                                        Text("\(t.count)×").font(.num(15, .bold)).monospacedDigit().frame(width: 40, alignment: .leading)
                                         VStack(alignment: .leading) {
                                             Text(L.isArabic ? t.nameAr : t.nameEn).font(.rounded(15, .regular))
                                             if !t.years.isEmpty { Text(t.years).font(.rounded(12, .regular)).foregroundStyle(Theme.tertiary) }
@@ -289,23 +288,23 @@ struct LegendProfileLegacy: View {
                             .card()
                         }
 
-                        Text(L.s("Career")).font(.rounded(18, .heavy))
+                        Text(L.s("Career")).font(.serif(18))
                         VStack(alignment: .leading, spacing: 8) {
                             ForEach(l.career, id: \.self) { c in
-                                HStack { Text(c.years).font(.caption.monospacedDigit()).foregroundStyle(Theme.secondary).frame(width: 90, alignment: .leading); Text(c.team).font(.rounded(15, .regular)) }
+                                HStack { Text(c.years).font(.caption.monospacedDigit()).foregroundStyle(Theme.secondary).frame(width: 90, alignment: .leading); Text(c.team).font(.num(15, .regular)) }
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .card()
 
-                        Text(L.s("Records")).font(.rounded(18, .heavy))
+                        Text(L.s("Records")).font(.serif(18))
                         VStack(alignment: .leading, spacing: 6) {
                             ForEach(l.records, id: \.en) { r in Label(L.isArabic ? r.ar : r.en, systemImage: "medal.fill").font(.rounded(15, .regular)) }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .card()
 
-                        Text(L.s("Timeline")).font(.rounded(18, .heavy))
+                        Text(L.s("Timeline")).font(.serif(18))
                         LegendTimeline(legend: l).id("timeline")
                         SourcesFooter(stats: l.stats)
                     }
@@ -326,7 +325,6 @@ struct LegendProfileLegacy: View {
             .safeAreaInset(edge: .top, spacing: 0) {
                 SheetHeader(title: "", trailing: AnyView(CircleIconButton(systemImage: "xmark", size: 44) { dismiss() }))
             }
-            .fontDesign(.rounded)
         }
         .preferredColorScheme(.dark)
     }
@@ -334,7 +332,7 @@ struct LegendProfileLegacy: View {
     private func info(_ k: String, _ v: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(k).font(.rounded(12, .regular)).foregroundStyle(Theme.tertiary)
-            Text(v).font(.rounded(15, .semibold)).monospacedDigit()
+            Text(v).font(.num(15, .semibold)).monospacedDigit()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -362,7 +360,7 @@ struct LegendTimeline: View {
                         .id("y\(i)")
                         .transition(.opacity)
                     Spacer()
-                    Label("\(e.titlesSoFar)", systemImage: "trophy.fill").font(.rounded(18, .heavy)).foregroundStyle(Theme.gold)
+                    Label("\(e.titlesSoFar)", systemImage: "trophy.fill").font(.serif(18)).foregroundStyle(Theme.gold)
                         .monospacedDigit()
                 }
                 VStack(alignment: .leading, spacing: 6) {
@@ -376,7 +374,7 @@ struct LegendTimeline: View {
                 HStack {
                     Text(String(entries.first?.year ?? 0)); Spacer(); Text(String(entries.last?.year ?? 0))
                 }
-                .font(.rounded(13, .medium)).foregroundStyle(Theme.tertiary).monospacedDigit()
+                .font(.num(13, .medium)).foregroundStyle(Theme.tertiary).monospacedDigit()
             }
             // While the finger is down every step is instant (no stacked fades); a tap-step crossfades.
             .animation(dragging ? nil : .easeInOut(duration: 0.18), value: i)
@@ -442,7 +440,7 @@ struct OnThisDayCard: View {
         let events = store.onThisDay()
         if !events.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
-                Label(L.s("On this day"), systemImage: "calendar").font(.rounded(18, .heavy)).foregroundStyle(Theme.gold)
+                Label(L.s("On this day"), systemImage: "calendar").font(.serif(18)).foregroundStyle(Theme.gold)
                 ForEach(events.prefix(3)) { e in
                     if let l = store.legends[e.legendId] {
                         Button { open = l } label: {
@@ -479,7 +477,7 @@ struct CustomCompareView: View {
                 VStack(spacing: 14) {
                     HStack {
                         picker($a, exclude: b, sport: nil)
-                        Text("VS").font(.rounded(17, .black)).foregroundStyle(Theme.tertiary)
+                        Text("VS").font(.serif(17)).foregroundStyle(Theme.tertiary)
                         picker($b, exclude: a, sport: store.legends[a]?.sport)
                     }
                     if let la = store.legends[a], let lb = store.legends[b], la.sport == lb.sport {
@@ -493,7 +491,6 @@ struct CustomCompareView: View {
             .safeAreaInset(edge: .top, spacing: 0) {
                 SheetHeader(title: L.s("Compare"), trailing: AnyView(CircleIconButton(systemImage: "xmark", size: 44) { dismiss() }))
             }
-            .fontDesign(.rounded)
             .onChange(of: a) { _, new in
                 // Keep both picks in the same sport.
                 if store.legends[b]?.sport != store.legends[new]?.sport {
@@ -512,7 +509,7 @@ struct CustomCompareView: View {
         } label: {
             VStack(spacing: 6) {
                 if let l = store.legends[sel.wrappedValue] { LegendFace(legend: l, size: 70, ring: nil); Text(l.name).font(.rounded(12, .semibold)).lineLimit(1) }
-                Image(systemName: "chevron.up.chevron.down").font(.rounded(11, .regular)).foregroundStyle(Theme.tertiary)
+                I20Icon("chevron.up.chevron.down", size: 11, weight: .regular).foregroundStyle(Theme.tertiary)
             }
             .frame(maxWidth: .infinity)
         }
@@ -557,13 +554,13 @@ struct LegendsQuizLegacy: View {
                     if picked != nil {
                         Text(q.detail).font(.rounded(15, .regular)).foregroundStyle(Theme.secondary).transition(.opacity)
                         Button(L.s("Next")) { withAnimation(Theme.ease) { picked = nil; index += 1 } }
-                            .font(.rounded(18, .heavy)).foregroundStyle(.black).padding(.horizontal, 28).padding(.vertical, 10).background(Capsule().fill(.white))
+                            .font(.serif(18)).foregroundStyle(.black).padding(.horizontal, 28).padding(.vertical, 10).background(Capsule().fill(.white))
                     }
                 } else if !questions.isEmpty {
-                    Image(systemName: "crown.fill").font(.system(size: 50)).foregroundStyle(Theme.gold)
+                    I20Icon("crown.fill", size: 50).foregroundStyle(Theme.gold)
                     Text("\(score) / \(questions.count)").font(.system(size: 48, weight: .heavy)).monospacedDigit()
                     Button(L.s("Play again")) { start() }
-                        .font(.rounded(18, .heavy)).foregroundStyle(.black).padding(.horizontal, 28).padding(.vertical, 10).background(Capsule().fill(.white))
+                        .font(.serif(18)).foregroundStyle(.black).padding(.horizontal, 28).padding(.vertical, 10).background(Capsule().fill(.white))
                 }
                 Spacer()
             }
@@ -575,7 +572,6 @@ struct LegendsQuizLegacy: View {
             .safeAreaInset(edge: .top, spacing: 0) {
                 SheetHeader(title: L.s("Legends Quiz"), trailing: AnyView(CircleIconButton(systemImage: "xmark", size: 44) { dismiss() }))
             }
-            .fontDesign(.rounded)
             .onAppear { if questions.isEmpty { start() } }
         }
         .preferredColorScheme(.dark)
@@ -622,7 +618,6 @@ struct CreditsView: View {
             SheetHeader(title: L.s("Credits & Licenses"), leading: AnyView(CircleIconButton(systemImage: "chevron.backward", size: 44) { dismiss() }))
                 .background(Theme.base)
         }
-        .fontDesign(.rounded)
     }
 }
 

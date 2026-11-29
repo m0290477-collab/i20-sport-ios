@@ -18,13 +18,11 @@ struct NotifyBellButton: View {
             Haptics.select()
             showSheet = true
         } label: {
-            Image(systemName: on ? "bell.fill" : "bell")
-                .font(.system(size: size * 0.39, weight: .bold))
-                .foregroundStyle(on ? Color.black : Color.white)
+            Glyph(name: on ? "bell_on" : "bell", size: size * 0.5)
+                .foregroundStyle(on ? DS.mint : DS.pearl)
                 .frame(width: size, height: size)
-                .background(Circle().fill(on ? AnyShapeStyle(Theme.brand) : AnyShapeStyle(.ultraThinMaterial)))
-                .overlay(Circle().strokeBorder(Color.white.opacity(on ? 0 : 0.14)))
-                .contentTransition(.symbolEffect(.replace))
+                .background(Circle().fill(on ? DS.emerald.opacity(0.16) : Color.white.opacity(0.07)))
+                .overlay(Circle().strokeBorder(on ? DS.mint.opacity(0.25) : DS.hairline))
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
@@ -40,7 +38,7 @@ struct NotifyBellButton: View {
             NotifySheet(target: target)
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
-                .presentationBackground(Color(white: 0.07))
+                .presentationBackground(DS.night)
         }
         #if DEBUG
         .task {
@@ -116,8 +114,8 @@ struct NotifySheet: View {
                             HStack(spacing: 12) {
                                 IconChip(symbol: "rectangle.inset.filled", tint: Theme.brand)
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(L.s("Live Activity too")).font(.rounded(16, .semibold))
-                                    Text(L.s("Score on the Lock Screen and Dynamic Island")).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary).lineLimit(2)
+                                    Text(L.s("Live pin too")).font(.rounded(16, .semibold))
+                                    Text(L.s("Score on the Lock Screen and at the top of the screen")).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary).lineLimit(2)
                                 }
                                 Spacer(minLength: 6)
                                 Toggle("", isOn: $liveActivity).labelsHidden()
@@ -138,7 +136,6 @@ struct NotifySheet: View {
             buttons
         }
         .preferredColorScheme(.dark)
-        .fontDesign(.rounded)
         .tint(Theme.brand)
         .onAppear {
             guard !loaded else { return }
@@ -155,7 +152,7 @@ struct NotifySheet: View {
             case .game(let g) where g.sport.isTeamSport && g.competitors.count == 2:
                 HStack(spacing: 14) {
                     TeamLogo(url: g.leftSide?.logoURL, size: 34, fallbackText: g.leftSide?.abbreviation ?? "")
-                    Image(systemName: subscribed ? "bell.fill" : "bell").font(.system(size: 16, weight: .bold)).foregroundStyle(Theme.brand)
+                    I20Icon(subscribed ? "bell.fill" : "bell", size: 16, weight: .bold).foregroundStyle(Theme.brand)
                     TeamLogo(url: g.rightSide?.logoURL, size: 34, fallbackText: g.rightSide?.abbreviation ?? "")
                 }
                 .environment(\.layoutDirection, .leftToRight)
@@ -164,7 +161,7 @@ struct NotifySheet: View {
             case .league(let k):
                 LeagueLogo(league: LeagueCatalog.league(k), size: 40)
             default:
-                Image(systemName: "bell.fill").font(.system(size: 22, weight: .bold)).foregroundStyle(Theme.brand)
+                I20Icon("bell.fill", size: 22, weight: .bold).foregroundStyle(Theme.brand)
             }
             Text(title).font(.rounded(20, .heavy)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8)
             Text(subtitle).font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary).lineLimit(1).minimumScaleFactor(0.8)
@@ -197,7 +194,7 @@ struct NotifySheet: View {
             }
         }
         .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 12)
-        .background(Color(white: 0.07))
+        .background(DS.night)
     }
 
     private func save() async {
@@ -301,7 +298,7 @@ private struct SubscriptionRow: View {
         else if let s = sub.subtitle { parts.append(s) }
         let names = sub.kinds.compactMap { NotifCatalog.event($0)?.title }
         parts.append(names.count <= 3 ? names.joined(separator: ", ") : L.f("%d events", names.count))
-        if sub.liveActivity { parts.append(L.s("Live Activity")) }
+        if sub.liveActivity { parts.append(L.s("Live pin")) }
         return parts.joined(separator: " · ")
     }
 }
@@ -323,7 +320,7 @@ struct SwipeToRemoveRow<Content: View>: View {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { onRemove() }
             } label: {
                 VStack(spacing: 3) {
-                    Image(systemName: "trash.fill").font(.system(size: 16, weight: .bold))
+                    I20Icon("trash.fill", size: 16, weight: .bold)
                     Text(L.s("Remove")).font(.rounded(12, .bold))
                 }
                 .foregroundStyle(.white)
@@ -333,7 +330,7 @@ struct SwipeToRemoveRow<Content: View>: View {
             .buttonStyle(.plain)
             .opacity(offset < -4 ? 1 : 0)
             content
-                .background(Color(white: 0.11))
+                .background(DS.s1)
                 .offset(x: offset)
                 .gesture(
                     DragGesture(minimumDistance: 18)

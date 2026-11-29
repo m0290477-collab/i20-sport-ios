@@ -135,12 +135,12 @@ struct LAGameBody: View {
                 Spacer(minLength: 6)
                 if state.isLive || state.isFinal {
                     HStack(spacing: 4) {
-                        if state.isLive { Circle().fill(Color(red: 1, green: 0.23, blue: 0.19)).frame(width: 6, height: 6) }
+                        if state.isLive { Circle().fill(Color(red: 1, green: 0.322, blue: 0.278)).frame(width: 6, height: 6) }
                         Text(state.isLive ? "LIVE" : "FINAL").font(.system(size: 11, weight: .heavy, design: .rounded))
                     }
-                    .foregroundStyle(.white)
+                    .foregroundStyle(state.isLive ? Color(red: 1, green: 0.541, blue: 0.502) : .white)
                     .padding(.horizontal, 8).padding(.vertical, 3)
-                    .background(Capsule().fill(state.isLive ? Color(red: 0.85, green: 0.15, blue: 0.13) : Color.black.opacity(0.35)))
+                    .background(Capsule().fill(state.isLive ? Color(red: 1, green: 0.322, blue: 0.278).opacity(0.18) : Color.white.opacity(0.10)))
                     .fixedSize()
                     .layoutPriority(1)
                 }
@@ -205,12 +205,15 @@ struct LockScreenGame: View {
 
     var body: some View {
         let home = Color(hex: attrs.homeColorHex)
+        let away = Color(hex: attrs.awayColorHex)
         LAGameBody(attrs: attrs, state: state)
             .padding(.horizontal, 18).padding(.vertical, 14)
             .background(
+                // v3 "Soft Night": night surface, each team's colour only as a quiet halo from its side.
                 ZStack {
-                    LinearGradient(colors: [home, home.opacity(0.55)], startPoint: .top, endPoint: .bottom)
-                    LinearGradient(colors: [Color.black.opacity(0.25), Color.black.opacity(0.55)], startPoint: .top, endPoint: .bottom)
+                    Color(red: 0.075, green: 0.094, blue: 0.11)
+                    RadialGradient(colors: [home.opacity(0.30), .clear], center: .topLeading, startRadius: 0, endRadius: 240)
+                    RadialGradient(colors: [away.opacity(0.30), .clear], center: .topTrailing, startRadius: 0, endRadius: 240)
                 }
             )
     }

@@ -70,16 +70,16 @@ struct GoalsListCard: View {
         let color = isHome ? homeColor : awayColor
         let team = isHome ? game.home : game.away
         return HStack(spacing: 12) {
-            Text(g.clock).font(.rounded(15, .heavy)).monospacedDigit()
+            Text(g.clock).font(.num(15, .heavy)).monospacedDigit()
                 .lineLimit(1).minimumScaleFactor(0.7)
                 .frame(width: 46, alignment: .leading)
             ZStack(alignment: .bottomTrailing) {
                 CachedImage(urls: g.photoURL.map { [$0] } ?? [], contentMode: .fill, fillAlignment: .top) {
-                    Circle().fill(LinearGradient(colors: [color.opacity(0.7), Color(white: 0.16)], startPoint: .top, endPoint: .bottom))
+                    Circle().fill(LinearGradient(colors: [color.opacity(0.7), DS.s3], startPoint: .top, endPoint: .bottom))
                         .overlay(Text(PlayerAvatar.initials(g.scorer)).font(.rounded(15, .heavy)).foregroundStyle(.white.opacity(0.92)))
                 }
                 .frame(width: 44, height: 44)
-                .background(Circle().fill(Color(white: 0.14)))
+                .background(Circle().fill(DS.s2))
                 .clipShape(Circle())
                 .overlay(Circle().strokeBorder(color.opacity(0.9), lineWidth: 2))
                 TeamLogo(url: team?.logoURL, size: 18, fallbackText: team?.abbreviation ?? "")
@@ -103,7 +103,7 @@ struct GoalsListCard: View {
                 Text("–").foregroundStyle(Theme.tertiary)
                 Text("\(g.awayScore)").foregroundStyle(isHome ? Theme.tertiary : .white)
             }
-            .font(.rounded(17, .heavy)).monospacedDigit()
+            .font(.num(17, .heavy)).monospacedDigit()
             .environment(\.layoutDirection, .leftToRight)
         }
         .padding(.vertical, 8)
@@ -145,7 +145,7 @@ struct GoalReplayCard: View {
                         let home = g.teamId == homeId
                         Button { select(i) } label: {
                             HStack(spacing: 5) {
-                                Text(clock(g)).font(.rounded(13, .heavy)).monospacedDigit()
+                                Text(clock(g)).font(.num(13, .heavy)).monospacedDigit()
                                 Text(surname(g.player)).font(.rounded(13, .bold)).lineLimit(1)
                             }
                             .padding(.horizontal, 11).frame(height: 32)
@@ -166,7 +166,7 @@ struct GoalReplayCard: View {
                 .aspectRatio(1.25, contentMode: .fit)
                 HStack(spacing: 6) {
                     TeamLogo(url: team?.logoURL, size: 22, fallbackText: team?.abbreviation ?? "")
-                    Text(clock(shot)).font(.rounded(14, .heavy)).monospacedDigit()
+                    Text(clock(shot)).font(.num(14, .heavy)).monospacedDigit()
                 }
                 .padding(.horizontal, 10).padding(.vertical, 6)
                 .background(Capsule().fill(.black.opacity(0.55)))
@@ -391,7 +391,7 @@ struct OfficialVideoCard: View {
             HStack(spacing: 22) {
                 TeamLogo(url: game.home?.logoURL, size: 52)
                 Circle().fill(.white).frame(width: 62, height: 62)
-                    .overlay(Image(systemName: "play.fill").font(.system(size: 24, weight: .heavy)).foregroundStyle(.black).offset(x: 2))
+                    .overlay(I20Icon("play.fill", size: 24, weight: .heavy).foregroundStyle(.black).offset(x: 2))
                 TeamLogo(url: game.away?.logoURL, size: 52)
             }
         }

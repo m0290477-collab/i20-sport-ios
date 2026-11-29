@@ -121,12 +121,12 @@ struct LineupTabV3: View {
             Spacer(minLength: 6)
             if let a = agg {
                 VStack(alignment: .trailing, spacing: 0) {
-                    Text(a.1).font(.rounded(16, .heavy)).monospacedDigit().contentTransition(.numericText())
+                    Text(a.1).font(.num(16, .heavy)).monospacedDigit().contentTransition(.numericText())
                     Text(a.0).font(.rounded(10, .bold)).foregroundStyle(Theme.tertiary)
                 }
             }
             if let f = side.formation {
-                Text(f).font(.rounded(13, .heavy)).monospacedDigit().padding(.horizontal, 9).frame(height: 26)
+                Text(f).font(.num(13, .heavy)).monospacedDigit().padding(.horizontal, 9).frame(height: 26)
                     .background(Capsule().fill(color.opacity(0.35)))
             }
         }
@@ -189,18 +189,18 @@ struct LineupTabV3: View {
                             PlayerFaceAsync(name: p.name, number: p.number, color: color, size: 36, photoId: p.id)
                             VStack(alignment: .leading, spacing: 2) {
                                 HStack(spacing: 5) {
-                                    Image(systemName: "arrow.up").font(.system(size: 10, weight: .black)).foregroundStyle(Theme.brand)
+                                    I20Icon("arrow.up", size: 10, weight: .black).foregroundStyle(Theme.brand)
                                     Text(p.name).font(.rounded(15, .semibold)).lineLimit(1)
                                 }
                                 if let o = off {
                                     HStack(spacing: 5) {
-                                        Image(systemName: "arrow.down").font(.system(size: 10, weight: .black)).foregroundStyle(Theme.live)
+                                        I20Icon("arrow.down", size: 10, weight: .black).foregroundStyle(Theme.live)
                                         Text(o.name).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary).lineLimit(1)
                                     }
                                 }
                             }
                             Spacer(minLength: 4)
-                            if let m = p.subIn { Text("\(m)'").font(.rounded(14, .heavy)).monospacedDigit().foregroundStyle(Theme.secondary) }
+                            if let m = p.subIn { Text("\(m)'").font(.num(14, .heavy)).monospacedDigit().foregroundStyle(Theme.secondary) }
                             if let r = p.rating { RatingBadge(rating: r).scaleEffect(1.2).padding(.horizontal, 3) }
                         }
                         .frame(minHeight: 50).contentShape(Rectangle())
@@ -301,9 +301,9 @@ struct BadgePitch: View {
                     if !icons.isEmpty || p.subOut != nil {
                         HStack(spacing: 1) {
                             ForEach(Array(icons.enumerated()), id: \.offset) { _, e in
-                                Image(systemName: e.symbol).font(.system(size: 8, weight: .bold)).foregroundStyle(e.color)
+                                I20Icon(e.symbol, size: 8, weight: .bold).foregroundStyle(e.color)
                             }
-                            if p.subOut != nil { Image(systemName: "arrow.down").font(.system(size: 8, weight: .heavy)).foregroundStyle(.red) }
+                            if p.subOut != nil { I20Icon("arrow.down", size: 8, weight: .heavy).foregroundStyle(.red) }
                         }
                         .padding(2).background(Capsule().fill(.black.opacity(0.55))).offset(x: -12, y: 6)
                     }

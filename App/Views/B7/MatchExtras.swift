@@ -62,12 +62,12 @@ struct TeamCompareCard: View {
                     VStack(spacing: 0) {
                         ForEach(Array(lines(h, a).enumerated()), id: \.offset) { _, l in
                             HStack {
-                                Text(l.home).font(.rounded(17, .heavy)).monospacedDigit().foregroundStyle(better(l, home: true) ? homeColor.readable : .white)
+                                Text(l.home).font(.num(17, .heavy)).monospacedDigit().foregroundStyle(better(l, home: true) ? homeColor.readable : .white)
                                     .frame(width: 64, alignment: .leading)
                                 Spacer()
                                 Text(l.title).font(.rounded(14, .semibold)).foregroundStyle(Theme.secondary)
                                 Spacer()
-                                Text(l.away).font(.rounded(17, .heavy)).monospacedDigit().foregroundStyle(better(l, home: false) ? awayColor.readable : .white)
+                                Text(l.away).font(.num(17, .heavy)).monospacedDigit().foregroundStyle(better(l, home: false) ? awayColor.readable : .white)
                                     .frame(width: 64, alignment: .trailing)
                             }
                             .padding(.vertical, 9)
@@ -143,7 +143,7 @@ struct TeamCompareCard: View {
                 TeamLogo(url: c?.logoURL, size: 22, fallbackText: c?.abbreviation ?? "")
                 Text(c?.shortName ?? "").font(.rounded(15, .bold)).lineLimit(1)
                 Spacer()
-                Text(L.f("%dW %dD %dL", w, d, l)).font(.rounded(14, .heavy)).monospacedDigit().foregroundStyle(Theme.secondary)
+                Text(L.f("%dW %dD %dL", w, d, l)).font(.num(14, .heavy)).monospacedDigit().foregroundStyle(Theme.secondary)
             }
             GeometryReader { g in
                 HStack(spacing: 2) {
@@ -259,9 +259,9 @@ struct WinVoteCard: View {
             Task { if let t = await Votes.cast(game, key) { withAnimation(Theme.ease) { tally = t } }; sending = false }
         } label: {
             VStack(spacing: 6) {
-                if let logo { TeamLogo(url: logo, size: 30) } else { Image(systemName: "equal").font(.system(size: 18, weight: .heavy)).frame(height: 30) }
+                if let logo { TeamLogo(url: logo, size: 30) } else { I20Icon("equal", size: 18, weight: .heavy).frame(height: 30) }
                 Text(title).font(.rounded(14, .bold)).lineLimit(1).minimumScaleFactor(0.7)
-                if show { Text("\(pct)%").font(.rounded(20, .heavy)).monospacedDigit().contentTransition(.numericText()) }
+                if show { Text("\(pct)%").font(.num(20, .heavy)).monospacedDigit().contentTransition(.numericText()) }
             }
             .frame(maxWidth: .infinity).padding(.vertical, 12)
             .background(alignment: .bottom) {
@@ -347,7 +347,7 @@ struct FanRatingsCard: View {
                                         // Fans' average only once someone has rated.
                                         HStack(spacing: 3) {
                                             Text(L.s("Fans")).font(.rounded(11, .bold)).foregroundStyle(Theme.gold.opacity(0.85))
-                                            Text(String(format: "%.1f", a.avg)).font(.rounded(13, .heavy)).monospacedDigit().foregroundStyle(Theme.gold)
+                                            Text(String(format: "%.1f", a.avg)).font(.num(13, .heavy)).monospacedDigit().foregroundStyle(Theme.gold)
                                         }
                                         .padding(.horizontal, 8).frame(height: 24)
                                         .background(Capsule().fill(Theme.gold.opacity(0.14)))
@@ -374,7 +374,7 @@ struct FanRatingsCard: View {
                                             Haptics.select()
                                             Task { await store.rate(game, player: p.id, rating: v); withAnimation(Theme.ease) { open = nil } }
                                         } label: {
-                                            Text("\(v)").font(.rounded(14, .heavy)).monospacedDigit().frame(maxWidth: .infinity).frame(height: 34)
+                                            Text("\(v)").font(.num(14, .heavy)).monospacedDigit().frame(maxWidth: .infinity).frame(height: 34)
                                                 .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(ratingColor(Double(v)).opacity(0.85)))
                                         }
                                         .buttonStyle(.plain)

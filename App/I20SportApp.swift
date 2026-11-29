@@ -61,14 +61,13 @@ struct I20SportApp: App {
     /// Segmented controls (lineup side, key plays) get the app's look instead of the system grey.
     private static func styleControls() {
         let seg = UISegmentedControl.appearance()
-        seg.selectedSegmentTintColor = .white
-        seg.backgroundColor = UIColor(white: 1, alpha: 0.10)
-        func font(_ w: UIFont.Weight) -> UIFont {
-            let base = UIFont.systemFont(ofSize: 15, weight: w)
-            return base.fontDescriptor.withDesign(.rounded).map { UIFont(descriptor: $0, size: 15) } ?? base
-        }
-        seg.setTitleTextAttributes([.foregroundColor: UIColor.black, .font: font(.heavy)], for: .selected)
-        seg.setTitleTextAttributes([.foregroundColor: UIColor(white: 1, alpha: 0.8), .font: font(.semibold)], for: .normal)
+        // v3: Surface 3 thumb on a quiet track, pearl / mist labels (SF Pro).
+        seg.selectedSegmentTintColor = UIColor(red: 0.137, green: 0.173, blue: 0.196, alpha: 1)
+        seg.backgroundColor = UIColor(white: 1, alpha: 0.06)
+        seg.setTitleTextAttributes([.foregroundColor: UIColor(red: 0.953, green: 0.965, blue: 0.961, alpha: 1),
+                                    .font: UIFont.systemFont(ofSize: 15, weight: .semibold)], for: .selected)
+        seg.setTitleTextAttributes([.foregroundColor: UIColor(red: 0.663, green: 0.702, blue: 0.718, alpha: 1),
+                                    .font: UIFont.systemFont(ofSize: 15, weight: .medium)], for: .normal)
     }
 
     /// Deep links from widgets and Live Activities:

@@ -64,12 +64,17 @@ enum ScreenRouter {
         case "myteams": router.page = .myTeams
         case "league": router.page = .league("soccer/eng.1")
         case "nba": router.page = .league("basketball/nba")
-        case "legends": router.page = .legends
-        case "legend": router.page = .legends; router.legendSheet = "messi"
+        case "legends": router.section = .legends
+        case "legend": router.section = .legends; router.legendSheet = "messi"
+        case "moments": router.section = .moments
+        case "play":
+            if let n = UserDefaults.standard.string(forKey: "nick") { PredictStore.shared.nickname = n }
+            router.section = .play
+        case "leaguepage": router.page = .league(UserDefaults.standard.string(forKey: "league") ?? "soccer/esp.1")
         case "settings": router.showSettings = true
         case "credits": router.showCredits = true
         case "menu": router.showMenu = true
-        case "search": router.page = .search
+        case "search": router.showSearch = true
         case "customize": router.showCustomize = true
         case "transfers": router.tool = .transfers
         case "predict":

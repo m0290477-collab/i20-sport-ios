@@ -54,17 +54,17 @@ enum DetailTab: String, Hashable {
     case facts, stats, plays, lineup, box, table, series, results, h2h, winprob, highlights, tracker, moments
     var title: String {
         switch self {
-        case .facts: L.s("Timeline")
+        case .facts: L.s("Summary")
         case .h2h: L.s("H2H")
         case .stats: L.s("Stats")
         case .plays: L.s("Plays")
-        case .lineup: L.s("Lineup")
+        case .lineup: L.s("Lineups")
         case .box: L.s("Box Score")
         case .table: L.s("Table")
         case .series: L.s("Series")
         case .results: L.s("Results")
         case .winprob: L.s("Win %")
-        case .highlights: L.s("Highlights")
+        case .highlights: L.s("Replay")
         case .tracker: L.s("Pitch")
         case .moments: L.s("Moments")
         }
@@ -161,14 +161,14 @@ struct GameDetailView: View {
         switch g.sport {
         // Head-to-head lives at the bottom of Stats once the game has started (keeps the row to five pills).
         case .soccer:
-            if g.state == .pre { return [.h2h, .lineup, .table] }
+            if g.state == .pre { return [.h2h, .lineup, .table] }   // v3 order: Summary · Stats · Lineups · Replay · H2H · Table, extras after
             if g.state == .post {
                 // No goals = nothing to replay: the Highlights tab is left out (never an empty tab).
-                return hasGoals ? [.facts, .moments, .highlights, .stats, .lineup, .plays, .h2h, .table] : [.facts, .moments, .stats, .lineup, .plays, .h2h, .table]
+                return hasGoals ? [.facts, .stats, .lineup, .highlights, .h2h, .table, .moments, .plays] : [.facts, .stats, .lineup, .h2h, .table, .moments, .plays]
             }
             // The live pitch needs momentum data: the tab appears once it has arrived, never as a stuck skeleton.
-            if mc?.momentum.isEmpty ?? true { return [.facts, .moments, .stats, .lineup, .plays, .h2h, .table] }
-            return [.facts, .moments, .tracker, .stats, .lineup, .plays, .h2h, .table]
+            if mc?.momentum.isEmpty ?? true { return [.facts, .stats, .lineup, .h2h, .table, .moments, .plays] }
+            return [.facts, .stats, .lineup, .h2h, .table, .tracker, .moments, .plays]
         default:
             let wp = (detail?.winProbability?.count ?? 0) > 2
             var t: [DetailTab] = g.state == .pre ? [.stats, .box, .plays] : [.stats, .moments, .box, .plays]
@@ -193,7 +193,7 @@ struct GameDetailView: View {
                         .overlay(alignment: .top) { Color.clear.frame(height: 1).offset(y: 120).id("dbg-mid") }
                 } header: {
                     PillTabs(items: tabs, selection: $tab) { $0.title }
-                        .padding(.vertical, 6)
+                        .padding(.bottom, 4)
                         .background(Theme.base.opacity(collapse > 0.02 ? 1 : 0))
                 }
                 #if DEBUG
@@ -289,7 +289,6 @@ struct GameDetailView: View {
         .background(Theme.base.ignoresSafeArea())
         .offset(y: pull)
         .scaleEffect(1 - min(pull, 300) / 3000, anchor: .top)
-        .fontDesign(.rounded)
         .toolbar(.hidden, for: .navigationBar)
         #if DEBUG
         .navigationDestination(item: $debugInfo) { InfoPage(ref: $0) }
@@ -373,10 +372,10 @@ struct GameDetailView: View {
                 }
                 LiveActivityButton(game: g)
                 ShareLink(item: ScoreCardImage(game: g), message: Text(ShareCard.text(g, hidden: hidden)), preview: SharePreview(ShareCard.text(g, hidden: hidden), image: Image("BrandMark"))) {
-                    Image(systemName: "square.and.arrow.up").font(.system(size: 17, weight: .bold))
+                    Glyph(name: "share", size: 22).foregroundStyle(DS.pearl)
                         .frame(width: 44, height: 44)
-                        .background(Circle().fill(.ultraThinMaterial))
-                        .overlay(Circle().strokeBorder(Color.white.opacity(0.14)))
+                        .background(Circle().fill(Color.white.opacity(0.07)))
+                        .overlay(Circle().strokeBorder(DS.hairline))
                         .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
@@ -385,29 +384,42 @@ struct GameDetailView: View {
                 .accessibilityLabel(L.s("Share score"))
             }
             Text(([LeagueCatalog.league(g.leagueKey)?.name(L.language), GameText.note(g), g.venue].compactMap { $0 }.filter { !$0.isEmpty }).joined(separator: " · "))
-                .font(.rounded(13, .semibold)).foregroundStyle(.white.opacity(0.75)).lineLimit(1).minimumScaleFactor(0.8)
+                .font(.system(size: 14, weight: .medium)).foregroundStyle(DS.mist).lineLimit(1).minimumScaleFactor(0.8)
                 .padding(.horizontal, 8)
             if g.sport.isTeamSport, g.competitors.count == 2 {
                 HStack(alignment: .top, spacing: 0) {
                     bigSide(g.leftSide)
-                    VStack(spacing: 6) {
-                        if g.isLive {
-                            LivePill(text: GameText.status(g), size: 18)
-                        } else {
+                    VStack(spacing: 8) {
+                        if g.state == .pre || g.state == .postponed {
                             Text(g.state == .pre ? GameText.time(g.date) : GameText.status(g))
-                                .font(.rounded(g.state == .pre ? 20 : 17, .bold)).multilineTextAlignment(.center)
+                                .font(.num(30, .bold)).foregroundStyle(DS.pearl).multilineTextAlignment(.center)
                                 .lineLimit(1).minimumScaleFactor(0.6)
                             if g.state == .pre {
-                                Text(GameText.shortDate(g.date)).font(.rounded(13, .semibold)).foregroundStyle(.white.opacity(0.7))
+                                Text(GameText.shortDate(g.date)).font(.system(size: 14, weight: .medium)).foregroundStyle(DS.mist)
+                            }
+                        } else {
+                            HStack(spacing: 8) {
+                                SpoilerScore(text: g.leftSide?.score ?? "0", hidden: hidden, size: 56,
+                                             dim: g.state == .post && g.leftSide.map { GameText.isLoser($0, in: g) } == true, animated: true) { store.revealed.insert(g.id) }
+                                Text("–").font(.num(30, .medium)).foregroundStyle(DS.slate)
+                                SpoilerScore(text: g.rightSide?.score ?? "0", hidden: hidden, size: 56,
+                                             dim: g.state == .post && g.rightSide.map { GameText.isLoser($0, in: g) } == true, animated: true) { store.revealed.insert(g.id) }
+                            }
+                            .fixedSize()
+                            if g.isLive {
+                                LiveCapsule(text: [GameText.status(g), periodText].compactMap { $0 }.joined(separator: " · "), size: 14, breathing: true)
+                            } else {
+                                Text(GameText.status(g)).font(.system(size: 14, weight: .semibold)).foregroundStyle(DS.mist)
+                                    .lineLimit(1).minimumScaleFactor(0.6)
                             }
                         }
-                        if let sub = GameText.subStatus(g, showOdds: store.prefs.showOdds, format: store.prefs.oddsFormat) ?? periodText {
-                            Text(sub).font(.rounded(13, .semibold)).foregroundStyle(.white.opacity(0.7)).lineLimit(1).minimumScaleFactor(0.7)
+                        if let sub = GameText.subStatus(g, showOdds: store.prefs.showOdds, format: store.prefs.oddsFormat) {
+                            Text(sub).font(.system(size: 13, weight: .medium)).foregroundStyle(DS.slate).lineLimit(1).minimumScaleFactor(0.7)
                         }
                         if g.isLive, g.sport == .baseball, let s = g.situation { BasesView(s: s) }
                     }
-                    .frame(width: 104)
-                    .padding(.top, g.state == .pre ? 24 : 22)
+                    .frame(minWidth: 136)
+                    .padding(.top, 18)
                     bigSide(g.rightSide)
                 }
                 .environment(\.layoutDirection, .leftToRight)
@@ -452,18 +464,14 @@ struct GameDetailView: View {
 
     /// Team-colour wash: away colour on the left, home on the right, soft stripes, fading into black.
     private var headerBackground: some View {
+        // v3: night with each team's colour as a quiet halo from its own side.
         ZStack {
-            LinearGradient(colors: [leftColor, leftColor.opacity(0.8), rightColor.opacity(0.8), rightColor],
-                           startPoint: .leading, endPoint: .trailing)
-            HStack(spacing: 0) {
-                ForEach(0..<10, id: \.self) { i in
-                    Rectangle().fill(Color.black.opacity(i % 2 == 0 ? 0.0 : 0.05))
-                }
-            }
-            Color.black.opacity(0.18)
+            DS.night
+            RadialGradient(colors: [leftColor.opacity(0.42), leftColor.opacity(0.10), .clear], center: .init(x: 0.05, y: 0.25), startRadius: 0, endRadius: 330)
+            RadialGradient(colors: [rightColor.opacity(0.42), rightColor.opacity(0.10), .clear], center: .init(x: 0.95, y: 0.25), startRadius: 0, endRadius: 330)
         }
         .mask(LinearGradient(stops: [.init(color: .white, location: 0),
-                                     .init(color: .white.opacity(0.85), location: 0.55),
+                                     .init(color: .white.opacity(0.9), location: 0.6),
                                      .init(color: .clear, location: 1)],
                              startPoint: .top, endPoint: .bottom))
         .padding(.bottom, -60)
@@ -476,23 +484,20 @@ struct GameDetailView: View {
     private func bigSideBody(_ c: Competitor?) -> some View {
         VStack(spacing: 8) {
             if let c {
-                if g.state == .pre || g.state == .postponed {
-                    TeamLogo(url: c.logoURL, size: 60, fallbackText: c.abbreviation).padding(.top, 6)
-                } else {
-                    SpoilerScore(text: c.score ?? "0", hidden: hidden, size: 58, dim: GameText.isLoser(c, in: g), animated: true) { store.revealed.insert(g.id) }
-                        .frame(height: 66)
-                    TeamLogo(url: c.logoURL, size: 46, fallbackText: c.abbreviation)
-                }
-                Text((c.seed.map { $0 + " " } ?? "") + c.shortName).font(.rounded(17, .bold))
+                let col = Color(hex: TeamColor.usable(c.colorHex, c.altColorHex))
+                TeamLogo(url: c.logoURL, size: 50, fallbackText: c.abbreviation)
+                    .frame(width: 78, height: 78)
+                    .background(Circle().fill(RadialGradient(colors: [col.opacity(0.35), DS.s1], center: .center, startRadius: 0, endRadius: 52)))
+                    .overlay(Circle().strokeBorder(DS.hairline))
+                Text((c.seed.map { $0 + " " } ?? "") + c.shortName).font(.system(size: 16, weight: .semibold)).foregroundStyle(DS.pearl)
                     .lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.85)
                     .fixedSize(horizontal: false, vertical: true)
                 if let r = c.record, !r.isEmpty {
-                    Text(r).font(.rounded(13, .semibold)).foregroundStyle(.white.opacity(0.65)).monospacedDigit()
+                    Text(r).font(.num(12.5, .medium)).foregroundStyle(DS.slate).monospacedDigit()
                 }
             }
         }
         .frame(maxWidth: .infinity)
-        .shadow(color: .black.opacity(0.25), radius: 8, y: 2)
     }
 
     @ViewBuilder
@@ -501,11 +506,11 @@ struct GameDetailView: View {
             HStack(alignment: .top) {
                 Text((d.scorers[g.leftSide?.id ?? ""] ?? []).joined(separator: "\n")).frame(maxWidth: .infinity)
                     .multilineTextAlignment(.center)
-                Color.clear.frame(width: 104, height: 1)
+                Color.clear.frame(width: 136, height: 1)
                 Text((d.scorers[g.rightSide?.id ?? ""] ?? []).joined(separator: "\n")).frame(maxWidth: .infinity)
                     .multilineTextAlignment(.center)
             }
-            .font(.rounded(13, .semibold)).foregroundStyle(.white.opacity(0.85))
+            .font(.system(size: 13, weight: .medium)).foregroundStyle(DS.mist)
             .padding(.horizontal, 0)
             .environment(\.layoutDirection, .leftToRight)
         }
@@ -542,10 +547,10 @@ struct GameDetailView: View {
         .frame(maxWidth: .infinity)
         .background {
             ZStack {
-                Theme.base
-                LinearGradient(colors: [leftColor.opacity(0.75), rightColor.opacity(0.75)], startPoint: .leading, endPoint: .trailing)
-                Color.black.opacity(0.25)
+                DS.night
+                LinearGradient(colors: [leftColor.opacity(0.30), DS.night.opacity(0), rightColor.opacity(0.30)], startPoint: .leading, endPoint: .trailing)
             }
+            .overlay(alignment: .bottom) { Rectangle().fill(DS.separator).frame(height: 1) }
         }
         .environment(\.layoutDirection, .leftToRight)
     }
@@ -696,7 +701,7 @@ struct RatedLineupTab: View {
                     Button { open(p, teamId: teamId) } label: {
                         HStack(spacing: 10) {
                             PlayerFaceAsync(name: p.name, number: p.number, color: color, size: 32, photoId: p.id)
-                            Text(p.number).font(.rounded(14, .heavy)).foregroundStyle(Theme.tertiary).monospacedDigit().frame(width: 24, alignment: .leading)
+                            Text(p.number).font(.num(14, .heavy)).foregroundStyle(Theme.tertiary).monospacedDigit().frame(width: 24, alignment: .leading)
                             Text(p.name).font(.rounded(15, .semibold)).lineLimit(1)
                             Spacer(minLength: 4)
                             if let m = p.subIn {
@@ -742,18 +747,17 @@ struct LiveActivityButton: View {
                     Haptics.select()
                 }
             } label: {
-                Image(systemName: "platter.filled.top.iphone")
-                    .font(.system(size: 18, weight: .bold))
-                    .foregroundStyle(running ? Color.black : Color.white)
+                Glyph(name: "pin", size: 22)
+                    .foregroundStyle(running ? DS.mint : DS.pearl)
                     .frame(width: 44, height: 44)
-                    .background(Circle().fill(running ? AnyShapeStyle(Theme.brand) : AnyShapeStyle(.ultraThinMaterial)))
-                    .overlay(Circle().strokeBorder(Color.white.opacity(running ? 0 : 0.14)))
-                    .contentTransition(.symbolEffect(.replace))
+                    .background(Circle().fill(running ? DS.emerald.opacity(0.16) : Color.white.opacity(0.07)))
+                    .overlay(Circle().strokeBorder(running ? DS.mint.opacity(0.25) : DS.hairline))
             }
             .buttonStyle(.plain)
             .disabled(over)
             .opacity(over ? 0.4 : 1)
             .accessibilityLabel(running ? L.s("Unpin score from Lock Screen") : L.s("Pin score to Lock Screen"))
+            .accessibilityHint(L.s("Live pin"))
             .onAppear { running = LiveActivityManager.shared.isRunning(game.id) }
             .onChange(of: running) { _, on in
                 guard on else { return }
@@ -819,7 +823,7 @@ struct StatsTab: View {
                     ForEach(0..<n, id: \.self) { i in Text(c.linescores[safe: i] ?? "").frame(width: col, alignment: .trailing) }
                     Text(c.score ?? "").fontWeight(.bold).frame(width: col + 6, alignment: .trailing)
                 }
-                .font(.rounded(15, .regular)).monospacedDigit()
+                .font(.num(15, .regular)).monospacedDigit()
             }
         }
         .environment(\.layoutDirection, .leftToRight)
@@ -842,13 +846,13 @@ struct StatBar: View {
         let total = max(sum, 0.0001)
         VStack(spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(lt).font(.rounded(17, .semibold)).monospacedDigit().lineLimit(1).fixedSize()
+                Text(lt).font(.num(17, .semibold)).monospacedDigit().lineLimit(1).fixedSize()
                     .foregroundStyle(lv >= rv ? .white : .white.opacity(0.65))
                     .frame(minWidth: 44, alignment: .leading)
                 Text(StatFormat.label(stat)).font(.rounded(14, .medium)).foregroundStyle(Theme.secondary)
                     .lineLimit(1).minimumScaleFactor(0.75)
                     .frame(maxWidth: .infinity)
-                Text(rt).font(.rounded(17, .semibold)).monospacedDigit().lineLimit(1).fixedSize()
+                Text(rt).font(.num(17, .semibold)).monospacedDigit().lineLimit(1).fixedSize()
                     .foregroundStyle(rv >= lv ? .white : .white.opacity(0.65))
                     .frame(minWidth: 44, alignment: .trailing)
             }
@@ -921,11 +925,11 @@ struct OddsCard: View {
             row(game.away, ml: odds.awayMoneyline, spread: odds.awaySpread, f: f)
             if game.sport == .soccer, let d = odds.drawMoneyline {
                 HStack { Text(L.s("Draw")).frame(maxWidth: .infinity, alignment: .leading); Text(f.format(d)).frame(width: 90) }
-                    .font(.rounded(15, .regular)).monospacedDigit()
+                    .font(.num(15, .regular)).monospacedDigit()
             }
             row(game.home, ml: odds.homeMoneyline, spread: odds.homeSpread, f: f)
             if let ou = odds.overUnder {
-                HStack { Text(L.s("Total")); Spacer(); Text("O/U \(ou.formatted())").monospacedDigit() }.font(.rounded(15, .regular))
+                HStack { Text(L.s("Total")); Spacer(); Text("O/U \(ou.formatted())").monospacedDigit() }.font(.num(15, .regular))
             }
         }
         .foregroundStyle(Theme.secondary)
@@ -939,7 +943,7 @@ struct OddsCard: View {
             if game.sport != .soccer { Text(spread ?? "").frame(width: 70) }
             Text(f.format(ml)).frame(width: 90)
         }
-        .font(.rounded(15, .regular)).monospacedDigit()
+        .font(.num(15, .regular)).monospacedDigit()
     }
 }
 
@@ -1039,18 +1043,18 @@ struct PlaysTab: View {
                     if let title { Text(title).font(.rounded(15, .bold)).lineLimit(1) }
                     Spacer(minLength: 4)
                     Text(game.sport == .soccer ? p.clock : p.clock + (p.period.map { " · P\($0)" } ?? ""))
-                        .font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary).monospacedDigit()
+                        .font(.num(12, .semibold)).foregroundStyle(Theme.tertiary).monospacedDigit()
                 } }
                 if soccer {
                     if let pl = line.player { Text(pl).font(.rounded(14, big ? .bold : .medium)).foregroundStyle(.white.opacity(0.9)) }
                     if let d = line.detail { Text(d).font(.rounded(13, .regular)).foregroundStyle(.white.opacity(0.7)) }
-                    if let sc = line.score { Text(sc).font(.rounded(15, .heavy)).monospacedDigit().foregroundStyle(Theme.brand) }
+                    if let sc = line.score { Text(sc).font(.num(15, .heavy)).monospacedDigit().foregroundStyle(Theme.brand) }
                 } else {
                     Text(p.text).font(.rounded(14, p.isScoring ? .semibold : .regular))
                         .foregroundStyle(.white.opacity(0.88))
                         .fixedSize(horizontal: false, vertical: true)
                     if p.isScoring, let a = p.awayScore, let h = p.homeScore {
-                        Text(game.homeFirst ? "\(h) – \(a)" : "\(a) – \(h)").font(.rounded(13, .bold)).monospacedDigit()
+                        Text(game.homeFirst ? "\(h) – \(a)" : "\(a) – \(h)").font(.num(13, .bold)).monospacedDigit()
                     }
                 }
             }
@@ -1144,7 +1148,7 @@ struct BoxScoreGrid: View {
                     ForEach(table.rows) { r in
                         GridRow {
                             ForEach(Array(r.values.enumerated()), id: \.offset) { _, v in
-                                Text(v).font(.rounded(15, .medium)).monospacedDigit().lineLimit(1).fixedSize()
+                                Text(v).font(.num(15, .medium)).monospacedDigit().lineLimit(1).fixedSize()
                                     .frame(height: rowH)
                             }
                         }
@@ -1156,7 +1160,7 @@ struct BoxScoreGrid: View {
                 g.contentOffset.x + g.containerSize.width < g.contentSize.width - 6
             } action: { _, v in moreRight = v }
             .overlay(alignment: .trailing) {
-                LinearGradient(colors: [Color(white: 0.105).opacity(0), Color(white: 0.105)], startPoint: .leading, endPoint: .trailing)
+                LinearGradient(colors: [Color(white: 0.105).opacity(0), DS.s1], startPoint: .leading, endPoint: .trailing)
                     .frame(width: 30)
                     .allowsHitTesting(false)
                     .opacity(moreRight ? 1 : 0)
@@ -1260,14 +1264,14 @@ struct KeyMomentsCard: View {
                 let k = PlayText.kind(p)
                 let line = PlayText.line(p, game: game)
                 HStack(alignment: .top, spacing: 10) {
-                    Text(p.clock).font(.rounded(13, .bold)).monospacedDigit().foregroundStyle(Theme.secondary)
+                    Text(p.clock).font(.num(13, .bold)).monospacedDigit().foregroundStyle(Theme.secondary)
                         .frame(width: 44, alignment: .leading)
-                    Image(systemName: game.sport == .soccer ? PlayText.icon(k) : Self.icon(p)).font(.system(size: 13, weight: .bold))
+                    I20Icon(game.sport == .soccer ? PlayText.icon(k) : Self.icon(p), size: 13, weight: .bold)
                         .foregroundStyle(game.sport == .soccer ? PlayText.tint(k) : Self.tint(p)).frame(width: 18)
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 6) {
                             Text(line.title).font(.rounded(14, .bold))
-                            if let sc = line.score { Text(sc).font(.rounded(13, .heavy)).monospacedDigit().foregroundStyle(Theme.brand) }
+                            if let sc = line.score { Text(sc).font(.num(13, .heavy)).monospacedDigit().foregroundStyle(Theme.brand) }
                         }
                         if let pl = line.player { Text(pl).font(.rounded(14, .semibold)).foregroundStyle(.white.opacity(0.9)) }
                         if let d = line.detail { Text(d).font(.rounded(13, .regular)).foregroundStyle(.white.opacity(0.7)).fixedSize(horizontal: false, vertical: true) }
@@ -1307,7 +1311,7 @@ struct FirstMeetingCard: View {
         VStack(spacing: 10) {
             HStack(spacing: 18) {
                 TeamLogo(url: game.leftSide?.logoURL, size: 40, fallbackText: game.leftSide?.abbreviation ?? "")
-                Image(systemName: "sparkles").font(.system(size: 18, weight: .bold)).foregroundStyle(Theme.gold)
+                I20Icon("sparkles", size: 18, weight: .bold).foregroundStyle(Theme.gold)
                 TeamLogo(url: game.rightSide?.logoURL, size: 40, fallbackText: game.rightSide?.abbreviation ?? "")
             }
             .environment(\.layoutDirection, .leftToRight)

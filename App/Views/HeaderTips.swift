@@ -6,11 +6,11 @@ struct HeaderToast: View {
     var symbol: String = "checkmark.circle.fill"
     var body: some View {
         HStack(spacing: 6) {
-            Image(systemName: symbol).font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.brand)
+            I20Icon(symbol, size: 12, weight: .bold).foregroundStyle(Theme.brand)
             Text(text).font(.rounded(13, .bold)).foregroundStyle(.white)
         }
         .padding(.horizontal, 12).padding(.vertical, 7)
-        .background(Capsule().fill(Color(white: 0.12)))
+        .background(Capsule().fill(DS.s2))
         .overlay(Capsule().strokeBorder(Color.white.opacity(0.12)))
         .shadow(color: .black.opacity(0.35), radius: 8, y: 3)
         .allowsHitTesting(false)
@@ -45,12 +45,12 @@ private struct FirstTimeTip: ViewModifier {
         content
             .popover(isPresented: $show, attachmentAnchor: .rect(.bounds), arrowEdge: .top) {
                 HStack(spacing: 8) {
-                    Image(systemName: symbol).font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.brand)
+                    I20Icon(symbol, size: 15, weight: .bold).foregroundStyle(Theme.brand)
                     Text(text).font(.rounded(15, .bold)).fixedSize()
                 }
                 .padding(.horizontal, 14).padding(.vertical, 10)
                 .presentationCompactAdaptation(.popover)
-                .presentationBackground(Color(white: 0.14))
+                .presentationBackground(DS.s2)
                 .preferredColorScheme(.dark)
             }
             .task {

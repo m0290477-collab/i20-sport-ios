@@ -8,11 +8,11 @@ struct IconChip: View {
     let tint: Color
     var text: String? = nil
     var body: some View {
-        RoundedRectangle(cornerRadius: 9, style: .continuous).fill(tint.opacity(0.22))
-            .frame(width: 34, height: 34)
+        RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color.white.opacity(0.06))
+            .frame(width: 36, height: 36)
             .overlay {
                 if let text { Text(text).font(.system(size: 11, weight: .black, design: .rounded)).foregroundStyle(tint).minimumScaleFactor(0.6).padding(3) }
-                else { Image(systemName: symbol).font(.system(size: 15, weight: .bold)).foregroundStyle(tint) }
+                else { I20Icon(symbol, size: 15, weight: .bold).foregroundStyle(tint) }
             }
     }
 }
@@ -21,7 +21,7 @@ struct GroupCard<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
         VStack(spacing: 0) { content }
-            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color(white: 0.11)))
+            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(DS.s1))
             .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Theme.cardStroke))
     }
 }
@@ -29,8 +29,8 @@ struct GroupCard<Content: View>: View {
 struct GroupLabel: View {
     let text: String
     var body: some View {
-        Text(text.uppercased()).font(.rounded(13, .bold)).foregroundStyle(Theme.tertiary)
-            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.top, 8)
+        Text(text).overlineStyle()
+            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.top, 12)
     }
 }
 
@@ -70,7 +70,7 @@ struct MatchAlertsMasterCard: View {
             .labelsHidden()
         }
         .padding(14)
-        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(LinearGradient(colors: [Theme.brand.opacity(0.22), Color(white: 0.11)], startPoint: .leading, endPoint: .trailing)))
+        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(LinearGradient(colors: [Theme.brand.opacity(0.22), DS.s1], startPoint: .leading, endPoint: .trailing)))
         .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Theme.brand.opacity(0.35)))
     }
 }
@@ -125,11 +125,11 @@ struct NotificationsView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(L.s("Quiet hours")).font(.rounded(16, .semibold))
                                 Text("\(Self.clock(store.prefs.quietStart)) – \(Self.clock(store.prefs.quietEnd))")
-                                    .font(.rounded(13, .medium)).foregroundStyle(Theme.secondary).monospacedDigit()
+                                    .font(.num(13, .medium)).foregroundStyle(Theme.secondary).monospacedDigit()
                             }
                             Spacer()
                             Text(store.prefs.quietHours ? L.s("On") : L.s("Off")).font(.rounded(15, .medium)).foregroundStyle(Theme.secondary)
-                            Image(systemName: "chevron.forward").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.tertiary)
+                            I20Icon("chevron.forward", size: 13, weight: .bold).foregroundStyle(Theme.tertiary)
                         }
                         .padding(14).contentShape(Rectangle())
                     }
@@ -172,8 +172,8 @@ struct NotificationsView: View {
                                 }
                                 Spacer(minLength: 6)
                                 Text(L.f("%d of %d on", sp.events.filter { store.prefs.alertKinds.contains($0.key) }.count, sp.events.count))
-                                    .font(.rounded(14, .medium)).foregroundStyle(Theme.secondary).monospacedDigit()
-                                Image(systemName: "chevron.forward").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.tertiary)
+                                    .font(.num(14, .medium)).foregroundStyle(Theme.secondary).monospacedDigit()
+                                I20Icon("chevron.forward", size: 13, weight: .bold).foregroundStyle(Theme.tertiary)
                             }
                             .padding(14).contentShape(Rectangle())
                         }
@@ -198,7 +198,6 @@ struct NotificationsView: View {
             if o.alertKinds != n.alertKinds || o.soundMode != n.soundMode || o.onlyTeams != n.onlyTeams || o.quietHours != n.quietHours
                 || o.quietStart != n.quietStart || o.quietEnd != n.quietEnd || o.followedTeams != n.followedTeams { MatchAlerts.scheduleSync() }
         }
-        .fontDesign(.rounded)
         .tint(Theme.brand)
     }
 
@@ -274,7 +273,7 @@ struct SportNotifView: View {
                             }
                             Spacer(minLength: 6)
                             Button { Haptics.select(); SoundFX.play(file: NotifCatalog.soundFile(ev.key)) } label: {
-                                Image(systemName: "play.fill").font(.system(size: 13, weight: .bold))
+                                I20Icon("play.fill", size: 13, weight: .bold)
                                     .foregroundStyle(Theme.brand)
                                     .frame(width: 36, height: 36)
                                     .background(Circle().fill(Theme.brand.opacity(0.15)))
@@ -303,7 +302,6 @@ struct SportNotifView: View {
         }
         .onChange(of: store.prefs.alertKinds) { _, _ in MatchAlerts.scheduleSync() }
         .onChange(of: store.prefs.onlyTeams) { _, _ in MatchAlerts.scheduleSync() }
-        .fontDesign(.rounded)
         .tint(Theme.brand)
     }
 }
@@ -318,7 +316,7 @@ struct QuietHoursSheet: View {
                 Toggle(L.s("Quiet hours"), isOn: $store.prefs.quietHours)
                 DatePicker(L.s("From"), selection: binding(\.quietStart), displayedComponents: .hourAndMinute)
                 DatePicker(L.s("To"), selection: binding(\.quietEnd), displayedComponents: .hourAndMinute)
-                Text(L.s("No alerts in these hours. Live Activities keep updating silently.")).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary)
+                Text(L.s("No alerts in these hours. Pinned scores keep updating silently.")).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary)
             }
             .scrollContentBackground(.hidden)
             .background(Theme.base)
@@ -364,7 +362,7 @@ struct TestPushRow: View {
             }
         } label: {
             HStack(spacing: 8) {
-                if sending { ProgressView().controlSize(.small).tint(.white) } else { Image(systemName: "paperplane.fill").font(.system(size: 13, weight: .bold)) }
+                if sending { ProgressView().controlSize(.small).tint(.white) } else { I20Icon("paperplane.fill", size: 13, weight: .bold) }
                 Text(L.s("Send test notification")).font(.rounded(14, .bold))
             }
             .foregroundStyle(Theme.secondary)

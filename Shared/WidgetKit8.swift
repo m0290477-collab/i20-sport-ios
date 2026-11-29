@@ -86,7 +86,7 @@ public struct WLogo: View {
 
 private func wFont(_ size: CGFloat, _ w: Font.Weight) -> Font { .system(size: size, weight: w, design: .rounded) }
 public let widgetBrand = Color(red: 0.0, green: 0.816, blue: 0.518)
-public let widgetLive = Color(red: 1.0, green: 0.231, blue: 0.188)
+public let widgetLive = Color(red: 1.0, green: 0.322, blue: 0.278)   // v3 coral #FF5247
 
 /// Small: the favourite team's next game with a live countdown (or the live score).
 public struct WNextGameView: View {
@@ -146,7 +146,7 @@ public struct WLiveListView: View {
                 Circle().fill(games.contains(where: \.isLive) ? widgetLive : widgetBrand).frame(width: 7, height: 7)
                 Text(L.s("Today")).font(wFont(13, .heavy))
                 Spacer()
-                Text("i20").font(.system(size: 13, weight: .black, design: .rounded)).italic().foregroundStyle(widgetBrand)
+                Text("i20").font(.system(size: 13, weight: .heavy, design: .rounded)).foregroundStyle(widgetBrand)
             }
             if games.isEmpty {
                 Spacer()

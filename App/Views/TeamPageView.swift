@@ -125,7 +125,7 @@ struct TeamPageView: View {
                         .foregroundStyle(on ? Color.black : Color.white)
                         .background(Circle().fill(on ? Color.white : Color.white.opacity(0.15)))
                 }
-                .accessibilityLabel(L.s("Live Activities"))
+                .accessibilityLabel(L.s("Lock Screen score"))
                 if let t = page?.team, AlertSubs.supports(t.leagueKey) {
                     NotifyBellButton(target: .team(t), size: 40)
                 }
@@ -147,7 +147,7 @@ struct TeamPageView: View {
                         calendarNote = L.f("Added %d games to Calendar", n)
                     }
                 } label: {
-                    Image(systemName: "calendar.badge.plus").font(.system(size: 16, weight: .bold)).frame(width: 40, height: 40)
+                    I20Icon("calendar.badge.plus", size: 16, weight: .bold).frame(width: 40, height: 40)
                         .background(Circle().fill(Color.white.opacity(0.15)))
                 }
                 .accessibilityLabel(L.s("Add fixtures to Calendar"))

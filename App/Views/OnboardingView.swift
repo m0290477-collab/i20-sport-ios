@@ -29,7 +29,6 @@ struct OnboardingView: View {
         }
         .animation(Theme.spring, value: step)
         .preferredColorScheme(.dark)
-        .fontDesign(.rounded)
         .interactiveDismissDisabled()
         .onAppear { if !started { started = true; step = startStep } }
         #if DEBUG
@@ -107,7 +106,7 @@ struct OnboardingView: View {
 
                     VStack(alignment: .leading, spacing: 16) {
                         feature("bolt.fill", L.s("Real-time scores"), L.s("Live clock, scorers and stats in seconds."))
-                        feature("rectangle.inset.filled", L.s("Live Activities"), L.s("Your games on the Lock Screen and Dynamic Island."))
+                        feature("rectangle.inset.filled", L.s("Lock Screen score"), L.s("Your games live on the Lock Screen."))
                         feature("eye.slash.fill", L.s("Spoiler mode"), L.s("Hide scores until you choose to see them."))
                         feature("trophy.fill", L.s("Legends"), L.s("All-time greats, head-to-head, exact numbers."))
                     }
@@ -131,7 +130,7 @@ struct OnboardingView: View {
                     .buttonStyle(.plain)
                 }
                 .padding(.horizontal, 24).padding(.top, 12).padding(.bottom, 10)
-                .background(Color.black.ignoresSafeArea())
+                .background(Theme.base.ignoresSafeArea())
             }
         }
         .background {
@@ -146,7 +145,7 @@ struct OnboardingView: View {
 
     private func feature(_ icon: String, _ title: String, _ text: String) -> some View {
         HStack(alignment: .center, spacing: 16) {
-            Image(systemName: icon).font(.system(size: 20, weight: .bold)).foregroundStyle(Theme.brand)
+            I20Icon(icon, size: 20, weight: .bold).foregroundStyle(Theme.brand)
                 .frame(width: 48, height: 48)
                 .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(0.09)))
             VStack(alignment: .leading, spacing: 2) {

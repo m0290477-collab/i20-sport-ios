@@ -38,8 +38,8 @@ struct LineupHeaderCard: View {
 
     private func chip(_ t: String, symbol: String) -> some View {
         HStack(spacing: 5) {
-            Image(systemName: symbol).font(.system(size: 11, weight: .bold)).foregroundStyle(color)
-            Text(t).font(.rounded(13, .heavy)).monospacedDigit()
+            I20Icon(symbol, size: 11, weight: .bold).foregroundStyle(color)
+            Text(t).font(.num(13, .heavy)).monospacedDigit()
         }
         .padding(.horizontal, 10).frame(height: 30)
         .background(Capsule().fill(Color.white.opacity(0.08)))

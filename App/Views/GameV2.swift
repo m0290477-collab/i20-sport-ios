@@ -11,7 +11,7 @@ struct V2CardHeader: View {
     var body: some View {
         HStack(spacing: 10) {
             RoundedRectangle(cornerRadius: 9, style: .continuous).fill(tint.opacity(0.2)).frame(width: 32, height: 32)
-                .overlay(Image(systemName: symbol).font(.system(size: 14, weight: .bold)).foregroundStyle(tint))
+                .overlay(I20Icon(symbol, size: 14, weight: .bold).foregroundStyle(tint))
             Text(title).font(.rounded(20, .heavy)).lineLimit(1)
             Spacer(minLength: 6)
             if let trailing { Text(trailing).font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary).lineLimit(1).minimumScaleFactor(0.75) }
@@ -43,9 +43,9 @@ struct MatchStatsCard: View {
                 let h = num(p.home), a = num(p.away), t = max(h + a, 1)
                 VStack(spacing: 8) {
                     HStack {
-                        Text("\(Int(h))%").font(.rounded(19, .heavy)).monospacedDigit()
+                        Text("\(Int(h))%").font(.num(19, .heavy)).monospacedDigit()
                         Spacer(); Text(L.s("Possession")).font(.rounded(15, .semibold)).foregroundStyle(Theme.secondary); Spacer()
-                        Text("\(Int(a))%").font(.rounded(19, .heavy)).monospacedDigit()
+                        Text("\(Int(a))%").font(.num(19, .heavy)).monospacedDigit()
                     }
                     GeometryReader { g in
                         HStack(spacing: 3) {
@@ -80,7 +80,7 @@ struct MatchStatsCard: View {
     private func tile(_ title: String, _ value: String, _ sub: String, highlight: Color?) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title).font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary)
-            Text(value).font(.rounded(26, .heavy)).monospacedDigit().foregroundStyle(highlight ?? .white).lineLimit(1).minimumScaleFactor(0.6)
+            Text(value).font(.num(26, .heavy)).monospacedDigit().foregroundStyle(highlight ?? .white).lineLimit(1).minimumScaleFactor(0.6)
             Text(sub).font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary).lineLimit(2).minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -103,7 +103,7 @@ struct StatGroupsCard: View {
                     HStack {
                         Text(L.s(g.title)).font(.rounded(16, .bold))
                         Spacer()
-                        Image(systemName: open == g.key ? "chevron.up" : "chevron.down").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.tertiary)
+                        I20Icon(open == g.key ? "chevron.up" : "chevron.down", size: 12, weight: .bold).foregroundStyle(Theme.tertiary)
                     }
                     .contentShape(Rectangle())
                 }
@@ -185,10 +185,10 @@ struct MatchFlowCard: View {
 
     @ViewBuilder private func icon(_ e: MCEvent) -> some View {
         switch e.type {
-        case "Goal": Image(systemName: "soccerball").font(.system(size: 12, weight: .bold)).foregroundStyle(.black)
-                .frame(width: 22, height: 22).background(Circle().fill(e.isHome ? homeColor : awayColor))
-        case "Card": RoundedRectangle(cornerRadius: 2).fill(e.isRed ? Theme.live : Theme.gold).frame(width: 10, height: 14)
-        default: Image(systemName: "display").font(.system(size: 11, weight: .bold)).foregroundStyle(Color(red: 1, green: 0.62, blue: 0.2))
+        case "Goal": EventGlyph(name: e.ownGoal ? "own_goal" : "goal", size: 20)
+                .frame(width: 24, height: 24).background(Circle().fill(e.isHome ? homeColor : awayColor).opacity(0.35))
+        case "Card": EventGlyph(name: e.isRed ? "red" : "yellow", size: 18)
+        default: I20Icon("display", size: 11, weight: .bold).foregroundStyle(Color(red: 1, green: 0.62, blue: 0.2))
         }
     }
 }
@@ -226,15 +226,17 @@ struct EventsListCard: View {
     private func row(_ e: MCEvent) -> some View {
         let team = e.isHome ? game.home : game.away
         return HStack(alignment: .center, spacing: 10) {
-            Text(e.type == "Half" ? (e.half ?? L.s("HT")) : e.clock).font(.rounded(15, .heavy)).monospacedDigit()
+            Text(e.type == "Half" ? (e.half ?? L.s("HT")) : e.clock).font(.num(15, .heavy)).monospacedDigit()
                 .foregroundStyle(e.type == "Goal" ? Theme.brand : .white).frame(width: 50, alignment: .leading)
             Group {
+                // v3: our colour-coded event icons.
                 switch e.type {
-                case "Goal": Image(systemName: "soccerball").foregroundStyle(.white)
-                case "Card": RoundedRectangle(cornerRadius: 2).fill(e.isRed ? Theme.live : Theme.gold).frame(width: 11, height: 15)
-                case "Substitution": Image(systemName: "arrow.left.arrow.right").foregroundStyle(Theme.brand)
-                case "VAR": Image(systemName: "display").foregroundStyle(Color(red: 1, green: 0.62, blue: 0.2))
-                default: Image(systemName: "stopwatch").foregroundStyle(Theme.secondary)
+                case "Goal": EventGlyph(name: e.ownGoal ? "own_goal" : (e.penalty ? "pen_goal" : "goal"), size: 22)
+                case "Card": EventGlyph(name: e.card == "YellowRed" ? "second_yellow" : (e.isRed ? "red" : "yellow"), size: 22)
+                case "Substitution": EventGlyph(name: "sub", size: 22)
+                case "VAR": EventGlyph(name: "var", size: 22)
+                case "MissedPenalty": EventGlyph(name: "pen_miss", size: 22)
+                default: Glyph(name: "clock", size: 18).foregroundStyle(Theme.secondary)
                 }
             }
             .font(.system(size: 14, weight: .bold)).frame(width: 22)
@@ -400,7 +402,7 @@ struct WinProbCanvasCard: View {
                 HStack(spacing: 6) { Text("\(game.home?.abbreviation ?? "") \(Int((last * 100).rounded()))%")
                     Circle().fill(homeColor).frame(width: 10, height: 10).overlay(Circle().strokeBorder(.white.opacity(0.5))) }
             }
-            .font(.rounded(28, .heavy)).monospacedDigit().foregroundStyle(.white)
+            .font(.num(28, .heavy)).monospacedDigit().foregroundStyle(.white)
             Canvas { ctx, size in
                 guard values.count > 1 else { return }
                 let mid = size.height / 2
@@ -486,7 +488,7 @@ struct RefereeCard: View {
     }
     private func meter(_ v: String, _ t: String, fill: Double?, avg: Double?, color: Color) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(v).font(.rounded(30, .heavy)).monospacedDigit()
+            Text(v).font(.num(30, .heavy)).monospacedDigit()
             Text(t).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary)
             // The league-average tick is 12 pt tall, so the row is 12 pt (bar 6 pt, centred) and nothing overlaps the label below.
             GeometryReader { g in
@@ -505,7 +507,7 @@ struct RefereeCard: View {
     }
     private func big(_ v: String, _ t: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(v).font(.rounded(30, .heavy)).monospacedDigit()
+            Text(v).font(.num(30, .heavy)).monospacedDigit()
             Text(t).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -551,7 +553,7 @@ struct H2HV2: View {
                             Text(m.date.map { $0.formatted(.dateTime.month(.abbreviated).day().year()) } ?? "").font(.rounded(13, .semibold))
                                 .foregroundStyle(Theme.tertiary).frame(width: 96, alignment: .leading)
                             Text(ClubName.short(m.home, game: game)).font(.rounded(15, .bold)).lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity, alignment: .trailing)
-                            Text(m.score.replacingOccurrences(of: " - ", with: "–")).font(.rounded(17, .heavy)).monospacedDigit().frame(width: 50)
+                            Text(m.score.replacingOccurrences(of: " - ", with: "–")).font(.num(17, .heavy)).monospacedDigit().frame(width: 50)
                             Text(ClubName.short(m.away, game: game)).font(.rounded(15, .bold)).lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity, alignment: .leading)
                         }
                         .padding(.vertical, 11)
@@ -576,7 +578,7 @@ struct H2HV2: View {
     }
     private func stat(_ v: String, _ t: String, _ c: Color) -> some View {
         VStack(spacing: 2) {
-            Text(v).font(.rounded(30, .heavy)).foregroundStyle(c.readable).monospacedDigit()
+            Text(v).font(.num(30, .heavy)).foregroundStyle(c.readable).monospacedDigit()
             Text(t).font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary).lineLimit(1)
         }
         .frame(maxWidth: .infinity)
@@ -612,17 +614,17 @@ struct EventToast: View {
         let team: Competitor? = event.isHome.map { $0 ? game.home : game.away } ?? nil
         HStack(spacing: 10) {
             if let team { TeamLogo(url: team.logoURL, size: 30, fallbackText: team.abbreviation) }
-            else { Image(systemName: event.kind.symbol).font(.system(size: 16, weight: .bold)).foregroundStyle(event.kind.tint).frame(width: 30, height: 30) }
+            else { I20Icon(event.kind.symbol, size: 16, weight: .bold).foregroundStyle(event.kind.tint).frame(width: 30, height: 30) }
             VStack(alignment: .leading, spacing: 1) {
                 Text(NotifCatalog.event(event.key)?.title.uppercased() ?? event.kind.title.uppercased())
                     .font(.rounded(12, .heavy)).foregroundStyle(event.kind.tint)
                 Text(GameText.status(game)).font(.rounded(14, .bold)).lineLimit(1)
             }
             Spacer(minLength: 8)
-            Text("\(game.leftSide?.score ?? "") – \(game.rightSide?.score ?? "")").font(.rounded(22, .heavy)).monospacedDigit()
+            Text("\(game.leftSide?.score ?? "") – \(game.rightSide?.score ?? "")").font(.num(22, .heavy)).monospacedDigit()
         }
         .padding(.horizontal, 14).padding(.vertical, 10)
-        .background(Capsule().fill(Color(white: 0.12)))
+        .background(Capsule().fill(DS.s2))
         .overlay(Capsule().strokeBorder(event.kind.tint.opacity(0.5)))
         .environment(\.layoutDirection, .leftToRight)
         .padding(.horizontal, 14)

@@ -47,7 +47,7 @@ struct ShareCardView: View {
             if !pre, !(scorersLeft.isEmpty && scorersRight.isEmpty) {
                 HStack(alignment: .top, spacing: 0) {
                     Text(scorersLeft.prefix(4).joined(separator: "\n")).frame(maxWidth: .infinity)
-                    Image(systemName: game.sport == .soccer ? "soccerball" : "star.fill").font(.system(size: 10, weight: .bold)).opacity(0.6).frame(width: 30)
+                    I20Icon(game.sport == .soccer ? "soccerball" : "star.fill", size: 10, weight: .bold).opacity(0.6).frame(width: 30)
                     Text(scorersRight.prefix(4).joined(separator: "\n")).frame(maxWidth: .infinity)
                 }
                 .font(.system(size: 12, weight: .semibold, design: .rounded)).multilineTextAlignment(.center).opacity(0.9)
@@ -188,7 +188,7 @@ struct HeadToHeadCard: View {
                         Spacer(minLength: 0)
                         Text(m.leftSide?.abbreviation ?? "").font(.rounded(14, .bold)).frame(width: 40, alignment: .trailing)
                         TeamLogo(url: m.leftSide?.logoURL, size: 20, fallbackText: m.leftSide?.abbreviation ?? "")
-                        Text("\(m.leftSide?.score ?? "") – \(m.rightSide?.score ?? "")").font(.rounded(16, .heavy)).monospacedDigit()
+                        Text("\(m.leftSide?.score ?? "") – \(m.rightSide?.score ?? "")").font(.num(16, .heavy)).monospacedDigit()
                             .frame(width: 58)
                         TeamLogo(url: m.rightSide?.logoURL, size: 20, fallbackText: m.rightSide?.abbreviation ?? "")
                         Text(m.rightSide?.abbreviation ?? "").font(.rounded(14, .bold)).frame(width: 40, alignment: .leading)

@@ -84,7 +84,7 @@ struct CustomizeView: View {
                         .deleteDisabled(true)
                         Button { showPlayers = true } label: {
                             HStack(spacing: 14) {
-                                Image(systemName: "plus").font(.system(size: 16, weight: .heavy)).foregroundStyle(.black)
+                                I20Icon("plus", size: 16, weight: .heavy).foregroundStyle(.black)
                                     .frame(width: 40, height: 40).background(Circle().fill(Theme.brand))
                                 Text(L.s("Add players")).font(.rounded(18, .bold))
                                 Spacer()
@@ -120,11 +120,10 @@ struct CustomizeView: View {
         .task { await status.refresh() }
         .sheet(isPresented: $showPlayers) {
             PlayerPickStep(onBack: nil, onNext: { showPlayers = false })
-                .preferredColorScheme(.dark).fontDesign(.rounded)
+                .preferredColorScheme(.dark)
         }
         .onDisappear { store.prefs.onboarded = true }
         .preferredColorScheme(.dark)
-        .fontDesign(.rounded)
     }
 
     private var header: some View {
@@ -167,7 +166,7 @@ struct CustomizeView: View {
             Spacer(minLength: 4)
             if l.sport.isTeamSport {
                 Button { chevronTap.fire { path.append(l) } } label: {
-                    Image(systemName: "chevron.forward").font(.system(size: 14, weight: .heavy)).foregroundStyle(Theme.tertiary)
+                    I20Icon("chevron.forward", size: 14, weight: .heavy).foregroundStyle(Theme.tertiary)
                         .frame(width: 40, height: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -224,7 +223,7 @@ struct SearchField: View {
     var focused: FocusState<Bool>.Binding
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: "magnifyingglass").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.secondary)
+            I20Icon("magnifyingglass", size: 16, weight: .semibold).foregroundStyle(Theme.secondary)
             TextField(prompt, text: $text)
                 .font(.rounded(17, .medium))
                 .focused(focused)

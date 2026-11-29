@@ -76,7 +76,7 @@ struct ToastView: View {
     var symbol: String = "checkmark.circle.fill"
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: symbol).font(.system(size: 14, weight: .bold)).foregroundStyle(Theme.brand)
+            I20Icon(symbol, size: 14, weight: .bold).foregroundStyle(Theme.brand)
             Text(text).font(.rounded(15, .bold)).foregroundStyle(.white).lineLimit(2).multilineTextAlignment(.leading)
         }
         .padding(.horizontal, 16).padding(.vertical, 11)

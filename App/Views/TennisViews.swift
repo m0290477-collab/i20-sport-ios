@@ -105,13 +105,13 @@ struct TennisRow: View {
                     Spacer(minLength: 6)
                     if game.state != .pre {
                         if hidden {
-                            Image(systemName: "eye.slash").font(.rounded(12, .regular)).foregroundStyle(Theme.tertiary)
+                            I20Icon("eye.slash", size: 12, weight: .regular).foregroundStyle(Theme.tertiary)
                         } else {
                             TennisSetCells(game: game, index: i).layoutPriority(2)
                         }
                     }
                     Group {
-                        if c.isWinner == true, !hidden { Image(systemName: "arrowtriangle.left.fill").font(.system(size: 8, weight: .bold)) }
+                        if c.isWinner == true, !hidden { I20Icon("arrowtriangle.left.fill", size: 8, weight: .bold) }
                         else { Color.clear }
                     }
                     .frame(width: 10)
@@ -137,7 +137,7 @@ struct TennisScoreCard: View {
                 Spacer(minLength: 6)
                 HStack(spacing: 2) {
                     ForEach(0..<TennisGrid.setCount(game), id: \.self) { s in
-                        Text("\(s + 1)").font(.rounded(12, .bold)).foregroundStyle(Theme.tertiary).monospacedDigit()
+                        Text("\(s + 1)").font(.num(12, .bold)).foregroundStyle(Theme.tertiary).monospacedDigit()
                             .frame(width: setWidth(s), alignment: .trailing)
                     }
                 }
@@ -154,7 +154,7 @@ struct TennisScoreCard: View {
                     Spacer(minLength: 6)
                     if !hidden, game.state != .pre { TennisSetCells(game: game, index: i, cell: 26, size: 20).layoutPriority(2) }
                     Group {
-                        if c.isWinner == true, !hidden { Image(systemName: "trophy.fill").font(.system(size: 11)).foregroundStyle(Theme.gold) }
+                        if c.isWinner == true, !hidden { I20Icon("trophy.fill", size: 11).foregroundStyle(Theme.gold) }
                         else { Color.clear }
                     }
                     .frame(width: 14)
@@ -227,7 +227,7 @@ struct TennisGroupedList<Row: View>: View {
                     HStack(spacing: 6) {
                         Text(showLesser ? L.s("Show less") : L.f("Show %d more", lesser.count))
                         Text(showLesser ? "" : (lesser.count == 1 ? L.s("tournament") : L.s("tournaments"))).foregroundStyle(Theme.secondary)
-                        Image(systemName: showLesser ? "chevron.up" : "chevron.down").font(.system(size: 12, weight: .bold))
+                        I20Icon(showLesser ? "chevron.up" : "chevron.down", size: 12, weight: .bold)
                     }
                     .font(.rounded(15, .bold)).foregroundStyle(Theme.brand)
                     .frame(maxWidth: .infinity).padding(.vertical, 12)
@@ -244,7 +244,7 @@ struct TennisGroupedList<Row: View>: View {
         let shown = open ? t.games : Array(t.games.prefix(perTournament))
         VStack(spacing: 0) {
             HStack(spacing: 6) {
-                Image(systemName: "tennisball.fill").font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.brand)
+                I20Icon("tennisball.fill", size: 11, weight: .bold).foregroundStyle(Theme.brand)
                 Text(t.id).font(.rounded(14, .heavy)).lineLimit(1)
                 Spacer()
                 Text(L.f("%d matches", t.games.count)).font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary)

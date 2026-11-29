@@ -148,7 +148,7 @@ struct WhatIfView: View {
                             .fontWeight(c == cols.last ? .bold : .regular)
                     }
                 }
-                .font(.rounded(15, .regular)).monospacedDigit()
+                .font(.num(15, .regular)).monospacedDigit()
                 .padding(.vertical, 6)
             }
         }
@@ -158,8 +158,8 @@ struct WhatIfView: View {
 
     @ViewBuilder
     private func move(_ d: Int) -> some View {
-        if d > 0 { Image(systemName: "arrowtriangle.up.fill").font(.system(size: 8)).foregroundStyle(.green).frame(width: 10) }
-        else if d < 0 { Image(systemName: "arrowtriangle.down.fill").font(.system(size: 8)).foregroundStyle(.red).frame(width: 10) }
+        if d > 0 { I20Icon("arrowtriangle.up.fill", size: 8).foregroundStyle(.green).frame(width: 10) }
+        else if d < 0 { I20Icon("arrowtriangle.down.fill", size: 8).foregroundStyle(.red).frame(width: 10) }
         else { Color.clear.frame(width: 10) }
     }
 }

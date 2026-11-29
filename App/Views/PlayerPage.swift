@@ -203,7 +203,7 @@ struct PlayerPageView: View {
                     Text(r.0).lineLimit(1).frame(minWidth: 96, alignment: .leading)
                     ForEach(Array(r.1.enumerated()), id: \.offset) { _, v in Text(v).lineLimit(1).fixedSize() }
                 }
-                .font(.rounded(14, .regular)).monospacedDigit()
+                .font(.num(14, .regular)).monospacedDigit()
             }
         }
         return VStack(alignment: .leading, spacing: 10) {
@@ -268,7 +268,6 @@ struct PlayerCompareView: View {
             .safeAreaInset(edge: .top, spacing: 0) {
                 SheetHeader(title: L.s("Compare"), trailing: AnyView(CircleIconButton(systemImage: "xmark", size: 44) { dismiss() }))
             }
-            .fontDesign(.rounded)
             .task {
                 a = await PlayerService.load(left)
                 // Candidates: rosters of followed teams in the same league + cached team pages.

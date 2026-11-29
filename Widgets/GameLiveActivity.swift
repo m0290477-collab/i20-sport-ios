@@ -7,7 +7,7 @@ struct GameLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: GameActivityAttributes.self) { context in
             LockScreenGame(attrs: context.attributes, state: context.state)
-                .activityBackgroundTint(Color.black)
+                .activityBackgroundTint(Color(red: 0.075, green: 0.094, blue: 0.11))
                 .activitySystemActionForegroundColor(.white)
                 .widgetURL(url(context.attributes))
         } dynamicIsland: { context in

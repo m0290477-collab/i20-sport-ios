@@ -54,7 +54,7 @@ struct MatchDayPlayersGroup: View {
                 IconChip(symbol: "sportscourt.fill", tint: Theme.brand)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L.s("Match Day")).font(.rounded(16, .semibold))
-                    Text(L.s("Live Activity starts by itself about an hour before your team plays"))
+                    Text(L.s("The Live pin starts by itself about an hour before your team plays"))
                         .font(.rounded(13, .medium)).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer()

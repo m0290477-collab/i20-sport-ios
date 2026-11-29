@@ -328,7 +328,7 @@ struct HeatChantCard: View {
                             Text(c.text).font(.rounded(15, .heavy)).lineLimit(1).minimumScaleFactor(0.8)
                             Spacer(minLength: 2)
                             if let n = state.chants[c.rawValue], n > 0 {
-                                Text(Self.compact(n)).font(.rounded(12, .heavy)).foregroundStyle(Theme.secondary).monospacedDigit()
+                                Text(Self.compact(n)).font(.num(12, .heavy)).foregroundStyle(Theme.secondary).monospacedDigit()
                             }
                         }
                         .padding(.horizontal, 12).frame(height: 42)
@@ -397,13 +397,13 @@ struct MomentCard: View {
                 Label(moment.title, systemImage: moment.symbol).font(.rounded(13, .black)).labelStyle(.titleAndIcon)
                     .padding(.horizontal, 10).frame(height: 28)
                     .background(Capsule().fill(badgeColor.opacity(0.22))).foregroundStyle(badgeColor)
-                Text(moment.clock).font(.rounded(15, .heavy)).monospacedDigit().foregroundStyle(Theme.secondary)
+                Text(moment.clock).font(.num(15, .heavy)).monospacedDigit().foregroundStyle(Theme.secondary)
                 if hot {
                     Label(L.s("Hottest"), systemImage: "flame.fill").font(.rounded(12, .heavy)).foregroundStyle(Color(red: 1, green: 0.55, blue: 0.15))
                 }
                 Spacer()
                 if let h = moment.homeScore, let a = moment.awayScore {
-                    Text(game.homeFirst ? "\(h)–\(a)" : "\(a)–\(h)").font(.rounded(17, .heavy)).monospacedDigit()
+                    Text(game.homeFirst ? "\(h)–\(a)" : "\(a)–\(h)").font(.num(17, .heavy)).monospacedDigit()
                         .environment(\.layoutDirection, .leftToRight)
                 }
             }
@@ -440,7 +440,7 @@ struct MomentCard: View {
                     .aspectRatio(1.6, contentMode: .fit)
                     .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                     Button { replay() } label: {
-                        Image(systemName: "arrow.counterclockwise").font(.system(size: 14, weight: .heavy)).foregroundStyle(.black)
+                        I20Icon("arrow.counterclockwise", size: 14, weight: .heavy).foregroundStyle(.black)
                             .frame(width: 36, height: 36).background(Circle().fill(Color.white))
                     }
                     .buttonStyle(.plain).padding(10)
@@ -459,7 +459,7 @@ struct MomentCard: View {
                     } label: {
                         VStack(spacing: 1) {
                             Text(r.emoji).font(.system(size: 20)).scaleEffect(mine && !reduceMotion ? 1.12 : 1)
-                            Text(n > 0 ? HeatChantCard.compact(n) : " ").font(.rounded(11, .heavy)).monospacedDigit()
+                            Text(n > 0 ? HeatChantCard.compact(n) : " ").font(.num(11, .heavy)).monospacedDigit()
                                 .foregroundStyle(mine ? Color.white : Theme.tertiary)
                         }
                         .frame(maxWidth: .infinity).frame(height: 50)
@@ -475,7 +475,7 @@ struct MomentCard: View {
                 // The picture is drawn only when the share sheet asks for it (no images kept per card).
                 ShareLink(item: MomentShareImage(game: game, moment: moment),
                           preview: SharePreview(moment.title + " · " + moment.player, image: Image("BrandMark"))) {
-                    Image(systemName: "square.and.arrow.up").font(.system(size: 16, weight: .heavy)).foregroundStyle(.white)
+                    I20Icon("square.and.arrow.up", size: 16, weight: .heavy).foregroundStyle(.white)
                         .frame(width: 46, height: 50)
                         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(0.06)))
                 }
@@ -578,10 +578,10 @@ struct MotmCard: View {
                     HStack(spacing: 10) {
                         Image(systemName: mine ? "checkmark.circle.fill" : (voted ? "circle" : "circle.dashed"))
                             .font(.system(size: 18, weight: .bold)).foregroundStyle(mine ? Theme.gold : Theme.tertiary)
-                        Text(m.clock).font(.rounded(14, .heavy)).monospacedDigit().foregroundStyle(Theme.secondary).frame(width: 46, alignment: .leading)
+                        Text(m.clock).font(.num(14, .heavy)).monospacedDigit().foregroundStyle(Theme.secondary).frame(width: 46, alignment: .leading)
                         Text(m.title + " · " + (m.kind == .score ? m.player : m.surname)).font(.rounded(16, .bold)).lineLimit(1)
                         Spacer(minLength: 4)
-                        if voted { Text("\(Int((pct * 100).rounded()))%").font(.rounded(15, .heavy)).monospacedDigit() }
+                        if voted { Text("\(Int((pct * 100).rounded()))%").font(.num(15, .heavy)).monospacedDigit() }
                     }
                     .padding(.horizontal, 12).frame(height: 46)
                     .background(alignment: .leading) {

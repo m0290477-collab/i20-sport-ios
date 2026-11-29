@@ -20,78 +20,87 @@ struct GameRow: View {
 
     private var hidden: Bool { store.scoreHidden(game) }
 
+    /// v3 row: name · crest | score / status | crest · name. Loser softens; followed team gets a champagne dot.
     private var teamRow: some View {
         VStack(spacing: 4) {
             if showLeagueLabel || (GameText.note(game) != nil && !hideNote) {
                 Text([showLeagueLabel ? LeagueCatalog.league(game.leagueKey)?.name(L.language) : nil, hideNote ? nil : GameText.note(game)]
                         .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
-                    .font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary).lineLimit(1)
+                    .font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.tertiary).lineLimit(1)
             }
-            HStack(spacing: 0) {
-                team(game.leftSide)
-                scoreOrRecord(game.leftSide).frame(maxWidth: .infinity)
-                center.frame(width: 92)
-                scoreOrRecord(game.rightSide).frame(maxWidth: .infinity)
-                team(game.rightSide)
+            HStack(spacing: 8) {
+                team(game.leftSide, leading: true)
+                center.frame(width: 104)
+                team(game.rightSide, leading: false)
             }
             .environment(\.layoutDirection, .leftToRight)   // left · score | status | score · right (soccer: home first), same in Arabic
+            .overlay(alignment: .leading) {
+                if followsAny { Circle().fill(DS.champagne).frame(width: 5, height: 5).offset(x: -8) }
+            }
         }
-        .padding(.vertical, 11)
-        .frame(minHeight: 68)
+        .padding(.vertical, 10)
+        .frame(minHeight: 62)
         .contentShape(Rectangle())
     }
 
-    @ViewBuilder
-    private func team(_ c: Competitor?) -> some View {
-        if let c {
-            let followed = store.prefs.isFollowing(teamId: c.id, leagueKey: game.leagueKey)
-            VStack(spacing: 5) {
-                ZStack(alignment: .topTrailing) {
-                    TeamLogo(url: c.logoURL, size: 30, fallbackText: c.abbreviation)
-                    if followed {
-                        Image(systemName: "star.fill").font(.system(size: 8, weight: .bold)).foregroundStyle(Theme.gold).offset(x: 7, y: -2)
-                    }
-                }
-                Text((c.seed.map { $0 + " " } ?? "") + c.shortName)
-                    .font(.rounded(15, .semibold)).lineLimit(1).minimumScaleFactor(0.72)
-                    .foregroundStyle(.white.opacity(0.88))
-            }
-            .frame(width: 92)
-        } else {
-            Color.clear.frame(width: 92, height: 1)
-        }
+    private var followsAny: Bool {
+        game.competitors.contains { store.prefs.isFollowing(teamId: $0.id, leagueKey: game.leagueKey) }
     }
 
     @ViewBuilder
-    private func scoreOrRecord(_ c: Competitor?) -> some View {
+    private func team(_ c: Competitor?, leading: Bool) -> some View {
         if let c {
-            if game.state == .pre || game.state == .postponed {
-                Text(c.record ?? "")
-                    .font(.rounded(14, .medium)).foregroundStyle(Theme.secondary).monospacedDigit()
-                    .lineLimit(1).minimumScaleFactor(0.6)
-            } else {
-                SpoilerScore(text: c.score ?? "0", hidden: hidden, size: 30, dim: GameText.isLoser(c, in: game)) {
-                    store.revealed.insert(game.id)
+            let loser = game.state == .post && GameText.isLoser(c, in: game) && !hidden
+            let name = Text((c.seed.map { $0 + " " } ?? "") + c.shortName)
+                .font(.system(size: 15.5, weight: loser ? .regular : .medium))
+                .foregroundStyle(loser ? DS.mist : DS.pearl)
+                .lineLimit(1).minimumScaleFactor(0.72)
+            let record = (game.state == .pre || game.state == .postponed) ? c.record : nil
+            HStack(spacing: 9) {
+                if leading { Spacer(minLength: 0) }
+                if !leading { TeamLogo(url: c.logoURL, size: 28, fallbackText: c.abbreviation) }
+                VStack(alignment: leading ? .trailing : .leading, spacing: 1) {
+                    name
+                    if let record, !record.isEmpty {
+                        Text(record).font(.num(11.5, .medium)).foregroundStyle(DS.slate).monospacedDigit().lineLimit(1)
+                    }
                 }
+                if leading { TeamLogo(url: c.logoURL, size: 28, fallbackText: c.abbreviation) }
+                if !leading { Spacer(minLength: 0) }
             }
+            .frame(maxWidth: .infinity)
         } else {
-            Color.clear.frame(height: 1)
+            Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
         }
     }
 
     private var center: some View {
         VStack(spacing: 3) {
-            if game.isLive {
-                MinuteBadge(game: game)
-            } else {
-                Text(GameText.status(game))
-                    .font(.rounded(game.state == .pre ? 16 : 14, game.state == .pre ? .bold : .semibold))
-                    .foregroundStyle(game.state == .pre ? .white : Theme.secondary)
+            if game.state == .pre || game.state == .postponed {
+                Text(game.state == .pre ? GameText.time(game.date) : GameText.status(game))
+                    .font(.num(17, .bold)).foregroundStyle(game.state == .pre ? DS.pearl : DS.mist)
                     .lineLimit(1).minimumScaleFactor(0.6)
+            } else {
+                HStack(spacing: 6) {
+                    SpoilerScore(text: game.leftSide?.score ?? "0", hidden: hidden, size: 22, dim: game.state == .post && game.leftSide.map { GameText.isLoser($0, in: game) } == true) {
+                        store.revealed.insert(game.id)
+                    }
+                    Text("–").font(.num(16, .medium)).foregroundStyle(DS.slate)
+                    SpoilerScore(text: game.rightSide?.score ?? "0", hidden: hidden, size: 22, dim: game.state == .post && game.rightSide.map { GameText.isLoser($0, in: game) } == true) {
+                        store.revealed.insert(game.id)
+                    }
+                }
+                .fixedSize()
+                if game.isLive {
+                    MinuteBadge(game: game)
+                } else {
+                    Text(GameText.status(game)).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(DS.slate)
+                        .lineLimit(1).minimumScaleFactor(0.6)
+                }
             }
             if game.isLive, game.sport == .baseball, let s = game.situation { BasesView(s: s) }
             if let sub = GameText.subStatus(game, showOdds: store.prefs.showOdds, format: store.prefs.oddsFormat) {
-                Text(sub).font(.rounded(12, .medium)).foregroundStyle(Theme.tertiary).lineLimit(1).minimumScaleFactor(0.7)
+                Text(sub).font(.system(size: 11.5, weight: .medium)).foregroundStyle(Theme.tertiary).lineLimit(1).minimumScaleFactor(0.7)
             }
         }
     }
@@ -118,11 +127,11 @@ struct GameRow: View {
                     Spacer()
                     if !hidden, game.state != .pre {
                         Text(c.linescores.isEmpty ? (c.score ?? "") : c.linescores.joined(separator: " "))
-                            .font(.rounded(16, .bold)).monospacedDigit()
+                            .font(.num(16, .bold)).monospacedDigit()
                     } else if hidden, game.state != .pre {
-                        Image(systemName: "eye.slash").font(.rounded(12, .regular)).foregroundStyle(Theme.tertiary)
+                        I20Icon("eye.slash", size: 12, weight: .regular).foregroundStyle(Theme.tertiary)
                     }
-                    if c.isWinner == true, !hidden { Image(systemName: "arrowtriangle.left.fill").font(.system(size: 8)) }
+                    if c.isWinner == true, !hidden { I20Icon("arrowtriangle.left.fill", size: 8) }
                 }
             }
             if game.competitors.count > 3 {
@@ -140,18 +149,15 @@ struct GameRow: View {
 struct MinuteBadge: View {
     let game: Game
     var body: some View {
-        VStack(spacing: 4) {
-            LivePill(text: GameText.status(game), size: 14)
-                .padding(.horizontal, 9).padding(.vertical, 4)
-                .background(Capsule().fill(Theme.live.opacity(0.16)))
-                .overlay(Capsule().strokeBorder(Theme.live.opacity(0.35), lineWidth: 1))
+        VStack(spacing: 3) {
+            LivePill(text: GameText.status(game), size: 12)
             if game.sport == .soccer, let s = game.clockSeconds, s > 0 {
                 let f = min(1, s / (game.period ?? 1 > 2 ? 7200 : 5400))
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Color.white.opacity(0.12))
-                    Capsule().fill(Theme.live).frame(width: 52 * f)
+                    Capsule().fill(Color.white.opacity(0.08))
+                    Capsule().fill(LinearGradient(colors: [DS.coral.opacity(0.15), DS.coral], startPoint: .leading, endPoint: .trailing)).frame(width: 46 * f)
                 }
-                .frame(width: 52, height: 3)
+                .frame(width: 46, height: 2)
                 .environment(\.layoutDirection, .leftToRight)
                 .accessibilityHidden(true)
             }

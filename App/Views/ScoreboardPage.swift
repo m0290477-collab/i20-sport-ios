@@ -36,21 +36,24 @@ struct ScoreboardPage: View {
                 if case .home = kind, store.prefs.followedLeagues.isEmpty && store.prefs.followedTeams.isEmpty {
                     welcome
                 } else if case .league(let k) = kind, store.isOffseason(k) {
+                    boardTitle
                     EmptyCard(title: L.f("%@ Returns Next Season", LeagueCatalog.league(k)?.name(L.language) ?? ""))
                         .card(tint: tint)
                     if LeagueCatalog.league(k)?.hasStandings == true { StandingsSection(leagueKey: k, highlight: []) }
                 } else if case .home = kind {
                     homeStack
                 } else {
+                    boardTitle
+                    DayStrip(day: $day)
                     gamesCard
                     if case .league(let k) = kind, let def = LeagueCatalog.league(k) {
                         if def.hasBracket && BracketSeason.isActive(k) {
                             Button { router.bracketLeague = k } label: {
                                 HStack(spacing: 12) {
-                                    Image(systemName: "trophy.fill").font(.system(size: 18, weight: .bold)).foregroundStyle(Theme.gold)
+                                    I20Icon("trophy.fill", size: 18, weight: .bold).foregroundStyle(Theme.gold)
                                     Text(L.s("Bracket")).font(.rounded(19, .heavy))
                                     Spacer()
-                                    Image(systemName: "chevron.forward").font(.system(size: 15, weight: .heavy)).foregroundStyle(Theme.tertiary)
+                                    I20Icon("chevron.forward", size: 15, weight: .heavy).foregroundStyle(Theme.tertiary)
                                 }
                                 .card(padding: 18, tint: tint)
                             }
@@ -79,9 +82,9 @@ struct ScoreboardPage: View {
                     }
                 }
             }
-            .padding(.horizontal, 10)
+            .padding(.horizontal, 14)
             .padding(.top, 4)
-            .padding(.bottom, 48)
+            .padding(.bottom, DS.S.tabBarClearance)
         }
         .scrollIndicators(.hidden)
         #if DEBUG
@@ -125,9 +128,6 @@ struct ScoreboardPage: View {
 
     private var gamesCard: some View {
         VStack(alignment: .leading, spacing: 0) {
-            TextSegments(items: DayTab.allCases, selection: $day) { $0.title }
-                .padding(.horizontal, -14)
-            Rectangle().fill(Theme.hairline).frame(height: 1).padding(.horizontal, -14).padding(.bottom, 4)
             switch kind {
             case .home:
                 homeSections
@@ -145,60 +145,52 @@ struct ScoreboardPage: View {
                 list(store.games(k, day), label: false, leagues: [k])
             }
         }
-        .padding(.horizontal, 14).padding(.bottom, 8)
-        .background(CardBackground(tint: tint, radius: 30))
+        .padding(.horizontal, 12).padding(.vertical, 4)
+        .background(CardBackground(tint: tint, radius: DS.R.card))
         .animation(Theme.spring, value: day)
+    }
+
+    @ViewBuilder
+    private var boardTitle: some View {
+        switch kind {
+        case .league(let k):
+            let def = LeagueCatalog.league(k)
+            BoardTitle(title: def?.name(L.language) ?? "", logo: store.scoreboard(k, .today)?.logo ?? def?.logoURL,
+                       live: store.games(k, .today).filter(\.isLive).count)
+        case .myTeams:
+            BoardTitle(title: L.s("My Teams"), glyph: "star_on", live: store.myTeamsGames(.today).filter(\.isLive).count)
+        case .home:
+            EmptyView()
+        }
     }
 
     // MARK: home: one card per league with a pinned, league-tinted header band
 
     @ViewBuilder
     private var homeStack: some View {
-        let liveCount = store.prefs.homeLeagues.reduce(0) { $0 + store.games($1, .today).filter(\.isLive).count }
-        HStack(spacing: 8) {
-            TextSegments(items: DayTab.allCases, selection: Binding(get: { day }, set: { day = $0; if $0 != .today { liveOnly = false } })) { $0.title }
-                .background(CardBackground(tint: Theme.brand, radius: 24))
-            // Live counts come from the relay-driven scoreboard (no polling of its own). With nothing live the
-            // pill is a muted grey control; selecting it then only explains that nothing is on.
-            let anyLive = liveCount > 0
-            Button {
-                guard anyLive else { Haptics.select(); return }
-                withAnimation(Theme.ease) { liveOnly.toggle(); if liveOnly { day = .today } }
-                Haptics.select()
-            } label: {
-                HStack(spacing: 5) {
-                    if anyLive { Circle().fill(liveOnly ? Color.white : Theme.live).frame(width: 7, height: 7) }
-                    Text(L.s("Live")).font(.rounded(15, .heavy))
-                    if anyLive { Text("\(liveCount)").font(.rounded(13, .black)).monospacedDigit().contentTransition(.numericText()) }
-                }
-                .foregroundStyle(!anyLive ? Theme.tertiary : liveOnly ? Color.white : Theme.live)
-                .padding(.horizontal, 12).frame(height: 44)
-                .background(Capsule().fill(!anyLive ? Color.white.opacity(0.06) : liveOnly ? Theme.live : Theme.live.opacity(0.14)))
-                .overlay(Capsule().strokeBorder(!anyLive ? Color.white.opacity(0.10) : Theme.live.opacity(liveOnly ? 0 : 0.4)))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(anyLive ? L.f("Show only live games, %d live", liveCount) : L.s("No live games right now"))
+        let todayAll = uniqueGames(store.prefs.homeLeagues.flatMap { store.games($0, .today) } + store.myTeamsGames(.today))
+        let liveGames = todayAll.filter(\.isLive)
+        let liveCount = liveGames.count
+        let later = todayAll.filter { $0.state == .pre }.count
+        HomeGreeting(live: liveCount, later: later)
+        DayStrip(day: Binding(get: { day }, set: { day = $0; if $0 != .today { liveOnly = false } }))
             .onChange(of: liveCount) { _, n in if n == 0, liveOnly { withAnimation(Theme.ease) { liveOnly = false; day = .today } } }
             .onAppear { if liveCount == 0, liveOnly, !debugLiveOnly { liveOnly = false } }
-            CalendarJumpButton()
+        if day == .today, !liveGames.isEmpty {
+            LiveNowSection(games: liveGames, liveOnly: $liveOnly) { g in router.open(liveGames, at: g) }
         }
-        .animation(Theme.spring, value: day)
         if !store.prefs.followedPlayers.isEmpty, !liveOnly, day == .today { FollowedPlayersRow() }
         let mine = store.myTeamsGames(day).filter { !liveOnly || $0.isLive }
-        if !store.prefs.followedTeams.isEmpty {
-            Section {
-                LeagueSectionBody {
-                    if mine.isEmpty, day == .upcoming, !store.myTeamLeagues.contains(where: { store.isLoading($0, day) }) {
-                        NextFixtures()
-                    } else if mine.isEmpty {
-                        Text(day.emptyText).font(.rounded(15, .semibold)).foregroundStyle(Theme.secondary)
-                            .frame(maxWidth: .infinity).padding(.vertical, 18)
-                    } else {
-                        list(mine, label: true, compactEmpty: true, leagues: store.myTeamLeagues)
-                    }
+        if !store.prefs.followedTeams.isEmpty, !(liveOnly && mine.isEmpty) {
+            V3LeagueCard(title: L.s("My Teams"), glyph: "star_on", live: mine.filter(\.isLive).count, action: { router.page = .myTeams }) {
+                if mine.isEmpty, day == .upcoming, !store.myTeamLeagues.contains(where: { store.isLoading($0, day) }) {
+                    NextFixtures()
+                } else if mine.isEmpty {
+                    Text(day.emptyText).font(.rounded(15, .medium)).foregroundStyle(Theme.secondary)
+                        .frame(maxWidth: .infinity).padding(.vertical, 18)
+                } else {
+                    list(mine, label: true, compactEmpty: true, leagues: store.myTeamLeagues)
                 }
-            } header: {
-                LeagueBand(title: L.s("My Teams"), systemImage: "star.fill", tint: Theme.gold) { router.page = .myTeams }
             }
         }
         ForEach(store.prefs.homeLeagues, id: \.self) { k in
@@ -206,12 +198,9 @@ struct ScoreboardPage: View {
                 let games = store.games(k, day).filter { !liveOnly || $0.isLive }
                 if !games.isEmpty {
                     let common = Self.commonNote(games)
-                    Section {
-                        LeagueSectionBody { list(games, label: false, leagues: [k], hideNote: common != nil) }
-                    } header: {
-                        LeagueBand(title: def.name(L.language), logo: store.scoreboard(k, day)?.logo ?? def.logoURL,
-                                   subtitle: common, tint: Color(hex: def.colorHex),
-                                   live: games.filter(\.isLive).count) { router.page = .league(k) }
+                    V3LeagueCard(title: def.name(L.language), logo: store.scoreboard(k, day)?.logo ?? def.logoURL,
+                                 subtitle: common, live: games.filter(\.isLive).count, action: { router.page = .league(k) }) {
+                        list(games, label: false, leagues: [k], hideNote: common != nil)
                     }
                     .id("sec-" + k)
                 }
@@ -219,12 +208,12 @@ struct ScoreboardPage: View {
         }
         if liveOnly, liveCount == 0 {
             VStack(spacing: 8) {
-                Image(systemName: "dot.radiowaves.left.and.right").font(.system(size: 26, weight: .bold)).foregroundStyle(Theme.live)
+                Glyph(name: "scores", size: 30).foregroundStyle(Theme.live)
                 Text(L.s("No live games right now")).font(.rounded(17, .heavy))
                 Text(L.s("Live games show here the moment they kick off.")).font(.rounded(14, .medium)).foregroundStyle(Theme.secondary)
             }
             .frame(maxWidth: .infinity).padding(.vertical, 30)
-            .background(CardBackground(tint: Theme.live, radius: 26))
+            .background(CardBackground(tint: Theme.live, radius: DS.R.card))
         }
         if !liveOnly, mine.isEmpty && store.prefs.homeLeagues.allSatisfy({ store.games($0, day).isEmpty }) && !(day == .upcoming && !store.prefs.followedTeams.isEmpty) {
             let all = store.prefs.homeLeagues + store.myTeamLeagues
@@ -238,8 +227,13 @@ struct ScoreboardPage: View {
                 }
             }
             .padding(.horizontal, 14)
-            .background(CardBackground(radius: 26))
+            .background(CardBackground(radius: DS.R.card))
         }
+    }
+
+    private func uniqueGames(_ games: [Game]) -> [Game] {
+        var seen = Set<String>()
+        return games.filter { seen.insert($0.id).inserted }
     }
 
     /// The round/stage line when every game in the section shares it ("CONMEBOL Libertadores, Final").
@@ -294,7 +288,7 @@ struct ScoreboardPage: View {
 
     private var emptyState: some View {
         VStack(spacing: 8) {
-            Image(systemName: "calendar").font(.system(size: 22, weight: .semibold)).foregroundStyle(Theme.tertiary)
+            I20Icon("calendar", size: 22, weight: .semibold).foregroundStyle(Theme.tertiary)
             Text(day.emptyText).font(.rounded(16, .semibold)).foregroundStyle(Theme.secondary)
         }
         .frame(maxWidth: .infinity)
@@ -387,7 +381,7 @@ struct NextFixtures: View {
     var body: some View {
         VStack(spacing: 0) {
             VStack(spacing: 6) {
-                Image(systemName: "calendar.badge.clock").font(.system(size: 22, weight: .semibold)).foregroundStyle(Theme.tertiary)
+                I20Icon("calendar.badge.clock", size: 22, weight: .semibold).foregroundStyle(Theme.tertiary)
                 Text(L.s("No upcoming games for your teams this week")).font(.rounded(16, .semibold)).foregroundStyle(Theme.secondary)
                     .multilineTextAlignment(.center)
             }
@@ -438,7 +432,7 @@ struct LeagueBand: View {
         Button(action: { Haptics.select(); action() }) {
             HStack(spacing: 12) {
                 if let systemImage {
-                    Image(systemName: systemImage).font(.system(size: 18, weight: .bold)).foregroundStyle(tint)
+                    I20Icon(systemImage, size: 18, weight: .bold).foregroundStyle(tint)
                         .frame(width: 34, height: 34).background(Circle().fill(tint.opacity(0.18)))
                 } else {
                     TeamLogo(url: logo, size: 28)
@@ -459,13 +453,13 @@ struct LeagueBand: View {
                     .padding(.horizontal, 8).padding(.vertical, 4)
                     .background(Capsule().fill(Theme.live.opacity(0.14)))
                 }
-                Image(systemName: "chevron.forward").font(.system(size: 13, weight: .heavy)).foregroundStyle(.white.opacity(0.5))
+                I20Icon("chevron.forward", size: 13, weight: .heavy).foregroundStyle(.white.opacity(0.5))
             }
             .padding(.horizontal, 14).padding(.vertical, 11)
             .frame(maxWidth: .infinity)
             .background {
                 ZStack {
-                    shape.fill(Color(white: 0.09))
+                    shape.fill(DS.s1)
                     shape.fill(LinearGradient(colors: [tint.opacity(0.42), tint.opacity(0.16)], startPoint: .leading, endPoint: .trailing))
                 }
             }
@@ -485,7 +479,7 @@ struct LeagueSectionBody<Content: View>: View {
         let shape = UnevenRoundedRectangle(topLeadingRadius: 0, bottomLeadingRadius: 24, bottomTrailingRadius: 24, topTrailingRadius: 0, style: .continuous)
         VStack(spacing: 0) { content }
             .padding(.horizontal, 14).padding(.bottom, 4)
-            .background(shape.fill(Color(white: 0.105)))
+            .background(shape.fill(DS.s1))
             .overlay(shape.strokeBorder(Theme.cardStroke, lineWidth: 1))
             .padding(.top, -16)     // sits flush under its header (cancels the stack spacing)
     }

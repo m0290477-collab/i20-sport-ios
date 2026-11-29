@@ -5,7 +5,7 @@ import WidgetKit
 // MARK: - Build 8 widgets: My Team (small + Lock Screen), Today (medium), League table (large).
 // Refreshes stay modest: live games ask again in 15 min, otherwise at the next kick-off or after 1–3 h.
 
-private let widgetBackground = LinearGradient(colors: [Color(red: 0.02, green: 0.30, blue: 0.20), .black], startPoint: .top, endPoint: .bottom)
+private let widgetBackground = LinearGradient(colors: [Color(red: 0.03, green: 0.20, blue: 0.14), Color(red: 0.047, green: 0.063, blue: 0.075)], startPoint: .top, endPoint: .bottom)
 
 // MARK: My Team
 

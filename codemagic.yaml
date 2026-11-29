@@ -126,6 +126,46 @@ workflows:
               shoot h_22_game_rugby 26 -screen game -league rugby/270557
               shoot h_23_notifications_matchday 14 -screen settings -push notifications
               shoot h_24_menu_all 16 -screen menu
+              # Design v3 "Soft Night": every main screen once (+ Arabic), then a short CPU check (live dot breathing).
+              shoot v_01_home 24 -screen home
+              shoot v_02_home_live 22 -screen home -liveonly YES
+              shoot v_03_game_live 28 -screen game -tab facts
+              shoot v_04_game_stats 26 -screen game -league soccer/esp.1 -tab stats
+              shoot v_05_game_lineups 28 -screen game -league soccer/esp.1 -tab lineup
+              shoot v_06_game_replay 28 -screen game -league soccer/esp.1 -tab highlights
+              shoot v_07_game_pre 26 -screen game -league soccer/eng.1 -prefer pre -tab h2h
+              shoot v_08_moments 32 -screen moments
+              shoot v_09_legends 16 -screen legends
+              shoot v_10_legend 16 -screen legend
+              shoot v_11_play 20 -screen play -nick Molier
+              shoot v_12_leagues 14 -screen menu
+              shoot v_13_settings 10 -screen settings
+              shoot v_14_league 18 -screen league
+              shoot v_15_league_table 20 -screen league -tab table
+              shoot v_16_lockscreen 24 -screen liveactivity
+              shoot v_17_home_ar 22 -screen home -lang ar
+              shoot v_18_game_ar 26 -screen game -lang ar -league soccer/esp.1
+              shoot v_19_nba_game 24 -screen game -league basketball/nba
+              shoot v_20_team 16 -screen team
+              shoot v_21_onboarding 10 -screen onboarding
+              shoot v_22_quiz 16 -screen legends -quiz YES
+              shoot v_23_builder 22 -screen builder -builderdemo "Real Madrid"
+              shoot v_24_notifications 12 -screen settings -push notifications
+              shoot v_25_search 14 -screen search
+              v3_cpu() {
+                local NAME="$1"; shift
+                xcrun simctl terminate "$UDID" com.i20i.sport || true
+                xcrun simctl launch "$UDID" com.i20i.sport "$@" > /dev/null
+                sleep 22
+                local PID=$(pgrep -f "I20Sport.app/I20Sport" | head -1)
+                echo "== $NAME pid=$PID" >> "$OUT/perf_cpu.txt"
+                for i in $(seq 1 10); do
+                  ( xcrun simctl spawn "$UDID" ps -o %cpu= -p "$PID" 2>/dev/null || ps -o %cpu= -o rss= -p "$PID" ) >> "$OUT/perf_cpu.txt"
+                  sleep 3
+                done
+              }
+              v3_cpu home_idle -screen home
+              v3_cpu game_live -screen game -tab facts
             fi
             if [ "$SHOTS" = "2" ]; then
               # Build-7 round-2 re-check: video playback, menu edit rows, share image, lineup links.
@@ -197,7 +237,7 @@ workflows:
               shoot d_26_live_home 18 -screen home -liveonly YES
               shoot d_27_nba_game 26 -screen game -league basketball/nba
               shoot d_28_league_table 18 -screen league -tab table
-            elif [ "$P" = "pm_" ]; then
+            elif [ "$P" = "pm_" ] && [ "$SHOTS" != "8" ]; then
               shoot 00_offline_firstlaunch 10 -screen home -offline YES
               shoot 01_onboarding 8 -screen onboarding
               shoot 02_customize 10 -screen customize
@@ -254,7 +294,7 @@ workflows:
               cpu_sample home_idle -screen home
               cpu_sample game_live -screen game -tab facts
               cpu_sample game_stats -screen game -tab stats -league soccer/esp.1
-            else
+            elif [ "$SHOTS" != "8" ]; then
               # A freshly booted second simulator takes ~10 s per TLS trust check at first; warm it up.
               shoot 00_warmup 25 -screen home
               shoot 03_home 16 -screen home

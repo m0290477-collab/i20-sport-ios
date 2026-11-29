@@ -16,7 +16,7 @@ struct WinProbabilityCard: View {
                 Text(L.s("Win Probability")).font(.rounded(18, .heavy))
                 Spacer()
                 Text("\(game.home?.abbreviation ?? "") \(Int((last * 100).rounded()))%")
-                    .font(.rounded(15, .bold)).monospacedDigit().foregroundStyle(homeColor)
+                    .font(.num(15, .bold)).monospacedDigit().foregroundStyle(homeColor)
             }
             Chart {
                 ForEach(Array(values.enumerated()), id: \.offset) { i, v in

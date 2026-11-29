@@ -268,7 +268,7 @@ struct TimeMachineView: View {
                         .font(.system(size: 52, weight: .heavy)).fontWidth(.condensed).monospacedDigit().contentTransition(.numericText())
                     TeamLogo(url: game.home?.logoURL, size: 50)
                 }
-                Text("\(Int(minute))'").font(.rounded(20, .bold)).monospacedDigit()
+                Text("\(Int(minute))'").font(.num(20, .bold)).monospacedDigit()
                 Slider(value: $minute, in: 0...maxMinute).tint(Theme.brand)
                 Picker("", selection: $speed) { Text("1×").tag(1.0); Text("10×").tag(10.0); Text("60×").tag(60.0) }.pickerStyle(.segmented)
                 Button { running.toggle() } label: { Label(running ? L.s("Pause") : L.s("Play"), systemImage: running ? "pause.fill" : "play.fill") }
@@ -293,7 +293,6 @@ struct TimeMachineView: View {
             .safeAreaInset(edge: .top, spacing: 0) {
                 SheetHeader(title: L.s("Time Machine"), trailing: AnyView(CircleIconButton(systemImage: "xmark", size: 44) { dismiss() }))
             }
-            .fontDesign(.rounded)
             .task(id: running) {
                 // 1× = one game minute per real minute.
                 while running && !Task.isCancelled && minute < maxMinute {

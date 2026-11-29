@@ -70,6 +70,9 @@ final class PredictStore {
 struct PredictView: View {
     @Environment(DataStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    /// v3: shown inside the Play tab (title + games row, no close button) instead of as a sheet.
+    var embedded: Bool = false
+    @State private var showQuiz = false
     enum Tab: Hashable { case picks, leagues }
     @State private var tab: Tab = .picks
     @State private var nickDraft = ""
@@ -85,8 +88,19 @@ struct PredictView: View {
     var body: some View {
         ScrollView {
             LazyVStack(spacing: 12) {
-                SheetHeader(title: L.s("Predict"), subtitle: L.s("Exact score 3 points, right result 1. Just for fun, no money."),
-                            trailing: AnyView(CircleIconButton(systemImage: "xmark", size: 40) { dismiss() }))
+                if embedded {
+                    PlayGamesRow(showQuiz: $showQuiz)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(L.s("Predict")).font(.system(size: 22, weight: .semibold)).foregroundStyle(DS.pearl)
+                        Text(L.s("Exact score 3 points, right result 1. Just for fun, no money."))
+                            .font(.system(size: 14.5, weight: .medium)).foregroundStyle(DS.mist)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, 6)
+                } else {
+                    SheetHeader(title: L.s("Predict"), subtitle: L.s("Exact score 3 points, right result 1. Just for fun, no money."),
+                                trailing: AnyView(CircleIconButton(systemImage: "xmark", size: 40) { dismiss() }))
+                }
                 if ps.nickname.isEmpty {
                     nicknameCard
                 } else {
@@ -94,14 +108,14 @@ struct PredictView: View {
                     if tab == .picks { picksList } else { PredictLeaguesView() }
                 }
             }
-            .padding(.horizontal, 12).padding(.bottom, 40)
+            .padding(.horizontal, embedded ? 16 : 12).padding(.bottom, embedded ? DS.S.tabBarClearance : 40)
         }
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.immediately)
-        .background(Theme.base.ignoresSafeArea())
+        .background(NightBackground(glow: embedded ? DS.lilac : DS.emerald))
+        .fullScreenCover(isPresented: $showQuiz) { LegendsQuizView() }
         .task { await loadGames() }
         .preferredColorScheme(.dark)
-        .fontDesign(.rounded)
     }
 
     private var nicknameCard: some View {
@@ -211,7 +225,7 @@ struct Stepper2: View {
     var body: some View {
         VStack(spacing: 4) {
             Button { if value < 15 { value += 1; Haptics.select() } } label: { Image(systemName: "chevron.up").frame(width: 44, height: 26) }
-            Text("\(value)").font(.rounded(30, .heavy)).monospacedDigit().frame(width: 44)
+            Text("\(value)").font(.num(30, .heavy)).monospacedDigit().frame(width: 44)
                 .contentTransition(.numericText())
             Button { if value > 0 { value -= 1; Haptics.select() } } label: { Image(systemName: "chevron.down").frame(width: 44, height: 26) }
         }
@@ -320,11 +334,11 @@ struct PredictLeaguesView: View {
             VStack(spacing: 0) {
                 ForEach(Array(b.rows.enumerated()), id: \.element.id) { i, r in
                     HStack(spacing: 10) {
-                        Text("\(i + 1)").font(.rounded(15, .heavy)).monospacedDigit().foregroundStyle(i == 0 ? Theme.gold : Theme.secondary).frame(width: 24)
+                        Text("\(i + 1)").font(.num(15, .heavy)).monospacedDigit().foregroundStyle(i == 0 ? Theme.gold : Theme.secondary).frame(width: 24)
                         Text(r.nick).font(.rounded(16, r.id == b.me ? .heavy : .semibold)).foregroundStyle(r.id == b.me ? Theme.brand : .white).lineLimit(1)
                         Spacer()
                         Text(L.f("%d exact", r.exact)).font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary)
-                        Text("\(r.points)").font(.rounded(18, .heavy)).monospacedDigit().frame(width: 40, alignment: .trailing)
+                        Text("\(r.points)").font(.num(18, .heavy)).monospacedDigit().frame(width: 40, alignment: .trailing)
                     }
                     .padding(.vertical, 8)
                     Rectangle().fill(Theme.hairline).frame(height: 1)

@@ -81,7 +81,7 @@ struct TransferCenterView: View {
                     switch $0 { case .latest: L.s("Latest"); case .biggest: L.s("Biggest fees"); case .loans: L.s("Loans") }
                 }
                 HStack(spacing: 8) {
-                    Image(systemName: "magnifyingglass").font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.tertiary)
+                    I20Icon("magnifyingglass", size: 15, weight: .bold).foregroundStyle(Theme.tertiary)
                     TextField(L.s("Player or club"), text: $query).font(.rounded(16, .semibold)).textInputAutocapitalization(.never).autocorrectionDisabled()
                     if !query.isEmpty { Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.tertiary) }.buttonStyle(.plain) }
                 }
@@ -110,7 +110,6 @@ struct TransferCenterView: View {
         .background(Theme.base.ignoresSafeArea())
         .task { await store.load() }
         .preferredColorScheme(.dark)
-        .fontDesign(.rounded)
     }
 }
 
@@ -131,14 +130,14 @@ struct TransferRow: View {
                         .font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary)
                 }
                 Spacer(minLength: 6)
-                Text(move.feeText).font(.rounded(16, .heavy)).monospacedDigit()
+                Text(move.feeText).font(.num(16, .heavy)).monospacedDigit()
                     .foregroundStyle(move.loan ? Color(red: 0.55, green: 0.7, blue: 1) : move.feeKind == "free transfer" ? Theme.secondary : Theme.gold)
                     .padding(.horizontal, 10).frame(height: 30)
                     .background(Capsule().fill(Color.white.opacity(0.07)))
             }
             HStack(spacing: 8) {
                 club(move.fromId, move.fromName)
-                Image(systemName: "arrow.right").font(.system(size: 13, weight: .heavy)).foregroundStyle(Theme.brand)
+                I20Icon("arrow.right", size: 13, weight: .heavy).foregroundStyle(Theme.brand)
                 club(move.toId, move.toName)
                 Spacer(minLength: 0)
             }

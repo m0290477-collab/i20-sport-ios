@@ -97,7 +97,7 @@ struct CountdownView: View {
             }
         }
         .widgetURL(entry.game.map(deepLink))
-        .containerBackground(for: .widget) { LinearGradient(colors: [Color(red: 0, green: 0.45, blue: 0.29), .black], startPoint: .top, endPoint: .bottom) }
+        .containerBackground(for: .widget) { LinearGradient(colors: [Color(red: 0.03, green: 0.20, blue: 0.14), Color(red: 0.047, green: 0.063, blue: 0.075)], startPoint: .top, endPoint: .bottom) }
     }
 }
 
@@ -106,7 +106,7 @@ struct CountdownView: View {
 struct StandByScoreWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "i20.standby", provider: NextGameProvider()) { e in StandByView(entry: e) }
-            .configurationDisplayName("Live score (StandBy)")
+            .configurationDisplayName("Live score (big)")
             .description("Big, readable live score for StandBy and the Lock Screen.")
             .supportedFamilies([.systemSmall, .accessoryCircular])
             .containerBackgroundRemovable(true)
@@ -134,14 +134,14 @@ struct StandByView: View {
                             .font(.system(size: 54, weight: .black)).fontWidth(.condensed).monospacedDigit().minimumScaleFactor(0.5)
                             .widgetAccentable()
                         Text(g.state == .pre ? GameText.shortDate(g.date) : GameText.status(g)).font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(g.isLive ? Color(red: 1, green: 0.23, blue: 0.19) : .secondary)
+                            .foregroundStyle(g.isLive ? Color(red: 1, green: 0.322, blue: 0.278) : .secondary)
                     }
                     .environment(\.layoutDirection, .leftToRight)
                 }
             } else { Text("i20").font(.title.weight(.black)).italic() }
         }
         .widgetURL(entry.game.map(deepLink))
-        .containerBackground(for: .widget) { Color.black }
+        .containerBackground(for: .widget) { Color(red: 0.047, green: 0.063, blue: 0.075) }
     }
 }
 

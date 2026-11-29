@@ -127,7 +127,7 @@ struct ScoresWidgetView: View {
             }
         }
         .containerBackground(for: .widget) {
-            LinearGradient(colors: [Color(red: 0.02, green: 0.30, blue: 0.20), .black], startPoint: .top, endPoint: .bottom)
+            LinearGradient(colors: [Color(red: 0.03, green: 0.20, blue: 0.14), Color(red: 0.047, green: 0.063, blue: 0.075)], startPoint: .top, endPoint: .bottom)
         }
         .environment(\.layoutDirection, L.isArabic ? .rightToLeft : .leftToRight)
     }
@@ -168,7 +168,7 @@ struct CompactGame: View {
             line(game.leftSide)
             line(game.rightSide)
             Text(game.state == .pre ? GameText.dayTime(game.date) : GameText.status(game))
-                .font(.system(size: 9, weight: .semibold)).foregroundStyle(game.isLive ? .red : .secondary)
+                .font(.system(size: 9, weight: .semibold)).foregroundStyle(game.isLive ? Color(red: 1, green: 0.322, blue: 0.278) : .secondary)
                 .frame(maxWidth: .infinity, alignment: .leading).lineLimit(1)
         }
     }
@@ -201,7 +201,7 @@ struct SmallGame: View {
             } else {
                 Text(hidden ? "– · –" : "\(game.leftSide?.score ?? "0") – \(game.rightSide?.score ?? "0")")
                     .font(.system(size: 26, weight: .heavy)).fontWidth(.condensed).monospacedDigit()
-                Text(GameText.status(game)).font(.caption2).foregroundStyle(game.isLive ? .red : .secondary)
+                Text(GameText.status(game)).font(.caption2).foregroundStyle(game.isLive ? Color(red: 1, green: 0.322, blue: 0.278) : .secondary)
             }
         }
         .widgetURL(deepLink(game))

@@ -76,7 +76,7 @@ struct StandingsCard: View {
                             RoundedRectangle(cornerRadius: 2).fill(z.color).frame(width: 12, height: 12)
                             VStack(alignment: .leading, spacing: 0) {
                                 Text(z.label).font(.rounded(12, .semibold)).foregroundStyle(.white.opacity(0.85)).lineLimit(2)
-                                Text(z.rangeText).font(.rounded(11, .medium)).foregroundStyle(Theme.tertiary).monospacedDigit()
+                                Text(z.rangeText).font(.num(11, .medium)).foregroundStyle(Theme.tertiary).monospacedDigit()
                             }
                         }
                     }
@@ -129,7 +129,7 @@ struct StandingsCard: View {
                 TeamLogo(url: r.logoURL, size: 18, fallbackText: r.abbreviation)
                     .shadow(color: (club ?? .clear).opacity(0.9), radius: club == nil ? 0 : 6)
                 Text(r.name).lineLimit(1).minimumScaleFactor(0.75).truncationMode(.tail)
-                if hl { Image(systemName: "star.fill").font(.system(size: 8)).foregroundStyle(Theme.gold) }
+                if hl { I20Icon("star.fill", size: 8).foregroundStyle(Theme.gold) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             ForEach(Array(r.values.enumerated()), id: \.offset) { i, v in
@@ -139,7 +139,7 @@ struct StandingsCard: View {
                     .fontWeight(i == r.values.count - 1 ? .bold : .regular)
             }
         }
-        .font(.rounded(14, hl || club != nil ? .bold : .regular)).monospacedDigit()
+        .font(.num(14, hl || club != nil ? .bold : .regular)).monospacedDigit()
         .environment(\.layoutDirection, .leftToRight)
         .padding(.vertical, 7)
         .background {

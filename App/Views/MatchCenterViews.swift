@@ -17,7 +17,7 @@ struct RatingBadge: View {
     var star = false
     var body: some View {
         HStack(spacing: 1) {
-            if star { Image(systemName: "star.fill").font(.system(size: 7)) }
+            if star { I20Icon("star.fill", size: 7) }
             Text(String(format: "%.1f", rating)).font(.system(size: 9, weight: .heavy)).monospacedDigit()
         }
         .padding(.horizontal, 4).padding(.vertical, 1)
@@ -111,9 +111,9 @@ struct RatedPitch: View {
             .overlay(alignment: .bottomLeading) {
                 HStack(spacing: 1) {
                     ForEach(Array(p.events.compactMap(EventIcon.from).prefix(3).enumerated()), id: \.offset) { _, e in
-                        Image(systemName: e.symbol).font(.system(size: 8, weight: .bold)).foregroundStyle(e.color)
+                        I20Icon(e.symbol, size: 8, weight: .bold).foregroundStyle(e.color)
                     }
-                    if p.subOut != nil { Image(systemName: "arrow.down").font(.system(size: 8, weight: .heavy)).foregroundStyle(.red) }
+                    if p.subOut != nil { I20Icon("arrow.down", size: 8, weight: .heavy).foregroundStyle(.red) }
                 }
                 .padding(2).background(Capsule().fill(.black.opacity(0.55))).offset(x: -12, y: 6)
             }
@@ -303,7 +303,7 @@ struct VoteCard: View {
         } label: {
             VStack(spacing: 4) {
                 Text(title).font(.rounded(15, .bold))
-                if voted, let t = tally { Text("\(t.pct(n ?? 0))%").font(.rounded(12, .heavy)).monospacedDigit().contentTransition(.numericText()) }
+                if voted, let t = tally { Text("\(t.pct(n ?? 0))%").font(.num(12, .heavy)).monospacedDigit().contentTransition(.numericText()) }
             }
             .frame(maxWidth: .infinity).padding(.vertical, 10)
             .background(
@@ -333,7 +333,7 @@ struct FactsTimeline: View {
                 ForEach(shown) { e in
                     HStack {
                         if e.isHome { row(e).frame(maxWidth: .infinity, alignment: .leading) } else { Spacer() }
-                        Text(e.type == "Half" ? "HT" : "\(e.minute)'").font(.rounded(12, .bold)).monospacedDigit().frame(width: 38)
+                        Text(e.type == "Half" ? "HT" : "\(e.minute)'").font(.num(12, .bold)).monospacedDigit().frame(width: 38)
                             .padding(4).background(Capsule().fill(Color.white.opacity(0.1)))
                         if !e.isHome && e.type != "Half" { row(e).frame(maxWidth: .infinity, alignment: .trailing) } else { Spacer() }
                     }
@@ -353,7 +353,7 @@ struct FactsTimeline: View {
             }
             // The event carries the score before the goal; show the score after it.
             if e.type == "Goal", let h = e.homeScore, let a = e.awayScore {
-                Text(e.isHome ? "\(h + 1)–\(a)" : "\(h)–\(a + 1)").font(.rounded(12, .heavy)).monospacedDigit()
+                Text(e.isHome ? "\(h + 1)–\(a)" : "\(h)–\(a + 1)").font(.num(12, .heavy)).monospacedDigit()
             }
         }
     }

@@ -64,7 +64,7 @@ struct PolicyView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Image(systemName: kind == .privacy ? "hand.raised.fill" : "doc.text.fill").font(.system(size: 26, weight: .bold)).foregroundStyle(Theme.brand)
+                    I20Icon(kind == .privacy ? "hand.raised.fill" : "doc.text.fill", size: 26, weight: .bold).foregroundStyle(Theme.brand)
                         .frame(width: 56, height: 56).background(Circle().fill(Theme.brand.opacity(0.15)))
                     Text(title).font(.rounded(30, .black))
                     Text(L.f("Effective %@", Self.effective)).font(.rounded(14, .semibold)).foregroundStyle(Theme.secondary)
@@ -100,6 +100,5 @@ struct PolicyView: View {
             SheetHeader(title: "", leading: AnyView(CircleIconButton(systemImage: "chevron.backward", size: 44) { dismiss() }))
                 .background(Theme.base)
         }
-        .fontDesign(.rounded)
     }
 }

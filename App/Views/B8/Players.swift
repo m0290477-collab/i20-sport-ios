@@ -94,11 +94,11 @@ struct PlayerAvatar: View {
     var ring: Color = Color.white.opacity(0.14)
     var body: some View {
         CachedImage(urls: player.photoURL.map { [$0] } ?? [], contentMode: .fill, fillAlignment: .top) {
-            Circle().fill(LinearGradient(colors: [Theme.brand.opacity(0.55), Color(white: 0.16)], startPoint: .top, endPoint: .bottom))
+            Circle().fill(LinearGradient(colors: [Theme.brand.opacity(0.55), DS.s3], startPoint: .top, endPoint: .bottom))
                 .overlay(Text(Self.initials(player.name)).font(.rounded(size * 0.32, .heavy)).foregroundStyle(.white.opacity(0.9)))
         }
         .frame(width: size, height: size)
-        .background(Circle().fill(Color(white: 0.14)))
+        .background(Circle().fill(DS.s2))
         .clipShape(Circle())
         .overlay(Circle().strokeBorder(ring, lineWidth: 2))
         .accessibilityHidden(true)
@@ -154,7 +154,7 @@ struct FollowedPlayersRow: View {
         let players = store.prefs.followedPlayers
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
-                Image(systemName: "person.crop.circle.badge.checkmark").font(.system(size: 14, weight: .bold)).foregroundStyle(Theme.gold)
+                I20Icon("person.crop.circle.badge.checkmark", size: 14, weight: .bold).foregroundStyle(Theme.gold)
                 Text(L.s("Your Players")).font(.rounded(17, .heavy))
                 Spacer()
             }

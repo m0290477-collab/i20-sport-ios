@@ -30,13 +30,13 @@ struct SettingsView: View {
                     GroupCard {
                         Button { Haptics.select(); showFavourites = true } label: {
                             HStack(spacing: 12) {
-                                IconChip(symbol: "star.fill", tint: Theme.gold)
+                                IconChip(symbol: "star", tint: DS.champagne)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(L.s("My favourites")).font(.rounded(16, .semibold))
                                     Text(favouritesSummary).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary).lineLimit(1)
                                 }
                                 Spacer()
-                                Image(systemName: "chevron.forward").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.tertiary)
+                                I20Icon("chevron.forward", size: 13, weight: .bold).foregroundStyle(Theme.tertiary)
                             }
                             .padding(14).contentShape(Rectangle())
                         }
@@ -50,7 +50,7 @@ struct SettingsView: View {
                     GroupLabel(text: L.s("Appearance"))
                     GroupCard {
                         Button { showLanguage = true } label: {
-                            row("globe", Color(red: 0.3, green: 0.55, blue: 1.0), L.s("Language"), languageName, chevron: true)
+                            row("globe", DS.sky, L.s("Language"), languageName, chevron: true)
                         }
                         .buttonStyle(PressableRowStyle())
                         RowDivider()
@@ -62,7 +62,7 @@ struct SettingsView: View {
                                     Text(AppIcons.current.title).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary)
                                 }
                                 Spacer()
-                                Image(systemName: "chevron.forward").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.tertiary)
+                                I20Icon("chevron.forward", size: 13, weight: .bold).foregroundStyle(Theme.tertiary)
                             }
                             .padding(14).contentShape(Rectangle())
                         }
@@ -71,11 +71,11 @@ struct SettingsView: View {
 
                     GroupLabel(text: L.s("Watching"))
                     GroupCard {
-                        toggleRow("eye.slash.fill", Color(red: 0.55, green: 0.45, blue: 1.0), L.s("Hide All Scores"), L.s("Scores stay hidden until you tap them"), $store.prefs.spoilerAll)
+                        toggleRow("eye.slash.fill", DS.lilac, L.s("Hide All Scores"), L.s("Scores stay hidden until you tap them"), $store.prefs.spoilerAll)
                         RowDivider()
                         toggleRow("iphone.radiowaves.left.and.right", Theme.brand, L.s("Goal Haptics"), L.s("A firm tap when someone scores"), $store.prefs.goalHaptics)
                         RowDivider()
-                        toggleRow("speaker.wave.2.fill", Color(red: 0.3, green: 0.55, blue: 1.0), L.s("In-app sounds"), L.s("Short i20 sounds while a game is open"), $store.prefs.inAppSounds)
+                        toggleRow("speaker.wave.2.fill", DS.sky, L.s("In-app sounds"), L.s("Short i20 sounds while a game is open"), $store.prefs.inAppSounds)
                     }
 
                     if !store.prefs.followedTeams.isEmpty || !store.prefs.followedLeagues.isEmpty {
@@ -113,7 +113,7 @@ struct SettingsView: View {
                     GroupCard {
                         navRow("hand.raised.fill", Theme.brand, L.s("Privacy Policy"), nil) { PolicyView(kind: .privacy) }
                         RowDivider()
-                        navRow("doc.text.fill", Color(red: 0.3, green: 0.55, blue: 1.0), L.s("Terms of Use"), nil) { PolicyView(kind: .terms) }
+                        navRow("doc.text.fill", DS.sky, L.s("Terms of Use"), nil) { PolicyView(kind: .terms) }
                         RowDivider()
                         navRow("camera.fill", Theme.gold, L.s("Photo credits"), nil) { CreditsView() }
                     }
@@ -128,22 +128,26 @@ struct SettingsView: View {
             }
             .background(Theme.base)
             .safeAreaInset(edge: .top, spacing: 0) {
-                SheetHeader(title: L.s("Settings"),
-                            leading: AnyView(CircleIconButton(systemImage: "xmark", size: 44) { dismiss() }))
-                    .background(Theme.base)
+                HStack(spacing: 14) {
+                    CircleIconButton(systemImage: "chevron.down", size: 44) { dismiss() }
+                        .accessibilityLabel(L.s("Close"))
+                    Text(L.s("Settings")).font(.system(size: 30, weight: .bold)).foregroundStyle(DS.pearl)
+                    Spacer()
+                }
+                .padding(.horizontal, 18).padding(.top, 14).padding(.bottom, 8)
+                .background(Theme.base)
             }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(isPresented: $pushNotifications) { NotificationsView() }
             .navigationDestination(isPresented: $pushPolicy) { PolicyView(kind: .privacy) }
-            .sheet(isPresented: $showLanguage) { LanguageSheet().presentationDetents([.height(330)]).presentationBackground(Color(white: 0.08)) }
-            .sheet(isPresented: $showIcons) { IconPickerSheet().presentationDetents([.medium, .large]).presentationBackground(Color(white: 0.08)) }
+            .sheet(isPresented: $showLanguage) { LanguageSheet().presentationDetents([.height(330)]).presentationBackground(DS.night) }
+            .sheet(isPresented: $showIcons) { IconPickerSheet().presentationDetents([.medium, .large]).presentationBackground(DS.night) }
             .fullScreenCover(isPresented: $showFavourites) {
                 // Leagues → teams → players, pre-filled with what is followed now; Skip/Done close it.
                 OnboardingView(startStep: 1, onClose: { showFavourites = false })
             }
         }
         .preferredColorScheme(.dark)
-        .fontDesign(.rounded)
         .tint(Theme.brand)
         #if DEBUG
         .task {
@@ -164,7 +168,7 @@ struct SettingsView: View {
             Text(title).font(.rounded(16, .semibold))
             Spacer()
             if let value { Text(value).font(.rounded(15, .medium)).foregroundStyle(Theme.secondary) }
-            if chevron { Image(systemName: "chevron.forward").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.tertiary) }
+            if chevron { I20Icon("chevron.forward", size: 13, weight: .bold).foregroundStyle(Theme.tertiary) }
         }
         .padding(14).contentShape(Rectangle())
     }
@@ -184,7 +188,7 @@ struct SettingsView: View {
                     if let sub { Text(sub).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary).lineLimit(1) }
                 }
                 Spacer()
-                Image(systemName: "chevron.forward").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.tertiary)
+                I20Icon("chevron.forward", size: 13, weight: .bold).foregroundStyle(Theme.tertiary)
             }
             .padding(14).contentShape(Rectangle())
         }
@@ -242,7 +246,7 @@ struct LanguageSheet: View {
                             }
                             Spacer()
                             if store.prefs.language == lang {
-                                Image(systemName: "checkmark.circle.fill").font(.system(size: 20, weight: .bold)).foregroundStyle(Theme.brand)
+                                I20Icon("checkmark.circle.fill", size: 20, weight: .bold).foregroundStyle(Theme.brand)
                             }
                         }
                         .padding(14).contentShape(Rectangle())
@@ -254,7 +258,6 @@ struct LanguageSheet: View {
             Spacer(minLength: 0)
         }
         .preferredColorScheme(.dark)
-        .fontDesign(.rounded)
     }
     private func name(_ l: AppLanguage) -> String { switch l { case .system: L.s("System"); case .english: "English"; case .arabic: "العربية" } }
     private func flag(_ l: AppLanguage) -> String { switch l { case .system: "📱"; case .english: "🇬🇧"; case .arabic: "🇮🇶" } }
@@ -264,7 +267,7 @@ struct LanguageSheet: View {
 enum AppIcons {
     struct Option: Identifiable, Hashable { let id: String?; let title: String; var preview: String }
     static var all: [Option] {
-        [Option(id: nil, title: L.s("Emerald (default)"), preview: "IconPreview-Default")] +
+        [Option(id: nil, title: L.s("Halo (default)"), preview: "IconPreview-Default")] +
         [("Blue", L.s("Ocean")), ("Purple", L.s("Royal")), ("Gold", L.s("Gold")), ("Sunset", L.s("Sunset")),
          ("Cyan", L.s("Ice")), ("Pink", L.s("Rose")), ("Mono", L.s("Mono"))]
             .map { Option(id: "AppIcon-" + $0.0, title: $0.1, preview: "IconPreview-" + $0.0) }
@@ -303,7 +306,6 @@ struct IconPickerSheet: View {
             Spacer(minLength: 0)
         }
         .preferredColorScheme(.dark)
-        .fontDesign(.rounded)
     }
 }
 
@@ -315,14 +317,14 @@ struct PrivacyView: View {
         ("hand.raised.fill", "No tracking and no ads. Nothing is shared with advertisers."),
         ("iphone", "Your teams, leagues and settings stay on this phone."),
         ("antenna.radiowaves.left.and.right", "Scores are fetched from public sports feeds. Requests carry no personal data."),
-        ("bell.badge.fill", "If you turn on alerts or Live Activities, an anonymous device token is used only to deliver them."),
+        ("bell.badge.fill", "If you turn on alerts or pin a score to the Lock Screen, an anonymous device token is used only to deliver them."),
     ]
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 ForEach(points, id: \.1) { p in
                     HStack(alignment: .top, spacing: 14) {
-                        Image(systemName: p.0).font(.system(size: 17, weight: .bold)).foregroundStyle(Theme.brand).frame(width: 28)
+                        I20Icon(p.0, size: 17, weight: .bold).foregroundStyle(Theme.brand).frame(width: 28)
                         Text(L.s(p.1)).font(.rounded(16, .medium)).fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 0)
                     }
@@ -337,6 +339,5 @@ struct PrivacyView: View {
             SheetHeader(title: L.s("Privacy"), leading: AnyView(CircleIconButton(systemImage: "chevron.backward", size: 44) { dismiss() }))
                 .background(Theme.base)
         }
-        .fontDesign(.rounded)
     }
 }

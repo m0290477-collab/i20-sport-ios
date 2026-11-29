@@ -118,7 +118,7 @@ struct PlayerOnPitch: View {
                 .offset(x: 4, y: -2)
             }
             .overlay(alignment: .bottomTrailing) {
-                if player.subbedOut { Image(systemName: "arrow.down").font(.system(size: 9, weight: .heavy)).foregroundStyle(.red).padding(2).background(Circle().fill(.black.opacity(0.6))) }
+                if player.subbedOut { I20Icon("arrow.down", size: 9, weight: .heavy).foregroundStyle(.red).padding(2).background(Circle().fill(.black.opacity(0.6))) }
             }
             .overlay(alignment: .bottomLeading) {
                 if player.goals > 0 { Text(String(repeating: "⚽", count: min(player.goals, 3))).font(.system(size: 9)) }

@@ -58,7 +58,7 @@ struct LineupBuilderView: View {
                     HStack(spacing: 6) {
                         ForEach(Self.order, id: \.self) { f in
                             Button { withAnimation(Theme.ease) { formation = f; autofill() }; Haptics.select() } label: {
-                                Text(f).font(.rounded(15, .heavy)).monospacedDigit().padding(.horizontal, 14).frame(height: 36)
+                                Text(f).font(.num(15, .heavy)).monospacedDigit().padding(.horizontal, 14).frame(height: 36)
                                     .foregroundStyle(formation == f ? Color.black : .white)
                                     .background(Capsule().fill(formation == f ? Color.white : Color.white.opacity(0.08)))
                             }
@@ -130,7 +130,6 @@ struct LineupBuilderView: View {
             #endif
         }
         .preferredColorScheme(.dark)
-        .fontDesign(.rounded)
     }
 
     #if DEBUG
@@ -242,13 +241,13 @@ struct BuilderBoard: View {
                                     } else {
                                         Circle().fill(Color.white.opacity(0.12))
                                         Circle().strokeBorder(.white.opacity(0.35), style: StrokeStyle(lineWidth: 2, dash: [4, 3]))
-                                        Image(systemName: "plus").font(.system(size: 14, weight: .heavy)).foregroundStyle(.white.opacity(0.7))
+                                        I20Icon("plus", size: 14, weight: .heavy).foregroundStyle(.white.opacity(0.7))
                                     }
                                 }
                                 .frame(width: 44, height: 44)
                                 .overlay(alignment: .bottomTrailing) {
                                     if let p, !p.number.isEmpty, !p.urls.isEmpty {
-                                        Text(p.number).font(.rounded(9, .black)).monospacedDigit().foregroundStyle(.white)
+                                        Text(p.number).font(.num(9, .black)).monospacedDigit().foregroundStyle(.white)
                                             .padding(.horizontal, 4).frame(minWidth: 16, minHeight: 16)
                                             .background(Capsule().fill(color)).overlay(Capsule().strokeBorder(.white, lineWidth: 1))
                                             .offset(x: 4, y: 2)
@@ -298,7 +297,7 @@ struct SlotPicker: View {
                 VStack(alignment: .leading, spacing: 10) {
                     SheetHeader(title: L.s("Choose a player"), trailing: AnyView(CircleIconButton(systemImage: "xmark", size: 36) { dismiss() }))
                     HStack(spacing: 10) {
-                        Image(systemName: "magnifyingglass").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.secondary)
+                        I20Icon("magnifyingglass", size: 16, weight: .semibold).foregroundStyle(Theme.secondary)
                         TextField(L.s("Search any player"), text: $typed)
                             .font(.rounded(17, .semibold)).autocorrectionDisabled().textInputAutocapitalization(.words)
                             .focused($focused).submitLabel(.search)
@@ -311,11 +310,11 @@ struct SlotPicker: View {
 
                     Button { showTeams = true } label: {
                         HStack(spacing: 10) {
-                            Image(systemName: "shield.lefthalf.filled").font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.brand)
+                            I20Icon("shield.lefthalf.filled", size: 15, weight: .bold).foregroundStyle(Theme.brand)
                                 .frame(width: 34, height: 34).background(Circle().fill(Theme.brand.opacity(0.15)))
                             Text(L.s("From a team")).font(.rounded(16, .bold))
                             Spacer()
-                            Image(systemName: "chevron.forward").font(.system(size: 13, weight: .heavy)).foregroundStyle(Theme.tertiary)
+                            I20Icon("chevron.forward", size: 13, weight: .heavy).foregroundStyle(Theme.tertiary)
                         }
                         .frame(minHeight: 48).contentShape(Rectangle())
                     }
@@ -366,7 +365,7 @@ struct SlotPicker: View {
                 .padding(.horizontal, 14).padding(.bottom, 30)
             }
             .scrollDismissesKeyboard(.interactively)
-            .background(Color(white: 0.07).ignoresSafeArea())
+            .background(DS.night.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(isPresented: $showTeams) {
                 TeamSquadPicker(color: color) { p in onPick(p); dismiss() }
@@ -380,7 +379,6 @@ struct SlotPicker: View {
             }
         }
         .preferredColorScheme(.dark)
-        .fontDesign(.rounded)
     }
 
     private func hitRow(_ r: PlayerHit) -> some View {
@@ -400,7 +398,7 @@ struct SlotPicker: View {
                 }
             }
             Spacer(minLength: 4)
-            if let n = r.number { Text("#" + n).font(.rounded(14, .heavy)).monospacedDigit().foregroundStyle(Theme.tertiary) }
+            if let n = r.number { Text("#" + n).font(.num(14, .heavy)).monospacedDigit().foregroundStyle(Theme.tertiary) }
         }
         .frame(minHeight: 56).contentShape(Rectangle())
     }
@@ -471,7 +469,7 @@ struct TeamSquadPicker: View {
                                     Text(name).font(.rounded(16, .semibold)).lineLimit(1)
                                     if let f = p["flag"].string { Text(f).font(.system(size: 14)) }
                                     Spacer()
-                                    if let n = p["number"].string { Text("#" + n).font(.rounded(14, .heavy)).monospacedDigit().foregroundStyle(Theme.tertiary) }
+                                    if let n = p["number"].string { Text("#" + n).font(.num(14, .heavy)).monospacedDigit().foregroundStyle(Theme.tertiary) }
                                 }
                                 .frame(minHeight: 50).contentShape(Rectangle())
                             }
@@ -509,7 +507,7 @@ struct TeamSquadPicker: View {
             }
             .padding(.horizontal, 14).padding(.bottom, 30)
         }
-        .background(Color(white: 0.07).ignoresSafeArea())
+        .background(DS.night.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .task(id: q) {
             guard q.count >= 2 else { teams = []; return }

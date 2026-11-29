@@ -66,7 +66,7 @@ struct OnboardStepChrome<Content: View>: View {
                     HStack(spacing: 8) {
                         Text(nextTitle).font(.rounded(19, .heavy))
                         if count > 0 {
-                            Text("\(count)").font(.rounded(14, .black)).monospacedDigit()
+                            Text("\(count)").font(.num(14, .black)).monospacedDigit()
                                 .padding(.horizontal, 8).padding(.vertical, 2)
                                 .background(Capsule().fill(Color.black.opacity(0.12)))
                         }
@@ -250,7 +250,7 @@ struct TeamPickStep: View {
                     .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(on ? Theme.brand.opacity(0.22) : Color.white.opacity(0.05)))
                     .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(on ? Theme.brand : Color.white.opacity(0.06), lineWidth: on ? 2 : 1))
                     .overlay(alignment: .topTrailing) {
-                        if on { Image(systemName: "star.fill").font(.system(size: 10, weight: .black)).foregroundStyle(Theme.gold).padding(7) }
+                        if on { I20Icon("star.fill", size: 10, weight: .black).foregroundStyle(Theme.gold).padding(7) }
                     }
                     .contentShape(Rectangle())
                 }

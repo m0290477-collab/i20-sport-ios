@@ -37,7 +37,7 @@ struct PitchTrackerCard: View {
                     .environment(\.layoutDirection, .leftToRight)
                 if let e = last {
                     HStack(spacing: 8) {
-                        Text(e.clock).font(.rounded(14, .heavy)).monospacedDigit().foregroundStyle(Theme.brand)
+                        Text(e.clock).font(.num(14, .heavy)).monospacedDigit().foregroundStyle(Theme.brand)
                         Text(lastText(e)).font(.rounded(14, .semibold)).lineLimit(1)
                         Spacer()
                         let t = e.isHome ? game.home : game.away

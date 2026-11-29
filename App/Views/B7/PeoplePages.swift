@@ -41,7 +41,7 @@ struct Monogram: View {
             Circle().fill(LinearGradient(colors: [tint.opacity(0.55), tint.opacity(0.15)], startPoint: .topLeading, endPoint: .bottomTrailing))
             Circle().strokeBorder(tint.opacity(0.7), lineWidth: 2)
             if let symbol {
-                Image(systemName: symbol).font(.system(size: size * 0.38, weight: .bold)).foregroundStyle(.white)
+                I20Icon(symbol, size: size * 0.38, weight: .bold).foregroundStyle(.white)
             } else {
                 Text(name.split(separator: " ").prefix(2).compactMap(\.first).map(String.init).joined())
                     .font(.rounded(size * 0.36, .heavy)).foregroundStyle(.white)
@@ -80,7 +80,7 @@ struct FactGrid: View {
             ForEach(Array(facts.enumerated()), id: \.offset) { _, f in
                 VStack(alignment: .leading, spacing: 3) {
                     Text(f.title).font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary)
-                    Text(f.value).font(.rounded(20, .heavy)).monospacedDigit().lineLimit(2).minimumScaleFactor(0.6)
+                    Text(f.value).font(.num(20, .heavy)).monospacedDigit().lineLimit(2).minimumScaleFactor(0.6)
                     if let s = f.sub, !s.isEmpty { Text(s).font(.rounded(12, .medium)).foregroundStyle(Theme.secondary).lineLimit(2) }
                 }
                 .frame(maxWidth: .infinity, minHeight: 78, alignment: .topLeading)
@@ -203,7 +203,7 @@ struct CoachPage: View {
                     .background(Circle().fill(color.opacity(0.25)))
                     .clipShape(Circle())
                     .overlay(Circle().strokeBorder(color, lineWidth: 2.5))
-                if let logo { TeamLogo(url: logo, size: 34).padding(4).background(Circle().fill(Color(white: 0.12))) }
+                if let logo { TeamLogo(url: logo, size: 34).padding(4).background(Circle().fill(DS.s2)) }
             }
         }
         let facts = coachFacts
@@ -236,13 +236,13 @@ struct InfoLinkRow: View {
         NavigationLink(value: ref) {
             HStack(spacing: 12) {
                 RoundedRectangle(cornerRadius: 10, style: .continuous).fill(tint.opacity(0.18)).frame(width: 36, height: 36)
-                    .overlay(Image(systemName: symbol).font(.system(size: 15, weight: .bold)).foregroundStyle(tint))
+                    .overlay(I20Icon(symbol, size: 15, weight: .bold).foregroundStyle(tint))
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title).font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary)
                     Text(value).font(.rounded(16, .bold)).lineLimit(1).minimumScaleFactor(0.75)
                 }
                 Spacer(minLength: 4)
-                Image(systemName: "chevron.forward").font(.system(size: 13, weight: .heavy)).foregroundStyle(Theme.tertiary)
+                I20Icon("chevron.forward", size: 13, weight: .heavy).foregroundStyle(Theme.tertiary)
             }
             .frame(minHeight: 48)
             .contentShape(Rectangle())

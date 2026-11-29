@@ -4,52 +4,59 @@ import UIKit
 // MARK: - Theme
 
 enum Theme {
-    static let base = Color.black
-    static let card = Color(white: 0.11).opacity(0.78)
-    static let cardStroke = Color.white.opacity(0.07)
-    static let hairline = Color.white.opacity(0.09)
-    static let secondary = Color.white.opacity(0.60)
-    static let tertiary = Color.white.opacity(0.38)
-    static let gold = Color(red: 1.0, green: 0.80, blue: 0.20)
-    static let brand = Color(red: 0.0, green: 0.816, blue: 0.518)  // emerald #00D084
-    static let live = Color(red: 1.0, green: 0.231, blue: 0.188)   // live red #FF3B30
-    /// The only motion curve in the app: a short, calm ease (no springs, no bounce).
-    /// With Reduce Motion on it becomes an instant change.
-    static var spring: Animation {
-        UIAccessibility.isReduceMotionEnabled ? .linear(duration: 0.01) : .easeInOut(duration: 0.22)
-    }
+    // v3 "Soft Night": these names stay (used everywhere) but now read the design-system tokens.
+    static let base = DS.night
+    static let card = DS.s1
+    static let cardStroke = DS.hairline
+    static let hairline = DS.separator
+    static let secondary = DS.mist
+    static let tertiary = DS.slate
+    static let gold = DS.champagne
+    static let brand = DS.emerald                 // emerald #00D084
+    static let mint = DS.mint                     // text & icons on dark #4BE3A8
+    static let live = DS.coral                    // live coral #FF5247
+    /// The only motion curve in the app: 240 ms smooth move (no bounce). Reduce Motion = instant.
+    static var spring: Animation { DS.Motion.move }
     static var ease: Animation { spring }
 }
 
 extension Font {
-    /// Rounded system face used everywhere (heavy weights for numbers and titles).
+    /// Text face. Since v3 this is SF Pro (numbers use `.num`, rounded); weights are one step softer than the
+    /// old heavy look so screens read calm.
     static func rounded(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
-        .system(size: size, weight: weight, design: .rounded)
+        let w: Font.Weight
+        switch weight {
+        case .black, .heavy: w = .bold
+        case .bold: w = .semibold
+        default: w = weight
+        }
+        return .system(size: size, weight: w, design: .default)
     }
 }
 
 struct ScoreFont: ViewModifier {
     var size: CGFloat
     func body(content: Content) -> some View {
-        content.font(.system(size: size, weight: .heavy, design: .rounded)).monospacedDigit()
+        content.font(.system(size: size, weight: .bold, design: .rounded)).monospacedDigit()
     }
 }
 
 /// Translucent dark card with an optional soft tint wash from the top.
 struct CardBackground: View {
     var tint: Color? = nil
-    var radius: CGFloat = 26
+    var radius: CGFloat = DS.R.card
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         // Opaque fill, no blur: dozens of cards on a page would otherwise each run a live blur pass (GPU heat).
         ZStack {
-            shape.fill(Color(white: 0.105))
+            shape.fill(DS.s1)
             if let tint {
-                shape.fill(LinearGradient(colors: [tint.opacity(0.30), tint.opacity(0.08), .clear],
-                                          startPoint: .top, endPoint: .bottom))
+                // Team / league colour only as a quiet halo from the top.
+                shape.fill(RadialGradient(colors: [tint.opacity(0.22), tint.opacity(0.06), .clear],
+                                          center: .init(x: 0.15, y: 0), startRadius: 0, endRadius: 360))
             }
         }
-        .overlay(shape.strokeBorder(Theme.cardStroke, lineWidth: 1))
+        .overlay(shape.strokeBorder(DS.hairline, lineWidth: 1))
     }
 }
 
@@ -63,7 +70,7 @@ extension View {
 
     /// Small uppercase-free section caption used inside cards.
     func cardTitle() -> some View {
-        self.font(.rounded(19, .bold)).frame(maxWidth: .infinity, alignment: .center)
+        self.font(.system(size: 17, weight: .semibold)).frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -75,12 +82,12 @@ struct CircleIconButton: View {
     let action: () -> Void
     var body: some View {
         Button(action: action) {
-            Image(systemName: systemImage)
-                .font(.system(size: size * 0.4, weight: .bold))
-                .foregroundStyle(filled ? Color.black : Color.white)
+            I20Icon(systemImage, size: size * 0.38, weight: .semibold)
+                .foregroundStyle(filled ? DS.night : DS.pearl)
                 .frame(width: size, height: size)
-                .background(Circle().fill(filled ? AnyShapeStyle(Color.white) : AnyShapeStyle(.ultraThinMaterial)))
-                .overlay(Circle().strokeBorder(Color.white.opacity(filled ? 0 : 0.14)))
+                .background(Circle().fill(filled ? AnyShapeStyle(DS.pearl) : AnyShapeStyle(Color.white.opacity(0.07))))
+                .overlay(Circle().strokeBorder(filled ? Color.clear : DS.hairline))
+                .contentShape(Circle())
         }
         .buttonStyle(.plain)
     }
@@ -95,7 +102,7 @@ struct SheetHeader: View {
     var body: some View {
         VStack(spacing: 6) {
             ZStack {
-                Text(title).font(.rounded(22, .heavy)).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 56)
+                Text(title).font(.system(size: 20, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 56)
                 HStack {
                     if let leading { leading }
                     Spacer()
@@ -116,10 +123,11 @@ struct SheetHeader: View {
 struct LivePill: View {
     let text: String
     var size: CGFloat = 17
+    var breathing: Bool = false
     var body: some View {
         HStack(spacing: 5) {
-            Circle().fill(Theme.live).frame(width: size * 0.42, height: size * 0.42)
-            Text(text).font(.rounded(size, .bold)).foregroundStyle(Theme.live).monospacedDigit()
+            LiveDot(size: size * 0.42, breathing: breathing)
+            Text(text).font(.num(size, .bold)).foregroundStyle(DS.coralText).monospacedDigit()
                 .lineLimit(1).minimumScaleFactor(0.7)
         }
     }
@@ -191,23 +199,26 @@ struct TextSegments<T: Hashable>: View {
     @Binding var selection: T
     let title: (T) -> String
     var body: some View {
-        HStack(spacing: 0) {
+        HStack(spacing: 2) {
             ForEach(items, id: \.self) { item in
                 Button {
                     withAnimation(Theme.spring) { selection = item }
                     Haptics.select()
                 } label: {
                     Text(title(item))
-                        .font(.rounded(16, item == selection ? .bold : .semibold))
-                        .foregroundStyle(item == selection ? .white : Theme.tertiary)
+                        .font(.system(size: 15, weight: item == selection ? .semibold : .medium))
+                        .foregroundStyle(item == selection ? DS.pearl : DS.mist)
                         .lineLimit(1).minimumScaleFactor(0.7)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
+                        .padding(.vertical, 10)
+                        .background(RoundedRectangle(cornerRadius: 17, style: .continuous).fill(item == selection ? DS.s3 : .clear)
+                            .shadow(color: .black.opacity(item == selection ? 0.3 : 0), radius: 7, y: 3))
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
         }
+        .padding(3)
     }
 }
 
@@ -218,57 +229,8 @@ struct PillTabs<T: Hashable>: View {
     let items: [T]
     @Binding var selection: T
     let title: (T) -> String
-    /// 15 pt at the default text size, growing with Dynamic Type (capped in body so the row stays one line).
-    @ScaledMetric(relativeTo: .subheadline) private var pillFont: CGFloat = 15
-
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            pills(stretch: true)
-                .padding(4)
-                .background(Capsule().fill(.ultraThinMaterial))
-                .overlay(Capsule().strokeBorder(Color.white.opacity(0.08)))
-                .padding(.horizontal, 12)
-            ScrollViewReader { proxy in
-                ScrollView(.horizontal, showsIndicators: false) {
-                    pills(stretch: false)
-                        .padding(4)
-                        .background(Capsule().fill(.ultraThinMaterial))
-                        .overlay(Capsule().strokeBorder(Color.white.opacity(0.08)))
-                }
-                .contentMargins(.horizontal, 12, for: .scrollContent)
-                // The scroll view takes the pills' full height (a proposed shorter height used to clip the labels).
-                .fixedSize(horizontal: false, vertical: true)
-                .onChange(of: selection) { _, new in withAnimation(Theme.spring) { proxy.scrollTo(new, anchor: .center) } }
-                .onAppear { proxy.scrollTo(selection, anchor: .center) }
-            }
-        }
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-    }
-
-    private func pills(stretch: Bool) -> some View {
-        HStack(spacing: 2) {
-            ForEach(items, id: \.self) { item in
-                Button {
-                    guard item != selection else { return }
-                    withAnimation(Theme.ease) { selection = item }
-                    Haptics.select()
-                } label: {
-                    Text(title(item))
-                        .font(.system(size: min(pillFont, 22), weight: .bold, design: .rounded))
-                        .lineLimit(1)
-                        .fixedSize()
-                        .padding(.horizontal, stretch ? 9 : 14).padding(.vertical, 8)
-                        // Never shorter than the text: the white pill always holds the whole label, at any text size.
-                        .frame(minHeight: max(36, min(pillFont, 22) * 2.3))
-                        .frame(maxWidth: stretch ? .infinity : nil)
-                        .foregroundStyle(item == selection ? .black : .white.opacity(0.8))
-                        .background(Capsule().fill(Color.white).opacity(item == selection ? 1 : 0))
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .id(item)
-            }
-        }
+        UnderlineTabs(items: items, selection: $selection, title: title)
     }
 }
 
@@ -286,19 +248,20 @@ struct Segmented<T: Hashable>: View {
                     Haptics.select()
                 } label: {
                     Text(title(item))
-                        .font(.rounded(14, item == selection ? .bold : .semibold))
-                        .foregroundStyle(item == selection ? Color.black : Color.white.opacity(0.75))
+                        .font(.system(size: 14, weight: item == selection ? .semibold : .medium))
+                        .foregroundStyle(item == selection ? DS.pearl : DS.mist)
                         .lineLimit(1).minimumScaleFactor(0.8)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 8)
-                        .background(Capsule().fill(Color.white).opacity(item == selection ? 1 : 0))
+                        .background(Capsule().fill(DS.s3).opacity(item == selection ? 1 : 0))
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
             }
         }
         .padding(3)
-        .background(Capsule().fill(Color.white.opacity(0.09)))
+        .background(Capsule().fill(Color.white.opacity(0.06)))
+        .overlay(Capsule().strokeBorder(DS.hairline))
     }
 }
 
@@ -386,7 +349,7 @@ struct OfflineCard: View {
     private var offline: Bool { Connectivity.shared.isOffline }
     var body: some View {
         VStack(spacing: 12) {
-            Image(systemName: offline ? "wifi.slash" : "arrow.clockwise").font(.system(size: 30, weight: .bold)).foregroundStyle(Theme.secondary)
+            I20Icon(offline ? "wifi.slash" : "arrow.clockwise", size: 30, weight: .bold).foregroundStyle(Theme.secondary)
             Text(offline ? L.s("You're offline") : L.s("Couldn't load games")).font(.rounded(20, .heavy))
             Text(offline ? L.s("Scores will appear as soon as you're back online.") : L.s("Something went wrong. Try again in a moment.")).font(.rounded(15, .medium))
                 .foregroundStyle(Theme.secondary).multilineTextAlignment(.center)
@@ -433,10 +396,10 @@ struct SectionHeader: View {
     var body: some View {
         Button { action?() } label: {
             HStack(spacing: 10) {
-                if let systemImage { Image(systemName: systemImage).font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.gold) }
+                if let systemImage { I20Icon(systemImage, size: 15, weight: .bold).foregroundStyle(Theme.gold) }
                 if let logo { TeamLogo(url: logo, size: 22) }
                 Text(title).font(.rounded(18, .bold)).lineLimit(1)
-                if action != nil { Image(systemName: "chevron.forward").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.tertiary) }
+                if action != nil { I20Icon("chevron.forward", size: 13, weight: .bold).foregroundStyle(Theme.tertiary) }
                 Spacer()
             }
             .padding(.top, 14).padding(.bottom, 2)
@@ -461,7 +424,7 @@ struct SpoilerScore: View {
             Button(action: { withAnimation(Theme.ease) { reveal() } }) {
                 RoundedRectangle(cornerRadius: size * 0.24, style: .continuous).fill(Color.white.opacity(0.14))
                     .frame(width: size * 0.9, height: size * 0.95)
-                    .overlay(Image(systemName: "eye.slash.fill").font(.system(size: size * 0.34, weight: .bold)).foregroundStyle(.white.opacity(0.7)))
+                    .overlay(I20Icon("eye.slash.fill", size: size * 0.34, weight: .bold).foregroundStyle(.white.opacity(0.7)))
                     .accessibilityLabel(L.s("Tap to reveal"))
             }
             .buttonStyle(.plain)
@@ -475,8 +438,8 @@ struct SpoilerScore: View {
     }
     private var label: some View {
         Text(text)
-            .font(.system(size: size, weight: .semibold, design: .rounded)).monospacedDigit()
-            .foregroundStyle(dim ? Color.white.opacity(0.5) : .white)
+            .font(.system(size: size, weight: .bold, design: .rounded)).monospacedDigit()
+            .foregroundStyle(dim ? DS.mist : DS.pearl)
             .lineLimit(1).minimumScaleFactor(0.6)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -515,7 +478,6 @@ struct PageChrome: ViewModifier {
                 CircleIconButton(systemImage: icon, size: 44) { dismiss() }
                     .padding(.leading, 14).padding(.top, 6)
             }
-            .fontDesign(.rounded)
     }
 }
 
