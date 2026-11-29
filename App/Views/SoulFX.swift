@@ -109,9 +109,22 @@ private struct GoalFlash: ViewModifier {
     @State private var flash: Double = 0
     @State private var chipLeft: Bool?
     @State private var last: [String] = []
+    /// Build 13 (owner addition 1): a followed team's goal — glow in its colour around the row + a small bump.
+    @State private var glow: Double = 0
+    @State private var bump = false
 
     func body(content: Content) -> some View {
         content
+            .scaleEffect(bump ? 1.025 : 1)
+            .overlay {
+                if glow > 0 {
+                    let c = (chipLeft ?? true) ? leftColor : rightColor
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(c.opacity(0.9 * glow), lineWidth: 2)
+                        .shadow(color: c.opacity(0.8 * glow), radius: 10)
+                        .allowsHitTesting(false)
+                }
+            }
             .background {
                 if flash > 0 {
                     let fromLeft: Bool = chipLeft ?? true
@@ -139,7 +152,10 @@ private struct GoalFlash: ViewModifier {
                 last = game.competitors.map { $0.score ?? "" }
                 #if DEBUG
                 // Screenshot harness: `-rowgoal YES` shows the goal state (flash + chip) on finished/live soccer rows.
-                if UserDefaults.standard.bool(forKey: "rowgoal"), game.sport == .soccer, game.state != .pre { chipLeft = true; flash = 0.8 }
+                if UserDefaults.standard.bool(forKey: "rowgoal"), game.sport == .soccer, game.state != .pre {
+                    chipLeft = true; flash = 0.8
+                    if let l = game.leftSide, store.prefs.isFollowing(teamId: l.id, leagueKey: game.leagueKey) { glow = 1 }
+                }
                 #endif
             }
             .onChange(of: game.competitors.map { $0.score ?? "" }) { old, new in
@@ -153,6 +169,16 @@ private struct GoalFlash: ViewModifier {
                 withAnimation(reduce ? nil : .spring(response: 0.35, dampingFraction: 0.7)) { chipLeft = scoredLeft }
                 withAnimation(.easeOut(duration: 0.15)) { flash = 1 }
                 withAnimation(.easeIn(duration: 1.1).delay(0.25)) { flash = 0 }
+                let scorer = scoredLeft ? game.leftSide : game.rightSide
+                if let scorer, store.prefs.isFollowing(teamId: scorer.id, leagueKey: game.leagueKey) {
+                    Haptics.tap()
+                    withAnimation(.easeOut(duration: 0.2)) { glow = 1 }
+                    withAnimation(.easeInOut(duration: 1.6).delay(1.2)) { glow = 0 }
+                    if !reduce {
+                        withAnimation(.spring(response: 0.25, dampingFraction: 0.55)) { bump = true }
+                        withAnimation(.spring(response: 0.35, dampingFraction: 0.8).delay(0.25)) { bump = false }
+                    }
+                }
                 Task { @MainActor in
                     try? await Task.sleep(for: .seconds(4))
                     withAnimation(.easeOut(duration: 0.3)) { chipLeft = nil }
