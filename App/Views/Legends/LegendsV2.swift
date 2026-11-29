@@ -485,7 +485,7 @@ struct EraTimeline: View {
 
 // MARK: - Rivalries
 
-/// One side of a rivalry card. The photo lives in its own half (58 % of the card, the diagonal's widest extent),
+/// One side of a rivalry card. The photo lives in its own half (the outer 50 % of the card, face centred there),
 /// framed on the face (head-and-shoulders crop from Vision, top-centre fallback). A sharp photo fills the half;
 /// a small one keeps its sharpness at up to 1.5× on a tinted backdrop made from its own colours, anchored to the
 /// card's outer edge, so the half never looks empty or blown up.
@@ -498,7 +498,7 @@ struct RivalryHalfPortrait: View {
 
     var body: some View {
         GeometryReader { geo in
-            let w = geo.size.width * 0.58, h = geo.size.height
+            let w = geo.size.width * 0.5, h = geo.size.height
             ZStack(alignment: left ? .leading : .trailing) {
                 LinearGradient(colors: [HOF.goldSoft, DS.s2, HOF.ink], startPoint: left ? .topLeading : .topTrailing,
                                endPoint: left ? .bottomTrailing : .bottomLeading)
@@ -539,7 +539,7 @@ struct RivalryHalfPortrait: View {
                 guard let img else { return }
                 let framed = await FaceCrop.framed(img, url: u, maxPixel: px)
                 let side = CGFloat(framed.cgImage?.width ?? 0)
-                lowRes = side < max(geo.size.width * 0.58, geo.size.height) * scale * 0.7
+                lowRes = side < max(geo.size.width * 0.5, geo.size.height) * scale * 0.7
                 withAnimation(.easeInOut(duration: 0.2)) { face = framed }
             }
         }
@@ -571,25 +571,24 @@ struct RivalryCard: View {
         if let a = store.legends[matchup.a], let b = store.legends[matchup.b] {
             let edge = store.edge(matchup)
             VStack(alignment: .leading, spacing: 0) {
+                // Build 11 (owner, IMG_8904/8919): each half holds its own legend's face, centred in that half and
+                // clear of the diagonal and the VS badge; names and details sit BELOW the photos (never over a face,
+                // never cut: they scale down to fit).
                 ZStack {
-                    // Build 11: each half holds its own legend's face (never one small photo in the card's middle).
                     RivalryHalfPortrait(legend: a, left: true).clipShape(DiagonalHalf(left: true))
                     RivalryHalfPortrait(legend: b, left: false).clipShape(DiagonalHalf(left: false))
-                    LinearGradient(colors: [.clear, HOF.ink.opacity(0.9)], startPoint: .center, endPoint: .bottom)
-                    Text("VS").font(.system(size: 15, weight: .black, design: .rounded)).foregroundStyle(.black)
-                        .frame(width: 42, height: 42).background(Circle().fill(HOF.gold)).shadow(color: .black.opacity(0.5), radius: 6)
-                    VStack {
-                        Spacer()
-                        HStack(alignment: .bottom) {
-                            side(a, winner: edge == true, alignment: .leading)
-                            Spacer(minLength: 30)
-                            side(b, winner: edge == false, alignment: .trailing)
-                        }
-                        .padding(14)
-                    }
+                    LinearGradient(colors: [.clear, .clear, DS.s1.opacity(0.85)], startPoint: .top, endPoint: .bottom)
+                    Text("VS").font(.system(size: 13, weight: .black, design: .rounded)).foregroundStyle(.black)
+                        .frame(width: 34, height: 34).background(Circle().fill(HOF.gold)).shadow(color: .black.opacity(0.5), radius: 6)
+                        .frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 10)
                 }
-                .frame(height: height)
+                .frame(height: height - 36)
                 .clipped()
+                HStack(alignment: .top, spacing: 12) {
+                    side(a, winner: edge == true, alignment: .leading)
+                    side(b, winner: edge == false, alignment: .trailing)
+                }
+                .padding(.horizontal, 14).padding(.top, 10).padding(.bottom, 4)
                 if let c = LegendExtras.rivalry[matchup.id] {
                     Text(L.isArabic ? c.ar : c.en).font(.rounded(13, .semibold)).foregroundStyle(.white.opacity(0.78))
                         .padding(.horizontal, 14).padding(.vertical, 11)
@@ -607,16 +606,16 @@ struct RivalryCard: View {
             if winner {
                 Text(L.s("Edge")).font(.rounded(10, .heavy)).foregroundStyle(.black).padding(.horizontal, 6).padding(.vertical, 2).background(Capsule().fill(HOF.gold))
             }
-            Text(l.nameEn.split(separator: " ").last.map(String.init) ?? l.name).font(.serif(20)).lineLimit(1).minimumScaleFactor(0.7)
+            Text(l.nameEn.split(separator: " ").last.map(String.init) ?? l.name).font(.serif(20)).lineLimit(1).minimumScaleFactor(0.5)
             HStack(spacing: 5) {
                 FlagView(url: l.flagURL, height: 10)
                 if let e = l.eraText { Text(e).font(.num(12, .bold)).foregroundStyle(.white.opacity(0.8)).monospacedDigit() }
             }
             if !l.mainTeams.isEmpty {
-                Text(l.mainTeams.prefix(2).joined(separator: " / ")).font(.rounded(11, .semibold)).foregroundStyle(.white.opacity(0.65)).lineLimit(1)
+                Text(l.mainTeams.prefix(2).joined(separator: " / ")).font(.rounded(11, .semibold)).foregroundStyle(.white.opacity(0.65)).lineLimit(2).minimumScaleFactor(0.8).multilineTextAlignment(alignment == .leading ? .leading : .trailing)
             }
         }
-        .frame(maxWidth: 150, alignment: alignment == .leading ? .leading : .trailing)
+        .frame(maxWidth: .infinity, alignment: alignment == .leading ? .leading : .trailing)
     }
 }
 
