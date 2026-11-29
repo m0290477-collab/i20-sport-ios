@@ -5,6 +5,15 @@ struct SearchView: View {
     @Environment(DataStore.self) private var store
     @Environment(Router.self) private var router
     @State private var query = ""
+    /// Build 13 (owner addition 7): recent searches (on this phone only, newest first, 8 at most).
+    @AppStorage("i20.recentSearches") private var recentRaw = ""
+    private var recent: [String] { recentRaw.split(separator: "\n").map(String.init).filter { !$0.isEmpty } }
+    private func remember(_ s: String) {
+        let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard t.count >= 2 else { return }
+        let list = [t] + recent.filter { $0.lowercased() != t.lowercased() }
+        recentRaw = list.prefix(8).joined(separator: "\n")
+    }
     /// Build 12: the natural-language block answered this query (no "No results" under it).
     @State private var nlAnswered = false
     @State private var players = PlayerQuery()
@@ -38,6 +47,7 @@ struct SearchView: View {
                 HStack(spacing: 10) {
                     Glyph(name: "search", size: 19).foregroundStyle(DS.mist)
                     TextField(L.s("Teams, players, leagues"), text: $query).focused($focused).autocorrectionDisabled()
+                        .submitLabel(.search).onSubmit { remember(query) }
                         .textInputAutocapitalization(.never)
                         .font(.system(size: 16.5))
                     if !query.isEmpty {
@@ -49,6 +59,31 @@ struct SearchView: View {
                 .i20Glass(Capsule(), tint: DS.sky.opacity(0.18))
 
                 if q.isEmpty {
+                    if !recent.isEmpty {
+                        HStack {
+                            Text(L.s("Recent searches")).overlineStyle()
+                            Spacer()
+                            Button { Haptics.select(); recentRaw = "" } label: {
+                                Text(L.s("Clear")).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(DS.mist)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach(recent, id: \.self) { r in
+                                    Button { Haptics.select(); query = r } label: {
+                                        HStack(spacing: 6) {
+                                            Image(systemName: "clock.arrow.circlepath").font(.system(size: 12, weight: .semibold)).foregroundStyle(DS.mist)
+                                            Text(r).font(.system(size: 14.5, weight: .semibold)).foregroundStyle(DS.pearl).lineLimit(1)
+                                        }
+                                        .padding(.horizontal, 13).frame(height: 36)
+                                        .background(Capsule().fill(Color.white.opacity(0.06)).overlay(Capsule().strokeBorder(DS.hairline)))
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                    }
                     let followed = store.prefs.homeLeagues.compactMap(LeagueCatalog.league)
                     if !followed.isEmpty {
                         Text(L.s("Your leagues")).overlineStyle()
@@ -170,6 +205,7 @@ struct SearchView: View {
         }
         .scrollDismissesKeyboard(.immediately)
         .task(id: q) { await players.run(q, timeout: 3) }
+        .onDisappear { if q.count >= 3 { remember(query) } }
         #if DEBUG
         .onAppear { if let s = UserDefaults.standard.string(forKey: "searchq") { query = s } }
         #endif
@@ -196,6 +232,7 @@ struct SearchView: View {
     /// An index team: open its page when its league is known to the app, otherwise search its games.
     private func openIndexTeam(_ t: IndexTeam) {
         Haptics.select()
+        remember(query)
         if let hit = store.teams.values.flatMap({ $0 }).first(where: { SearchIndex.fold($0.name) == SearchIndex.fold(t.name) }) {
             router.push(TeamRef(leagueKey: hit.leagueKey, teamId: hit.id))
         } else {
@@ -251,6 +288,7 @@ struct SearchView: View {
 
     private func openPlayer(_ h: PlayerQuery.Hit) {
         Haptics.select()
+        remember(query)
         Task {
             if let ref = await PlayerSearch.profileRef(for: h.followed) { router.playerSheet = ref }
             else { ToastCenter.shared.show(L.s("Profile not available yet"), symbol: "person.fill", anchor: .center) }

@@ -14,5 +14,6 @@ extension L {
         "Up %d": "صعود %d", "Down %d": "هبوط %d", "Playing now": "يلعب الآن",
         "Player of the match": "رجل المباراة",
         "Open %@": "فتح %@",
+        "Recent searches": "عمليات البحث الأخيرة",
     ]
 }
