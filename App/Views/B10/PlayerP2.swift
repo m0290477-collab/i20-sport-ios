@@ -13,6 +13,15 @@ struct FMProfile {
     var name: String { j["name"].string ?? "" }
     var id: String { j["id"].string ?? "" }
     var keeper: Bool { j["keeper"].bool == true }
+    /// Build 13: keepers and defenders. Clean sheets / goals conceded mean nothing for a midfielder or a forward.
+    var defensive: Bool {
+        if keeper { return true }
+        let txt = [j["position"]["key"].string, j["position"]["label"].string, j["traits"]["title"].string]
+            .compactMap { $0?.lowercased() }.joined(separator: " ")
+        return ["back", "defender", "keeper", "goalkeeper", "sweeper"].contains { txt.contains($0) }
+    }
+    /// Team-defence stats only shown for defensive players.
+    static func defenceOnly(_ k: String) -> Bool { k.contains("clean_sheet") || k.hasPrefix("goals_conceded") }
     var season: [J] { j["season"].array }
     func item(_ key: String) -> J? { season.first { $0["key"].string == key } }
     func val(_ key: String) -> String? { item(key)?["value"].string }
@@ -125,48 +134,57 @@ struct PlayerPageView: View {
         let age = PP.age(born) ?? espn?.age
         let position = fm?.j["position"]["label"].string.map(L.s) ?? espn?.position
         let contract = PP.day(fm?.j["contractEnd"].string).map { L.f("contract to %@", PP.monthYear($0)) }
-        return ZStack(alignment: .bottomLeading) {
-            // Big portrait on the trailing side; the face-aware crop keeps head and shoulders.
-            HStack {
-                Spacer()
-                CachedImage(urls: photoURLs, contentMode: .fill, fillAlignment: .top, maxPixel: 900) { Color.clear }
-                    .frame(width: 210, height: 230)
-                    .mask(LinearGradient(colors: [.black, .black, .clear], startPoint: .top, endPoint: .bottom))
-                    .mask(LinearGradient(colors: [.clear, .black, .black], startPoint: .leading, endPoint: .trailing))
-            }
-            .environment(\.layoutDirection, L.isArabic ? .rightToLeft : .leftToRight)
-            if let shirt {
-                Text(shirt).font(.num(64, .heavy)).foregroundStyle(.white.opacity(0.18))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(.top, 6)
-            }
-            VStack(alignment: .leading, spacing: 8) {
-                if let teamName {
-                    Button { Links.team(teamName, leagueKey: leagueKey ?? (isSoccer ? nil : ref.leagueKey), store: store, router: router) } label: {
-                        HStack(spacing: 6) {
-                            TeamLogo(url: crest, size: 22, fallbackText: "")
-                            Text([TeamNames.display(teamName), league].compactMap { $0 }.joined(separator: " · ")).font(.rounded(15, .bold)).lineLimit(1)
-                        }
-                        .contentShape(Rectangle())
+        // Build 13 (owner, IMG_8923): smaller head-and-shoulders photo in the card's top-trailing corner, fading
+        // into the card, never under the text; the shirt number small and fully inside the card's padding.
+        let photoW: CGFloat = 128, photoH: CGFloat = 146
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .bottom, spacing: 8) {
+                VStack(alignment: .leading, spacing: 10) {
+                    if let shirt {
+                        Text(shirt).font(.num(34, .heavy)).foregroundStyle(.white.opacity(0.28))
+                            .lineLimit(1).fixedSize()
+                            .accessibilityLabel(L.f("Shirt %@", shirt))
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityHint(L.s("Opens the team"))
+                    Spacer(minLength: 0)
+                    if let teamName {
+                        Button { Links.team(teamName, leagueKey: leagueKey ?? (isSoccer ? nil : ref.leagueKey), store: store, router: router) } label: {
+                            HStack(spacing: 6) {
+                                TeamLogo(url: crest, size: 22, fallbackText: "")
+                                Text([TeamNames.display(teamName), league].compactMap { $0 }.joined(separator: " · ")).font(.rounded(15, .bold))
+                                    .lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint(L.s("Opens the team"))
+                    }
                 }
-                Text(name).font(.rounded(32, .heavy)).lineLimit(2).minimumScaleFactor(0.6)
-                Text([position, contract].compactMap { $0 }.joined(separator: " · ")).font(.rounded(15, .semibold)).foregroundStyle(Theme.secondary).lineLimit(2)
-                FlowRow(spacing: 6) {
-                    if let c = fm?.j["country"]["name"].string ?? espn?.nationality { PPChip(text: L.s(c), flag: espn?.flag) }
-                    if let age { PPChip(text: bornText.map { L.f("%d · born %@", age, $0) } ?? "\(age)") }
-                    if let h = fm?.j["height"].string ?? espn?.height { PPChip(text: h) }
-                    if let w = espn?.weight, fm == nil { PPChip(text: w) }
-                    if let foot = fm?.j["foot"].string { PPChip(text: L.f("%@ foot", L.s(foot))) }
-                    else if let hand = espn?.hand { PPChip(text: L.s(hand)) }
-                    if let x = espn?.experience, fm == nil { PPChip(text: x) }
-                    if let d = espn?.draft, fm == nil { PPChip(text: d) }
-                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                CachedImage(urls: photoURLs, contentMode: .fill, fillAlignment: .top, maxPixel: 600) { Color.clear }
+                    .frame(width: photoW, height: photoH)
+                    .clipped()
+                    .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.62), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+                    .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.28), .init(color: .black, location: 1)],
+                                         startPoint: L.isArabic ? .trailing : .leading, endPoint: L.isArabic ? .leading : .trailing))
+                    .padding(.top, 4)
+                    .accessibilityHidden(true)
             }
-            .padding(18)
+            .frame(height: photoH + 4)
+            Text(name).font(.rounded(32, .heavy)).lineLimit(2).minimumScaleFactor(0.6)
+            Text([position, contract].compactMap { $0 }.joined(separator: " · ")).font(.rounded(15, .semibold)).foregroundStyle(Theme.secondary).lineLimit(2)
+            FlowRow(spacing: 6) {
+                if let c = fm?.j["country"]["name"].string ?? espn?.nationality { PPChip(text: L.s(c), flag: espn?.flag) }
+                if let age { PPChip(text: bornText.map { L.f("%d · born %@", age, $0) } ?? "\(age)") }
+                if let h = fm?.j["height"].string ?? espn?.height { PPChip(text: h) }
+                if let w = espn?.weight, fm == nil { PPChip(text: w) }
+                if let foot = fm?.j["foot"].string { PPChip(text: L.f("%@ foot", L.s(foot))) }
+                else if let hand = espn?.hand { PPChip(text: L.s(hand)) }
+                if let x = espn?.experience, fm == nil { PPChip(text: x) }
+                if let d = espn?.draft, fm == nil { PPChip(text: d) }
+            }
         }
-        .frame(maxWidth: .infinity, minHeight: 250, alignment: .bottomLeading)
+        .padding(.horizontal, 18).padding(.top, 16).padding(.bottom, 18)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: 28, style: .continuous)
                 .fill(LinearGradient(colors: [tint.opacity(0.55), tint.opacity(0.12)], startPoint: .topTrailing, endPoint: .bottomLeading))
@@ -243,7 +261,7 @@ struct SeasonStoryCard: View {
             if let v = fm.val("goals_prevented"), let d = Double(v) {
                 out.append(("chart.bar.fill", d >= 0 ? L.f("Kept out about %@ more goals than expected", String(format: "%.1f", d)) : L.f("Let in about %@ more goals than expected", String(format: "%.1f", -d)), d >= 0 ? good : bad))
             }
-            if let v = fm.val("clean_sheet_team_title") ?? fm.val("clean_sheet"), v != "0" { out.append(("lock.shield.fill", L.f("%@ clean sheets", v), good)) }
+            if fm.defensive, let v = fm.val("clean_sheet_team_title") ?? fm.val("clean_sheet"), v != "0" { out.append(("lock.shield.fill", L.f("%@ clean sheets", v), good)) }
         } else {
             let g = fm.val("goals"), a = fm.val("assists")
             if let g, let a { out.append(("soccerball", L.f("%@ goals and %@ assists", g, a), tone(fm.pct("goals")))) }
@@ -275,7 +293,8 @@ struct SeasonStoryCard: View {
 struct StrengthsCard: View {
     let fm: FMProfile
     var body: some View {
-        let items = fm.season.filter { $0["pct"].int != nil && $0["format"].string != nil }
+        let items = fm.season.filter { $0["pct"].int != nil && $0["format"].string != nil
+            && (fm.defensive || !FMProfile.defenceOnly($0["key"].string ?? "")) }
         // Discipline/mistake counts ("top 1% for yellow cards" = almost none) read like the opposite: never a strength chip.
         let strong = items.filter { ($0["pct"].int ?? 0) >= 80 && !Self.lowIsGood($0["key"].string ?? "") }.sorted { ($0["pct"].int ?? 0) > ($1["pct"].int ?? 0) }.prefix(4)
         let weak = items.filter { ($0["pct"].int ?? 100) <= 15 && !Self.lowIsGood($0["key"].string ?? "") }.prefix(3)
@@ -300,6 +319,7 @@ struct StrengthsCard: View {
                 .background(Capsule().fill(good ? Color(red: 0.3, green: 0.85, blue: 0.5) : Color(red: 1, green: 0.55, blue: 0.4)))
         }
         .padding(.horizontal, 10).frame(height: 34)
+        .fixedSize()   // build 13: never "Tackles top…"
         .background(Capsule().fill(Color.white.opacity(0.06)))
         .overlay(Capsule().strokeBorder((good ? Color(red: 0.3, green: 0.85, blue: 0.5) : Color(red: 1, green: 0.55, blue: 0.4)).opacity(0.45)))
     }
