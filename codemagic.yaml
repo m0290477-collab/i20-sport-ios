@@ -167,6 +167,38 @@ workflows:
               v3_cpu home_idle -screen home
               v3_cpu game_live -screen game -tab facts
             fi
+            if [ "$SHOTS" = "14" ]; then
+              # Build 11: Moments chips, menu (glass mockup 34), Legends rivalries/compare panes, calendar drawer +
+              # Home on a picked day, game card (Summary first, 3-digit scores, full names), trophy photos, perf.
+              shoot 00_warmup 20 -screen home
+              shoot m_01_menu 12 -screen menu
+              shoot m_02_menu_ar 12 -screen menu -lang ar
+              shoot m_03_moments 26 -screen moments
+              shoot m_04_moments_live 26 -screen moments -mfilter live
+              shoot m_05_moments_goals 26 -screen moments -mfilter goals
+              shoot m_06_moments_big 26 -screen moments -mfilter big
+              shoot m_07_moments_nfl 30 -screen moments -mfilter big -demoleague football/nfl
+              shoot m_08_legends 16 -screen legends
+              shoot m_09_rivalries 16 -screen legends -legendspane rivalries
+              shoot m_10_compare 16 -screen legends -legendspane compare
+              shoot m_11_calendar 12 -screen calendar
+              shoot m_12_homeday 18 -screen homeday -calday -3
+              shoot m_13_game_soccer 28 -screen game -league soccer/eng.1
+              shoot m_14_game_nba 26 -screen game -league basketball/nba
+              shoot m_15_game_nfl 26 -screen game -league football/nfl
+              shoot m_16_game_nhl 26 -screen game -league hockey/nhl
+              shoot m_17_game_cricket 26 -screen game -league cricket/8044
+              shoot m_18_trophies 30 -screen player -pfm 30981 -pname "Cristiano Ronaldo" -pscroll trophies
+              shoot m_19_credits 12 -screen credits
+              shoot m_20_moments_ar 26 -screen moments -lang ar
+              shoot m_21_legends_ar 16 -screen legends -legendspane rivalries -lang ar
+              shoot p_new_1 22 -screen perf -perf YES
+              shoot p_old_1 22 -screen perf -perf YES -legacy11 YES
+              shoot p_new_2 22 -screen perf -perf YES
+              shoot p_old_2 22 -screen perf -perf YES -legacy11 YES
+              grep -h "PERF " "$OUT"/${P}stdout_p_*.log > "$OUT/perf.txt" 2>/dev/null || true
+              for f in "$OUT"/${P}stdout_p_*.log; do echo "== $f"; grep "PERF " "$f"; done >> "$OUT/perf.txt" 2>/dev/null || true
+            fi
             if [ "$SHOTS" = "13s" ]; then
               # Build 10 on the 6.1" iPhone 17 Pro: spacing check of the busiest screens.
               shoot 00_warmup 20 -screen home
@@ -337,7 +369,7 @@ workflows:
               shoot g_07_builder_share 30 -screen builder -builderdemo "Real Madrid" -buildershare YES
               shoot g_08_lineup_bench 32 -screen game -league soccer/ita.1 -event 401875081 -tab lineup -scrolly 1350
               shoot g_09_lineup_rating 30 -screen game -league soccer/ita.1 -event 401875081 -tab lineup
-            elif [ -n "$SHOTS" ] && [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ] && [ "$SHOTS" != "10" ] && [ "$SHOTS" != "11" ] && [ "$SHOTS" != "12" ] && [ "$SHOTS" != "13" ] && [ "$SHOTS" != "13s" ]; then
+            elif [ -n "$SHOTS" ] && [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ] && [ "$SHOTS" != "10" ] && [ "$SHOTS" != "11" ] && [ "$SHOTS" != "12" ] && [ "$SHOTS" != "13" ] && [ "$SHOTS" != "13s" ] && [ "$SHOTS" != "14" ]; then
               # Build-7 verification: the full build-7 list (restored) + round-2 owner fixes (f_).
               shoot 00_warmup 20 -screen home
               shoot f_01_lineup_rating 30 -screen game -league soccer/ita.1 -event 401875081 -tab lineup
@@ -395,7 +427,7 @@ workflows:
               shoot d_26_live_home 18 -screen home -liveonly YES
               shoot d_27_nba_game 26 -screen game -league basketball/nba
               shoot d_28_league_table 18 -screen league -tab table
-            elif [ "$P" = "pm_" ] && [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ] && [ "$SHOTS" != "10" ] && [ "$SHOTS" != "11" ] && [ "$SHOTS" != "12" ] && [ "$SHOTS" != "13" ] && [ "$SHOTS" != "13s" ]; then
+            elif [ "$P" = "pm_" ] && [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ] && [ "$SHOTS" != "10" ] && [ "$SHOTS" != "11" ] && [ "$SHOTS" != "12" ] && [ "$SHOTS" != "13" ] && [ "$SHOTS" != "13s" ] && [ "$SHOTS" != "14" ]; then
               shoot 00_offline_firstlaunch 10 -screen home -offline YES
               shoot 01_onboarding 8 -screen onboarding
               shoot 02_customize 10 -screen customize
@@ -452,7 +484,7 @@ workflows:
               cpu_sample home_idle -screen home
               cpu_sample game_live -screen game -tab facts
               cpu_sample game_stats -screen game -tab stats -league soccer/esp.1
-            elif [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ] && [ "$SHOTS" != "10" ] && [ "$SHOTS" != "11" ] && [ "$SHOTS" != "12" ] && [ "$SHOTS" != "13" ] && [ "$SHOTS" != "13s" ]; then
+            elif [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ] && [ "$SHOTS" != "10" ] && [ "$SHOTS" != "11" ] && [ "$SHOTS" != "12" ] && [ "$SHOTS" != "13" ] && [ "$SHOTS" != "13s" ] && [ "$SHOTS" != "14" ]; then
               # A freshly booted second simulator takes ~10 s per TLS trust check at first; warm it up.
               shoot 00_warmup 25 -screen home
               shoot 03_home 16 -screen home

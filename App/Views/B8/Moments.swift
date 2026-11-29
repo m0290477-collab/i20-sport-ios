@@ -20,6 +20,9 @@ struct KeyMoment: Identifiable, Hashable {
     let shot: MCShot?
     let statLine: String?
     let sportTitle: String?
+    /// Build 11 (Moments chips): a score of any sport ("Goals") / a big moment ("Big plays").
+    var scoring: Bool = false
+    var big: Bool = false
 
     var title: String {
         switch kind {
@@ -49,9 +52,10 @@ struct KeyMoment: Identifiable, Hashable {
 
 @MainActor
 enum KeyMoments {
-    static func build(game g: Game, mc: MatchCenterData?, detail: GameDetail?) -> [KeyMoment] {
+    /// `includeBig`: also non-scoring big plays (turnovers, long gains) — the Moments feed's "Big plays" chip.
+    static func build(game g: Game, mc: MatchCenterData?, detail: GameDetail?, includeBig: Bool = false) -> [KeyMoment] {
         if g.sport == .soccer, let mc, !mc.events.isEmpty { return soccer(g, mc) }
-        return fromPlays(g, detail)
+        return fromPlays(g, detail, includeBig: includeBig)
     }
 
     private static func surname(_ n: String) -> String { n.split(separator: " ").last.map(String.init) ?? n }
@@ -80,14 +84,18 @@ enum KeyMoments {
             if kind == .goal || kind == .penalty || kind == .ownGoal {
                 shot = mc.shots.first(where: { $0.isGoal && $0.minute == e.minute && surname($0.player) == surname(name) })
             }
+            // Big: red cards, penalties (scored or missed), VAR, and late (85'+) goals that level or win it.
+            let goal = kind == .goal || kind == .penalty || kind == .ownGoal
+            let late = goal && e.minute >= 85 && (e.homeScore.flatMap { h in e.awayScore.map { a in abs(h - a) <= 1 } } ?? false)
             out.append(KeyMoment(id: "s-" + e.id, kind: kind, clock: e.clock, minute: e.minute, isHome: e.isHome, player: name,
                                  playerId: p?.id, assist: e.assist, homeScore: e.homeScore, awayScore: e.awayScore, shot: shot,
-                                 statLine: stats.isEmpty ? nil : stats.joined(separator: " · "), sportTitle: nil))
+                                 statLine: stats.isEmpty ? nil : stats.joined(separator: " · "), sportTitle: nil,
+                                 scoring: goal, big: kind == .red || kind == .penalty || kind == .missedPenalty || kind == .video || late))
         }
         return out.reversed()          // newest first
     }
 
-    private static func fromPlays(_ g: Game, _ d: GameDetail?) -> [KeyMoment] {
+    private static func fromPlays(_ g: Game, _ d: GameDetail?, includeBig: Bool) -> [KeyMoment] {
         guard let d else { return [] }
         let title: String = switch g.sport {
         case .football: L.s("TOUCHDOWN")
@@ -97,16 +105,41 @@ enum KeyMoments {
         case .rugby, .rugbyLeague: L.s("TRY")
         default: L.s("MOMENT")
         }
-        let plays = d.plays.filter { $0.isScoring && !$0.text.isEmpty }
-        // Basketball scores constantly: only plays flagged as key make a card.
-        let pick = g.sport == .basketball ? d.plays.filter { $0.isKey && !$0.text.isEmpty } : plays
-        return pick.prefix(30).map { p in
-            let field = g.sport == .football && p.text.lowercased().contains("field goal")
-            return KeyMoment(id: "p-" + p.id, kind: .score, clock: p.clock, minute: 0, isHome: p.teamId.map { $0 == g.home?.id },
-                             player: p.text.split(separator: " ").prefix(2).joined(separator: " "), playerId: nil, assist: nil,
-                             homeScore: p.homeScore, awayScore: p.awayScore, shot: nil, statLine: p.text,
-                             sportTitle: field ? L.s("FIELD GOAL") : title)
+        var out: [KeyMoment] = []
+        var prev: (Int, Int)? = nil
+        for p in d.plays where !p.text.isEmpty {
+            defer { if let h = p.homeScore, let a = p.awayScore { prev = (h, a) } }
+            let sum: PlaySummary.Result = g.sport == .football
+                ? PlaySummary.football(p.text, scoring: p.isScoring)
+                : PlaySummary.generic(p.text, scoring: p.isScoring && g.sport != .basketball, key: p.isKey)
+            // Basketball scores constantly: only plays flagged as key make a card. Elsewhere scoring plays, plus
+            // (feed only) the non-scoring big plays.
+            let keep: Bool = g.sport == .basketball ? p.isKey : (p.isScoring || (includeBig && sum.big && g.sport == .football))
+            guard keep else { continue }
+            // A score that levels the game or puts a team in front is a big moment too.
+            var big = sum.big || g.sport == .basketball
+            if p.isScoring, let h = p.homeScore, let a = p.awayScore, let pr = prev {
+                let before = pr.0 == pr.1 ? 0 : (pr.0 > pr.1 ? 1 : -1), after = h == a ? 0 : (h > a ? 1 : -1)
+                if before != after { big = true }
+            }
+            let low = sum.text.lowercased()
+            let field = g.sport == .football && low.contains("field goal")
+            let cardTitle: String = {
+                guard g.sport == .football else { return title }
+                if field { return L.s("FIELD GOAL") }
+                if low.contains("interception") || low.contains("pick-six") { return L.s("INTERCEPTION") }
+                if low.contains("fumble") { return L.s("FUMBLE") }
+                if low.contains("safety") { return L.s("SAFETY") }
+                if !p.isScoring && !low.contains(" td") { return L.s("BIG PLAY") }
+                return title
+            }()
+            out.append(KeyMoment(id: "p-" + p.id, kind: .score, clock: p.clock, minute: 0, isHome: p.teamId.map { $0 == g.home?.id },
+                                 player: sum.actor ?? p.text.split(separator: " ").prefix(2).joined(separator: " "), playerId: nil, assist: nil,
+                                 homeScore: p.homeScore, awayScore: p.awayScore, shot: nil, statLine: sum.text,
+                                 sportTitle: cardTitle, scoring: sum.scoring && g.sport != .basketball, big: big))
+            if out.count >= 30 { break }
         }
+        return out
     }
 }
 
@@ -416,8 +449,10 @@ struct MomentCard: View {
                         .frame(width: 60, height: 60).background(Circle().fill(Color.white.opacity(0.06)))
                 }
                 VStack(alignment: .leading, spacing: 3) {
+                    // Build 11: our own short summary (2 lines max, already cut at a clause boundary).
                     Text(moment.kind == .score ? (moment.statLine ?? moment.player) : moment.player)
-                        .font(.rounded(moment.kind == .score ? 16 : 21, .heavy)).lineLimit(moment.kind == .score ? 3 : 1)
+                        .font(.rounded(moment.kind == .score ? 17 : 21, .heavy)).lineLimit(moment.kind == .score ? 2 : 1)
+                        .minimumScaleFactor(moment.kind == .score ? 0.85 : 1)
                         .fixedSize(horizontal: false, vertical: true)
                     if moment.kind != .score {
                         HStack(spacing: 6) {

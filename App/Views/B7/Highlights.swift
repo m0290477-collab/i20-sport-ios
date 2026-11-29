@@ -32,7 +32,6 @@ struct HighlightsTab: View {
             if let m = mc, let hid = m.home?.id, !replayGoals.isEmpty {
                 // Full version: animated replay from the shot data, then the list.
                 GoalReplayCard(game: game, goals: replayGoals, homeId: hid, events: m.events, homeColor: homeColor, awayColor: awayColor)
-                    .featureIntro(.replay)
                 if !basicGoals.isEmpty { GoalsListCard(game: game, goals: basicGoals, homeColor: homeColor, awayColor: awayColor, mcGoals: replayGoals) }
             } else if !basicGoals.isEmpty {
                 // No shot data for this match (not matched / cup tie): the goals list from the basic event list.

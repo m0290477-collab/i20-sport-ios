@@ -260,26 +260,39 @@ struct PPTrophy: View {
     var body: some View {
         VStack(spacing: 5) {
             ZStack(alignment: .topTrailing) {
-                I20Icon("trophy.fill", size: 26, weight: .bold).foregroundStyle(LinearGradient(colors: [Theme.gold, Color(red: 0.8, green: 0.6, blue: 0.2)], startPoint: .top, endPoint: .bottom))
-                    .frame(width: 44, height: 36)
-                if count > 1 { Text("×\(count)").font(.num(11, .heavy)).padding(.horizontal, 4).background(Capsule().fill(Color.black.opacity(0.6))).offset(x: 10, y: -4) }
+                // Build 11: the real trophy's photo on its dark tile; our icon when there is no free photo.
+                if let asset = TrophyPhotos.asset(for: name) {
+                    Image(asset).resizable().scaledToFill()
+                        .frame(width: 64, height: 64)
+                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.gold.opacity(0.22), lineWidth: 0.7))
+                        .accessibilityHidden(true)
+                } else {
+                    I20Icon("trophy.fill", size: 26, weight: .bold).foregroundStyle(LinearGradient(colors: [Theme.gold, Color(red: 0.8, green: 0.6, blue: 0.2)], startPoint: .top, endPoint: .bottom))
+                        .frame(width: 64, height: 64)
+                        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(red: 21/255, green: 25/255, blue: 27/255)))
+                }
+                if count > 1 { Text("×\(count)").font(.num(11, .heavy)).padding(.horizontal, 5).padding(.vertical, 1).background(Capsule().fill(Color.black.opacity(0.75))).offset(x: 8, y: -5) }
             }
             Text(L.s(name)).font(.rounded(12, .bold)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8)
             Text(years).font(.num(11, .semibold)).foregroundStyle(Theme.gold).lineLimit(1).minimumScaleFactor(0.7)
         }
-        .frame(maxWidth: .infinity, minHeight: 104)
+        .frame(maxWidth: .infinity, minHeight: 132, alignment: .top)
         .padding(.vertical, 8).padding(.horizontal, 4)
         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.white.opacity(0.05)))
     }
-    /// "2015/2016" → "16"; several seasons → "11 · 13 · 16" (at most 4, then "+n").
+    /// "2015/2016" → "16"; several seasons → "11 · 13 · 16" (at most 4, then "+n"). Build 11: only the years are
+    /// read from a season label, so "2018 UAE" / "2017 Japan" (Club World Cup hosts) give "17 · 18", never "apan".
     static func years(_ seasons: [String]) -> String {
-        let ys = seasons.map { s -> String in
-            let parts = s.split(separator: "/")
-            if let last = parts.last, parts.count == 2 { return String(last.suffix(2)) }
-            return String(s.suffix(4))
-        }.sorted()
-        if ys.count == 1, let s = seasons.first, s.count == 4 { return s }
-        if ys.count == 1, let s = seasons.first { let p = s.split(separator: "/"); return p.count == 2 ? String(p[1]) : s }
+        func yearsIn(_ s: String) -> [Int] {
+            guard let r = try? NSRegularExpression(pattern: "(18|19|20)\\d{2}") else { return [] }
+            return r.matches(in: s, range: NSRange(s.startIndex..., in: s)).compactMap { Range($0.range, in: s).flatMap { Int(s[$0]) } }
+        }
+        // A "2015/2016" season ends in its last year; a single year is that year.
+        let ends = seasons.compactMap { yearsIn($0).last }.sorted()
+        guard !ends.isEmpty else { return seasons.prefix(2).joined(separator: " · ") }
+        if ends.count == 1 { return String(ends[0]) }
+        let ys = ends.map { String(format: "%02d", $0 % 100) }
         return ys.prefix(4).joined(separator: " · ") + (ys.count > 4 ? " +\(ys.count - 4)" : "")
     }
 }

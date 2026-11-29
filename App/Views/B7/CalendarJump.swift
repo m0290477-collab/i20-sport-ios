@@ -1,53 +1,39 @@
 import SwiftUI
 
-/// Calendar button for the Home header: our own month grid (not the stock picker), then that day's games.
-struct CalendarJumpButton: View {
-    @Environment(Router.self) private var router
-    var body: some View {
-        // Build 10: Calendar is a main screen (no sheet).
-        Button { Haptics.select(); router.go(.calendar) } label: {
-            Glyph(name: "calendar", size: 20).foregroundStyle(DS.pearl)
-                .frame(width: 44, height: 44)
-                .contentShape(Circle())
-                .i20Glass(Circle(), interactive: true)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(L.s("Jump to a date"))
-    }
-}
+// MARK: - Build 11: calendar drawer (owner, IMG_8906)
+//
+// Calendar left the menu: the header's round glass calendar button (beside search) opens this inline drawer. It
+// is our own month grid; tapping a day closes the drawer and Home shows that day's games (`Router.jumpHome`).
+// No separate Calendar screen.
 
-struct CalendarJumpView: View {
-    @Environment(DataStore.self) private var store
+struct CalendarDrawer: View {
     @Environment(Router.self) private var router
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.i20DrawerClose) private var close
     @State private var month: Date = Calendar.current.date(from: Calendar.current.dateComponents([.year, .month], from: Date())) ?? Date()
     @State private var picked: Date = Calendar.current.startOfDay(for: Date())
-    @State private var results: [(String, [Game])] = []
-    private var knownResults: [(String, [Game])] { results.filter { LeagueCatalog.league($0.0) != nil } }
-    @State private var loading = false
 
     private var cal: Calendar { var c = Calendar.current; c.locale = L.language.locale; return c }
-    private var leagues: [String] { Array(Set(store.prefs.followedLeagues + store.myTeamLeagues)).sorted { (store.prefs.followedLeagues.firstIndex(of: $0) ?? 99) < (store.prefs.followedLeagues.firstIndex(of: $1) ?? 99) } }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 14) {
-                SheetHeader(title: L.s("Jump to a date"),
-                            trailing: AnyView(CircleIconButton(systemImage: "xmark", size: 40) { dismiss() }))
-                monthCard
-                dayResults
-            }
-            .padding(.horizontal, 12).padding(.bottom, 40)
+        VStack(spacing: 6) {
+            DrawerTitle(title: L.s("Jump to a date"))
+            monthCard
         }
-        .scrollIndicators(.hidden)
-        .background(MainAwareBase())
-        .toolbar(.hidden, for: .navigationBar)
-        .task(id: picked) { await load() }
-        #if DEBUG
-        .onAppear { if let d = UserDefaults.standard.string(forKey: "calday").flatMap(Int.init) { picked = cal.date(byAdding: .day, value: d, to: cal.startOfDay(for: Date())) ?? picked } }
-        #endif
-        .presentationDragIndicator(.visible)
-        .preferredColorScheme(.dark)
+        .padding(.bottom, 12)
+        .onAppear {
+            // Open on the day Home shows.
+            if let d = router.homeDate {
+                picked = d
+                month = cal.date(from: cal.dateComponents([.year, .month], from: d)) ?? d
+            }
+        }
+    }
+
+    private func pick(_ d: Date) {
+        Haptics.select()
+        picked = d
+        close()
+        router.jumpHome(to: d)
     }
 
     private var monthCard: some View {
@@ -71,7 +57,7 @@ struct CalendarJumpView: View {
                     if let d {
                         let isPicked = cal.isDate(d, inSameDayAs: picked)
                         let isToday = cal.isDateInToday(d)
-                        Button { Haptics.select(); picked = d } label: {
+                        Button { pick(d) } label: {
                             Text("\(cal.component(.day, from: d))").font(.num(16, isPicked || isToday ? .heavy : .semibold)).monospacedDigit()
                                 .frame(maxWidth: .infinity).frame(height: 40)
                                 .foregroundStyle(isPicked ? Color.black : isToday ? Theme.brand : .white)
@@ -92,51 +78,18 @@ struct CalendarJumpView: View {
                 quick(L.s("Next week"), 7)
             }
         }
-        .card(tint: Theme.brand)
+        .padding(.horizontal, 16)
     }
 
     private func quick(_ t: String, _ off: Int) -> some View {
         Button {
-            Haptics.select()
-            let d = cal.date(byAdding: .day, value: off, to: cal.startOfDay(for: Date())) ?? Date()
-            picked = d
-            month = cal.date(from: cal.dateComponents([.year, .month], from: d)) ?? d
+            pick(cal.date(byAdding: .day, value: off, to: cal.startOfDay(for: Date())) ?? Date())
         } label: {
             Text(t).font(.rounded(13, .bold)).lineLimit(1).minimumScaleFactor(0.7)
                 .frame(maxWidth: .infinity).frame(height: 34)
                 .background(Capsule().fill(Color.white.opacity(0.08)))
         }
         .buttonStyle(.plain)
-    }
-
-    @ViewBuilder
-    private var dayResults: some View {
-        Text(picked.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(L.language.locale)))
-            .font(.rounded(20, .heavy)).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 6)
-        if loading && results.isEmpty {
-            SkeletonCard(lines: 4)
-        } else if results.isEmpty {
-            EmptyCard(title: L.s("No games for your leagues on this day")).card()
-        } else {
-            // Only leagues the app knows, so a header never shows a raw league key.
-            ForEach(knownResults, id: \.0) { pair in
-                let def = LeagueCatalog.league(pair.0)
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack(spacing: 10) {
-                        TeamLogo(url: def?.logoURL, size: 24)
-                        Text(def?.name(L.language) ?? pair.0).font(.rounded(17, .heavy))
-                        Spacer()
-                        Text(L.f("%d games", pair.1.count)).font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary)
-                    }
-                    .padding(.bottom, 6)
-                    ForEach(pair.1) { g in
-                        Button { Haptics.select(); router.open(pair.1, at: g) } label: { GameRow(game: g) }.buttonStyle(PressableRowStyle())
-                        if g.id != pair.1.last?.id { Rectangle().fill(Theme.hairline).frame(height: 1) }
-                    }
-                }
-                .card(padding: 14, tint: Color(hex: def?.colorHex ?? "333333"))
-            }
-        }
     }
 
     private func shift(_ n: Int) { Haptics.select(); month = cal.date(byAdding: .month, value: n, to: month) ?? month }
@@ -150,10 +103,35 @@ struct CalendarJumpView: View {
         return out
     }
 
-    private func load() async {
-        loading = true
-        let r = await store.gamesOn(picked, leagues: leagues)
-        results = r
-        loading = false
+}
+
+/// Home while a calendar day is picked: that day's games for the Home leagues, grouped by league, and a control
+/// back to Today. Lives inside Home's one glass card (same rows as the scoreboard).
+struct HomeDayBar: View {
+    @Environment(Router.self) private var router
+    let date: Date
+    var tint: Color = DS.emerald
+    var body: some View {
+        HStack(spacing: 10) {
+            Button { DrawerCenter.shared.present(height: 0.66) { CalendarDrawer() } } label: {
+                HStack(spacing: 8) {
+                    Glyph(name: "calendar", size: 18).foregroundStyle(DS.mint)
+                    Text(date.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(L.language.locale)))
+                        .font(.system(size: 16, weight: .bold)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.8)
+                    Glyph(name: "down", size: 12).foregroundStyle(DS.mist)
+                }
+                .padding(.horizontal, 14).frame(height: 40)
+                .contentShape(Capsule())
+                .i20Glass(Capsule(), tint: tint.opacity(0.35), interactive: true)
+            }
+            .buttonStyle(.plain)
+            Spacer(minLength: 6)
+            Button { Haptics.select(); withAnimation(DS.Motion.move) { router.homeDate = nil } } label: {
+                Text(L.s("Today")).font(.system(size: 15, weight: .semibold)).foregroundStyle(DS.night)
+                    .padding(.horizontal, 16).frame(height: 40)
+                    .background(Capsule().fill(DS.pearl))
+            }
+            .buttonStyle(.plain)
+        }
     }
 }

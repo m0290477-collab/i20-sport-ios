@@ -151,83 +151,35 @@ struct SourcesFooter: View {
     }
 }
 
-// MARK: - On this day
+// MARK: - Custom compare (build 11: inline pane of the Legends screen, no page of its own)
 
-struct OnThisDayCard: View {
+struct LegendCompareBlock: View {
     @Environment(LegendsStore.self) private var store
-    @Environment(Router.self) private var router
-    @State private var open: Legend?
-    var body: some View {
-        let events = store.onThisDay()
-        if !events.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                Label(L.s("On this day"), systemImage: "calendar").font(.serif(18)).foregroundStyle(Theme.gold)
-                ForEach(events.prefix(3)) { e in
-                    if let l = store.legends[e.legendId] {
-                        Button { open = l } label: {
-                            HStack(spacing: 10) {
-                                LegendFace(legend: l, size: 40, ring: nil)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(e.text).font(.rounded(15, .semibold)).multilineTextAlignment(.leading)
-                                    Text(String(e.date.prefix(4))).font(.rounded(12, .regular)).foregroundStyle(Theme.tertiary)
-                                }
-                                Spacer()
-                            }
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
-            .card()
-            .pushOnSet($open) { router.push(DetailRoute.legend($0.id)) }
-        }
-    }
-}
-
-// MARK: - Custom compare
-
-struct CustomCompareView: View {
-    @Environment(LegendsStore.self) private var store
-    @Environment(\.dismiss) private var dismiss
     @State private var a: String = "messi"
     @State private var b: String = "ronaldo"
-    @Environment(\.i20Main) private var isMain
 
     var body: some View {
-        MaybeNavigationStack {
-            ScrollView {
-                VStack(spacing: 14) {
-                    if isMain {
-                        MainTitle(title: L.s("Compare"), glyph: "stats", tint: DS.lilac,
-                                  subtitle: L.s("Pick two legends of the same sport and see who leads."), tip: .compare)
-                    }
-                    HStack {
-                        picker($a, exclude: b, sport: nil)
-                        Text("VS").font(.serif(17)).foregroundStyle(Theme.tertiary)
-                        picker($b, exclude: a, sport: store.legends[a]?.sport)
-                    }
-                    if let la = store.legends[a], let lb = store.legends[b], la.sport == lb.sport {
-                        MatchupCard(matchup: store.customMatchup(la, lb), large: true)
-                    }
-                }
-                .padding(14)
+        VStack(spacing: 14) {
+            Text(L.s("Pick two legends of the same sport and see who leads."))
+                .font(.system(size: 15, weight: .medium)).foregroundStyle(DS.mist)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            HStack {
+                picker($a, exclude: b, sport: nil)
+                Text("VS").font(.serif(17)).foregroundStyle(Theme.tertiary)
+                picker($b, exclude: a, sport: store.legends[a]?.sport)
             }
-            .background(isMain ? Color.clear : Theme.base)
-            .toolbar(.hidden, for: .navigationBar)
-            .safeAreaInset(edge: .top, spacing: 0) {
-                if !isMain {
-                    SheetHeader(title: L.s("Compare"), leading: AnyView(CircleIconButton(systemImage: "chevron.backward", size: 44) { dismiss() }))
-                        .pinnedTopBar()
-                }
-            }
-            .onChange(of: a) { _, new in
-                // Keep both picks in the same sport.
-                if store.legends[b]?.sport != store.legends[new]?.sport {
-                    b = store.all.first { $0.sport == store.legends[new]?.sport && $0.id != new }?.id ?? b
-                }
+            .padding(.vertical, 12)
+            .background(CardBackground(tint: HOF.gold, radius: 22))
+            if let la = store.legends[a], let lb = store.legends[b], la.sport == lb.sport {
+                MatchupCard(matchup: store.customMatchup(la, lb), large: true)
             }
         }
-        .preferredColorScheme(.dark)
+        .onChange(of: a) { _, new in
+            // Keep both picks in the same sport.
+            if store.legends[b]?.sport != store.legends[new]?.sport {
+                b = store.all.first { $0.sport == store.legends[new]?.sport && $0.id != new }?.id ?? b
+            }
+        }
     }
 
     private func picker(_ sel: Binding<String>, exclude: String, sport: String?) -> some View {
@@ -266,6 +218,22 @@ struct CreditsView: View {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(l.name).font(.rounded(16, .semibold))
                             Text("\(l.photo.author) · \(l.photo.license)").font(.rounded(13, .medium)).foregroundStyle(Theme.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, 10)
+                    }
+                }
+                .padding(.horizontal, 16).padding(.vertical, 6)
+                .background(CardBackground(radius: 22))
+                // Build 11: trophy photos in the trophy cabinets (cropped, set on a dark tile).
+                Text(L.s("Trophy photos (cropped)")).font(.rounded(17, .heavy)).padding(.top, 22).padding(.bottom, 8).padding(.horizontal, 4)
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(TrophyPhotos.credits.enumerated()), id: \.element.id) { i, c in
+                        if i > 0 { Rectangle().fill(Theme.hairline).frame(height: 1) }
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(c.title).font(.rounded(16, .semibold))
+                            Text("\(c.author) · \(c.license)").font(.rounded(13, .medium)).foregroundStyle(Theme.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)

@@ -122,8 +122,10 @@ struct LegendsHomeView: View {
     @State private var selectedLegend: Legend?
     @State private var selectedMatchup: Matchup?
     @State private var showQuiz = false
-    @State private var showCompare = false
     @State private var hero = 0
+    /// Build 11 (owner): Legends is also the home of Rivalries and Compare, switched inline (no pages).
+    enum Pane: String, CaseIterable, Hashable { case legends, rivalries, compare }
+    @State private var pane: Pane = .legends
 
     private var sports: [LegendSport] { (store.file?.sports ?? []).filter { s in store.all.contains { $0.sport == s.id } } }
 
@@ -146,6 +148,44 @@ struct LegendsHomeView: View {
                         .font(.system(size: 15, weight: .medium)).foregroundStyle(DS.mist).padding(.top, 4)
                 }
                 .padding(.top, 8)
+                GlassSegmented(items: Pane.allCases, selection: $pane, tint: DS.champagne) { p in
+                    switch p {
+                    case .legends: L.s("Legends")
+                    case .rivalries: L.s("Rivalries")
+                    case .compare: L.s("Compare")
+                    }
+                }
+                switch pane {
+                case .legends: legendsPane
+                case .rivalries: rivalriesPane
+                case .compare: LegendCompareBlock().transition(.opacity)
+                }
+                if let d = store.file?.researchedOn {
+                    Text(L.f("Stats updated %@", d)).font(.rounded(12, .medium)).foregroundStyle(Theme.tertiary).frame(maxWidth: .infinity)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, DS.S.tabBarClearance)
+        }
+        .scrollIndicators(.hidden)
+        .background(NightBackground(glow: DS.champagne))
+        .task { await store.refreshLive() }
+        // Build 10: no sheets. Profiles and rivalries push (swipe back); Quiz is a main screen.
+        .pushOnSet($selectedLegend) { router.push(DetailRoute.legend($0.id)) }
+        .pushOnSet($selectedMatchup) { router.push($0) }
+        .pushOnTrue($showQuiz) { router.go(.quiz) }
+        #if DEBUG
+        .task {
+            if let p = UserDefaults.standard.string(forKey: "legendspane").flatMap(Pane.init(rawValue:)) { pane = p }
+            if let id = UserDefaults.standard.string(forKey: "legendid") { try? await Task.sleep(for: .seconds(1)); selectedLegend = store.legends[id] }
+            if UserDefaults.standard.bool(forKey: "quiz") { try? await Task.sleep(for: .seconds(1)); showQuiz = true }
+            if let m = UserDefaults.standard.string(forKey: "matchup") { try? await Task.sleep(for: .seconds(1)); selectedMatchup = store.matchups.first { $0.id == m } }
+        }
+        #endif
+    }
+
+    @ViewBuilder
+    private var legendsPane: some View {
                 heroCarousel
                 actions
                 EraTimeline(legends: store.all) { selectedLegend = $0 }
@@ -171,43 +211,27 @@ struct LegendsHomeView: View {
                     Text(L.s("No legends here yet. Try another region.")).font(.rounded(15, .semibold)).foregroundStyle(Theme.secondary)
                         .frame(maxWidth: .infinity).padding(.vertical, 20)
                 }
-                let rivals = store.matchups
-                let rivalSports = sports.filter { s in rivals.contains { store.legends[$0.a]?.sport == s.id } }
-                    .filter { sport == nil || $0.id == sport }
-                if !rivalSports.isEmpty {
-                    Text(L.s("Rivalries")).font(.serif(26)).padding(.top, 10)
+    }
+
+    /// Build 11: the great rivalries (moved here from the menu), grouped by sport, filtered by the sport chips.
+    @ViewBuilder
+    private var rivalriesPane: some View {
+        let rivals = store.matchups
+        let rivalSports = sports.filter { s in rivals.contains { store.legends[$0.a]?.sport == s.id } }
+        chips
+        ForEach(rivalSports.filter { sport == nil || $0.id == sport }) { s in
+            Section {
+                VStack(spacing: 12) {
+                    ForEach(rivals.filter { store.legends[$0.a]?.sport == s.id }) { m in
+                        Button { selectedMatchup = m } label: { RivalryCard(matchup: m) }.buttonStyle(PressableRowStyle())
+                    }
                 }
-                ForEach(rivalSports) { s in
-                    Section {
-                        VStack(spacing: 12) {
-                            ForEach(rivals.filter { store.legends[$0.a]?.sport == s.id }) { m in
-                                Button { selectedMatchup = m } label: { RivalryCard(matchup: m) }.buttonStyle(PressableRowStyle())
-                            }
-                        }
-                    } header: { sportHeader(s, count: nil, suffix: L.s("Rivalries")) }
-                }
-                if let d = store.file?.researchedOn {
-                    Text(L.f("Stats updated %@", d)).font(.rounded(12, .medium)).foregroundStyle(Theme.tertiary).frame(maxWidth: .infinity)
-                }
-            }
-            .padding(.horizontal, 16)
-            .padding(.bottom, DS.S.tabBarClearance)
+            } header: { sportHeader(s, count: nil, suffix: L.s("Rivalries")) }
         }
-        .scrollIndicators(.hidden)
-        .background(NightBackground(glow: DS.champagne))
-        .task { await store.refreshLive() }
-        // Build 10: no sheets. Profiles and rivalries push (swipe back); Quiz and Compare are main screens.
-        .pushOnSet($selectedLegend) { router.push(DetailRoute.legend($0.id)) }
-        .pushOnSet($selectedMatchup) { router.push($0) }
-        .pushOnTrue($showQuiz) { router.go(.quiz) }
-        .pushOnTrue($showCompare) { router.go(.compare) }
-        #if DEBUG
-        .task {
-            if let id = UserDefaults.standard.string(forKey: "legendid") { try? await Task.sleep(for: .seconds(1)); selectedLegend = store.legends[id] }
-            if UserDefaults.standard.bool(forKey: "quiz") { try? await Task.sleep(for: .seconds(1)); showQuiz = true }
-            if let m = UserDefaults.standard.string(forKey: "matchup") { try? await Task.sleep(for: .seconds(1)); selectedMatchup = store.matchups.first { $0.id == m } }
+        if rivalSports.allSatisfy({ s in sport != nil && s.id != sport }) {
+            Text(L.s("No rivalries for this sport yet.")).font(.rounded(15, .semibold)).foregroundStyle(Theme.secondary)
+                .frame(maxWidth: .infinity).padding(.vertical, 20)
         }
-        #endif
     }
 
     private var heroCarousel: some View {
@@ -248,7 +272,7 @@ struct LegendsHomeView: View {
                 .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(HOF.gold.opacity(0.35)))
             }
             .buttonStyle(PressableRowStyle())
-            Button { showCompare = true } label: {
+            Button { Haptics.select(); withAnimation(DS.Motion.move) { pane = .compare } } label: {
                 VStack(spacing: 4) {
                     I20Icon("arrow.left.arrow.right", size: 18, weight: .bold).foregroundStyle(Theme.brand)
                     Text(L.s("Compare")).font(.rounded(13, .bold))
@@ -461,6 +485,69 @@ struct EraTimeline: View {
 
 // MARK: - Rivalries
 
+/// One side of a rivalry card. The photo lives in its own half (58 % of the card, the diagonal's widest extent),
+/// framed on the face (head-and-shoulders crop from Vision, top-centre fallback). A sharp photo fills the half;
+/// a small one keeps its sharpness at up to 1.5× on a tinted backdrop made from its own colours, anchored to the
+/// card's outer edge, so the half never looks empty or blown up.
+struct RivalryHalfPortrait: View {
+    let legend: Legend
+    let left: Bool
+    @State private var face: UIImage?
+    @State private var lowRes = false
+    @Environment(\.displayScale) private var scale
+
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width * 0.58, h = geo.size.height
+            ZStack(alignment: left ? .leading : .trailing) {
+                LinearGradient(colors: [HOF.goldSoft, DS.s2, HOF.ink], startPoint: left ? .topLeading : .topTrailing,
+                               endPoint: left ? .bottomTrailing : .bottomLeading)
+                if let face {
+                    Image(uiImage: face).resizable().scaledToFill()
+                        .frame(width: w, height: h).clipped()
+                        .blur(radius: 26).saturation(0.7).opacity(0.75)
+                        .overlay(Color.black.opacity(0.3))
+                        .frame(width: geo.size.width, height: h, alignment: left ? .leading : .trailing)
+                    let side = max(1, CGFloat(face.cgImage?.width ?? 1))
+                    // Largest size that stays sharp: fill the half when the crop has the pixels, else ≤ 1.5× its own size.
+                    let fill = max(w, h)
+                    let sharp = min(fill, side / scale * 1.5)
+                    let box = lowRes ? max(h * 0.86, sharp) : fill
+                    Image(uiImage: face).resizable().interpolation(.high).scaledToFill()
+                        .frame(width: box, height: box)
+                        .frame(width: w, height: h, alignment: lowRes ? .bottom : .center)
+                        .clipped()
+                        .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.78),
+                                                     .init(color: .black.opacity(0.0), location: 1)],
+                                             startPoint: left ? .leading : .trailing, endPoint: left ? .trailing : .leading))
+                        .frame(width: geo.size.width, height: h, alignment: left ? .leading : .trailing)
+                        .transition(.opacity)
+                } else {
+                    Text(String(legend.nameEn.prefix(1))).font(.system(size: h * 0.4, weight: .black, design: .rounded))
+                        .foregroundStyle(HOF.gold.opacity(0.45))
+                        .frame(width: w, height: h)
+                        .frame(width: geo.size.width, height: h, alignment: left ? .leading : .trailing)
+                }
+            }
+            .frame(width: geo.size.width, height: h)
+            .saturation(0.92)
+            .task(id: legend.id) {
+                guard let u = URL(string: legend.photo.url) else { return }
+                let px = 1200
+                let img: UIImage?
+                if let hit = ImageCache.shared.cached(u, maxPixel: px) { img = hit } else { img = await ImageCache.shared.image(u, maxPixel: px) }
+                guard let img else { return }
+                let framed = await FaceCrop.framed(img, url: u, maxPixel: px)
+                let side = CGFloat(framed.cgImage?.width ?? 0)
+                lowRes = side < max(w(geo), geo.size.height) * scale * 0.7
+                withAnimation(.easeInOut(duration: 0.2)) { face = framed }
+            }
+        }
+    }
+
+    private func w(_ geo: GeometryProxy) -> CGFloat { geo.size.width * 0.58 }
+}
+
 struct DiagonalHalf: Shape {
     let left: Bool
     func path(in r: CGRect) -> Path {
@@ -487,8 +574,9 @@ struct RivalryCard: View {
             let edge = store.edge(matchup)
             VStack(alignment: .leading, spacing: 0) {
                 ZStack {
-                    GradedPortrait(legend: a).clipShape(DiagonalHalf(left: true))
-                    GradedPortrait(legend: b).clipShape(DiagonalHalf(left: false))
+                    // Build 11: each half holds its own legend's face (never one small photo in the card's middle).
+                    RivalryHalfPortrait(legend: a, left: true).clipShape(DiagonalHalf(left: true))
+                    RivalryHalfPortrait(legend: b, left: false).clipShape(DiagonalHalf(left: false))
                     LinearGradient(colors: [.clear, HOF.ink.opacity(0.9)], startPoint: .center, endPoint: .bottom)
                     Text("VS").font(.system(size: 15, weight: .black, design: .rounded)).foregroundStyle(.black)
                         .frame(width: 42, height: 42).background(Circle().fill(HOF.gold)).shadow(color: .black.opacity(0.5), radius: 6)

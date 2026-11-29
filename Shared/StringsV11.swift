@@ -67,7 +67,6 @@ extension L {
         "For the Lock Screen: touch and hold the Lock Screen, tap Customize, then tap the widget area.": "لشاشة القفل: المس مطولاً شاشة القفل، اضغط تخصيص، ثم اضغط منطقة الأدوات.",
         "League table": "جدول الدوري", "My Team": "فريقي",
         "Next game with a countdown, live score when it is on.": "المباراة القادمة مع عدّ تنازلي، والنتيجة مباشرة وقت اللعب.",
-        "Nothing on this date yet. Meet a legend instead:": "لا شيء في هذا التاريخ بعد. تعرّف على أسطورة بدلاً من ذلك:",
         "Pick My Team, Today or League table, choose a size, and tap Add Widget.": "اختر فريقي أو اليوم أو جدول الدوري، حدّد الحجم، ثم اضغط إضافة الأداة.",
         "Played today": "لُعبت اليوم", "Scores on your Home Screen and Lock Screen.": "النتائج على الشاشة الرئيسية وشاشة القفل.",
         "Tap Edit, then Add Widget, and search for i20 Sport.": "اضغط تعديل، ثم إضافة أداة، وابحث عن i20 Sport.",

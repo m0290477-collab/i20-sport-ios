@@ -31,65 +31,124 @@ struct MomentsFeedView: View {
 
     private struct Item: Identifiable { let game: Game; let moment: KeyMoment; var id: String { game.id + "|" + moment.id } }
 
-    private var items: [Item] {
+    /// Build 11 (owner, IMG_8902): each chip really filters.
+    /// For you = games of followed teams (followed leagues when no team is followed) · Live = games in progress · Goals = scoring plays of
+    /// every sport · Big plays = touchdowns, field goals, turnovers, long gains, red cards, penalties, VAR, late or
+    /// lead-changing scores.
+    /// Your teams' games; with no team followed, your leagues' games.
+    private func followed(_ g: Game) -> Bool {
+        if store.prefs.followedTeams.isEmpty { return store.prefs.followedLeagues.contains(g.leagueKey) }
+        return g.competitors.contains { store.prefs.isFollowing(teamId: $0.id, leagueKey: g.leagueKey) }
+    }
+
+    private var allItems: [Item] {
         var out: [Item] = []
         for g in games {
-            if filter == .live && !g.isLive { continue }
-            let list = KeyMoments.build(game: g, mc: MatchCenterStore.shared.data[g.id], detail: store.details[g.id])
-            for m in list {
-                switch filter {
-                case .goals: if !(m.kind == .goal || m.kind == .penalty || m.kind == .ownGoal || m.kind == .score) { continue }
-                case .big: if !(m.kind == .red || m.kind == .missedPenalty || m.kind == .video || m.kind == .score) { continue }
-                default: break
-                }
-                out.append(Item(game: g, moment: m))
-            }
+            let list = KeyMoments.build(game: g, mc: MatchCenterStore.shared.data[g.id], detail: store.details[g.id], includeBig: true)
+            for m in list { out.append(Item(game: g, moment: m)) }
         }
-        // Live games' moments first, then by minute (newest first inside a game, as built).
         return out
     }
 
+    private func matches(_ it: Item, _ f: Filter) -> Bool {
+        switch f {
+        case .forYou: return followed(it.game)
+        case .live: return it.game.isLive
+        case .goals: return it.moment.scoring
+        case .big: return it.moment.big
+        }
+    }
+
+    private var emptyTitle: String {
+        switch filter {
+        case .forYou: L.s("Nothing from your teams yet")
+        case .live: L.s("No live games right now")
+        case .goals: L.s("No goals yet today")
+        case .big: L.s("No big plays yet today")
+        }
+    }
+
+    @Namespace private var chipNS
+
+    private func chip(_ f: Filter, _ title: String, dot: Bool = false) -> some View {
+        let on = filter == f
+        return Button {
+            guard !on else { return }
+            Haptics.select()
+            withAnimation(.spring(response: 0.34, dampingFraction: 0.82)) { filter = f }
+        } label: {
+            HStack(spacing: 6) {
+                Text(title).font(.system(size: 15, weight: .semibold))
+                if dot { LiveDot(size: 6) }
+            }
+            .foregroundStyle(on ? DS.night : DS.mist)
+            .padding(.horizontal, 15).frame(height: 36)
+            .background {
+                if on { Capsule().fill(DS.pearl).matchedGeometryEffect(id: "chip", in: chipNS) }
+                else { Capsule().fill(Color.white.opacity(0.06)).overlay(Capsule().strokeBorder(DS.hairline)) }
+            }
+            .contentShape(Capsule())
+            .scaleEffect(on ? 1 : 0.97)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    @ViewBuilder
+    private func cards(_ list: [Item], key: String) -> some View {
+        ForEach(Array(list.enumerated()), id: \.element.id) { i, it in
+            VStack(alignment: .leading, spacing: 8) {
+                // One game header per run of cards from the same game.
+                if i == 0 || list[i - 1].game.id != it.game.id {
+                    Button { Haptics.select(); router.open(games.filter { $0.leagueKey == it.game.leagueKey }, at: it.game) } label: {
+                        MomentGameLine(game: it.game)
+                    }
+                    .buttonStyle(PressableRowStyle())
+                    .padding(.top, i == 0 ? 0 : 8)
+                }
+                MomentCard(game: it.game, moment: it.moment, state: moments.state(it.game),
+                           homeColor: color(it.game.home), awayColor: color(it.game.away))
+            }
+            .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 10)), removal: .opacity))
+        }
+    }
+
     var body: some View {
-        ScrollView {
+        let all = allItems
+        let list = all.filter { matches($0, filter) }
+        return ScrollView {
             LazyVStack(alignment: .leading, spacing: 14) {
                 SectionTitle(overline: L.s("Today"), title: L.s("Moments"))
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
-                        DSChip(title: L.s("For you"), selected: filter == .forYou) { filter = .forYou }
-                        DSChip(title: L.s("Live"), selected: filter == .live, dot: games.contains(where: \.isLive)) { filter = .live }
-                        DSChip(title: L.s("Goals"), selected: filter == .goals) { filter = .goals }
-                        DSChip(title: L.s("Big plays"), selected: filter == .big) { filter = .big }
+                        chip(.forYou, L.s("For you"))
+                        chip(.live, L.s("Live"), dot: games.contains(where: \.isLive))
+                        chip(.goals, L.s("Goals"))
+                        chip(.big, L.s("Big plays"))
                     }
+                    .padding(.vertical, 2)
                 }
-                let list = items
-                if list.isEmpty {
-                    if !loadedOnce && !games.isEmpty {
-                        SkeletonCard(lines: 4)
-                        SkeletonCard(lines: 4)
-                    } else {
-                        VStack(spacing: 10) {
-                            Glyph(name: "moments", size: 34).foregroundStyle(DS.lilac)
-                            Text(filter == .live ? L.s("No live games right now") : L.s("No key moments yet"))
-                                .font(.system(size: 18, weight: .semibold)).foregroundStyle(DS.pearl)
-                            Text(L.s("Goals, red cards and big plays from today's games appear here as cards you can react to."))
-                                .font(.system(size: 15, weight: .medium)).foregroundStyle(DS.mist).multilineTextAlignment(.center)
-                        }
-                        .frame(maxWidth: .infinity).padding(.vertical, 40).padding(.horizontal, 20)
-                        .background(CardBackground(tint: DS.lilac, radius: DS.R.card))
+                if list.isEmpty && all.isEmpty && !loadedOnce && !games.isEmpty {
+                    SkeletonCard(lines: 4)
+                    SkeletonCard(lines: 4)
+                } else if list.isEmpty {
+                    // Never an empty screen: say why, then today's other moments.
+                    VStack(spacing: 8) {
+                        Glyph(name: "moments", size: 30).foregroundStyle(DS.lilac)
+                        Text(all.isEmpty ? L.s("No key moments yet") : emptyTitle)
+                            .font(.system(size: 17, weight: .semibold)).foregroundStyle(DS.pearl).multilineTextAlignment(.center)
+                        Text(all.isEmpty ? L.s("Goals, red cards and big plays from today's games appear here as cards you can react to.")
+                                         : L.s("Here are today's other moments."))
+                            .font(.system(size: 14.5, weight: .medium)).foregroundStyle(DS.mist).multilineTextAlignment(.center)
                     }
+                    .frame(maxWidth: .infinity).padding(.vertical, all.isEmpty ? 40 : 22).padding(.horizontal, 20)
+                    .background(CardBackground(tint: DS.lilac, radius: DS.R.card))
+                    if !all.isEmpty { cards(all, key: "all") }
                 } else {
-                    ForEach(list) { it in
-                        VStack(alignment: .leading, spacing: 8) {
-                            Button { Haptics.select(); router.open(games.filter { $0.leagueKey == it.game.leagueKey }, at: it.game) } label: {
-                                MomentGameLine(game: it.game)
-                            }
-                            .buttonStyle(PressableRowStyle())
-                            MomentCard(game: it.game, moment: it.moment, state: moments.state(it.game),
-                                       homeColor: color(it.game.home), awayColor: color(it.game.away))
-                        }
-                    }
+                    cards(list, key: filter.rawValue)
                 }
             }
+            .animation(.spring(response: 0.34, dampingFraction: 0.86), value: filter)
             .padding(.horizontal, 16)
             .padding(.bottom, DS.S.tabBarClearance)
         }
@@ -97,6 +156,9 @@ struct MomentsFeedView: View {
         .background(NightBackground(glow: DS.lilac))
         .ballRefreshable { await load(force: true) }
         .task {
+            #if DEBUG
+            if let f = UserDefaults.standard.string(forKey: "mfilter").flatMap(Filter.init(rawValue:)) { filter = f }
+            #endif
             // Today's boards first (usually already cached by Scores), then each game's moments.
             let leagues = Array(Set(store.prefs.homeLeagues + store.myTeamLeagues))
             await store.loadViews(leagues: leagues, day: .today)

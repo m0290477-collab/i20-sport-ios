@@ -24,6 +24,8 @@ enum TipQueue {
     static let order = ["tip.la", "tip.bell"]
     static func seen(_ k: String) -> Bool { UserDefaults.standard.bool(forKey: k) }
     static func canShow(_ k: String) -> Bool {
+        // Build 11 (owner): no automatic tip bubbles anywhere.
+        if !k.isEmpty { return false }
         #if DEBUG
         if UserDefaults.standard.string(forKey: "screen") != nil { return UserDefaults.standard.string(forKey: "tips") == k }
         #endif

@@ -85,22 +85,12 @@ final class TipsCenter {
     func seen(_ t: FeatureTip) -> Bool { UserDefaults.standard.integer(forKey: key(t)) >= t.version }
     func markSeen(_ t: FeatureTip) { UserDefaults.standard.set(t.version, forKey: key(t)) }
 
-    /// First visit: shows the feature's intro once (never two at once, never while the launch gate is up).
-    func firstVisit(_ t: FeatureTip) {
-        #if DEBUG
-        if let s = UserDefaults.standard.string(forKey: "screen") {
-            if UserDefaults.standard.string(forKey: "intro") == t.rawValue, showing == nil { showing = t }
-            _ = s; return
-        }
-        #endif
-        guard !seen(t), showing == nil, !shownThisLaunch.contains(t), !LaunchGate.shared.visible else { return }
-        shownThisLaunch.insert(t)
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(550))
-            if showing == nil { showing = t }
-        }
-    }
-    func open(_ t: FeatureTip) { showing = t }
+    /// Build 11 (owner, IMG_8916): no feature-intro popups anywhere in the app (overrides the build-9 intros).
+    /// Kept as a no-op so the call sites stay simple.
+    func firstVisit(_ t: FeatureTip) {}
+    func open(_ t: FeatureTip) {}
+    /// True while a game card is on screen (set by GameSheet): no first-visit intros then.
+    var inGameCard = false
     func close() { if let t = showing { markSeen(t) }; showing = nil }
     /// Settings → Show tips again.
     func resetAll() {
@@ -120,16 +110,8 @@ extension View {
 }
 
 private struct FeatureIntroHost: ViewModifier {
-    func body(content: Content) -> some View {
-        content.overlay {
-            if let t = TipsCenter.shared.showing {
-                FeatureIntroView(tip: t) { TipsCenter.shared.close() }
-                    .transition(.opacity)
-                    .zIndex(20)
-            }
-        }
-        .animation(.easeInOut(duration: 0.25), value: TipsCenter.shared.showing)
-    }
+    // Build 11 (owner): intro overlays removed from the whole app.
+    func body(content: Content) -> some View { content }
 }
 
 /// Small "?" for a feature's header: re-opens its intro.
@@ -137,15 +119,8 @@ struct IntroInfoButton: View {
     let tip: FeatureTip
     var size: CGFloat = 36
     var body: some View {
-        Button { Haptics.select(); TipsCenter.shared.open(tip) } label: {
-            Text("?").font(.system(size: size * 0.46, weight: .heavy, design: .rounded)).foregroundStyle(DS.mist)
-                .frame(width: size, height: size)
-                .background(Circle().fill(Color.white.opacity(0.07)))
-                .overlay(Circle().strokeBorder(DS.hairline))
-                .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(L.s("How it works"))
+        // Build 11: no intro overlays any more, so no "?" either.
+        EmptyView()
     }
 }
 

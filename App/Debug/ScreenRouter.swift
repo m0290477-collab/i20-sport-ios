@@ -64,6 +64,10 @@ enum ScreenRouter {
             }
         }
         if UserDefaults.standard.bool(forKey: "matchday") { p.matchDay = true }
+        // Build 11: `-demoleague football/nfl` puts a league first on Home for the shot.
+        if let k = UserDefaults.standard.string(forKey: "demoleague") {
+            p.followedLeagues.removeAll { $0 == k }; p.followedLeagues.insert(k, at: 0)
+        }
         store.prefs = p
         if let t = UserDefaults.standard.string(forKey: "toast") {
             Task { try? await Task.sleep(for: .seconds(6)); ToastCenter.shared.show(t, symbol: "bell.fill") }
@@ -102,6 +106,15 @@ enum ScreenRouter {
         case "settings": router.showSettings = true
         case "credits": router.showCredits = true
         case "menu": router.showMenu = true
+        case "calendar":
+            // Build 11: the header calendar drawer over Home.
+            router.page = .home
+            try? await Task.sleep(for: .seconds(2))
+            DrawerCenter.shared.present(height: 0.66) { CalendarDrawer() }
+        case "homeday":
+            // Build 11: Home jumped to a day (`-calday -3` = three days ago).
+            let off = Int(UserDefaults.standard.string(forKey: "calday") ?? "-3") ?? -3
+            router.jumpHome(to: Calendar.current.date(byAdding: .day, value: off, to: Date()) ?? Date())
         case "search": router.showSearch = true
         case "customize": router.showCustomize = true
         case "transfers": router.tool = .transfers
@@ -124,7 +137,7 @@ enum ScreenRouter {
             // `-section transfers|predict|quiz|myXI|…` any main section by name.
             let n = UserDefaults.standard.string(forKey: "section") ?? ""
             let all: [MainSection] = [.home, .myTeams, .search, .moments, .legends, .play, .predict, .quiz, .myXI, .transfers, .myPlayers,
-                                      .calendar, .compare, .rivalries, .onThisDay, .customize, .widgets, .alerts, .settings]
+                                      .customize, .widgets, .alerts, .settings]
             router.go(all.first { String(describing: $0) == n } ?? .home)
         case "menuslow":
             // Pill → panel morph frames: opens the menu with a slow (6 s) spring after 4 s.

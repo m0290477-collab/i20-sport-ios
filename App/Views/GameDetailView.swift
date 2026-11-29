@@ -7,11 +7,16 @@ import UIKit
 struct GameSheet: View {
     let context: GameSheetContext
     @State private var current: String
+    /// Build 11 (owner: paging froze): only the settled page builds the full game page; while a swipe is under way and
+    /// for its neighbours, a light header-only card stands in. The full page appears once the page has settled.
+    @State private var settled: String
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(context: GameSheetContext) {
         self.context = context
-        _current = State(initialValue: context.games[safe: context.index]?.id ?? context.games.first?.id ?? "")
+        let first = context.games[safe: context.index]?.id ?? context.games.first?.id ?? ""
+        _current = State(initialValue: first)
+        _settled = State(initialValue: first)
     }
 
     private var index: Int { context.games.firstIndex { $0.id == current } ?? 0 }
@@ -40,8 +45,18 @@ struct GameSheet: View {
                 .padding(.top, 2)
                 SheetNav {
                     TabView(selection: $current) {
-                        ForEach(context.games) { g in
-                            GameDetailView(game: g, isCurrent: current == g.id, topInset: 0, bottomInset: bottom, card: true)
+                        ForEach(Array(context.games.enumerated()), id: \.element.id) { i, g in
+                            Group {
+                                if B11Legacy.on {
+                                    GameDetailView(game: g, isCurrent: current == g.id, topInset: 0, bottomInset: bottom, card: true)
+                                } else if g.id == current && g.id == settled {
+                                    GameDetailView(game: g, isCurrent: true, topInset: 0, bottomInset: bottom, card: true)
+                                } else if abs(i - index) <= 1 {
+                                    GameCardPeek(game: g)
+                                } else {
+                                    Color.clear       // at most three pages are alive
+                                }
+                            }
                                 .background(GameCardBackground(game: g))
                                 .clipShape(UnevenRoundedRectangle(topLeadingRadius: 34, bottomLeadingRadius: 0, bottomTrailingRadius: 0, topTrailingRadius: 34, style: .continuous))
                                 .padding(.horizontal, 8)
@@ -58,16 +73,105 @@ struct GameSheet: View {
         }
         .background(DS.ink.ignoresSafeArea())
         .onChange(of: current) { _, _ in Haptics.select() }
+        .onAppear { TipsCenter.shared.inGameCard = true; if TipsCenter.shared.showing != nil { TipsCenter.shared.showing = nil } }
+        #if DEBUG
+        .onReceive(NotificationCenter.default.publisher(for: .perfPage)) { _ in
+            if let n = context.games[safe: index + 1] { withAnimation(.easeInOut(duration: 0.35)) { current = n.id } }
+        }
+        #endif
+        .onDisappear { TipsCenter.shared.inGameCard = false }
         .task(id: current) {
-            // Warm the neighbouring pages so a swipe lands on data, not skeletons.
+            // The page has to rest for a moment before its full page is built (a fast swipe through several games
+            // builds none of them); cancelled automatically when the user swipes on.
+            if settled != current {
+                try? await Task.sleep(for: .milliseconds(240))
+                guard !Task.isCancelled else { return }
+                var t = Transaction(); t.disablesAnimations = true
+                withTransaction(t) { settled = current }
+            }
+            // Then warm the neighbours' data (no views) so the next swipe lands on data, not skeletons.
             guard let i = context.games.firstIndex(where: { $0.id == current }) else { return }
-            try? await Task.sleep(for: .milliseconds(350))
+            try? await Task.sleep(for: .milliseconds(700))
             for n in [i + 1, i - 1] {
                 guard !Task.isCancelled, let g = context.games[safe: n] else { continue }
                 await DataStore.shared.loadDetail(g)
             }
         }
         .preferredColorScheme(.dark)
+    }
+}
+
+/// Build 11: the light stand-in for a game card while it is being swiped to (or is a neighbour): the same header
+/// geometry as the full page (grabber, league chip row, crests, full names, score, status) and quiet placeholders
+/// below. No data loads, no timers, no scroll view, so paging stays at 60 fps.
+struct GameCardPeek: View {
+    @Environment(DataStore.self) private var store
+    let game: Game
+    var body: some View {
+        let g = DayTab.allCases.lazy.compactMap { d in store.games(game.leagueKey, d).first { $0.id == game.id } }.first ?? game
+        let hidden = store.scoreHidden(g)
+        VStack(spacing: 12) {
+            Capsule().fill(Color.white.opacity(0.35)).frame(width: 40, height: 5).padding(.top, 2)
+            HStack {
+                HStack(spacing: 8) {
+                    LeagueLogo(league: LeagueCatalog.league(g.leagueKey), size: 20)
+                    Text(LeagueCatalog.league(g.leagueKey)?.name(L.language) ?? "").font(.system(size: 15, weight: .semibold)).lineLimit(1)
+                }
+                .padding(.horizontal, 12).frame(height: 40)
+                .background(Capsule().fill(Color.black.opacity(0.22)))
+                Spacer()
+            }
+            .frame(height: 44)
+            Color.clear.frame(height: 18)
+            if g.competitors.count == 2 {
+                HStack(alignment: .top, spacing: 0) {
+                    side(g.leftSide)
+                    VStack(spacing: 10) {
+                        if g.state == .pre {
+                            Text(GameText.time(g.date)).font(.num(30, .bold)).lineLimit(1).minimumScaleFactor(0.6)
+                        } else {
+                            let len = (g.leftSide?.score ?? "0").count + (g.rightSide?.score ?? "0").count
+                            let size: CGFloat = len >= 6 ? 38 : (len == 5 ? 44 : (len == 4 ? 50 : 56))
+                            Text(hidden ? "– –" : "\(g.leftSide?.score ?? "0") – \(g.rightSide?.score ?? "0")")
+                                .font(.system(size: size, weight: .bold, design: .rounded)).monospacedDigit()
+                                .lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 6)
+                            Text(GameText.status(g)).font(.system(size: 14, weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1)
+                        }
+                    }
+                    .frame(maxWidth: .infinity).padding(.top, 18)
+                    side(g.rightSide)
+                }
+                .environment(\.layoutDirection, .leftToRight)
+            } else {
+                Text(g.eventName ?? g.name).font(.rounded(24, .heavy)).multilineTextAlignment(.center)
+            }
+            VStack(spacing: 12) {
+                RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(0.06)).frame(height: 36)
+                RoundedRectangle(cornerRadius: 22).fill(Color.white.opacity(0.05)).frame(height: 150)
+                RoundedRectangle(cornerRadius: 22).fill(Color.white.opacity(0.04)).frame(height: 220)
+            }
+            .padding(.top, 14)
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(DS.pearl)
+        .padding(.horizontal, 14)
+        .padding(.top, 6)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .allowsHitTesting(false)
+    }
+
+    private func side(_ c: Competitor?) -> some View {
+        VStack(spacing: 8) {
+            if let c {
+                TeamLogo(url: c.logoURL, size: 50, fallbackText: c.abbreviation)
+                    .frame(width: 78, height: 78)
+                    .background(Circle().fill(DS.s1))
+                    .overlay(Circle().strokeBorder(DS.hairline))
+                Text(c.displayName).font(.system(size: 16, weight: .semibold))
+                    .lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.75)
+            }
+        }
+        .frame(width: GameDetailView.sideWidth)
     }
 }
 
@@ -157,6 +261,9 @@ struct GameDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(Router.self) private var router
     @State private var tab: DetailTab
+    /// True until the user picks a tab: while it holds, the tab follows the Summary tab as the tab list fills in.
+    @State private var autoTab = true
+    @State private var autoSet: DetailTab?
     /// 0 = full header, 1 = compact bar fully shown (continuous, from the scroll offset).
     @State private var collapse: CGFloat = 0
     /// 1 = big header fully visible, 0 = faded (it is under the compact bar).
@@ -173,7 +280,12 @@ struct GameDetailView: View {
     }
     /// Height of the compact bar (status bar + one row); the tabs pin right under it.
     private var barH: CGFloat { (topInset ?? 0) + 52 }
-    @State private var pull: CGFloat = 0
+    /// Build 11: the pull-to-close offset lives in gesture state, so a drag the pager or the scroll view takes over
+    /// (cancelled, no onEnded) springs back by itself and the card never stays half-pulled. The axis locks after
+    /// the first 10 pt: sideways = paging (the card never moves down), down = close.
+    private struct PullState { var axis: Int = 0; var y: CGFloat = 0 }   // axis 0 = undecided, 1 = down, 2 = other
+    @GestureState(resetTransaction: Transaction(animation: .spring(response: 0.32, dampingFraction: 0.86))) private var pullState = PullState()
+    private var pull: CGFloat { pullState.y }
     /// Where the scroll content really starts on screen (frame top + automatic content inset), so the
     /// header buttons always sit just under the status bar whatever the container does with safe areas.
     @State private var scrollTop: CGFloat = 0
@@ -190,7 +302,8 @@ struct GameDetailView: View {
         self.topInset = topInset
         self.bottomInset = bottomInset
         self.card = card
-        _tab = State(initialValue: GameTabMemory.tabs[game.id] ?? (game.sport == .soccer && game.state != .pre ? .facts : .stats))
+        // Build 11 (owner): a game always opens on Summary (its first tab), never a remembered tab or H2H.
+        _tab = State(initialValue: game.sport.isTeamSport ? (game.sport == .soccer && game.state != .pre ? .facts : .stats) : .results)
     }
 
     /// Top padding of the header: lands the button row 6 pt under the status bar.
@@ -236,6 +349,14 @@ struct GameDetailView: View {
     /// Any goal in the match, from the score itself (known before any detail loads).
     private var hasGoals: Bool {
         g.competitors.contains { Int($0.score ?? "0") ?? 0 > 0 } || !(detail?.goals?.isEmpty ?? true)
+    }
+
+    /// Summary first: the Summary tab when the game has one, else the tab list's first.
+    private func setSummary(_ ts: [DetailTab]) {
+        // Every sport (owner, IMG_8910/8912): Summary when there is one, else the first tab that is not H2H.
+        let t: DetailTab = ts.contains(.facts) ? .facts : (ts.first { $0 != .h2h } ?? ts.first ?? .stats)
+        autoSet = t
+        if tab != t { tab = t }
     }
 
     private var tabs: [DetailTab] {
@@ -332,6 +453,7 @@ struct GameDetailView: View {
             scrollTop = max(0, v)
         }
         .onChange(of: tab) { old, t in
+            if t != autoSet { autoTab = false }
             GameTabMemory.tabs[game.id] = t
             // Tabs pin once the header has scrolled away; keep them pinned and restore the tab's own position.
             let pinY = max(0, headerH + 10)
@@ -348,7 +470,7 @@ struct GameDetailView: View {
             #if DEBUG
             if let t = UserDefaults.standard.string(forKey: "tab"), let dt = DetailTab(rawValue: t), ts.contains(dt), tab != dt { tab = dt; return }
             #endif
-            if !ts.contains(tab) { tab = GameTabMemory.tabs[game.id].flatMap { ts.contains($0) ? $0 : nil } ?? ts.first ?? .stats }
+            if autoTab { setSummary(ts) } else if !ts.contains(tab) { setSummary(ts) }
         }
 
         .overlay(alignment: .top) {
@@ -378,10 +500,11 @@ struct GameDetailView: View {
         #endif
         .sheet(isPresented: $showTimeMachine) { Group { if let d = rawDetail { TimeMachineView(game: rawG, detail: d) } }.appDirection() }
         .onChange(of: rawG) { _, new in StreamDelay.shared.record(new, rawDetail) }
-        .onChange(of: tabs) { _, new in if !new.contains(tab) { tab = new.first ?? .stats } }
         .task(id: isCurrent) {
             guard isCurrent else { return }
-            if !tabs.contains(tab) { tab = tabs.first ?? .stats }
+            // Opening a game or swiping to a neighbour lands on Summary (the strip reveals its first pill).
+            autoTab = true
+            setSummary(tabs)
             #if DEBUG
             if let t = UserDefaults.standard.string(forKey: "tab"), let dt = DetailTab(rawValue: t), tabs.contains(dt) { tab = dt }
             #endif
@@ -499,7 +622,7 @@ struct GameDetailView: View {
                 if AlertSubs.supports(g.leagueKey) {
                     NotifyBellButton(target: .game(g), disabled: g.state == .post || g.state == .postponed)
                 }
-                LiveActivityButton(game: g).featureIntro(.livePin)
+                LiveActivityButton(game: g)
                 ShareLink(item: ScoreCardImage(game: g), message: Text(ShareCard.text(g, hidden: hidden)), preview: SharePreview(ShareCard.text(g, hidden: hidden), image: Image("BrandMark"))) {
                     Glyph(name: "share", size: 22).foregroundStyle(DS.pearl)
                         .frame(width: 44, height: 44)
@@ -518,7 +641,7 @@ struct GameDetailView: View {
             if g.sport.isTeamSport, g.competitors.count == 2 {
                 HStack(alignment: .top, spacing: 0) {
                     bigSide(g.leftSide)
-                    VStack(spacing: 8) {
+                    VStack(spacing: 10) {
                         if g.state == .pre || g.state == .postponed {
                             Text(g.state == .pre ? GameText.time(g.date) : GameText.status(g))
                                 .font(.num(30, .bold)).foregroundStyle(DS.pearl).multilineTextAlignment(.center)
@@ -527,17 +650,20 @@ struct GameDetailView: View {
                                 Text(GameText.shortDate(g.date)).font(.system(size: 14, weight: .medium)).foregroundStyle(DS.mist)
                             }
                         } else {
-                            // Three-digit scores (NBA, NFL totals) get a smaller size so they never run into the crests.
+                            // Build 11: the score always fits BETWEEN the crests (the sides have a fixed width, the
+                            // score shrinks with its digit count and can scale down further, never past the column).
                             let scoreLen = (g.leftSide?.score ?? "0").count + (g.rightSide?.score ?? "0").count
-                            let scoreSize: CGFloat = scoreLen >= 5 ? 42 : (scoreLen == 4 ? 50 : 56)
-                            HStack(spacing: 8) {
+                            let scoreSize: CGFloat = scoreLen >= 6 ? 38 : (scoreLen == 5 ? 44 : (scoreLen == 4 ? 50 : 56))
+                            HStack(spacing: 6) {
                                 SpoilerScore(text: g.leftSide?.score ?? "0", hidden: hidden, size: scoreSize,
                                              dim: g.state == .post && g.leftSide.map { GameText.isLoser($0, in: g) } == true, animated: true) { store.revealed.insert(g.id) }
                                 Text("–").font(.num(30, .medium)).foregroundStyle(DS.slate)
                                 SpoilerScore(text: g.rightSide?.score ?? "0", hidden: hidden, size: scoreSize,
                                              dim: g.state == .post && g.rightSide.map { GameText.isLoser($0, in: g) } == true, animated: true) { store.revealed.insert(g.id) }
                             }
-                            .fixedSize()
+                            .lineLimit(1)
+                            .frame(maxWidth: .infinity)
+                            .padding(.horizontal, 6)
                             if g.isLive {
                                 // Build 10: the clock ticks mm:ss in front of you (45+1:12 in stoppage).
                                 HStack(spacing: 6) {
@@ -559,7 +685,7 @@ struct GameDetailView: View {
                         }
                         if g.isLive, g.sport == .baseball, let s = g.situation { BasesView(s: s) }
                     }
-                    .frame(minWidth: 136)
+                    .frame(maxWidth: .infinity)
                     .padding(.top, 18)
                     bigSide(g.rightSide)
                 }
@@ -581,17 +707,22 @@ struct GameDetailView: View {
         }
         .contentShape(Rectangle())
         .simultaneousGesture(
-            DragGesture(minimumDistance: 14)
-                .onChanged { v in
-                    guard topInset != nil, v.translation.height > 0, abs(v.translation.height) > abs(v.translation.width) else { return }
-                    pull = v.translation.height * 0.55
+            DragGesture(minimumDistance: 10)
+                .updating($pullState) { v, st, _ in
+                    guard topInset != nil else { return }
+                    if st.axis == 0 {
+                        // Lock once: down and mostly vertical, with the page scrolled to the top → pull to close.
+                        let down = v.translation.height > 0 && abs(v.translation.height) > abs(v.translation.width) * 1.3
+                        st.axis = down && scrollMem.y <= 2 ? 1 : 2
+                    }
+                    if st.axis == 1 { st.y = max(0, v.translation.height) * 0.55 }
                 }
                 .onEnded { v in
-                    if topInset != nil, v.translation.height > 120 || v.predictedEndTranslation.height > 260 {
+                    guard topInset != nil, scrollMem.y <= 2 else { return }
+                    let vertical = v.translation.height > 0 && abs(v.translation.height) > abs(v.translation.width) * 1.3
+                    if vertical, v.translation.height > 120 || v.predictedEndTranslation.height > 260 {
                         Haptics.select()
                         dismiss()
-                    } else {
-                        withAnimation(Theme.spring) { pull = 0 }
                     }
                 }
         )
@@ -636,16 +767,21 @@ struct GameDetailView: View {
                     .frame(width: 78, height: 78)
                     .background(Circle().fill(RadialGradient(colors: [col.opacity(0.35), DS.s1], center: .center, startRadius: 0, endRadius: 52)))
                     .overlay(Circle().strokeBorder(DS.hairline))
-                Text((c.seed.map { $0 + " " } ?? "") + c.displayShort).font(.system(size: 16, weight: .semibold)).foregroundStyle(DS.pearl)
-                    .lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.85)
+                // Build 11 (owner): full names on the card ("Crystal Palace", not "C Palace").
+                Text((c.seed.map { $0 + " " } ?? "") + c.displayName).font(.system(size: 16, weight: .semibold)).foregroundStyle(DS.pearl)
+                    .lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.75)
                     .fixedSize(horizontal: false, vertical: true)
                 if let r = c.record, !r.isEmpty {
                     Text(r).font(.num(12.5, .medium)).foregroundStyle(DS.slate).monospacedDigit()
                 }
             }
         }
-        .frame(maxWidth: .infinity)
+        .frame(width: Self.sideWidth)
     }
+
+    /// Build 11: fixed width of each team column in the big header (78-pt crest + a little air), so the score
+    /// column between them is known and a 3-digit score can never reach a crest.
+    static let sideWidth: CGFloat = 108
 
     @ViewBuilder
     private var scorersLine: some View {
@@ -737,7 +873,7 @@ struct GameDetailView: View {
                 else if store.isOffline { OfflineCard { Task { await store.loadDetail(game, force: true) } }.card() }
                 else if gaveUp { FirstMeetingCard(game: g) }
                 else { SkeletonCard(lines: 4) }
-                if g.sport == .soccer { TeamCompareCard(game: g, homeColor: homeColor, awayColor: awayColor).featureIntro(.compare) }
+                if g.sport == .soccer { TeamCompareCard(game: g, homeColor: homeColor, awayColor: awayColor) }
                 if g.state == .pre { WinVoteCard(game: g, homeColor: homeColor, awayColor: awayColor) }
             }
         case .winprob:

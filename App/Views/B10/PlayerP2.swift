@@ -38,6 +38,7 @@ struct PlayerPageView: View {
     }
 
     var body: some View {
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(spacing: 14) {
                 hero
@@ -49,7 +50,7 @@ struct PlayerPageView: View {
                     RadarCard(fm: fm, tint: tint)
                     if fm.keeper, !fm.j["shotsFaced"].array.isEmpty { ShotsFacedCard(shots: fm.j["shotsFaced"].array) }
                     LastGamesCard(fm: fm, leagueKey: leagueKey)
-                    TrophyCard(items: fm.j["trophies"].array)
+                    TrophyCard(items: fm.j["trophies"].array).id("trophies")
                     CareerCard(fm: fm, leagueKey: leagueKey)
                     ValueCard(values: fm.j["values"].array, tint: tint)
                 } else if let espn {
@@ -73,6 +74,14 @@ struct PlayerPageView: View {
                 if loaded, fm != nil || espn != nil { compareButton }
             }
             .padding(.horizontal, 12).padding(.top, 56).padding(.bottom, 40)
+        }
+        #if DEBUG
+        .task(id: loaded) {
+            guard loaded, UserDefaults.standard.string(forKey: "pscroll") == "trophies" else { return }
+            try? await Task.sleep(for: .seconds(2))
+            withAnimation(nil) { proxy.scrollTo("trophies", anchor: .top) }
+        }
+        #endif
         }
         .scrollIndicators(.hidden)
         .background(ScreenBackground(tint: tint).ignoresSafeArea())

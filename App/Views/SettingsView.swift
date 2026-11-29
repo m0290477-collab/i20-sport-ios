@@ -44,17 +44,6 @@ struct SettingsView: View {
                         }
                         .buttonStyle(PressableRowStyle())
                         RowDivider()
-                        // Build 9: every feature intro shows again on its next visit.
-                        Button { Haptics.select(); TipsCenter.shared.resetAll(); ToastCenter.shared.show(L.s("Tips will show again"), symbol: "checkmark.circle.fill", anchor: .center) } label: {
-                            HStack(spacing: 12) {
-                                IconChip(symbol: "questionmark.circle", tint: DS.mint)
-                                Text(L.s("Show tips again")).font(.rounded(16, .semibold))
-                                Spacer()
-                            }
-                            .padding(14).contentShape(Rectangle())
-                        }
-                        .buttonStyle(PressableRowStyle())
-                        RowDivider()
                         Button { Haptics.select(); router.go(.widgets) } label: {
                             HStack(spacing: 12) {
                                 IconChip(symbol: "square.grid.2x2", tint: DS.sky)

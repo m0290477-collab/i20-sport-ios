@@ -358,23 +358,6 @@ final class LegendsStore {
 
     // MARK: legend extras
 
-    /// Dated events for "On this day" and the timeline: birthdays, deaths and curated milestones.
-    struct DatedEvent: Identifiable, Hashable { var id: String { legendId + date + text }; let legendId: String; let date: String; let text: String; let kind: String }
-
-    func events(for l: Legend) -> [DatedEvent] {
-        var out = [DatedEvent(legendId: l.id, date: l.born, text: L.f("%@ is born", l.name), kind: "born")]
-        if let d = l.died { out.append(DatedEvent(legendId: l.id, date: d, text: L.f("%@ dies", l.name), kind: "died")) }
-        out += (l.milestones ?? []).map { DatedEvent(legendId: l.id, date: $0.date, text: $0.text, kind: "milestone") }
-        return out
-    }
-
-    /// Events whose month-day is today (user's calendar).
-    func onThisDay(_ date: Date = Date()) -> [DatedEvent] {
-        let c = Calendar.current.dateComponents([.month, .day], from: date)
-        let md = String(format: "-%02d-%02d", c.month ?? 1, c.day ?? 1)
-        return all.flatMap(events(for:)).filter { $0.date.count == 10 && $0.date.hasSuffix(md) }
-    }
-
     /// Year-by-year timeline: career moves and title years parsed from the data.
     struct YearEntry: Identifiable, Hashable { var id: Int { year }; let year: Int; var lines: [String]; var titlesSoFar: Int }
 

@@ -12,6 +12,11 @@ struct ScoreboardPage: View {
     @State private var pullY: CGFloat = 0
     @State private var refreshing = false
     @State private var showWhatIf = false
+    /// Build 11: games of the day picked in the header calendar (Home only).
+    @State private var dated: [(String, [Game])] = []
+    @State private var datedLoading = false
+
+    private var pickedDay: Date? { if case .home = kind { return router.homeDate } else { return nil } }
 
     private var leagues: [String] {
         switch kind {
@@ -41,11 +46,12 @@ struct ScoreboardPage: View {
         ScrollViewReader { proxy in
         ScrollView {
             LazyVStack(spacing: 0) {
+                Color.clear.frame(height: 0).id("top")
                 WeakNetworkBanner(leagues: leagues, day: day)
                 if case .home = kind, store.prefs.followedLeagues.isEmpty && store.prefs.followedTeams.isEmpty {
                     welcome
                 } else {
-                    if case .home = kind, day == .today {
+                    if case .home = kind, day == .today, pickedDay == nil {
                         if !store.prefs.followedPlayers.isEmpty { YourPlayersCard().padding(.bottom, 12) }
                         if !store.prefs.followedTeams.isEmpty { MyTeamsSummaryCard().padding(.bottom, 12) }
                     }
@@ -61,10 +67,20 @@ struct ScoreboardPage: View {
                             .h3Segment(.single)
                     } else {
                         // The one big card: day control on top, then the sections.
-                        GlassSegmented(items: DayTab.allCases, selection: $day, tint: tint) { $0.title }
-                            .padding(.horizontal, 12).padding(.top, 12).padding(.bottom, 4)
-                            .h3Segment(.top)
-                        cardBody
+                        if let d = pickedDay {
+                            HomeDayBar(date: d, tint: tint)
+                                .padding(.horizontal, 12).padding(.top, 12).padding(.bottom, 4)
+                                .h3Segment(.top)
+                            datedBody
+                        } else {
+                            GlassSegmented(items: DayTab.allCases, selection: $day, tint: tint) { $0.title }
+                                .padding(.horizontal, 12).padding(.top, 12).padding(.bottom, 4)
+                                .h3Segment(.top)
+                            // Build 11: the day lists swap instantly (cached per day); only the segment's lozenge
+                            // slides. Animating the whole card's rows on a day switch made it feel heavy.
+                            cardBody
+                                .transaction(value: day) { if !B11Legacy.on { $0.animation = nil } }
+                        }
                         Color.clear.frame(height: 14).h3Segment(.bottom)
                     }
                     if case .league(let k) = kind, let def = LeagueCatalog.league(k) { leagueExtras(k, def) }
@@ -80,6 +96,12 @@ struct ScoreboardPage: View {
             if let d = UserDefaults.standard.string(forKey: "day").flatMap(DayTab.init(rawValue:)) { day = d }
         }
         #endif
+        .task(id: pickedDay) { await loadDated() }
+        .onChange(of: router.homeJump) { _, _ in
+            // Calendar pick of today: back to Home's own Today.
+            if pickedDay == nil, day != .today { day = .today }
+            withAnimation(nil) { proxy.scrollTo("top", anchor: .top) }
+        }
         .sheet(isPresented: $showWhatIf) { Group { if case .league(let k) = kind { WhatIfView(leagueKey: k) } }.appDirection() }
         .onScrollGeometryChange(for: CGFloat.self) { g in max(0, -(g.contentOffset.y + g.contentInsets.top)).rounded() } action: { _, v in pullY = v }
         .overlay(alignment: .top) {
@@ -109,13 +131,55 @@ struct ScoreboardPage: View {
             if day == .today, onScreen { await store.pollLive(leagues: leagues) }
         }
         #if DEBUG
-        .onAppear { if case .league = kind, onScreen { PerfProbe.endAfterFrame("tab_switch_ms") } }
+        .onAppear { if case .league = kind, onScreen { PerfProbe.endAfterFrame("tab_switch_ms"); PerfProbe.endAfterFrame("section_switch_ms") } }
+        .onReceive(NotificationCenter.default.publisher(for: .perfDay)) { n in
+            guard case .home = kind, let d = n.object as? DayTab else { return }
+            withAnimation(DS.Motion.move) { day = d }
+            PerfProbe.endAfterFrame("day_switch_ms")
+        }
         .onReceive(NotificationCenter.default.publisher(for: .perfScroll)) { _ in
             guard case .home = kind else { return }
             let all = leagues.flatMap { store.games($0, day) }
             if let last = all.last { withAnimation(.linear(duration: 2)) { proxy.scrollTo("row-" + last.id, anchor: .bottom) } }
         }
         #endif
+        }
+    }
+
+    // MARK: picked calendar day (build 11)
+
+    private func loadDated() async {
+        guard let d = pickedDay else { dated = []; return }
+        datedLoading = true
+        dated = []
+        let r = await store.gamesOn(d, leagues: leagues)
+        guard pickedDay == d else { return }
+        // Home's order, only leagues the app knows (a header never shows a raw key).
+        let order = store.prefs.homeLeagues
+        dated = r.filter { LeagueCatalog.league($0.0) != nil }
+            .sorted { (order.firstIndex(of: $0.0) ?? 999) < (order.firstIndex(of: $1.0) ?? 999) }
+            .map { ($0.0, sorted($0.1)) }
+        datedLoading = false
+    }
+
+    @ViewBuilder
+    private var datedBody: some View {
+        if datedLoading && dated.isEmpty {
+            skeletonRows.padding(.horizontal, 16).h3Segment(.middle)
+        } else if dated.isEmpty {
+            VStack(spacing: 8) {
+                I20Icon("calendar", size: 22, weight: .semibold).foregroundStyle(Theme.tertiary)
+                Text(L.s("No games for your leagues on this day")).font(.rounded(16, .semibold)).foregroundStyle(Theme.secondary)
+                    .multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity).padding(.vertical, 32).padding(.horizontal, 16)
+            .h3Segment(.middle)
+        } else {
+            ForEach(Array(dated.enumerated()), id: \.element.0) { i, sec in
+                if i > 0 { H3Divider(inset: false).h3Segment(.middle) }
+                H3LeagueHeader(leagueKey: sec.0, live: sec.1.filter(\.isLive).count, subtitle: Self.commonNote(sec.1)).h3Segment(.middle)
+                rows(sec.1, showLeague: false)
+            }
         }
     }
 

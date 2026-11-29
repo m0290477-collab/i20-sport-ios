@@ -127,69 +127,6 @@ struct MyPlayersScreen: View {
     }
 }
 
-// MARK: Rivalries (legends head-to-heads, grouped by sport)
-
-struct RivalriesScreen: View {
-    @Environment(LegendsStore.self) private var store
-    @Environment(Router.self) private var router
-
-    var body: some View {
-        let rivals = store.matchups
-        let sportIds = rivals.compactMap { store.legends[$0.a]?.sport }
-        var seen = Set<String>()
-        let order = sportIds.filter { seen.insert($0).inserted }
-        return ScrollView {
-            LazyVStack(alignment: .leading, spacing: 12) {
-                MainTitle(title: L.s("Rivalries"), glyph: "bolt", tint: DS.champagne,
-                          subtitle: L.f("%d great rivalries", rivals.count), tip: .legends)
-                ForEach(order, id: \.self) { sid in
-                    Text(sportName(sid)).overlineStyle(DS.champagne).padding(.top, 8)
-                    ForEach(rivals.filter { store.legends[$0.a]?.sport == sid }) { m in
-                        Button { router.push(m) } label: { RivalryCard(matchup: m) }.buttonStyle(PressableRowStyle())
-                    }
-                }
-            }
-            .padding(.horizontal, 16).padding(.bottom, DS.S.tabBarClearance)
-        }
-        .scrollIndicators(.hidden)
-        .task { await store.refreshLive() }
-    }
-
-    private func sportName(_ id: String) -> String {
-        guard let s = store.file?.sports.first(where: { $0.id == id }) else { return id.capitalized }
-        return L.isArabic ? s.ar : s.en
-    }
-}
-
-// MARK: On this day
-
-struct OnThisDayScreen: View {
-    @Environment(LegendsStore.self) private var store
-    @Environment(Router.self) private var router
-
-    var body: some View {
-        let events = store.onThisDay()
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                MainTitle(title: L.s("On this day"), glyph: "clock", tint: DS.amber, subtitle: GameText.longDate(Date()))
-                if events.isEmpty {
-                    // Never an empty screen: today's legend instead.
-                    if let l = store.all.first {
-                        Text(L.s("Nothing on this date yet. Meet a legend instead:")).font(.system(size: 15, weight: .medium)).foregroundStyle(DS.mist)
-                        Button { router.push(DetailRoute.legend(l.id)) } label: { LegendListCard(legend: l) }.buttonStyle(PressableRowStyle())
-                    }
-                } else {
-                    OnThisDayCard()
-                        .padding(16)
-                        .glassCard(tint: DS.amber.opacity(0.18))
-                }
-            }
-            .padding(.horizontal, 16).padding(.bottom, DS.S.tabBarClearance)
-        }
-        .scrollIndicators(.hidden)
-    }
-}
-
 // MARK: Widget (how to add)
 
 struct WidgetHowToScreen: View {

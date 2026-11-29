@@ -9,7 +9,7 @@ public enum L {
     public static var isArabic: Bool { language.resolved == .arabic }
 
     /// Every Arabic table, oldest first (a key is looked up in that order).
-    private static let tables: [[String: String]] = [ar, ar2, ar3, ar4, ar5, ar6, ar7, ar8, ar9, ar10, ar11, ar12]
+    private static let tables: [[String: String]] = [ar, ar2, ar3, ar4, ar5, ar6, ar7, ar8, ar9, ar10, ar11, ar12, ar13]
 
     public static func s(_ key: String) -> String {
         guard isArabic else { return key }
@@ -115,7 +115,7 @@ public enum L {
         "Goal!": "هدف!", "Offline — showing saved scores": "غير متصل — عرض النتائج المحفوظة",
         "Add fixtures to Calendar": "أضف المباريات إلى التقويم", "Added %d games to Calendar": "أُضيفت %d مباريات إلى التقويم",
         "Goal alerts": "تنبيهات الأهداف", "Next match": "المباراة القادمة", "Kick-off": "الانطلاق",
-        "Compare": "مقارنة", "Legends Quiz": "اختبار الأساطير", "On this day": "في مثل هذا اليوم", "Timeline": "الخط الزمني",
+        "Compare": "مقارنة", "Legends Quiz": "اختبار الأساطير", "Timeline": "الخط الزمني",
         "Who has more: %@?": "من لديه أكثر: %@؟", "Who has fewer: %@?": "من لديه أقل: %@؟", "Play again": "العب مجدداً",
         "%@ is born": "ولادة %@", "%@ dies": "وفاة %@", "Credits & Licenses": "الحقوق والتراخيص",
         "Legend photos are used under their free licences. Tap a credit to view the licence.": "تُستخدم صور الأساطير وفق تراخيصها الحرة. اضغط على أي حق لعرض الترخيص.",

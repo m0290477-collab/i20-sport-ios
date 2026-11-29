@@ -4,6 +4,7 @@ import SwiftUI
 /// follow, spoiler mode and Live Activity auto-start for this team.
 struct TeamPageView: View {
     @Environment(DataStore.self) private var store
+    @Environment(Router.self) private var router
     @Environment(\.dismiss) private var dismiss
     let ref: TeamRef
     @State private var section: TeamSection = .overview
@@ -170,11 +171,13 @@ struct TeamPageView: View {
             }
             ForEach(Array(list.enumerated()), id: \.element.id) { i, g in
                 if i > 0 { Divider().overlay(Theme.hairline) }
-                NavigationLink(value: g) {
+                // Build 11: the same game card as everywhere (no pushed game page).
+                Button { Haptics.select(); router.push(g) } label: {
                     VStack(alignment: .leading, spacing: 0) {
                         Text(GameText.shortDate(g.date)).font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary).padding(.top, 10)
                         GameRow(game: g)
                     }
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }

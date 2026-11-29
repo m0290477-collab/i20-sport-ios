@@ -2,6 +2,18 @@ import SwiftUI
 import UIKit
 import Darwin
 
+/// Build 11: `-legacy11 YES` (debug only) runs the build-10 paths for before/after numbers: full pages for every
+/// game while paging, cross-faded section swap, animated day lists.
+enum B11Legacy {
+    @MainActor static var on: Bool {
+        #if DEBUG
+        UserDefaults.standard.bool(forKey: "legacy11")
+        #else
+        false
+        #endif
+    }
+}
+
 #if DEBUG
 /// Build 9 simulator performance probe (debug builds only). Launch with `-perf YES` (and `-legacy YES` for the
 /// build-8 code paths: no launch gate, launch work not deferred, blur bars). It drives the app by itself and prints
@@ -30,7 +42,7 @@ enum PerfProbe {
     static func report(_ key: String, _ value: Double) {
         guard enabled, !reported.contains(key) else { return }
         reported.insert(key)
-        print("PERF \(key)=\(Int(value.rounded()))\(legacy ? " legacy" : "")")
+        print("PERF \(key)=\(Int(value.rounded()))\(legacy ? " legacy" : "")\(B11Legacy.on ? " legacy11" : "")")
         fflush(stdout)
     }
     static func mark(_ key: String) { marks[key] = CACurrentMediaTime() }
@@ -69,8 +81,43 @@ enum PerfProbe {
             mark("home_to_game_ms")
             router.open(pool, at: g)
             try? await Task.sleep(for: .seconds(3))
+            // Build 11: paging between games (three swipes) — dropped frames.
+            if pool.count > 3 {
+                let mon = FrameMonitor(); mon.start()
+                for _ in 0..<3 {
+                    NotificationCenter.default.post(name: .perfPage, object: nil)
+                    try? await Task.sleep(for: .milliseconds(700))
+                }
+                try? await Task.sleep(for: .milliseconds(600))
+                let (f, h) = mon.stop()
+                report("page_frames", Double(f)); report("page_hitches", Double(h))
+            }
             router.gameSheet = nil
             try? await Task.sleep(for: .seconds(1.5))
+        }
+        // Build 11: Yesterday / Today / Upcoming switches on Home — first frame and dropped frames.
+        do {
+            let mon = FrameMonitor(); mon.start()
+            mark("day_switch_ms")
+            NotificationCenter.default.post(name: .perfDay, object: DayTab.yesterday)
+            try? await Task.sleep(for: .milliseconds(900))
+            NotificationCenter.default.post(name: .perfDay, object: DayTab.upcoming)
+            try? await Task.sleep(for: .milliseconds(900))
+            NotificationCenter.default.post(name: .perfDay, object: DayTab.today)
+            try? await Task.sleep(for: .milliseconds(900))
+            let (f, h) = mon.stop()
+            report("day_frames", Double(f)); report("day_hitches", Double(h))
+        }
+        // Build 11: section switch through the menu path (Home → league) — dropped frames during the swap.
+        if store.prefs.homeLeagues.count > 1 {
+            let mon = FrameMonitor(); mon.start()
+            mark("section_switch_ms")
+            withAnimation(MenuMotion.close) { router.go(.league(store.prefs.homeLeagues[1])) }
+            try? await Task.sleep(for: .milliseconds(1200))
+            let (f, h) = mon.stop()
+            report("switch_frames", Double(f)); report("switch_hitches", Double(h))
+            router.go(.home)
+            try? await Task.sleep(for: .seconds(1))
         }
         // Tab switch: Home → first followed league page.
         if let k = store.prefs.homeLeagues.first {
@@ -92,7 +139,11 @@ enum PerfProbe {
     }
 }
 
-extension Notification.Name { static let perfScroll = Notification.Name("i20.perfScroll") }
+extension Notification.Name {
+    static let perfScroll = Notification.Name("i20.perfScroll")
+    static let perfPage = Notification.Name("i20.perfPage")
+    static let perfDay = Notification.Name("i20.perfDay")
+}
 
 @MainActor
 final class FrameMonitor: NSObject {

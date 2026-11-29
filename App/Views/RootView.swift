@@ -36,11 +36,13 @@ enum Page: Hashable, Identifiable {
 enum MainSection: Hashable {
     case home, myTeams, league(String), search
     case moments, legends, play, predict, quiz, myXI, transfers
-    case myPlayers, calendar, compare, rivalries, onThisDay, customize, widgets, alerts, settings
+    case myPlayers, customize, widgets, alerts, settings
 
-    /// The 16 round quick buttons of the menu, in the approved C5 order (4 per page).
-    static let quick: [MainSection] = [.home, .moments, .legends, .play, .predict, .quiz, .myXI, .transfers,
-                                       .myPlayers, .calendar, .compare, .rivalries, .onThisDay, .customize, .widgets, .alerts]
+    /// The round quick buttons of the menu (C5 glass mockup 34, 4 per page + a peek). Build 11: Home is a glass row
+    /// above My Teams; On this day removed; Rivalries and Compare live inside Legends; Calendar is the header's
+    /// calendar button; My Players is Home's card; Customize (menu Edit + Settings), Widget and Alerts (Settings
+    /// rows) left the buttons.
+    static let quick: [MainSection] = [.moments, .legends, .play, .predict, .quiz, .myXI, .transfers]
 
     var title: String {
         switch self {
@@ -56,10 +58,6 @@ enum MainSection: Hashable {
         case .myXI: L.s("My XI")
         case .transfers: L.s("Transfers")
         case .myPlayers: L.s("My Players")
-        case .calendar: L.s("Calendar")
-        case .compare: L.s("Compare")
-        case .rivalries: L.s("Rivalries")
-        case .onThisDay: L.s("On this day")
         case .customize: L.s("Customize")
         case .widgets: L.s("Widget")
         case .alerts: L.s("Alerts")
@@ -82,10 +80,6 @@ enum MainSection: Hashable {
         case .myXI: "builder"
         case .transfers: "transfer"
         case .myPlayers: "shirt"
-        case .calendar: "calendar"
-        case .compare: "stats"
-        case .rivalries: "bolt"
-        case .onThisDay: "clock"
         case .customize: "filter"
         case .widgets: "pin"
         case .alerts: "bell"
@@ -98,10 +92,10 @@ enum MainSection: Hashable {
         switch self {
         case .home, .myXI, .customize, .search: "4BE3A8"
         case .moments, .myPlayers, .alerts: "FF7A70"
-        case .legends, .rivalries, .myTeams: "E9CF95"
-        case .play, .transfers, .calendar: "7CC4FF"
-        case .predict, .compare, .widgets: "B8A9FF"
-        case .quiz, .onThisDay: "FFCF4A"
+        case .legends, .myTeams: "E9CF95"
+        case .play, .transfers: "7CC4FF"
+        case .predict, .widgets: "B8A9FF"
+        case .quiz: "FFCF4A"
         case .league(let k): LeagueCatalog.league(k)?.colorHex ?? "4BE3A8"
         case .settings: "A9B3B7"
         }
@@ -113,8 +107,8 @@ enum MainSection: Hashable {
         case .league(let k): .league(k)
         case .search: .search
         case .moments, .myPlayers, .alerts: .moments
-        case .legends, .rivalries, .onThisDay, .compare: .legends
-        case .play, .transfers, .calendar, .widgets: .play
+        case .legends: .legends
+        case .play, .transfers, .widgets: .play
         case .predict: .predict
         case .quiz: .quiz
         case .settings: .neutral
@@ -129,7 +123,7 @@ enum MainSection: Hashable {
     var tip: FeatureTip? {
         switch self {
         case .moments: .moments
-        case .legends, .rivalries, .onThisDay: .legends
+        case .legends: .legends
         case .play: .play
         case .predict: .predict
         case .quiz: .quiz
@@ -138,7 +132,6 @@ enum MainSection: Hashable {
         case .customize: .customize
         case .widgets: .widgets
         case .alerts: .notifications
-        case .compare: .compare
         default: nil
         }
     }
@@ -169,6 +162,19 @@ final class Router {
     /// Step the onboarding cover opens on (0 = welcome; 1 = leagues, for upgrades).
     var onboardingStart = 0
 
+    /// Build 11: a day picked in the header's calendar drawer. Home shows that day's games while set
+    /// (nil = Home's own Yesterday / Today / Upcoming control). `homeJump` ticks on every pick.
+    var homeDate: Date?
+    var homeJump = 0
+
+    /// Calendar drawer pick: Home jumps to that day (today → Home's Today).
+    func jumpHome(to day: Date) {
+        let d = Calendar.current.startOfDay(for: day)
+        homeDate = Calendar.current.isDateInToday(d) ? nil : d
+        homeJump += 1
+        go(.home)
+    }
+
     /// Switch the main screen in place (closes the menu, pops any detail screens).
     func go(_ s: MainSection) {
         if showMenu { showMenu = false }
@@ -179,6 +185,17 @@ final class Router {
     /// Push a detail screen (team, player, legend, game, match-centre person …).
     func push<V: Hashable>(_ v: V) {
         if showMenu { showMenu = false }
+        // Build 11 (owner): every game opens as the game card, never as the old pushed full page.
+        if let g = v as? Game {
+            if gameSheet != nil {
+                // From inside a card (a player's or team's page): replace the card on show.
+                gameSheet = nil
+                Task { @MainActor in try? await Task.sleep(for: .milliseconds(450)); self.open([g], at: g) }
+            } else {
+                open([g], at: g)
+            }
+            return
+        }
         if gameSheet != nil { sheetPath.append(v) } else { path.append(v) }
     }
 
@@ -194,7 +211,7 @@ final class Router {
         get {
             switch main {
             case .moments: .moments
-            case .legends, .rivalries, .onThisDay, .compare: .legends
+            case .legends: .legends
             case .home, .myTeams, .league, .search: .scores
             default: .play
             }
@@ -374,9 +391,12 @@ struct MainShellScreen: View {
                 .environment(\.i20Main, true)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .id(contentID)
-                .transition(.opacity)
+                // Build 11 (owner): never a cross-fade of two screens on top of each other. The old screen leaves at
+                // once and the new one fades in over 120 ms; only the background palette animates (SectionBackdrop).
+                .transition(B11Legacy.on ? .opacity : .asymmetric(insertion: .opacity.animation(UIAccessibility.isReduceMotionEnabled ? nil : .easeOut(duration: 0.12)),
+                                                              removal: .identity))
         }
-        .animation(UIAccessibility.isReduceMotionEnabled ? nil : .easeInOut(duration: 0.22), value: contentID)
+        .animation(B11Legacy.on ? .easeInOut(duration: 0.22) : nil, value: contentID)
         .overlay(alignment: .topTrailing) {
             if router.showMenu {
                 ZStack(alignment: .topTrailing) {
@@ -384,7 +404,7 @@ struct MainShellScreen: View {
                         .onTapGesture { withAnimation(MenuMotion.close) { router.showMenu = false } }
                         .transition(.opacity)
                     C5Menu()
-                        .padding(.top, 54)
+                        .padding(.top, 60)
                         .padding(.horizontal, 12)
                         .transition(.asymmetric(insertion: .scale(scale: 0.2, anchor: .topTrailing).combined(with: .opacity),
                                                 removal: .scale(scale: 0.2, anchor: .topTrailing).combined(with: .opacity)))
@@ -416,10 +436,6 @@ struct MainShellScreen: View {
         case .myXI: LineupBuilderView().featureIntro(.builder)
         case .transfers: TransferCenterView().featureIntro(.transfers)
         case .myPlayers: MyPlayersScreen()
-        case .calendar: CalendarJumpView()
-        case .compare: CustomCompareView().featureIntro(.compare)
-        case .rivalries: RivalriesScreen()
-        case .onThisDay: OnThisDayScreen()
         case .customize: CustomizeView().featureIntro(.customize)
         case .widgets: WidgetHowToScreen().featureIntro(.widgets)
         case .alerts: NotificationsView()
@@ -442,13 +458,18 @@ struct MainHeader: View {
     let ns: Namespace.ID
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
             Button { router.go(.home) } label: { Wordmark() }
                 .buttonStyle(.plain)
                 .accessibilityLabel(L.s("Home"))
             Spacer(minLength: 8)
-            GlassCircleButton(glyph: "search", size: 46, tint: router.main.palette.glowColor.opacity(0.35)) { router.go(.search) }
+            GlassCircleButton(glyph: "search", size: 44, tint: router.main.palette.glowColor.opacity(0.35)) { router.go(.search) }
                 .accessibilityLabel(L.s("Search"))
+            // Build 11: Calendar left the menu: a glass button beside search opens the date drawer (jumps Home).
+            GlassCircleButton(glyph: "calendar", size: 44, tint: router.main.palette.glowColor.opacity(0.35)) {
+                DrawerCenter.shared.present(height: 0.66) { CalendarDrawer() }
+            }
+            .accessibilityLabel(L.s("Jump to a date"))
             SectionPill()
         }
         .padding(.horizontal, 16)
