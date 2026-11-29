@@ -58,7 +58,11 @@ struct TeamPageView: View {
                     case .overview:
                         if let p = page { TeamOverviewCards(leagueKey: ref.leagueKey, teamName: p.team.name, color: color) } else { SkeletonCard(lines: 4) }
                     case .schedule: games(upcoming: true)
-                    case .results: games(upcoming: false)
+                    case .results:
+                        VStack(spacing: 14) {
+                            if let p = page { SeasonPositionCard(leagueKey: ref.leagueKey, teamId: ref.teamId, schedule: p.schedule, color: color) }
+                            games(upcoming: false)
+                        }
                     case .roster: roster
                     }
                 }
@@ -81,6 +85,9 @@ struct TeamPageView: View {
         .pageChrome()
         .task {
             if !CentreStore.supports(ref.leagueKey), section == .overview { section = .schedule }
+            #if DEBUG
+            if UserDefaults.standard.string(forKey: "teamtab") == "results" { section = .results }
+            #endif
             async let sb: Void = store.loadViews(leagues: [ref.leagueKey], day: .today)
             async let st: Void = store.loadStandings(ref.leagueKey)
             await store.loadTeamPage(ref.leagueKey, teamId: ref.teamId)

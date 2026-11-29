@@ -15,5 +15,7 @@ extension L {
         "Player of the match": "رجل المباراة",
         "Open %@": "فتح %@",
         "Recent searches": "عمليات البحث الأخيرة",
+        "Season position": "المركز خلال الموسم", "Now %d of %d": "الآن %d من %d", "Best %d": "الأفضل %d",
+        "Games played": "المباريات الملعوبة",
     ]
 }
