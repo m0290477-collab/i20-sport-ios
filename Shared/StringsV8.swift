@@ -27,3 +27,26 @@ extension L {
         "Hall of Fame": "قاعة المشاهير",
     ]
 }
+
+extension L {
+    /// Injury return text from the match data ("Back in training", "Late December 2026") in the app language.
+    public static func returnText(_ raw: String) -> String {
+        guard isArabic else { return raw }
+        let fixed: [String: String] = [
+            "Back in training": "عاد إلى التدريبات", "Doubtful": "مشاركته مستبعدة", "Out for season": "غائب حتى نهاية الموسم",
+            "Unknown": "غير معروف", "Out for the season": "غائب حتى نهاية الموسم", "Few weeks": "بضعة أسابيع",
+            "Coming soon": "قريباً", "Late fitness test": "اختبار لياقة أخير", "Uncertain": "غير مؤكد",
+        ]
+        if let f = fixed[raw] { return f }
+        let parts = raw.split(separator: " ").map(String.init)
+        let when = ["Early": "أوائل", "Mid": "منتصف", "Late": "أواخر"]
+        let months = ["January": "يناير", "February": "فبراير", "March": "مارس", "April": "أبريل", "May": "مايو", "June": "يونيو",
+                      "July": "يوليو", "August": "أغسطس", "September": "سبتمبر", "October": "أكتوبر", "November": "نوفمبر", "December": "ديسمبر"]
+        if parts.count >= 2, let w = when[parts[0]], let m = months[parts[1]] {
+            return ([w, m] + parts.dropFirst(2)).joined(separator: " ")
+        }
+        if let m = months[parts.first ?? ""] { return ([m] + parts.dropFirst()).joined(separator: " ") }
+        return s(raw)
+    }
+}
+

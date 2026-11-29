@@ -67,7 +67,7 @@ extension Font {
     static func serif(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
         .system(size: size, weight: weight, design: .serif)
     }
-    /// Overline: semibold caps with a little tracking (apply `.tracking(0.8)` + uppercase text).
+    /// Overline: semibold caps with a little tracking (apply `.tracking(L.isArabic ? 0 : 0.8)` + uppercase text).
     static let overline = Font.system(size: 12.5, weight: .semibold)
 }
 
@@ -90,7 +90,7 @@ extension View {
 
     /// Overline caption: "SATURDAY 28 NOVEMBER".
     func overlineStyle(_ color: Color = DS.slate) -> some View {
-        self.font(.overline).tracking(0.8).textCase(.uppercase).foregroundStyle(color)
+        self.font(.overline).tracking(L.isArabic ? 0 : 0.8).textCase(.uppercase).foregroundStyle(color)
     }
 }
 
@@ -120,8 +120,10 @@ struct Glyph: View {
             .interpolation(.high)
             .scaledToFit()
             .frame(width: size, height: size)
+            .flipsForRightToLeftLayoutDirection(Glyph.directional.contains(name))   // back / forward arrows point the reading way
             .accessibilityHidden(true)
     }
+    static let directional: Set<String> = ["back", "chev"]
     static let hasOn: Set<String> = ["scores", "moments", "legends", "play", "star", "bell"]
 }
 
@@ -278,6 +280,7 @@ struct UnderlineTabs<T: Hashable>: View {
     @Binding var selection: T
     let title: (T) -> String
     @Namespace private var ns
+    @Environment(\.layoutDirection) private var dir
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -315,7 +318,7 @@ struct UnderlineTabs<T: Hashable>: View {
             // Soft fade at both edges so a row that scrolls never shows a word cut by the screen edge.
             .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.025),
                                          .init(color: .black, location: 0.95), .init(color: .clear, location: 1)],
-                                 startPoint: .leading, endPoint: .trailing))
+                                 startPoint: dir == .rightToLeft ? .trailing : .leading, endPoint: dir == .rightToLeft ? .leading : .trailing))
             .overlay(alignment: .bottom) { Rectangle().fill(DS.separator).frame(height: 1) }
             // Minimal scroll (no centring): the first tabs stay in view whenever the selected one fits.
             // The first / last tab also brings the row's edge margin into view, so the selected word is never cut.

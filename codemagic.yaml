@@ -167,6 +167,16 @@ workflows:
               v3_cpu home_idle -screen home
               v3_cpu game_live -screen game -tab facts
             fi
+            if [ "$SHOTS" = "11" ]; then
+              # Build 8 RTL touch-up check: arrows, letter spacing, name fade, injury return text (Arabic).
+              shoot 00_warmup 18 -screen home
+              shoot t_01_home_ar 22 -screen home -lang ar
+              shoot t_02_leagues_ar 14 -screen menu -lang ar
+              shoot t_03_legend_ar 16 -screen legend -lang ar
+              shoot t_04_team_ar 18 -screen team -lang ar
+              shoot t_05_settings_ar 10 -screen settings -lang ar
+              shoot t_06_notif_ar 12 -screen settings -push notifications -lang ar
+            fi
             if [ "$SHOTS" = "10" ]; then
               # Build 8 RTL check: sheets and full-screen pages now follow the in-app language (Arabic right to left).
               shoot 00_warmup 20 -screen home
@@ -224,7 +234,7 @@ workflows:
               shoot g_07_builder_share 30 -screen builder -builderdemo "Real Madrid" -buildershare YES
               shoot g_08_lineup_bench 32 -screen game -league soccer/ita.1 -event 401875081 -tab lineup -scrolly 1350
               shoot g_09_lineup_rating 30 -screen game -league soccer/ita.1 -event 401875081 -tab lineup
-            elif [ -n "$SHOTS" ] && [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ] && [ "$SHOTS" != "10" ]; then
+            elif [ -n "$SHOTS" ] && [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ] && [ "$SHOTS" != "10" ] && [ "$SHOTS" != "11" ]; then
               # Build-7 verification: the full build-7 list (restored) + round-2 owner fixes (f_).
               shoot 00_warmup 20 -screen home
               shoot f_01_lineup_rating 30 -screen game -league soccer/ita.1 -event 401875081 -tab lineup
@@ -282,7 +292,7 @@ workflows:
               shoot d_26_live_home 18 -screen home -liveonly YES
               shoot d_27_nba_game 26 -screen game -league basketball/nba
               shoot d_28_league_table 18 -screen league -tab table
-            elif [ "$P" = "pm_" ] && [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ] && [ "$SHOTS" != "10" ]; then
+            elif [ "$P" = "pm_" ] && [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ] && [ "$SHOTS" != "10" ] && [ "$SHOTS" != "11" ]; then
               shoot 00_offline_firstlaunch 10 -screen home -offline YES
               shoot 01_onboarding 8 -screen onboarding
               shoot 02_customize 10 -screen customize
@@ -339,7 +349,7 @@ workflows:
               cpu_sample home_idle -screen home
               cpu_sample game_live -screen game -tab facts
               cpu_sample game_stats -screen game -tab stats -league soccer/esp.1
-            elif [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ] && [ "$SHOTS" != "10" ]; then
+            elif [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ] && [ "$SHOTS" != "10" ] && [ "$SHOTS" != "11" ]; then
               # A freshly booted second simulator takes ~10 s per TLS trust check at first; warm it up.
               shoot 00_warmup 25 -screen home
               shoot 03_home 16 -screen home

@@ -174,7 +174,7 @@ struct UnavailableGrid: View {
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(p.name).font(.rounded(12, .semibold)).lineLimit(1)
                                 Text(p.type.contains("susp") ? L.s("Suspended") : L.s("Injured")).font(.rounded(11, .regular)).foregroundStyle(Theme.secondary)
-                                if let r = p.expectedReturn { Text(r).font(.rounded(11, .regular)).foregroundStyle(Theme.tertiary).lineLimit(1) }
+                                if let r = p.expectedReturn { Text(L.returnText(r)).font(.rounded(11, .regular)).foregroundStyle(Theme.tertiary).lineLimit(1) }
                             }
                             Spacer(minLength: 0)
                         }

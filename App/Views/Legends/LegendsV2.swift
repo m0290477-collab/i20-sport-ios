@@ -252,7 +252,7 @@ struct HeroCard: View {
             LinearGradient(colors: [.clear, .clear, HOF.ink.opacity(0.75), HOF.ink], startPoint: .top, endPoint: .bottom)
                 .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
             VStack(alignment: .leading, spacing: 6) {
-                Text(kicker.uppercased()).font(.rounded(11, .heavy)).kerning(1.4).foregroundStyle(.black)
+                Text(kicker.uppercased()).font(.rounded(11, .heavy)).kerning(L.isArabic ? 0 : 1.4).foregroundStyle(.black)
                     .padding(.horizontal, 9).padding(.vertical, 4).background(Capsule().fill(HOF.gold))
                 if let e = legend.epithet {
                     Text("“\(e)”").font(.system(size: 17, weight: .semibold, design: .serif)).italic().foregroundStyle(HOF.gold)
@@ -279,7 +279,7 @@ struct LegendListCard: View {
         HStack(spacing: 14) {
             GradedPortrait(legend: legend, corner: 16).frame(width: 78, height: 98)
             VStack(alignment: .leading, spacing: 4) {
-                if let e = legend.epithet { Text(e.uppercased()).font(.rounded(11, .heavy)).kerning(1).foregroundStyle(HOF.gold).lineLimit(1) }
+                if let e = legend.epithet { Text(e.uppercased()).font(.rounded(11, .heavy)).kerning(L.isArabic ? 0 : 1).foregroundStyle(HOF.gold).lineLimit(1) }
                 Text(legend.name).font(.serif(19)).lineLimit(1).minimumScaleFactor(0.8)
                 HStack(spacing: 6) {
                     FlagView(url: legend.flagURL, height: 11)
@@ -496,7 +496,7 @@ struct LegendProfileView: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 6) {
                     I20Icon(HOF.sportIcon(l.sport), size: 11, weight: .bold)
-                    Text(L.s("Hall of Fame")).font(.rounded(11, .heavy)).kerning(1.4)
+                    Text(L.s("Hall of Fame")).font(.rounded(11, .heavy)).kerning(L.isArabic ? 0 : 1.4)
                 }
                 .foregroundStyle(.black).padding(.horizontal, 10).padding(.vertical, 5).background(Capsule().fill(HOF.gold))
                 if let e = l.epithet {
@@ -527,7 +527,7 @@ struct LegendProfileView: View {
 
     private func fact(_ k: String, _ v: String) -> some View {
         VStack(spacing: 3) {
-            Text(k.uppercased()).font(.rounded(10, .heavy)).kerning(0.8).foregroundStyle(Theme.tertiary)
+            Text(k.uppercased()).font(.rounded(10, .heavy)).kerning(L.isArabic ? 0 : 0.8).foregroundStyle(Theme.tertiary)
             Text(v).font(.num(14, .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
         }
         .frame(maxWidth: .infinity)

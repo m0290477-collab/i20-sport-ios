@@ -474,6 +474,7 @@ private extension View {
 struct FadingText: View {
     let text: String
     let font: Font
+    @Environment(\.layoutDirection) private var dir
     var body: some View {
         // The row's size comes from a one-line placeholder, never from the full name, so a long name can't
         // widen the row (it used to push the edit-mode drag handle off screen).
@@ -483,7 +484,8 @@ struct FadingText: View {
             .mask(
                 GeometryReader { g in
                     LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: max(0, 1 - 28 / max(g.size.width, 1))),
-                                           .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing)
+                                           .init(color: .clear, location: 1)],
+                                   startPoint: dir == .rightToLeft ? .trailing : .leading, endPoint: dir == .rightToLeft ? .leading : .trailing)
                 }
             )
             .clipped()

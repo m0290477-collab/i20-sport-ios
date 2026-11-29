@@ -91,7 +91,7 @@ struct OnboardStepChrome<Content: View>: View {
 struct OnboardSection: View {
     let title: String
     var body: some View {
-        Text(title).font(.rounded(13, .heavy)).foregroundStyle(Theme.tertiary).textCase(.uppercase).tracking(0.6)
+        Text(title).font(.rounded(13, .heavy)).foregroundStyle(Theme.tertiary).textCase(.uppercase).tracking(L.isArabic ? 0 : 0.6)
             .padding(.top, 18).padding(.bottom, 6)
     }
 }

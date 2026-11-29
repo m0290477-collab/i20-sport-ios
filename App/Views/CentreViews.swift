@@ -134,7 +134,7 @@ struct TeamOverviewCards: View {
                         .frame(width: 26, height: 26).background(Circle().fill(Color.white.opacity(0.08)))
                     VStack(alignment: .leading, spacing: 1) {
                         Text((p.number.map { "\($0) " } ?? "") + p.name).font(.rounded(15, .bold)).lineLimit(1)
-                        Text(p.expectedReturn.map { L.s($0) } ?? (p.type == "suspension" ? L.s("Suspended") : L.s("Injured")))
+                        Text(p.expectedReturn.map { L.returnText($0) } ?? (p.type == "suspension" ? L.s("Suspended") : L.s("Injured")))
                             .font(.rounded(12, .medium)).foregroundStyle(Theme.secondary).lineLimit(1)
                     }
                     Spacer()
