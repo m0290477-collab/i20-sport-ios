@@ -184,13 +184,11 @@ struct TeamPickStep: View {
                     }
                 }
             } else {
-                let pool = Array(Set(teamLeagues + Self.searchPool))
-                let hits = pool.flatMap { store.teams[$0] ?? [] }
-                    .filter { $0.name.localizedCaseInsensitiveContains(q) || $0.shortName.localizedCaseInsensitiveContains(q) || $0.abbreviation.caseInsensitiveCompare(q) == .orderedSame }
-                    .sorted { $0.name < $1.name }
+                let pool: [String] = searchLeagues
+                let hits: [TeamInfo] = searchHits(q, in: pool)
                 OnboardSection(title: L.s("Results"))
                 if hits.isEmpty {
-                    Text(pool.contains { store.teams[$0] == nil } ? L.s("Searching…") : L.s("No teams found"))
+                    Text(stillLoading(pool) ? L.s("Searching…") : L.s("No teams found"))
                         .font(.rounded(16, .semibold)).foregroundStyle(Theme.secondary)
                         .frame(maxWidth: .infinity).padding(.vertical, 24)
                 }
@@ -202,6 +200,27 @@ struct TeamPickStep: View {
                     }
             }
         }
+    }
+
+    private var searchLeagues: [String] {
+        var out: [String] = teamLeagues
+        for k in Self.searchPool where !out.contains(k) { out.append(k) }
+        return out
+    }
+
+    private func stillLoading(_ pool: [String]) -> Bool {
+        pool.contains { (k: String) -> Bool in store.teams[k] == nil }
+    }
+
+    private func searchHits(_ q: String, in pool: [String]) -> [TeamInfo] {
+        var all: [TeamInfo] = []
+        for k in pool { all.append(contentsOf: store.teams[k] ?? []) }
+        let found: [TeamInfo] = all.filter { (t: TeamInfo) -> Bool in
+            if t.name.localizedCaseInsensitiveContains(q) { return true }
+            if t.shortName.localizedCaseInsensitiveContains(q) { return true }
+            return t.abbreviation.caseInsensitiveCompare(q) == .orderedSame
+        }
+        return found.sorted { (a: TeamInfo, b: TeamInfo) -> Bool in a.name < b.name }
     }
 
     private func teamGrid(_ teams: [TeamInfo], loading: Bool) -> some View {
