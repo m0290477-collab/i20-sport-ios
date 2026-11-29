@@ -101,7 +101,20 @@ struct SheetHeader: View {
     var trailing: AnyView? = nil
     /// Build 9: the feature's "?" (re-opens its intro), drawn on the leading side.
     var info: FeatureTip? = nil
+    @Environment(\.i20Main) private var isMain
+    @Environment(Router.self) private var router
     var body: some View {
+        if isMain {
+            // Build 10: as a main screen there is no X / back; the section title with its icon and "?" instead.
+            MainTitle(title: router.main.title, glyph: router.main.glyph, tint: Color(hex: router.main.tintHex),
+                      subtitle: subtitle, tip: info ?? router.main.tip)
+                .padding(.horizontal, 4)
+        } else {
+            sheetBody
+        }
+    }
+
+    private var sheetBody: some View {
         VStack(spacing: 6) {
             ZStack {
                 Text(title).font(.system(size: 20, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 56)

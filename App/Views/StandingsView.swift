@@ -231,11 +231,14 @@ struct BracketView: View {
     @State private var rounds: [(String, [Game])] = []
     @State private var selected = 0
     @State private var loading = true
-    @State private var sheet: GameSheetContext?
+    @Environment(Router.self) private var router
 
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 12) {
+        // Build 10: a pushed page (back / swipe right), no sheet and no X.
+        VStack(spacing: 12) {
+                SheetHeader(title: LeagueCatalog.league(leagueKey)?.name(L.language) ?? L.s("Bracket"),
+                            subtitle: L.s("Bracket"),
+                            leading: AnyView(CircleIconButton(systemImage: "chevron.backward", size: 44) { dismiss() }))
                 if loading { ProgressView().padding(.top, 60) }
                 else if rounds.isEmpty {
                     EmptyCard(title: L.s("Bracket"), subtitle: L.s("No Upcoming Events"))
@@ -244,7 +247,7 @@ struct BracketView: View {
                     ScrollView {
                         LazyVStack(spacing: 10) {
                             ForEach(rounds[selected].1) { g in
-                                Button { sheet = GameSheetContext(games: rounds[selected].1, index: rounds[selected].1.firstIndex(of: g) ?? 0) } label: { GameRow(game: g).card(padding: 10) }
+                                Button { router.open(rounds[selected].1, at: g) } label: { GameRow(game: g).card(padding: 10) }
                                     .buttonStyle(.plain)
                             }
                         }
@@ -253,20 +256,21 @@ struct BracketView: View {
                 }
                 Spacer(minLength: 0)
             }
-            .background(Theme.base.ignoresSafeArea())
-            .navigationTitle(LeagueCatalog.league(leagueKey)?.name(L.language) ?? "")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarLeading) { Button { dismiss() } label: { Image(systemName: "xmark") } } }
-        }
-        .fullScreenCover(item: $sheet) { x in Group { GameSheet(context: x) }.appDirection() }
+        .background(SectionBackdrop(palette: .league(leagueKey)))
+        .toolbar(.hidden, for: .navigationBar)
         .task { await load() }
     }
 
     private func load() async {
         let cal = Calendar.current
-        let from = ESPNDate.dayKey(cal.date(byAdding: .day, value: -120, to: Date())!)
-        let to = ESPNDate.dayKey(cal.date(byAdding: .day, value: 60, to: Date())!)
-        let games = (try? await ESPNClient.shared.scoreboard(leagueKey, dates: "\(from)-\(to)").games) ?? []
+        // The scoreboard no longer takes day ranges (HTTP 400): fetch whole months, 4 back and 2 ahead.
+        var games: [Game] = []
+        var seen = Set<String>()
+        for m in -4...2 {
+            guard let d = cal.date(byAdding: .month, value: m, to: Date()) else { continue }
+            let key = String(ESPNDate.dayKey(d).prefix(6))
+            for g in (try? await ESPNClient.shared.scoreboard(leagueKey, dates: key).games) ?? [] where seen.insert(g.id).inserted { games.append(g) }
+        }
         let keywords = ["round", "final", "quarter", "semi", "play-off", "playoff", "knockout", "rd", "match", "series", "1/8", "last 16"]
         let knockout = games.filter { g in
             guard let n = g.note?.lowercased() else { return false }
@@ -296,10 +300,9 @@ struct SheetNav<Content: View>: View {
     var body: some View {
         NavigationStack {
             content()
-                .navigationDestination(for: TeamRef.self) { TeamPageView(ref: $0) }
-                .navigationDestination(for: PlayerRef.self) { PlayerPageView(ref: $0) }
-                .navigationDestination(for: Game.self) { g in GameDetailView(game: g, isCurrent: true).background(Theme.base) }
-                .navigationDestination(for: InfoRef.self) { InfoPage(ref: $0) }
+                .background(SwipeBackEnabler().frame(width: 0, height: 0))
+                .i20Destinations()
+                .environment(\.i20InStack, true)
         }
     }
 }

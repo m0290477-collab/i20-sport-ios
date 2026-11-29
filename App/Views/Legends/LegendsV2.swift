@@ -82,6 +82,7 @@ struct FlagView: View {
 
 struct LegendsHomeView: View {
     @Environment(LegendsStore.self) private var store
+    @Environment(Router.self) private var router
     @State private var sport: String? = nil
     @State private var selectedLegend: Legend?
     @State private var selectedMatchup: Matchup?
@@ -149,10 +150,11 @@ struct LegendsHomeView: View {
         .scrollIndicators(.hidden)
         .background(NightBackground(glow: DS.champagne))
         .task { await store.refreshLive() }
-        .sheet(item: $selectedLegend) { l in Group { LegendProfileView(legendId: l.id) }.appDirection() }
-        .sheet(item: $selectedMatchup) { m in Group { MatchupDetailView(matchup: m) }.appDirection() }
-        .fullScreenCover(isPresented: $showQuiz) { Group { LegendsQuizView() }.appDirection() }
-        .sheet(isPresented: $showCompare) { Group { CustomCompareView() }.appDirection() }
+        // Build 10: no sheets. Profiles and rivalries push (swipe back); Quiz and Compare are main screens.
+        .pushOnSet($selectedLegend) { router.push(DetailRoute.legend($0.id)) }
+        .pushOnSet($selectedMatchup) { router.push($0) }
+        .pushOnTrue($showQuiz) { router.go(.quiz) }
+        .pushOnTrue($showCompare) { router.go(.compare) }
         #if DEBUG
         .task {
             if let id = UserDefaults.standard.string(forKey: "legendid") { try? await Task.sleep(for: .seconds(1)); selectedLegend = store.legends[id] }
@@ -443,6 +445,7 @@ struct RivalryCard: View {
 
 struct LegendProfileView: View {
     @Environment(LegendsStore.self) private var store
+    @Environment(Router.self) private var router
     @Environment(\.dismiss) private var dismiss
     let legendId: String
     @State private var showCredits = false
@@ -451,7 +454,7 @@ struct LegendProfileView: View {
     @State private var shareImage: Image?
 
     var body: some View {
-        NavigationStack {
+        MaybeNavigationStack {
             ScrollViewReader { proxy in
             ScrollView {
                 if let l = store.legends[legendId] {
@@ -485,11 +488,14 @@ struct LegendProfileView: View {
             }
             .ignoresSafeArea(edges: .top)
             .background(Theme.base)
-            .overlay(alignment: .topTrailing) {
-                CircleIconButton(systemImage: "xmark", size: 40) { dismiss() }.padding(.trailing, 16).padding(.top, 14)
+            .overlay(alignment: .topLeading) {
+                // Pushed page: back (or swipe right anywhere).
+                CircleIconButton(systemImage: "chevron.backward", size: 40) { dismiss() }
+                    .padding(.leading, 16).padding(.top, 14)
+                    .accessibilityLabel(L.s("Back"))
             }
             .toolbar(.hidden, for: .navigationBar)
-            .sheet(item: $matchup) { x in Group { MatchupDetailView(matchup: x) }.appDirection() }
+            .pushOnSet($matchup) { router.push($0) }
             .task(id: legendId) { try? await Task.sleep(for: .seconds(1.2)); if let l = store.legends[legendId] { shareImage = LegendShare.render(l) } }
         }
         .preferredColorScheme(.dark)
@@ -796,6 +802,7 @@ struct LegendsQuizView: View {
     @Environment(DataStore.self) private var data
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.i20Main) private var isMain
 
     enum Mode: String, CaseIterable, Identifiable {
         case more, guess, career, year
@@ -833,7 +840,7 @@ struct LegendsQuizView: View {
 
     var body: some View {
         ZStack {
-            LinearGradient(colors: [HOF.ink, Color.black], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
+            if !isMain { LinearGradient(colors: [HOF.ink, Color.black], startPoint: .top, endPoint: .bottom).ignoresSafeArea() }
             if let mode {
                 if i < qs.count { game(mode) } else { results(mode) }
             } else {
@@ -843,7 +850,7 @@ struct LegendsQuizView: View {
         .overlay(alignment: .topTrailing) {
             HStack(spacing: 8) {
                 IntroInfoButton(tip: .quiz, size: 40)
-                CircleIconButton(systemImage: "xmark", size: 40) { dismiss() }
+                if !isMain { CircleIconButton(systemImage: "xmark", size: 40) { dismiss() } }
             }
             .padding(.trailing, 16).padding(.top, 6)
         }

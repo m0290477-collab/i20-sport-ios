@@ -97,7 +97,16 @@ extension View {
 /// Screen background: night with a faint emerald glow from the top (the "soft night").
 struct NightBackground: View {
     var glow: Color = DS.emerald
+    /// Build 10: a main screen sits on the shell's section backdrop, so its own background steps aside.
+    @Environment(\.i20Main) private var isMain
     var body: some View {
+        if isMain {
+            Color.clear
+        } else {
+            night
+        }
+    }
+    private var night: some View {
         ZStack {
             DS.night
             RadialGradient(colors: [glow.opacity(0.16), .clear], center: .init(x: 0.2, y: -0.05), startRadius: 0, endRadius: 520)
@@ -387,6 +396,10 @@ extension View {
     func appDirection() -> some View {
         environment(\.layoutDirection, L.language.layoutDirection)
             .environment(\.locale, L.language.locale)
+            // A presentation starts a new layer: not a main screen, not inside the shell's stack (inner values win,
+            // so `detailScreen()` still marks pushed pages as in-stack).
+            .environment(\.i20Main, false)
+            .environment(\.i20InStack, false)
     }
 }
 
