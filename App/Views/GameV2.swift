@@ -200,7 +200,7 @@ struct EventsListCard: View {
     let awayColor: Color
     @State private var goalsOnly = false
     var body: some View {
-        let list = Array(events.filter { goalsOnly ? $0.type == "Goal" : ["Goal", "Card", "Substitution", "VAR", "Half"].contains($0.type) }.reversed())
+        let list = Self.dedupe(Array(events.filter { goalsOnly ? $0.type == "Goal" : ["Goal", "Card", "Substitution", "VAR", "Half", "MissedPenalty"].contains($0.type) }.reversed()))
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text(L.s("Events")).font(.rounded(20, .heavy))
@@ -249,12 +249,23 @@ struct EventsListCard: View {
         }
     }
 
+    /// Same type + minute + player sent twice: show it once (build 10).
+    static func dedupe(_ events: [MCEvent]) -> [MCEvent] {
+        var seen = Set<String>()
+        return events.filter { seen.insert("\($0.type)|\($0.clock)|\($0.player ?? $0.subIn ?? $0.half ?? "")").inserted }
+    }
+
+    /// Type label + name; never a dangling " · " or an empty title.
     private func title(_ e: MCEvent) -> String {
+        func join(_ a: String, _ b: String?) -> String { (b?.isEmpty == false) ? a + " · " + b! : a }
         switch e.type {
-        case "Goal": return L.s("GOAL") + " · " + (e.player ?? "")
-        case "Card": return (e.card == "YellowRed" ? L.s("Second yellow") : e.isRed ? L.s("Red card") : L.s("Yellow card")) + " · " + (e.player ?? "")
-        case "Substitution": return (e.subIn ?? "") + (e.subOut.map { " ↔ " + $0 } ?? "")
-        case "VAR": return L.s("VAR") + " · " + (e.varText.map { L.s($0) } ?? "")
+        case "Goal": return join(L.s("GOAL"), e.player)
+        case "Card": return join(e.card == "YellowRed" ? L.s("Second yellow") : e.isRed ? L.s("Red card") : L.s("Yellow card"), e.player)
+        case "Substitution":
+            let s = (e.subIn ?? "") + (e.subOut.map { " ↔ " + $0 } ?? "")
+            return s.isEmpty ? join(L.s("Substitution"), e.player) : s
+        case "VAR": return join(L.s("VAR"), e.varText.map { L.s($0) })
+        case "MissedPenalty": return join(L.s("Penalty missed"), e.player)
         default: return e.half == "FT" ? L.s("Full-time") : L.s("Half-time")
         }
     }

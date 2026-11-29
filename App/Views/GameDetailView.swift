@@ -948,14 +948,15 @@ struct PlaysTab: View {
     var body: some View {
         VStack(spacing: 10) {
             Segmented(items: [false, true], selection: $keyOnly) { $0 ? L.s("Key Plays") : L.s("All Plays") }
-            let base = plays.filter { !PlayText.isNoise($0) }
-            let list = keyOnly ? base.filter { game.sport == .soccer ? PlayText.isKeyMoment($0, subs: true) : $0.isKey } : base
+            let base = game.sport == .soccer ? PlayText.fillPeriods(plays.filter { !PlayText.isNoise($0) }) : plays.filter { !PlayText.isNoise($0) }
+            // Key Plays keep half time / full time as anchors (with the score) between the goals and cards.
+            let list = keyOnly ? base.filter { game.sport == .soccer ? (PlayText.isKeyMoment($0, subs: true) || [.halfTime, .fullTime].contains(PlayText.kind($0))) : $0.isKey } : base
             if hidden {
                 EmptyCard(title: L.s("Score hidden"), subtitle: L.s("Tap to reveal")).card()
             } else if list.isEmpty {
                 EmptyCard(title: L.s("No plays yet")).card()
             } else {
-                let shown = Self.clean(list)
+                let shown = game.sport == .soccer ? PlayText.dedupe(Self.clean(list), game: game) : Self.clean(list)
                 let periods = Self.groups(shown)
                 ForEach(periods, id: \.period) { grp in
                     let open = keyOnly || showAll.contains(grp.period)
@@ -1020,21 +1021,26 @@ struct PlaysTab: View {
         let k = PlayText.kind(p)
         let line = PlayText.line(p, game: game)
         let soccer = game.sport == .soccer
-        let title: String? = soccer ? (line.title.isEmpty ? nil : line.title) : p.kind.map { L.s($0) }.flatMap { $0.isEmpty || $0 == p.text ? nil : $0 }
+        // Every row has an icon and a type label (build 10: some rows showed only a score or a minute).
+        let usTitle = p.kind.map { L.s($0) } ?? ""
+        let title: String = soccer ? (line.title.isEmpty ? PlayText.fallbackTitle(p.text) : line.title)
+            : (usTitle.isEmpty || usTitle == p.text ? L.s("Play event") : usTitle)   // body already shows the sentence
         let big = soccer && [PlayText.Kind.goal, .penaltyGoal, .ownGoal, .red, .yellow, .penaltyMissed].contains(k)
         return HStack(alignment: .top, spacing: 12) {
             Capsule().fill(accent).frame(width: 4)
             VStack(alignment: .leading, spacing: 3) {
-                if team != nil || title != nil || !p.clock.isEmpty { HStack(spacing: 6) {
+                HStack(spacing: 6) {
+                    if soccer { PlayGlyph(kind: k, text: p.text, size: 16) }
+                    else { I20Icon(KeyMomentsCard.icon(p), size: 12, weight: .bold).foregroundStyle(KeyMomentsCard.tint(p)).frame(width: 16) }
                     if let team { TeamLogo(url: team.logoURL, size: 16, fallbackText: team.abbreviation) }
-                    if let title { Text(title).font(.rounded(15, .bold)).lineLimit(1) }
+                    Text(title).font(.rounded(15, .bold)).lineLimit(1)
                     Spacer(minLength: 4)
-                    Text(game.sport == .soccer ? p.clock : p.clock + (p.period.map { " · P\($0)" } ?? ""))
+                    Text(soccer ? p.clock : p.clock + (p.period.map { " · P\($0)" } ?? ""))
                         .font(.num(12, .semibold)).foregroundStyle(Theme.tertiary).monospacedDigit()
-                } }
+                }
                 if soccer {
                     if let pl = line.player { Text(pl).font(.rounded(14, big ? .bold : .medium)).foregroundStyle(.white.opacity(0.9)) }
-                    if let d = line.detail { Text(d).font(.rounded(13, .regular)).foregroundStyle(.white.opacity(0.7)) }
+                    if let d = line.detail { Text(d).font(.rounded(13, .regular)).foregroundStyle(.white.opacity(0.7)).fixedSize(horizontal: false, vertical: true) }
                     if let sc = line.score { Text(sc).font(.num(15, .heavy)).monospacedDigit().foregroundStyle(Theme.brand) }
                 } else {
                     Text(p.text).font(.rounded(14, p.isScoring ? .semibold : .regular))
@@ -1238,7 +1244,8 @@ struct KeyMomentsCard: View {
     let homeColor: Color
     let awayColor: Color
     var body: some View {
-        let key = Array(PlaysTab.clean(plays.filter { game.sport == .soccer ? PlayText.isKeyMoment($0) : (($0.isKey || $0.isScoring) && !PlayText.isNoise($0)) }).reversed().prefix(40))
+        let cleaned = PlaysTab.clean(plays.filter { game.sport == .soccer ? PlayText.isKeyMoment($0) : (($0.isKey || $0.isScoring) && !PlayText.isNoise($0)) })
+        let key = Array((game.sport == .soccer ? PlayText.dedupe(cleaned, game: game) : cleaned).reversed().prefix(40))
         VStack(alignment: .leading, spacing: 12) {
             Text(L.s("Key moments")).font(.rounded(17, .bold))
             if key.isEmpty {
@@ -1253,11 +1260,14 @@ struct KeyMomentsCard: View {
                 HStack(alignment: .top, spacing: 10) {
                     Text(p.clock).font(.num(13, .bold)).monospacedDigit().foregroundStyle(Theme.secondary)
                         .frame(width: 44, alignment: .leading)
-                    I20Icon(game.sport == .soccer ? PlayText.icon(k) : Self.icon(p), size: 13, weight: .bold)
-                        .foregroundStyle(game.sport == .soccer ? PlayText.tint(k) : Self.tint(p)).frame(width: 18)
+                    Group {
+                        if game.sport == .soccer { PlayGlyph(kind: k, text: p.text, size: 16) }
+                        else { I20Icon(Self.icon(p), size: 13, weight: .bold).foregroundStyle(Self.tint(p)) }
+                    }
+                    .frame(width: 18)
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 6) {
-                            Text(line.title).font(.rounded(14, .bold))
+                            Text(line.title.isEmpty ? PlayText.fallbackTitle(p.text) : line.title).font(.rounded(14, .bold))
                             if let sc = line.score { Text(sc).font(.num(13, .heavy)).monospacedDigit().foregroundStyle(Theme.brand) }
                         }
                         if let pl = line.player { Text(pl).font(.rounded(14, .semibold)).foregroundStyle(.white.opacity(0.9)) }
