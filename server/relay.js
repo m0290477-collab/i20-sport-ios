@@ -445,6 +445,8 @@ async function findMatch(date, home, away) {
   }
   return score >= 1.4 ? { matchId: String(best.id), score } : null;
 }
+function coachOf(c) { return c && c.name ? { id: c.id ? String(c.id) : null, name: c.name, age: c.age ?? null, country: c.countryName || null } : null; }
+function squadOf(t) { return t ? { avgAge: typeof t.averageStarterAge === 'number' ? Math.round(t.averageStarterAge * 10) / 10 : null, value: typeof t.totalStarterMarketValue === 'number' ? t.totalStarterMarketValue : null } : null; }
 function trimMatch(j) {
   const c = j.content || {}, mf = c.matchFacts || {}, lu = c.lineup || {};
   const side = (t) => t ? {
@@ -465,7 +467,8 @@ function trimMatch(j) {
   return {
     potm: mf.playerOfTheMatch ? { id: mf.playerOfTheMatch.id, name: mf.playerOfTheMatch.name?.fullName, rating: mf.playerOfTheMatch.rating?.num } : null,
     momentum: (c.momentum?.main?.data || []).map((d) => [d.minute, d.value]),
-    shots: (c.shotmap?.shots || []).map((s) => ({ teamId: s.teamId, player: s.playerName, playerId: s.playerId, x: s.x, y: s.y, min: s.min, xg: s.expectedGoals, type: s.eventType, onTarget: s.isOnTarget })),
+    shots: (c.shotmap?.shots || []).map((s) => ({ teamId: s.teamId, player: s.playerName, playerId: s.playerId, x: s.x, y: s.y, min: s.min, xg: s.expectedGoals, type: s.eventType, onTarget: s.isOnTarget,
+      added: s.minAdded ?? null, situation: s.situation || null, shotType: s.shotType || null, gy: s.goalCrossedY ?? null, gz: s.goalCrossedZ ?? null, own: !!s.isOwnGoal, period: s.period || null })),
     topStats: (top?.stats || []).map((s) => ({ key: s.key, title: s.title, home: String(s.stats?.[0] ?? ''), away: String(s.stats?.[1] ?? '') })),
     statGroups: groups.filter((g) => g.key !== 'top_stats').map((g) => ({ key: g.key, title: g.title, rows: statRows(g) })).filter((g) => g.rows.length),
     events: (mf.events?.events || []).map((e) => ({ type: e.type, time: e.time, added: e.overloadTime || null, isHome: e.isHome, player: e.nameStr || e.player?.name || null, playerId: e.playerId || e.player?.id || null,
@@ -474,11 +477,15 @@ function trimMatch(j) {
       var: e.VAR?.decision?.value?.[0] || null, half: e.halfStrShort || null, addedMin: e.minutesAddedInput || null, ownGoal: !!e.ownGoal, penalty: e.goalDescriptionKey === 'penalty' || /penalty/i.test(e.goalDescription || '') })),
     home: side(lu.homeTeam), away: side(lu.awayTeam),
     coaches: { home: lu.homeTeam?.coach?.name || null, away: lu.awayTeam?.coach?.name || null },
+    coachInfo: { home: coachOf(lu.homeTeam?.coach), away: coachOf(lu.awayTeam?.coach) },
+    squadInfo: { home: squadOf(lu.homeTeam), away: squadOf(lu.awayTeam) },
+    hasVideo: !!(mf.highlights && /youtube\.com\/watch\?v=/.test(mf.highlights.url || '')),
     h2h: c.h2h?.summary || null,
     h2hMatches: (c.h2h?.matches || []).filter((m) => m.status?.finished).slice(0, 5).map((m) => ({ utc: fmDate(m.status?.utcTime || m.time?.utcTime), home: m.home?.name, away: m.away?.name, score: m.status?.scoreStr || '', league: m.league?.name })),
     form,
     info: {
       venue: ib.Stadium?.name || null, city: ib.Stadium?.city || null, capacity: ib.Stadium?.capacity || null, attendance: ib.Attendance || null,
+      country: ib.Stadium?.country || null, surface: ib.Stadium?.surface || null, lat: ib.Stadium?.lat ?? null, lon: ib.Stadium?.long ?? null,
       kickoff: fmDate(ib['Match Date']?.utcTime), round: ib.Tournament?.round || null,
       referee: ref ? { name: ref.text, country: ref.country || null, matches: rstat('matches')?.value ?? null,
         yellows: rstat('yellowCards')?.value ?? null, yellowsAvg: rstat('yellowCards')?.average ?? null, yellowsFill: rstat('yellowCards')?.fillPercentage ?? null,
@@ -663,6 +670,161 @@ const routes = {
     catch (e) { send(res, e.status || 502, { error: e.message }); }
   },
 };
+
+// ---------------------------------------------------------------- fan ratings, official highlight video, transfers, predict leagues
+const ratings = store('ratings', {});        // game -> { device: { playerId: 1..10 } }
+const plStore = store('pleagues', {});       // code -> { name, owner, at, members: { device: { nick, at } } }
+const preds = store('predictions', {});      // "league|eventId" -> { kickoff, picks: { device: [home, away] } }
+const results = store('results', {});       // "league|eventId" -> [home, away] (final scores)
+const nick = (s, max = 20) => String(s || '').normalize('NFC').replace(/[^\p{L}\p{N} _.\-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, max);
+const devOk = (d) => /^[A-Za-z0-9\-]{8,64}$/.test(d);
+
+// Official channels only (league + club accounts). Anything else, or a video that blocks embedding, is not offered.
+const OFFICIAL_CHANNELS = new Set(['@premierleague', '@laliga', '@seriea', '@bundesliga', '@ligue1mcdonalds', '@ligue1', '@uefa', '@mls', '@eredivisie',
+  '@ligaportugal', '@spl', '@roshnsaudileague', '@ligabbvamx', '@efl', '@skybetchampionship', '@championsleague', '@uefachampionsleague']);
+function officialChannel(o) {
+  const u = String(o?.author_url || '').toLowerCase(); const handle = u.replace(/^https:\/\/www\.youtube\.com\//, '');
+  if (OFFICIAL_CHANNELS.has(handle)) return true;
+  return /\bofficial\b/i.test(o?.author_name || '') && /^@[a-z0-9_.\-]+$/.test(handle);
+}
+async function officialVideo(matchId) {
+  const j = await fetchJSON(`${FM}/matchDetails?matchId=${matchId}`, 8000, UA_MC);
+  const url = j?.content?.matchFacts?.highlights?.url || '';
+  const m = /youtube\.com\/watch\?v=([A-Za-z0-9_\-]{6,20})/.exec(url); if (!m) return null;
+  const r = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent('https://www.youtube.com/watch?v=' + m[1])}`, { headers: { 'User-Agent': UA_MC } });
+  if (!r.ok) return null;                      // 401 = embedding disabled, 404 = gone
+  const o = await r.json();
+  if (!officialChannel(o)) return null;
+  return { videoId: m[1], title: String(o.title || '').slice(0, 140) };
+}
+
+function pointsFor(p, r) {
+  if (!p || !r) return 0;
+  if (p[0] === r[0] && p[1] === r[1]) return 3;
+  return Math.sign(p[0] - p[1]) === Math.sign(r[0] - r[1]) ? 1 : 0;
+}
+async function resolveResults(keys) {
+  const all = results.get(); let n = 0;
+  for (const k of keys) {
+    if (all[k] || n >= 15) continue;
+    const pr = preds.get()[k]; if (!pr || Date.parse(pr.kickoff) > Date.now() - 105 * 60000) continue;
+    const [league, id] = k.split('|');
+    try {
+      n++;
+      const j = await cached('res:' + k, 10 * 60000, () => fetchJSON(`${SITE}/${league}/summary?event=${id}`, 8000));
+      const comp = j?.header?.competitions?.[0];
+      if (!comp?.status?.type?.completed) continue;
+      const h = comp.competitors.find((c) => c.homeAway === 'home'), a = comp.competitors.find((c) => c.homeAway === 'away');
+      if (h && a) { all[k] = [parseInt(h.score, 10) || 0, parseInt(a.score, 10) || 0]; results.save(); }
+    } catch {}
+  }
+}
+function boardOf(code) {
+  const lg = plStore.get()[code]; if (!lg) return null;
+  const res = results.get(); const rows = {};
+  for (const [dev, m] of Object.entries(lg.members)) rows[dev] = { nick: m.nick, points: 0, exact: 0, played: 0 };
+  for (const [k, pr] of Object.entries(preds.get())) {
+    const r = res[k]; if (!r) continue;
+    for (const [dev, p] of Object.entries(pr.picks)) {
+      const row = rows[dev]; if (!row) continue;
+      if ((pr.at?.[dev] || 0) < (lg.members[dev]?.at || 0) - 864e5) continue;   // picks before joining don't count
+      const pts = pointsFor(p, r); row.points += pts; row.played++; if (pts === 3) row.exact++;
+    }
+  }
+  return Object.entries(rows).map(([dev, r]) => ({ id: crypto.createHash('sha1').update(dev).digest('hex').slice(0, 10), ...r }))
+    .sort((a, b) => b.points - a.points || b.exact - a.exact || a.nick.localeCompare(b.nick));
+}
+function newCode() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c; do { c = Array.from(crypto.randomBytes(6), (b) => A[b % A.length]).join(''); } while (plStore.get()[c]); return c; }
+
+const extraRoutes = {
+  'GET /mc/video': async (req, res, url) => {
+    const id = clean(url.searchParams.get('id'), 12);
+    if (!/^\d+$/.test(id)) return send(res, 400, { error: 'bad id' });
+    try { const v = await cached('vid:' + id, 3 * 3600000, () => officialVideo(id)); send(res, v ? 200 : 404, v || { error: 'none' }); }
+    catch (e) { send(res, e.status || 502, { error: e.message }); }
+  },
+  'GET /ratings': (req, res, url) => {
+    const g = clean(url.searchParams.get('game')), dev = clean(url.searchParams.get('device'), 64);
+    const all = ratings.get()[g] || {}; const agg = {};
+    for (const m of Object.values(all)) for (const [pid, r] of Object.entries(m)) { const a = agg[pid] || (agg[pid] = { sum: 0, n: 0 }); a.sum += r; a.n++; }
+    const players = {}; for (const [pid, a] of Object.entries(agg)) players[pid] = { avg: Math.round((a.sum / a.n) * 10) / 10, n: a.n };
+    send(res, 200, { players, mine: all[dev] || {} });
+  },
+  'POST /rate': async (req, res) => {
+    const b = await readBody(req); const g = clean(b.game), dev = clean(b.device, 64), pid = clean(b.player, 20); const r = Math.round(+b.rating);
+    if (!g || !devOk(dev) || !pid || !(r >= 1 && r <= 10)) return send(res, 400, { error: 'bad' });
+    if (!allow('rate:' + dev, 60, 60000)) return send(res, 429, { error: 'slow down' });
+    const all = ratings.get(); const m = (all[g] = all[g] || {}); const mine = (m[dev] = m[dev] || {});
+    if (mine[pid] === undefined) { mine[pid] = r; ratings.save(); }          // one rating per player per device
+    return extraRoutes['GET /ratings'](req, res, new URL(`http://x/ratings?game=${encodeURIComponent(g)}&device=${encodeURIComponent(dev)}`));
+  },
+  'GET /transfers': async (req, res, url) => {
+    const top = url.searchParams.get('top') === '1'; const page = Math.max(1, Math.min(5, parseInt(url.searchParams.get('page') || '1', 10) || 1));
+    try {
+      const j = await cached(`tr:${top}:${page}`, 30 * 60000, () => fetchJSON(`${FM}/transfers?${top ? 'showTop=true&' : ''}page=${page}`, 10000, UA_MC));
+      const list = (j.transfers || []).filter((t) => !t.contractExtension && t.fromClubId && t.toClubId).map((t) => ({
+        playerId: String(t.playerId), name: t.name, position: t.position?.label || null, date: fmDate(t.transferDate),
+        from: { id: String(t.fromClubId), name: t.fromClub, color: t.fromClubColors?.darkMode || null },
+        to: { id: String(t.toClubId), name: t.toClub, color: t.toClubColors?.darkMode || null },
+        fee: typeof t.fee?.value === 'number' ? t.fee.value : null, feeKind: t.fee?.feeText || null, loan: !!t.onLoan, marketValue: t.marketValue ?? null,
+      }));
+      send(res, 200, { transfers: list });
+    } catch (e) { send(res, e.status || 502, { error: e.message }); }
+  },
+  // Predict game: private leagues (anonymous nickname + invite code, no money).
+  'POST /pl/create': async (req, res) => {
+    const b = await readBody(req); const dev = clean(b.device, 64), nk = nick(b.nick), name = nick(b.name, 30);
+    if (!devOk(dev) || !nk || !name) return send(res, 400, { error: 'bad' });
+    if (!allow('plc:' + dev, 5, 3600000)) return send(res, 429, { error: 'slow down' });
+    const code = newCode(); plStore.get()[code] = { name, owner: dev, at: Date.now(), members: { [dev]: { nick: nk, at: Date.now() } } }; plStore.save();
+    send(res, 200, { code, name });
+  },
+  'POST /pl/join': async (req, res) => {
+    const b = await readBody(req); const dev = clean(b.device, 64), nk = nick(b.nick), code = clean(b.code, 8).toUpperCase();
+    if (!devOk(dev) || !nk || !/^[A-Z0-9]{6}$/.test(code)) return send(res, 400, { error: 'bad' });
+    if (!allow('plj:' + dev, 20, 3600000)) return send(res, 429, { error: 'slow down' });
+    const lg = plStore.get()[code]; if (!lg) return send(res, 404, { error: 'no such league' });
+    if (!lg.members[dev] && Object.keys(lg.members).length >= 50) return send(res, 409, { error: 'full' });
+    lg.members[dev] = { nick: nk, at: lg.members[dev]?.at || Date.now() }; plStore.save();
+    send(res, 200, { code, name: lg.name });
+  },
+  'POST /pl/leave': async (req, res) => {
+    const b = await readBody(req); const dev = clean(b.device, 64), code = clean(b.code, 8).toUpperCase();
+    const all = plStore.get(); const lg = all[code];
+    if (lg && lg.members[dev]) { delete lg.members[dev]; if (!Object.keys(lg.members).length) delete all[code]; plStore.save(); }
+    send(res, 200, { ok: true });
+  },
+  'GET /pl/mine': (req, res, url) => {
+    const dev = clean(url.searchParams.get('device'), 64);
+    const out = Object.entries(plStore.get()).filter(([, lg]) => lg.members[dev]).map(([code, lg]) => ({ code, name: lg.name, members: Object.keys(lg.members).length, nick: lg.members[dev].nick }));
+    send(res, 200, { leagues: out });
+  },
+  'GET /pl/board': async (req, res, url) => {
+    const code = clean(url.searchParams.get('code'), 8).toUpperCase(), dev = clean(url.searchParams.get('device'), 64);
+    const lg = plStore.get()[code]; if (!lg || !lg.members[dev]) return send(res, 404, { error: 'not a member' });
+    await resolveResults(Object.keys(preds.get()));
+    const me = crypto.createHash('sha1').update(dev).digest('hex').slice(0, 10);
+    send(res, 200, { code, name: lg.name, rows: boardOf(code), me });
+  },
+  'POST /predict': async (req, res) => {
+    const b = await readBody(req); const dev = clean(b.device, 64), league = clean(b.league, 40), id = clean(b.eventId, 20);
+    const h = parseInt(b.home, 10), a = parseInt(b.away, 10); const ko = Date.parse(b.kickoff || '');
+    if (!devOk(dev) || !/^[a-z]+\/[a-z0-9.\-]+$/.test(league) || !/^\d+$/.test(id) || !(h >= 0 && h <= 20) || !(a >= 0 && a <= 20) || !Number.isFinite(ko)) return send(res, 400, { error: 'bad' });
+    if (Date.now() > ko - 60000) return send(res, 409, { error: 'locked' });           // closes a minute before kick-off
+    if (!allow('pred:' + dev, 120, 3600000)) return send(res, 429, { error: 'slow down' });
+    const k = league + '|' + id; const all = preds.get(); const pr = (all[k] = all[k] || { kickoff: new Date(ko).toISOString(), picks: {}, at: {} });
+    pr.picks[dev] = [h, a]; pr.at = pr.at || {}; pr.at[dev] = Date.now(); preds.save();
+    send(res, 200, { ok: true });
+  },
+  'GET /predict': async (req, res, url) => {
+    const dev = clean(url.searchParams.get('device'), 64);
+    const keys = clean(url.searchParams.get('games'), 2000).split(',').filter(Boolean).slice(0, 80);
+    const out = {}; const res2 = results.get();
+    for (const k0 of keys) { const k = k0.replace('#', '|'); const pr = preds.get()[k]; const p = pr?.picks?.[dev]; if (p) out[k0] = { pick: p, result: res2[k] || null, points: res2[k] ? pointsFor(p, res2[k]) : null }; }
+    send(res, 200, { picks: out });
+  },
+};
+Object.assign(routes, extraRoutes);
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
