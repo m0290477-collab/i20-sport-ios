@@ -146,7 +146,7 @@ final class MatchCenterStore {
             let added: Int? = e["added"].int.flatMap { $0 > 0 ? $0 : nil }
             return MCEvent(id: "\(i)-\(e["type"].string ?? "")-\(e["time"].int ?? 0)", type: e["type"].string ?? "", minute: e["time"].int ?? 0,
                            isHome: e["isHome"].bool ?? false, player: e["player"].string,
-                           card: e["card"].string, assist: e["assist"].string, homeScore: e["homeScore"].int, awayScore: e["awayScore"].int,
+                           card: e["card"].string, assist: MatchCenterParse.cleanAssist(e["assist"].string), homeScore: e["homeScore"].int, awayScore: e["awayScore"].int,
                            added: added, subIn: e["subIn"].string, subOut: e["subOut"].string, varText: e["var"].string,
                            half: e["half"].string, injured: e["injured"].bool ?? false, ownGoal: e["ownGoal"].bool ?? false, penalty: e["penalty"].bool ?? false,
                            addedMinutes: e["addedMin"].int)
@@ -178,4 +178,16 @@ enum MCDate {
     }()
     nonisolated(unsafe) private static let isoPlain = ISO8601DateFormatter()
     static func parse(_ s: String) -> Date? { iso.date(from: s) ?? isoPlain.date(from: s) }
+}
+
+enum MatchCenterParse {
+    /// The feed sends "assist by Isco" (sometimes "Assist by"/"assisted by"); the UI adds its own localized label.
+    static func cleanAssist(_ raw: String?) -> String? {
+        guard var t = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty else { return nil }
+        for p in ["assisted by ", "assist by ", "assist: ", "assist "] where t.lowercased().hasPrefix(p) {
+            t = String(t.dropFirst(p.count)).trimmingCharacters(in: .whitespaces)
+            break
+        }
+        return t.isEmpty ? nil : t
+    }
 }

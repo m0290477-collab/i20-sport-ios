@@ -97,33 +97,23 @@ workflows:
               xcrun simctl spawn "$UDID" launchctl list | grep -q "com.i20i.sport" || echo "NOT RUNNING after $P$NAME (crash?)" >> "$OUT/errors.txt"
             }
             if [ -n "$SHOTS" ]; then
+              # Build-6 verification: only the shots touched by the fixes.
               shoot 00_warmup 20 -screen home
-              shoot d_01_facts_post 26 -screen game -league soccer/esp.1 -tab facts
-              shoot d_02_facts_post_scrolled 28 -screen game -league soccer/esp.1 -tab facts -scrolly 900
-              shoot d_03_highlights 26 -screen game -league soccer/esp.1 -tab highlights
-              shoot d_04_highlights_video 30 -screen game -league soccer/esp.1 -tab highlights -autoplayvideo YES
-              shoot d_05_stats_people 28 -screen game -league soccer/esp.1 -tab stats -scrolly 2600
-              shoot d_06_lineup_header 26 -screen game -league soccer/esp.1 -tab lineup
-              shoot d_07_h2h_pre 28 -screen game -league soccer/eng.1 -tab h2h -prefer pre
-              shoot d_08_h2h_pre_compare 30 -screen game -league soccer/eng.1 -tab h2h -prefer pre -scrolly 700
-              shoot d_09_h2h_pre_compare2 30 -screen game -league soccer/eng.1 -tab h2h -prefer pre -scrolly 1400
-              shoot d_10_referee 28 -screen game -league soccer/esp.1 -info referee
-              shoot d_11_venue 28 -screen game -league soccer/esp.1 -info venue
-              shoot d_12_coach 28 -screen game -league soccer/esp.1 -info coach
-              shoot d_13_tracker 26 -screen game -follow soccer/mex.1,soccer/usa.1,soccer/arg.1,soccer/bra.1 -tab tracker
-              shoot d_14_home 18 -screen home
-              shoot d_15_calendar 22 -screen home -calendar YES -calday -1
-              shoot d_16_menu 12 -screen menu
-              shoot d_17_transfers 18 -screen transfers
-              shoot d_18_predict 20 -screen predict -nick Molier
-              shoot d_19_builder 20 -screen builder -builderteam YES
-              shoot d_20_team_honours 26 -screen team -teamscrolly 900
-              shoot d_21_quiz_more 18 -screen legends -quiz YES -quizmode more -quizreveal YES
-              shoot d_22_privacy 12 -screen settings -push privacy
-              shoot d_23_highlights_ar 26 -screen game -lang ar -league soccer/esp.1 -tab highlights
-              shoot d_24_predict_ar 20 -screen predict -nick Molier -lang ar
-              shoot d_25_h2h_post 28 -screen game -league soccer/eng.1 -tab h2h -scrolly 600
-              shoot d_26_live_home 18 -screen home -liveonly YES
+              shoot e_01_facts_post 26 -screen game -league soccer/esp.1 -tab facts
+              shoot e_02_highlights 28 -screen game -league soccer/esp.1 -tab highlights
+              shoot e_03_highlights_scrolled 30 -screen game -league soccer/esp.1 -tab highlights -scrolly 700
+              shoot e_04_highlights_video 34 -screen game -league soccer/esp.1 -tab highlights -autoplayvideo YES
+              shoot e_05_h2h_pre_compare 32 -screen game -league soccer/eng.1 -tab h2h -prefer pre -scrolly 700
+              shoot e_06_h2h_pre_compare2 32 -screen game -league soccer/eng.1 -tab h2h -prefer pre -scrolly 1400
+              shoot e_07_referee 28 -screen game -league soccer/esp.1 -info referee
+              shoot e_08_tracker 28 -screen game -follow soccer/mex.1,soccer/usa.1,soccer/arg.1,soccer/bra.1 -tab tracker
+              shoot e_09_home 18 -screen home
+              shoot e_10_calendar 22 -screen home -calendar YES -calday -1
+              shoot e_11_menu 12 -screen menu
+              shoot e_12_live_home 18 -screen home -liveonly YES
+              shoot e_13_league 18 -screen league
+              shoot e_14_highlights_ar 28 -screen game -lang ar -league soccer/esp.1 -tab highlights
+              shoot e_15_facts_ar 26 -screen game -lang ar -league soccer/esp.1 -tab facts
             elif [ "$P" = "pm_" ]; then
               shoot 00_offline_firstlaunch 10 -screen home -offline YES
               shoot 01_onboarding 8 -screen onboarding

@@ -77,6 +77,9 @@ struct TeamCompareCard: View {
                 }
                 .environment(\.layoutDirection, .leftToRight)
                 .card()
+            } else {
+                // Keeps the Group non-empty so .task below actually runs and loads both teams.
+                Color.clear.frame(height: 1).accessibilityHidden(true)
             }
         }
         .task {

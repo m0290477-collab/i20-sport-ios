@@ -147,6 +147,8 @@ struct GameDetailView: View {
         case .soccer:
             if g.state == .pre { return [.h2h, .lineup, .table] }
             if g.state == .post { return [.facts, .highlights, .stats, .lineup, .plays, .h2h, .table] }
+            // The live pitch needs momentum data; leagues whose match centre has none never show the tab.
+            if let m = mc, m.momentum.isEmpty { return [.facts, .stats, .lineup, .plays, .h2h, .table] }
             return [.facts, .tracker, .stats, .lineup, .plays, .h2h, .table]
         default:
             let wp = (detail?.winProbability?.count ?? 0) > 2
@@ -254,6 +256,7 @@ struct GameDetailView: View {
         #endif
         .sheet(isPresented: $showTimeMachine) { if let d = rawDetail { TimeMachineView(game: rawG, detail: d) } }
         .onChange(of: rawG) { _, new in StreamDelay.shared.record(new, rawDetail) }
+        .onChange(of: tabs) { _, new in if !new.contains(tab) { tab = new.first ?? .stats } }
         .task(id: isCurrent) {
             guard isCurrent else { return }
             if !tabs.contains(tab) { tab = tabs.first ?? .stats }

@@ -349,7 +349,7 @@ struct FactsTimeline: View {
             if let i = icon { Image(systemName: i.symbol).foregroundStyle(i.color).font(.rounded(12, .regular)) }
             VStack(alignment: .leading, spacing: 0) {
                 Text(e.player ?? "").font(.rounded(12, .semibold))
-                if let a = e.assist { Text(a).font(.rounded(11, .regular)).foregroundStyle(Theme.tertiary) }
+                if let a = e.assist { Text(L.s("Assist") + " " + a).font(.rounded(11, .regular)).foregroundStyle(Theme.tertiary) }
             }
             // The event carries the score before the goal; show the score after it.
             if e.type == "Goal", let h = e.homeScore, let a = e.awayScore {

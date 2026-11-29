@@ -50,6 +50,8 @@ struct PitchTrackerCard: View {
                     .font(.rounded(11, .medium)).foregroundStyle(Theme.tertiary)
             }
             .card()
+        } else if mc == nil {
+            SkeletonCard(lines: 4)
         } else if game.isLive {
             EmptyCard(title: L.s("Live pitch starts shortly"), subtitle: L.s("It fills in once the match data starts flowing.")).card()
         } else {

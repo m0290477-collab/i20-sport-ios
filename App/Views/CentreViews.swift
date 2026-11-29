@@ -34,6 +34,9 @@ struct LeagueLeadersCard: View {
                     }
                 }
                 .card()
+            } else {
+                // Keeps the Group non-empty so .task below actually runs.
+                Color.clear.frame(height: 1).accessibilityHidden(true)
             }
         }
         .task { await CentreStore.shared.loadLeague(leagueKey) }

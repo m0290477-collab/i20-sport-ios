@@ -270,6 +270,9 @@ struct OfficialVideoCard: View {
                     .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                 }
                 .card()
+            } else {
+                // Keeps the Group non-empty so .task below actually runs before a video id is known.
+                Color.clear.frame(height: 1).accessibilityHidden(true)
             }
         }
         .task {

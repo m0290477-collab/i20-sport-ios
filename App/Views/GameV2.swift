@@ -488,14 +488,17 @@ struct RefereeCard: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(v).font(.rounded(30, .heavy)).monospacedDigit()
             Text(t).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary)
+            // The league-average tick is 12 pt tall, so the row is 12 pt (bar 6 pt, centred) and nothing overlaps the label below.
             GeometryReader { g in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Color.white.opacity(0.1))
-                    Capsule().fill(color).frame(width: g.size.width * min(1, (fill ?? 0) / 100))
+                    Capsule().fill(Color.white.opacity(0.1)).frame(height: 6)
+                    Capsule().fill(color).frame(width: g.size.width * min(1, (fill ?? 0) / 100), height: 6)
                     Rectangle().fill(.white).frame(width: 2, height: 12).offset(x: g.size.width * 0.5 - 1)
                 }
+                .frame(height: 12)
             }
-            .frame(height: 6)
+            .frame(height: 12)
+            .padding(.top, 2)
             if let avg { Text(L.f("League avg %@", String(format: "%.2f", avg))).font(.rounded(12, .medium)).foregroundStyle(Theme.tertiary) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

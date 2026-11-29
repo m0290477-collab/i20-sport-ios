@@ -65,7 +65,8 @@ struct RootView: View {
     @Namespace private var gameNS
 
     private var pages: [Page] {
-        [.search, .home, .myTeams, .legends] + store.prefs.followedLeagues.map { .league($0) }
+        // Only leagues the app knows (name, logo, colour); an unknown key would show as raw text in the menu.
+        [.search, .home, .myTeams, .legends] + store.prefs.followedLeagues.filter { LeagueCatalog.league($0) != nil }.map { .league($0) }
     }
 
     var body: some View {
@@ -80,15 +81,21 @@ struct RootView: View {
                 header
                 TabView(selection: $router.page) {
                     ForEach(pages) { p in
-                        pageView(p).tag(p)
+                        // .tag must be the outermost modifier: with it under onGeometryChange the selection
+                        // (.home) matched no page and the TabView showed page 0 (Search) under a "Home" header.
+                        pageView(p)
                             .onGeometryChange(for: Double.self) { g in
                                 let w = max(g.size.width, 1)
                                 return (max(0, 1 - abs(Double(g.frame(in: .global).minX) / Double(w))) * 20).rounded() / 20
                             } action: { v in PageTint.shared.set(p, v) }
+                            .tag(p)
                     }
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
                 .ignoresSafeArea(edges: .bottom)
+                // A paging TabView whose page list changes under it can drift to page 0 (Search) while the
+                // header still says Home. Rebuild it when the list changes so it opens on the selected page.
+                .id(pages.map(\.id).joined(separator: "|"))
             }
 
             if router.showMenu {
