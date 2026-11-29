@@ -1,0 +1,237 @@
+import SwiftUI
+
+// MARK: - Preview tab (build 12)
+//
+// Every upcoming game (all sports) opens on Preview, inline on one tab: kick-off countdown + venue, form (last 5)
+// and the head-to-head summary, the table positions of both sides, key players and, for football, the predicted or
+// confirmed lineups. Every card is built from data already on the page; a card with nothing to show is left out.
+
+struct PreviewTab: View {
+    let game: Game
+    let mc: MatchCenterData?
+    let detail: GameDetail?
+    let gaveUp: Bool
+    let homeColor: Color
+    let awayColor: Color
+    let offline: Bool
+
+    var body: some View {
+        VStack(spacing: 14) {
+            KickoffCard(game: game, info: mc?.info)
+            if mc != nil || detail != nil {
+                H2HV2(game: game, mc: mc, detail: detail, homeColor: DS.pearl.opacity(0.85), awayColor: DS.sky)
+            } else if offline {
+                EmptyCard(title: L.s("No connection")).card()
+            } else if gaveUp {
+                FirstMeetingCard(game: game)
+            } else {
+                SkeletonCard(lines: 4)
+            }
+            TablePositionsCard(game: game, detail: detail, homeColor: homeColor, awayColor: awayColor)
+            KeyPlayersCard(game: game, mc: mc, detail: detail, homeColor: homeColor, awayColor: awayColor)
+            if game.sport == .soccer, let m = mc, let h = m.home, let a = m.away, h.starters.contains(where: { $0.x != nil }) {
+                VStack(alignment: .leading, spacing: 10) {
+                    V2CardHeader(symbol: "person.3.fill", tint: DS.mint,
+                                 title: h.lineupType == "predicted" || a.lineupType == "predicted" ? L.s("Predicted lineups") : L.s("Confirmed lineups"))
+                        .padding(.horizontal, 4)
+                    LineupTabV3(game: game, home: h, away: a, potm: nil, homeColor: homeColor, awayColor: awayColor, mc: m, espnLineups: detail?.lineups ?? [])
+                }
+            } else if game.sport == .soccer, let ls = detail?.lineups, !ls.isEmpty {
+                VStack(alignment: .leading, spacing: 10) {
+                    V2CardHeader(symbol: "person.3.fill", tint: DS.mint, title: L.s("Confirmed lineups")).padding(.horizontal, 4)
+                    LineupTab(game: game, lineups: ls, awayColor: awayColor, homeColor: homeColor)
+                }
+            }
+        }
+    }
+}
+
+// MARK: kick-off countdown + venue
+
+struct KickoffCard: View {
+    let game: Game
+    let info: MCInfo?
+
+    private var venue: String? { info?.venue ?? game.venue }
+    private var place: String? {
+        [info?.city, info?.country].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ").nilIfEmpty
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            V2CardHeader(symbol: "clock", tint: DS.amber, title: L.s("Kick-off"), trailing: GameText.dayTime(game.date))
+            // Seconds only in the last hour; otherwise the line changes once a minute (no idle redraws).
+            let soon = game.date.timeIntervalSinceNow < 3600
+            TimelineView(.periodic(from: .now, by: soon ? 1 : 30)) { ctx in
+                Text(KickoffCard.countdown(to: game.date, now: ctx.date))
+                    .font(.num(34, .heavy)).monospacedDigit().foregroundStyle(DS.pearl)
+                    .lineLimit(1).minimumScaleFactor(0.6)
+                    .environment(\.layoutDirection, .leftToRight)
+                    .frame(maxWidth: .infinity, alignment: L.isArabic ? .trailing : .leading)
+            }
+            if let venue, !venue.isEmpty {
+                HStack(spacing: 10) {
+                    I20Icon("mappin.and.ellipse", size: 15, weight: .bold).foregroundStyle(DS.mint)
+                        .frame(width: 30, height: 30).background(Circle().fill(DS.mint.opacity(0.16)))
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(venue).font(.rounded(16, .bold)).foregroundStyle(DS.pearl).lineLimit(2).minimumScaleFactor(0.8)
+                        let sub = [place, info?.capacity.map { L.f("%@ seats", KickoffCard.grouped($0)) }].compactMap { $0 }.joined(separator: " · ")
+                        if !sub.isEmpty { Text(sub).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary).lineLimit(1).minimumScaleFactor(0.8) }
+                    }
+                    Spacer(minLength: 0)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card(tint: DS.amber.opacity(0.35))
+    }
+
+    static func grouped(_ n: Int) -> String {
+        let f = NumberFormatter(); f.numberStyle = .decimal; f.locale = L.language.locale
+        return f.string(from: NSNumber(value: n)) ?? "\(n)"
+    }
+
+    /// "2d 04:12:09" / "04:12:09" / "Starting now".
+    static func countdown(to d: Date, now: Date) -> String {
+        let s = Int(d.timeIntervalSince(now))
+        guard s > 0 else { return L.s("Starting now") }
+        let days = s / 86400, h = (s % 86400) / 3600, m = (s % 3600) / 60, sec = s % 60
+        let clock = String(format: "%02d:%02d:%02d", h, m, sec)
+        return days > 0 ? L.f("%dd", days) + " " + clock : clock
+    }
+}
+
+private extension String { var nilIfEmpty: String? { isEmpty ? nil : self } }
+
+// MARK: table positions
+
+struct TablePositionsCard: View {
+    let game: Game
+    let detail: GameDetail?
+    let homeColor: Color
+    let awayColor: Color
+
+    private struct Row: Identifiable { let id: String; let rank: Int; let name: String; let logo: URL?; let played: String?; let points: String?; let color: Color }
+
+    private var rows: (String, [Row])? {
+        let ids = game.competitors.map(\.id)
+        guard let t = detail?.standings.first(where: { tb in ids.allSatisfy { id in tb.rows.contains { $0.teamId == id } } })
+                ?? detail?.standings.first(where: { tb in tb.rows.contains { ids.contains($0.teamId) } }) else { return nil }
+        func col(_ names: [String]) -> Int? { t.columns.firstIndex { names.contains($0.uppercased()) } }
+        let gp = col(["GP", "P", "PL", "MP"]), pts = col(["PTS", "P TS", "PCT", "W-L"])
+        let out: [Row] = game.competitors.compactMap { c in
+            guard let r = t.rows.first(where: { $0.teamId == c.id }) else { return nil }
+            let color = c.id == game.home?.id ? homeColor : awayColor
+            return Row(id: c.id, rank: r.rank, name: c.displayName, logo: c.logoURL,
+                       played: gp.flatMap { $0 < r.values.count ? r.values[$0] : nil },
+                       points: pts.flatMap { $0 < r.values.count ? r.values[$0] : nil }, color: color)
+        }.sorted { $0.rank < $1.rank }
+        return out.isEmpty ? nil : (t.name, out)
+    }
+
+    var body: some View {
+        if let r = rows {
+            let name = r.0, rs = r.1
+            VStack(alignment: .leading, spacing: 10) {
+                V2CardHeader(symbol: "list.number", tint: DS.sky, title: L.s("Table"), trailing: name)
+                ForEach(rs) { r in
+                    HStack(spacing: 12) {
+                        Text("\(r.rank)").font(.num(22, .heavy)).foregroundStyle(DS.pearl).frame(width: 40, alignment: .leading)
+                        TeamLogo(url: r.logo, size: 30, sport: game.sport)
+                        Text(r.name).font(.rounded(16, .semibold)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.75)
+                        Spacer(minLength: 6)
+                        if let p = r.played { stat(p, L.s("GP")) }
+                        if let p = r.points { stat(p, L.s("PTS")) }
+                    }
+                    .padding(.vertical, 6).padding(.horizontal, 10)
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(r.color.opacity(0.14)))
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .card()
+        }
+    }
+
+    private func stat(_ v: String, _ t: String) -> some View {
+        VStack(spacing: 0) {
+            Text(v).font(.num(16, .bold)).foregroundStyle(DS.pearl).monospacedDigit()
+            Text(t).font(.rounded(10.5, .semibold)).foregroundStyle(Theme.tertiary)
+        }
+        .frame(minWidth: 36)
+    }
+}
+
+// MARK: key players
+
+struct KeyPlayersCard: View {
+    let game: Game
+    let mc: MatchCenterData?
+    let detail: GameDetail?
+    let homeColor: Color
+    let awayColor: Color
+    struct Pick: Identifiable, Hashable { var id: String { name + line }; let name: String; let line: String; let photo: URL?; let team: String }
+
+    private func picks(_ c: Competitor?, side: MCSide?) -> [Pick] {
+        guard let c else { return [] }
+        var out: [Pick] = []
+        if let ls = detail?.leaders?[c.id] {
+            for l in ls.prefix(2) { out.append(Pick(name: l.name, line: [L.s(l.title), l.value].filter { !$0.isEmpty }.joined(separator: " · "), photo: l.headshot, team: c.id)) }
+        }
+        if game.sport == .soccer {
+            if let t = CentreStore.shared.team(game.leagueKey, c.name), let n = t.topScorerName, let g = t.topScorerGoals, g > 0 {
+                out.append(Pick(name: n, line: L.f("%d goals", g) + (t.topScorerAssists.map { $0 > 0 ? " · " + L.f("%d assists", $0) : "" } ?? ""),
+                                photo: CentrePhoto.url(t.topScorerId), team: c.id))
+            }
+            // Then the most valuable starter of the predicted / confirmed lineup.
+            if let s = side?.starters.filter({ p in !out.contains { $0.name == p.name } }).max(by: { ($0.value ?? 0) < ($1.value ?? 0) }), (s.value ?? 0) > 0 {
+                out.append(Pick(name: s.name, line: s.pos.map { L.s($0) } ?? L.s("Key player"), photo: CentrePhoto.url(s.id), team: c.id))
+            }
+        }
+        return Array(out.prefix(2))
+    }
+
+    var body: some View {
+        let h = picks(game.home, side: mc?.home), a = picks(game.away, side: mc?.away)
+        if !h.isEmpty || !a.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                V2CardHeader(symbol: "star.fill", tint: DS.champagne, title: L.s("Key players"))
+                HStack(alignment: .top, spacing: 10) {
+                    column(game.home, h, homeColor)
+                    column(game.away, a, awayColor)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .card(tint: DS.champagne.opacity(0.25))
+            .task {
+                guard game.sport == .soccer, let hn = game.home?.name, let an = game.away?.name else { return }
+                async let x: Void = CentreStore.shared.loadTeam(game.leagueKey, name: hn)
+                async let y: Void = CentreStore.shared.loadTeam(game.leagueKey, name: an)
+                _ = await (x, y)
+            }
+        }
+    }
+
+    private func column(_ c: Competitor?, _ ps: [Pick], _ color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 6) {
+                TeamLogo(url: c?.logoURL, size: 20, sport: game.sport)
+                Text(c?.displayShort ?? "").font(.rounded(13, .bold)).foregroundStyle(Theme.secondary).lineLimit(1).minimumScaleFactor(0.7)
+            }
+            ForEach(ps) { p in
+                HStack(spacing: 10) {
+                    CachedImage(urls: p.photo.map { [$0] } ?? [], contentMode: .fill, fillAlignment: .top) {
+                        Text(String(p.name.prefix(1))).font(.rounded(16, .heavy)).foregroundStyle(DS.pearl.opacity(0.6))
+                            .frame(maxWidth: .infinity, maxHeight: .infinity).background(color.opacity(0.25))
+                    }
+                    .frame(width: 44, height: 44).clipShape(Circle())
+                    .overlay(Circle().strokeBorder(color.opacity(0.7), lineWidth: 1.2))
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(p.name).font(.rounded(14, .bold)).foregroundStyle(DS.pearl).lineLimit(2).minimumScaleFactor(0.75)
+                        Text(p.line).font(.rounded(12, .medium)).foregroundStyle(Theme.secondary).lineLimit(2).minimumScaleFactor(0.75)
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}

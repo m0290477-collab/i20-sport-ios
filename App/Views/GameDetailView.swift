@@ -233,9 +233,10 @@ extension Array {
 }
 
 enum DetailTab: String, Hashable {
-    case facts, stats, plays, lineup, box, table, series, results, h2h, winprob, highlights, tracker, moments
+    case preview, facts, stats, plays, lineup, box, table, series, results, h2h, winprob, highlights, tracker, moments
     var title: String {
         switch self {
+        case .preview: L.s("Preview")
         case .facts: L.s("Summary")
         case .h2h: L.s("H2H")
         case .stats: L.s("Stats")
@@ -314,7 +315,8 @@ struct GameDetailView: View {
         self.bottomInset = bottomInset
         self.card = card
         // Build 11 (owner): a game always opens on Summary (its first tab), never a remembered tab or H2H.
-        _tab = State(initialValue: game.sport.isTeamSport ? (game.sport == .soccer && game.state != .pre ? .facts : .stats) : .results)
+        // Build 12: upcoming games (every sport) open on Preview.
+        _tab = State(initialValue: game.state == .pre ? .preview : (game.sport.isTeamSport ? (game.sport == .soccer ? .facts : .stats) : .results))
     }
 
     /// Top padding of the header: lands the button row 6 pt under the status bar.
@@ -365,17 +367,18 @@ struct GameDetailView: View {
     /// Summary first: the Summary tab when the game has one, else the tab list's first.
     private func setSummary(_ ts: [DetailTab]) {
         // Every sport (owner, IMG_8910/8912): Summary when there is one, else the first tab that is not H2H.
-        let t: DetailTab = ts.contains(.facts) ? .facts : (ts.first { $0 != .h2h } ?? ts.first ?? .stats)
+        // Build 12: finished / live games open on Summary, upcoming ones on Preview.
+        let t: DetailTab = ts.contains(.facts) ? .facts : ts.contains(.preview) ? .preview : (ts.first { $0 != .h2h } ?? ts.first ?? .stats)
         autoSet = t
         if tab != t { tab = t }
     }
 
     private var tabs: [DetailTab] {
-        guard g.sport.isTeamSport else { return [.results] }
+        guard g.sport.isTeamSport else { return g.state == .pre ? [.preview, .results] : [.results] }
         switch g.sport {
         // Head-to-head lives at the bottom of Stats once the game has started (keeps the row to five pills).
         case .soccer:
-            if g.state == .pre { return [.h2h, .lineup, .table] }   // v3 order: Summary · Stats · Lineups · Replay · H2H · Table, extras after
+            if g.state == .pre { return [.preview, .h2h, .lineup, .table] }   // build 12: Preview first   // v3 order: Summary · Stats · Lineups · Replay · H2H · Table, extras after
             if g.state == .post {
                 // No goals = nothing to replay: the Highlights tab is left out (never an empty tab).
                 return hasGoals ? [.facts, .stats, .lineup, .highlights, .h2h, .table, .moments, .plays] : [.facts, .stats, .lineup, .h2h, .table, .moments, .plays]
@@ -386,7 +389,7 @@ struct GameDetailView: View {
         default:
             let wp = (detail?.winProbability?.count ?? 0) > 2
             // Build 10: head-to-head + form going in on every pre-match card, every team sport (opens on it).
-            var t: [DetailTab] = g.state == .pre ? [.h2h, .stats, .box, .plays] : [.stats, .moments, .box, .plays, .h2h]
+            var t: [DetailTab] = g.state == .pre ? [.preview, .h2h, .stats, .box, .plays] : [.stats, .moments, .box, .plays, .h2h]
             if wp { t.append(.winprob) }
             t.append(.table)
             return t
@@ -876,6 +879,8 @@ struct GameDetailView: View {
     @ViewBuilder
     private var content: some View {
         switch tab {
+        case .preview:
+            PreviewTab(game: g, mc: mc, detail: detail, gaveUp: gaveUp, homeColor: homeColor, awayColor: awayColor, offline: store.isOffline)
         case .facts: factsTab
         case .h2h:
             VStack(spacing: 14) {

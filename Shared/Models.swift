@@ -241,6 +241,21 @@ public struct GameDetail: Codable, Hashable, Sendable {
     public var form: [String: String]? = nil
     /// Soccer goals in match order, from the basic event list (always there, even when the match centre isn't).
     public var goals: [GoalEvent]? = nil
+    /// Build 12: season leaders per team id (US sports summaries, pre-game "key players"), best first.
+    public var leaders: [String: [KeyLeader]]? = nil
+}
+
+/// Build 12: one team leader from the game summary ("Points · 28.1 · J. Tatum").
+public struct KeyLeader: Codable, Hashable, Sendable, Identifiable {
+    public var id: String { title + name }
+    public var title: String
+    public var name: String
+    public var value: String
+    public var athleteId: String?
+    public var headshot: URL?
+    public init(title: String, name: String, value: String, athleteId: String?, headshot: URL?) {
+        self.title = title; self.name = name; self.value = value; self.athleteId = athleteId; self.headshot = headshot
+    }
 }
 
 /// One goal from the game summary's key events: minute, scorer (+ photo id), assist, score after it.

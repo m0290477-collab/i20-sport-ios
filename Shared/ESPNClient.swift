@@ -514,7 +514,22 @@ public struct ESPNClient: Sendable {
                               }
                               return f.isEmpty ? nil : f
                           }(),
-                          goals: goals.isEmpty ? nil : goals)
+                          goals: goals.isEmpty ? nil : goals,
+                          leaders: {
+                              var out: [String: [KeyLeader]] = [:]
+                              for t in j["leaders"].array {
+                                  guard let id = t["team"]["id"].string else { continue }
+                                  var ls: [KeyLeader] = []
+                                  for cat in t["leaders"].array.prefix(4) {
+                                      guard let top = cat["leaders"].array.first, let n = top["athlete"]["displayName"].string else { continue }
+                                      ls.append(KeyLeader(title: cat["displayName"].string ?? cat["name"].string ?? "", name: n,
+                                                          value: top["displayValue"].string ?? "", athleteId: top["athlete"]["id"].string,
+                                                          headshot: top["athlete"]["headshot"]["href"].string.flatMap(URL.init(string:))))
+                                  }
+                                  if !ls.isEmpty { out[id] = ls }
+                              }
+                              return out.isEmpty ? nil : out
+                          }())
     }
 
     // MARK: - Standings
