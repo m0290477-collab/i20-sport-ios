@@ -8,9 +8,31 @@ struct LegendsFile: Codable {
     var sports: [LegendSport]
     var legends: [Legend]
     var matchups: [Matchup]
+    /// Region chips (Europe, South America, Africa, Arab world, Asia, …). "World" = no filter. Optional: v1 files lack it.
+    var regions: [LegendCategory]? = nil
 }
 
-struct LegendSport: Codable, Hashable, Identifiable { var id: String; var en: String; var ar: String }
+struct LegendSport: Codable, Hashable, Identifiable {
+    var id: String; var en: String; var ar: String
+    /// Real categories inside the sport (positions, weight classes, series, men/women). Optional: v1 files lack it.
+    var categories: [LegendCategory]? = nil
+    var name: String { L.isArabic ? ar : en }
+}
+
+/// A category chip (or region chip). `basis` says which honours order the legends inside it.
+struct LegendCategory: Codable, Hashable, Identifiable {
+    var id: String; var en: String; var ar: String
+    var basisEn: String? = nil; var basisAr: String? = nil
+    var name: String { L.isArabic ? ar : en }
+    var basis: String? { L.isArabic ? basisAr : basisEn }
+}
+
+/// One honour count that justifies a legend's rank inside its category (e.g. World Cups 3).
+struct RankStat: Codable, Hashable { var key: String; var labelEn: String; var labelAr: String; var value: Double
+    var label: String { L.isArabic ? labelAr : labelEn } }
+
+/// A dated signature moment carried in the JSON (year + one line).
+struct SignatureMoment: Codable, Hashable { var year: Int; var en: String; var ar: String }
 
 struct SourceRef: Codable, Hashable { var name: String; var url: String }
 
@@ -95,6 +117,16 @@ struct Legend: Codable, Hashable, Identifiable {
     var live: LiveConfig?
     var espnAthleteId: String?
     var milestones: [Milestone]? = nil
+    // v2 (all optional so v1 entries still decode)
+    var category: String? = nil          // id in LegendSport.categories
+    var region: String? = nil            // primary region id in LegendsFile.regions
+    var regionTags: [String]? = nil      // every region chip this legend appears under (e.g. ["arab","africa"])
+    var rank: Int? = nil                 // 1-based order inside (sport, category) by real honours; ties share a rank
+    var rankBasis: [RankStat]? = nil     // the honours counts behind `rank`, in comparison order
+    var nicknameEn: String? = nil; var nicknameAr: String? = nil
+    var positionEn: String? = nil; var positionAr: String? = nil
+    var signatureMoments: [SignatureMoment]? = nil
+    var flagCode: String? = nil          // ESPN country code for the flag when the country is not in LegendExtras.flagCode
 
     var name: String { L.isArabic ? nameAr : nameEn }
     var bio: String { L.isArabic ? bioAr : bioEn }
@@ -159,6 +191,26 @@ final class LegendsStore {
         (file?.matchups ?? []).sorted { ($0.pinned == true ? 0 : 1) < ($1.pinned == true ? 0 : 1) }
     }
     var all: [Legend] { (file?.legends ?? []).compactMap { legends[$0.id] } }
+
+    // MARK: categories & regions (v2)
+
+    var regions: [LegendCategory] { file?.regions ?? [] }
+
+    /// The sport's real categories that have at least one legend.
+    func categories(for sport: String) -> [LegendCategory] {
+        let cats = file?.sports.first { $0.id == sport }?.categories ?? []
+        return cats.filter { c in all.contains { $0.sport == sport && $0.category == c.id } }
+    }
+
+    /// Legends of a sport, optionally narrowed to a category and a region tag, ordered by real honours
+    /// (`rank`, ties share a rank, then name). `region == nil` means World.
+    func ranked(sport: String, category: String? = nil, region: String? = nil) -> [Legend] {
+        all.filter { l in
+            l.sport == sport && (category == nil || l.category == category) &&
+            (region == nil || (l.regionTags ?? [l.region].compactMap { $0 }).contains(region!))
+        }
+        .sorted { ($0.rank ?? .max, $0.nameEn) < ($1.rank ?? .max, $1.nameEn) }
+    }
 
     /// Winner of one row: true = a, false = b, nil = tie or missing.
     func winner(_ row: MatchupRow, _ m: Matchup) -> Bool? {

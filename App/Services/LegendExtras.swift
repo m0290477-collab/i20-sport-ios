@@ -179,10 +179,10 @@ enum LegendExtras {
 }
 
 extension Legend {
-    var epithet: String? { LegendExtras.epithet[id].map { L.isArabic ? $0.ar : $0.en } }
-    var positionText: String? { LegendExtras.position[id].map { L.isArabic ? $0.ar : $0.en } }
-    var moments: [LegendExtras.Moment] { LegendExtras.moments[id] ?? [] }
-    var flagURL: URL? { LegendExtras.flagURL(country) }
+    var epithet: String? { LegendExtras.epithet[id].map { L.isArabic ? $0.ar : $0.en } ?? (L.isArabic ? nicknameAr : nicknameEn) }
+    var positionText: String? { LegendExtras.position[id].map { L.isArabic ? $0.ar : $0.en } ?? (L.isArabic ? positionAr : positionEn) }
+    var moments: [LegendExtras.Moment] { LegendExtras.moments[id] ?? (signatureMoments ?? []).map { .init(year: $0.year, en: $0.en, ar: $0.ar) } }
+    var flagURL: URL? { LegendExtras.flagURL(country) ?? flagCode.flatMap { URL(string: "https://a.espncdn.com/i/teamlogos/countries/500/\($0).png") } }
     var countryName: String { L.isArabic ? countryAr : country }
 
     /// Career span from the career path ("1956–1977"; active careers end with "–").
@@ -202,7 +202,7 @@ extension Legend {
 
     /// Club/team path without national teams, merged when a team repeats consecutively.
     var clubPath: [CareerStep] {
-        let nations = Set(LegendExtras.flagCode.keys).union(["England", "Scotland", "Wales", "Brazil", "Argentina"])
+        let nations = Set(LegendExtras.flagCode.keys).union(["England", "Scotland", "Wales", "Brazil", "Argentina", country])
         return career.filter { !nations.contains($0.team) }
     }
     var mainTeams: [String] {
