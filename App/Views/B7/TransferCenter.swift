@@ -213,6 +213,10 @@ struct TransferCenterView: View {
             Text(TeamNames.arabic(id: id) ?? name).font(.rounded(13, .bold)).lineLimit(1).minimumScaleFactor(0.7)
         }
         .frame(width: 92)
+        .contentShape(Rectangle())
+        .highPriorityGesture(TapGesture().onEnded { Links.team(name, leagueKey: nil, store: data, router: router) })
+        .accessibilityAddTraits(.isButton)
+        .accessibilityHint(L.s("Opens the team"))
     }
 
     /// Club balance over the last 7 days: fees in (sold) minus fees out (bought), biggest swings first.
@@ -269,6 +273,8 @@ struct TransferCenterView: View {
 
 struct TransferRow: View {
     let move: TransferMove
+    @Environment(DataStore.self) private var store
+    @Environment(Router.self) private var router
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
@@ -306,5 +312,9 @@ struct TransferRow: View {
         }
         .padding(.horizontal, 8).frame(height: 32)
         .background(Capsule().fill(Color.white.opacity(0.06)))
+        .contentShape(Capsule())
+        .highPriorityGesture(TapGesture().onEnded { Links.team(name, leagueKey: nil, store: store, router: router) })
+        .accessibilityAddTraits(.isButton)
+        .accessibilityHint(L.s("Opens the team"))
     }
 }

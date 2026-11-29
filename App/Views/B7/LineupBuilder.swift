@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// One player of the squad tray (relay /squad: photo id, number, season rating, goals, age, injury).
-struct SquadPlayer: Identifiable, Hashable {
+struct XIPlayer: Identifiable, Hashable {
     let id: String; let name: String; let number: String; let role: Character
     let rating: Double?; let goals: Int; let age: Int?; let injured: Bool; let back: String?
     var photo: URL? { URL(string: "https://images.fotmob.com/image_resources/playerimages/\(id).png") }
@@ -53,7 +53,7 @@ struct LineupBuilderView: View {
     @State private var formation = "4-3-3"
     @State private var template: Template = .blank
     @State private var squadName = ""
-    @State private var squad: [SquadPlayer] = []
+    @State private var squad: [XIPlayer] = []
     @State private var loadingSquad = false
     @State private var picks: [Int: Pick] = [:]
     @State private var captain: Int?
@@ -305,7 +305,7 @@ struct LineupBuilderView: View {
         .glassCard(radius: 26)
     }
 
-    private func trayPlayer(_ p: SquadPlayer) -> some View {
+    private func trayPlayer(_ p: XIPlayer) -> some View {
         let used = pickedIds.contains(p.id)
         return Button { tapTray(p) } label: {
             VStack(spacing: 4) {
@@ -360,12 +360,12 @@ struct LineupBuilderView: View {
         var params: [String: String] = [:]
         if let id, !id.isEmpty { params["team"] = id } else { params["name"] = name }
         guard let j = await RelayClient.shared.get("squad", params) else { return }
-        var out: [SquadPlayer] = []
+        var out: [XIPlayer] = []
         for g in j["groups"].array {
             let r: Character = g["key"].string == "keeper" ? "G" : g["key"].string == "defender" ? "D" : g["key"].string == "forward" ? "F" : "M"
             for p in g["players"].array {
                 guard let pid = p["id"].string, let n = p["name"].string else { continue }
-                out.append(SquadPlayer(id: pid, name: n, number: p["number"].string ?? "", role: r, rating: p["rating"].double,
+                out.append(XIPlayer(id: pid, name: n, number: p["number"].string ?? "", role: r, rating: p["rating"].double,
                                        goals: p["goals"].int ?? 0, age: p["age"].int, injured: p["injured"].bool ?? false, back: p["back"].string))
             }
         }
@@ -404,11 +404,11 @@ struct LineupBuilderView: View {
         picks = out
     }
 
-    private func pick(_ p: SquadPlayer) -> Pick {
+    private func pick(_ p: XIPlayer) -> Pick {
         Pick(name: p.name, number: p.number, photoId: p.id, rating: p.rating, age: p.age, goals: p.goals)
     }
 
-    private func tapTray(_ p: SquadPlayer) {
+    private func tapTray(_ p: XIPlayer) {
         guard !p.injured else { return }
         Haptics.select()
         if let k = picks.first(where: { $0.value.photoId == p.id })?.key {

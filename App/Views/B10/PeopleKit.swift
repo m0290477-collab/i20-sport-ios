@@ -58,9 +58,20 @@ enum Links {
         Task {
             if let k = leagueKey, store.teams[k] == nil { await store.loadTeams(k) }
             let f = SearchIndex.fold(name)
-            let pools = (leagueKey.flatMap { store.teams[$0] } ?? []) + store.teams.values.flatMap { $0 }
-            let hit = pools.first { SearchIndex.fold($0.name) == f || SearchIndex.fold($0.shortName) == f }
-                ?? pools.first { let a = SearchIndex.fold($0.name); return a.contains(f) || f.contains(a) }
+            func find() -> TeamInfo? {
+                let pools = (leagueKey.flatMap { store.teams[$0] } ?? []) + store.teams.values.flatMap { $0 }
+                return pools.first { SearchIndex.fold($0.name) == f || SearchIndex.fold($0.shortName) == f }
+                    ?? pools.first { let a = SearchIndex.fold($0.name); return a.count > 3 && (a.contains(f) || f.contains(a)) }
+            }
+            var hit = find()
+            if hit == nil {
+                // Clubs from the free football data (transfers, careers): look through the followed and the big leagues.
+                let big = ["soccer/eng.1", "soccer/esp.1", "soccer/ita.1", "soccer/ger.1", "soccer/fra.1", "soccer/por.1", "soccer/ned.1",
+                           "soccer/usa.1", "soccer/ksa.1", "soccer/tur.1", "soccer/eng.2", "soccer/bra.1", "soccer/sco.1", "soccer/bel.1"]
+                let keys = (store.prefs.followedLeagues.filter { $0.hasPrefix("soccer/") } + big).filter { store.teams[$0] == nil }
+                await withTaskGroup(of: Void.self) { g in for k in Set(keys).prefix(18) { g.addTask { await store.loadTeams(k) } } }
+                hit = find()
+            }
             if let hit { router.push(TeamRef(leagueKey: hit.leagueKey, teamId: hit.id)) }
             else { ToastCenter.shared.show(L.s("Team page not available yet"), symbol: "shield.lefthalf.filled", anchor: .center) }
         }

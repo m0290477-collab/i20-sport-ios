@@ -100,6 +100,8 @@ struct TeamOverviewCards: View {
     let leagueKey: String
     let teamName: String
     let color: Color
+    @Environment(DataStore.self) private var store
+    @Environment(Router.self) private var router
     private var c: TeamCentre? { CentreStore.shared.team(leagueKey, teamName) }
 
     var body: some View {
@@ -125,10 +127,14 @@ struct TeamOverviewCards: View {
             V2CardHeader(symbol: "chart.line.uptrend.xyaxis", tint: Theme.brand, title: L.s("Form & trends"), trailing: L.s("Last 10"))
             HStack(spacing: 5) {
                 ForEach(c.last10) { f in
-                    Text(L.s(f.result)).font(.rounded(13, .heavy)).foregroundStyle(.white)
-                        .frame(maxWidth: .infinity).frame(height: 30)
-                        .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(f.result == "W" ? Color(red: 0.13, green: 0.62, blue: 0.36) : f.result == "L" ? Color(red: 0.86, green: 0.24, blue: 0.22) : Color.white.opacity(0.25)))
+                    Button { Links.game(date: f.date, team: teamName, opponent: f.opponent, leagueKey: leagueKey, store: store, router: router) } label: {
+                        Text(L.s(f.result)).font(.rounded(13, .heavy)).foregroundStyle(.white)
+                            .frame(maxWidth: .infinity).frame(height: 30)
+                            .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .fill(f.result == "W" ? Color(red: 0.13, green: 0.62, blue: 0.36) : f.result == "L" ? Color(red: 0.86, green: 0.24, blue: 0.22) : Color.white.opacity(0.25)))
+                    }
+                    .buttonStyle(PressableRowStyle())
+                    .accessibilityLabel(L.s(f.result) + " " + f.opponent)
                 }
             }
             .environment(\.layoutDirection, .leftToRight)
@@ -147,6 +153,7 @@ struct TeamOverviewCards: View {
         VStack(alignment: .leading, spacing: 10) {
             V2CardHeader(symbol: "mountain.2.fill", tint: Color(red: 1, green: 0.62, blue: 0.2), title: L.s("Fixture difficulty"), trailing: L.s("By table position"))
             ForEach(c.upcoming.prefix(5)) { f in
+                Button { Links.game(date: f.date, team: teamName, opponent: f.opponent, leagueKey: leagueKey, store: store, router: router) } label: {
                 HStack(spacing: 10) {
                     Text(f.date.map { $0.formatted(.dateTime.month(.abbreviated).day()) } ?? "").font(.rounded(13, .semibold))
                         .foregroundStyle(Theme.tertiary).frame(width: 60, alignment: .leading)
@@ -160,6 +167,9 @@ struct TeamOverviewCards: View {
                     }
                     .environment(\.layoutDirection, .leftToRight)
                 }
+                .contentShape(Rectangle())
+                }
+                .buttonStyle(PressableRowStyle())
             }
         }
         .card()
@@ -181,6 +191,7 @@ struct TeamOverviewCards: View {
                 Text(L.s("Full squad available")).font(.rounded(15, .medium)).foregroundStyle(Theme.secondary)
             }
             ForEach(c.injured) { p in
+                Button { router.push(PlayerRef(leagueKey: leagueKey, athleteId: "fm" + p.id, name: p.name, fmId: p.id)) } label: {
                 HStack(spacing: 10) {
                     Image(systemName: p.type == "suspension" ? "rectangle.portrait.fill" : "cross.fill")
                         .font(.system(size: 12, weight: .bold)).foregroundStyle(p.type == "suspension" ? Theme.live : Color(red: 1, green: 0.45, blue: 0.4))
@@ -192,6 +203,9 @@ struct TeamOverviewCards: View {
                     }
                     Spacer()
                 }
+                .contentShape(Rectangle())
+                }
+                .buttonStyle(PressableRowStyle())
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
