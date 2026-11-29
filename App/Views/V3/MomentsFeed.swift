@@ -10,7 +10,12 @@ struct MomentsFeedView: View {
     enum Filter: String, CaseIterable, Hashable { case forYou, live, goals, big }
     @State private var filter: Filter = .forYou
     @State private var loadedOnce = false
+    /// Build 13 (owner, IMG_8922): every chip's list is built once per data change, off the main thread;
+    /// a chip tap only swaps which ready list is drawn.
+    @State private var buckets: Buckets = .init()
     private var moments: MomentsStore { MomentsStore.shared }
+
+    fileprivate struct Buckets { var all: [Item] = []; var lists: [Filter: [Item]] = [:]; var ready = false }
 
     /// Today's started games from Home leagues + followed teams (followed first, live first), capped at 8.
     private var games: [Game] {
@@ -29,7 +34,7 @@ struct MomentsFeedView: View {
         return Array(all.sorted { rank($0) == rank($1) ? $0.date > $1.date : rank($0) < rank($1) }.prefix(8))
     }
 
-    private struct Item: Identifiable { let game: Game; let moment: KeyMoment; var id: String { game.id + "|" + moment.id } }
+    fileprivate struct Item: Identifiable, @unchecked Sendable { let game: Game; let moment: KeyMoment; var id: String { game.id + "|" + moment.id } }
 
     /// Build 11 (owner, IMG_8902): each chip really filters.
     /// For you = games of followed teams (followed leagues when no team is followed) · Live = games in progress · Goals = scoring plays of
@@ -41,22 +46,38 @@ struct MomentsFeedView: View {
         return g.competitors.contains { store.prefs.isFollowing(teamId: $0.id, leagueKey: g.leagueKey) }
     }
 
-    private var allItems: [Item] {
-        var out: [Item] = []
+    /// What the lists depend on: games (score/state), each game's data size, and what is followed.
+    private var signature: String {
+        var parts: [String] = []
         for g in games {
-            let list = KeyMoments.build(game: g, mc: MatchCenterStore.shared.data[g.id], detail: store.details[g.id], includeBig: true)
-            for m in list { out.append(Item(game: g, moment: m)) }
+            let mc = MatchCenterStore.shared.data[g.id]?.events.count ?? -1
+            let d = store.details[g.id]?.plays.count ?? -1
+            parts.append("\(g.id):\(g.state.rawValue):\(g.competitors.map { $0.score ?? "" }.joined(separator: "-")):\(mc):\(d)")
         }
-        return out
+        parts.append(store.prefs.followedTeams.map(\.teamId).joined(separator: ","))
+        parts.append(store.prefs.followedLeagues.joined(separator: ","))
+        return parts.joined(separator: "|")
     }
 
-    private func matches(_ it: Item, _ f: Filter) -> Bool {
-        switch f {
-        case .forYou: return followed(it.game)
-        case .live: return it.game.isLive
-        case .goals: return it.moment.scoring
-        case .big: return it.moment.big
-        }
+    private func rebuild() async {
+        let gs = games
+        let inputs = gs.map { ($0, MatchCenterStore.shared.data[$0.id], store.details[$0.id], followed($0)) }
+        let built: Buckets = await Task.detached(priority: .userInitiated) {
+            var all: [Item] = [], mine: Set<String> = []
+            for (g, mc, d, f) in inputs {
+                for m in KeyMoments.build(game: g, mc: mc, detail: d, includeBig: true) {
+                    all.append(Item(game: g, moment: m))
+                }
+                if f { mine.insert(g.id) }
+            }
+            var b = Buckets(all: all, ready: true)
+            b.lists[.forYou] = all.filter { mine.contains($0.game.id) }
+            b.lists[.live] = all.filter { $0.game.isLive }
+            b.lists[.goals] = all.filter { $0.moment.scoring }
+            b.lists[.big] = all.filter { $0.moment.big }
+            return b
+        }.value
+        buckets = built
     }
 
     private var emptyTitle: String {
@@ -104,7 +125,7 @@ struct MomentsFeedView: View {
                         MomentGameLine(game: it.game)
                     }
                     .buttonStyle(PressableRowStyle())
-                    .padding(.top, i == 0 ? 0 : 8)
+                    .padding(.top, i == 0 ? 2 : 10)
                 }
                 MomentCard(game: it.game, moment: it.moment, state: moments.state(it.game),
                            homeColor: color(it.game.home), awayColor: color(it.game.away))
@@ -113,8 +134,8 @@ struct MomentsFeedView: View {
     }
 
     var body: some View {
-        let all = allItems
-        let list = all.filter { matches($0, filter) }
+        let all = buckets.all
+        let list = buckets.lists[filter] ?? []
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: 14) {
                 SectionTitle(overline: L.s("Today"), title: L.s("Moments"))
@@ -128,7 +149,8 @@ struct MomentsFeedView: View {
                     .animation(.spring(response: 0.34, dampingFraction: 0.82), value: filter)
                     .padding(.vertical, 2)
                 }
-                if list.isEmpty && all.isEmpty && !loadedOnce && !games.isEmpty {
+                .padding(.bottom, 6)   // build 13: the first game line gets its own space under the chips
+                if list.isEmpty && all.isEmpty && (!loadedOnce || !buckets.ready) && !games.isEmpty {
                     SkeletonCard(lines: 4)
                     SkeletonCard(lines: 4)
                 } else if list.isEmpty {
@@ -154,6 +176,7 @@ struct MomentsFeedView: View {
         .scrollIndicators(.hidden)
         .background(NightBackground(glow: DS.lilac))
         .ballRefreshable { await load(force: true) }
+        .task(id: signature) { await rebuild() }
         .task {
             #if DEBUG
             if let f = UserDefaults.standard.string(forKey: "mfilter").flatMap(Filter.init(rawValue:)) { filter = f }
@@ -194,10 +217,11 @@ struct MomentGameLine: View {
         let hidden = store.scoreHidden(game)
         HStack(spacing: 8) {
             TeamLogo(url: game.leftSide?.logoURL, size: 20, fallbackText: game.leftSide?.abbreviation ?? "")
-            Text(game.leftSide?.abbreviation ?? "").font(.system(size: 13.5, weight: .semibold))
-            Text(hidden ? "–" : "\(game.leftSide?.score ?? "0") – \(game.rightSide?.score ?? "0")")
+            let lt = hidden ? ResultTone.plain : GameText.tone(game.leftSide, in: game), rt = hidden ? ResultTone.plain : GameText.tone(game.rightSide, in: game)
+            Text(game.leftSide?.abbreviation ?? "").font(.system(size: 13.5, weight: lt.weight(.semibold))).opacity(lt.opacity)
+            (hidden ? Text("–") : GameText.toneScore(game, hidden: false, sep: " – ", base: DS.pearl, sepColor: DS.slate))
                 .font(.num(14, .bold)).monospacedDigit()
-            Text(game.rightSide?.abbreviation ?? "").font(.system(size: 13.5, weight: .semibold))
+            Text(game.rightSide?.abbreviation ?? "").font(.system(size: 13.5, weight: rt.weight(.semibold))).opacity(rt.opacity)
             TeamLogo(url: game.rightSide?.logoURL, size: 20, fallbackText: game.rightSide?.abbreviation ?? "")
             Spacer(minLength: 6)
             if game.isLive { LivePill(text: GameText.status(game), size: 12) }
@@ -206,6 +230,7 @@ struct MomentGameLine: View {
         }
         .foregroundStyle(DS.mist)
         .environment(\.layoutDirection, .leftToRight)
-        .padding(.horizontal, 4)
+        .padding(.horizontal, 12).frame(height: 38)
+        .background(Capsule().fill(Color.white.opacity(0.05)).overlay(Capsule().strokeBorder(DS.hairline)))
     }
 }

@@ -50,7 +50,7 @@ struct KeyMoment: Identifiable, Hashable {
     var photo: URL? { playerId.flatMap(PlayerSearch.fotmobPhoto) }
 }
 
-@MainActor
+/// Build 13: not main-actor bound — the Moments feed builds every filter's list off the main thread.
 enum KeyMoments {
     /// `includeBig`: also non-scoring big plays (turnovers, long gains) — the Moments feed's "Big plays" chip.
     static func build(game g: Game, mc: MatchCenterData?, detail: GameDetail?, includeBig: Bool = false) -> [KeyMoment] {
@@ -107,6 +107,16 @@ enum KeyMoments {
         }
         var out: [KeyMoment] = []
         var prev: (Int, Int)? = nil
+        // Build 13: the score just before each play (plays are newest first, so it is the next older play's).
+        var olderScore: [String: (Int, Int)] = [:]
+        if g.sport == .basketball {
+            var last: (Int, Int)? = nil
+            for p in d.plays.reversed() {
+                if let last { olderScore[p.id] = last }
+                if let h = p.homeScore, let a = p.awayScore { last = (h, a) }
+            }
+        }
+        var andOne: (String, String?)? = nil
         for p in d.plays where !p.text.isEmpty {
             defer { if let h = p.homeScore, let a = p.awayScore { prev = (h, a) } }
             let sum: PlaySummary.Result = g.sport == .football
@@ -114,7 +124,21 @@ enum KeyMoments {
                 : PlaySummary.generic(p.text, scoring: p.isScoring && g.sport != .basketball, key: p.isKey)
             // Basketball scores constantly: only plays flagged as key make a card. Elsewhere scoring plays, plus
             // (feed only) the non-scoring big plays.
-            let keep: Bool = g.sport == .basketball ? p.isKey : (p.isScoring || (includeBig && sum.big && g.sport == .football))
+            // Build 13 (owner, IMG_8922): basketball cards only for real highlights (dunks, threes that matter,
+            // blocks, steals, and-ones, late lead changes, buzzer beaters); never plain free throws or short jumpers.
+            var hoop: String? = nil
+            if g.sport == .basketball {
+                if Self.isAndOneFreeThrow(p) { andOne = (p.clock, p.teamId) }
+                hoop = Self.hoopsTitle(p, before: olderScore[p.id], league: g.leagueKey)
+                // Plays run newest first, so the and-one free throw is seen just before its made basket.
+                if let a = andOne, a.0 == p.clock, a.1 == p.teamId, !p.text.lowercased().contains("free throw"),
+                   p.text.lowercased().contains(" makes ") {
+                    hoop = hoop ?? L.s("AND-ONE")
+                    if hoop != L.s("BUZZER BEATER") && hoop != L.s("LEAD CHANGE") { hoop = L.s("AND-ONE") }
+                    andOne = nil
+                }
+            }
+            let keep: Bool = g.sport == .basketball ? hoop != nil : (p.isScoring || (includeBig && sum.big && g.sport == .football))
             guard keep else { continue }
             // A score that levels the game or puts a team in front is a big moment too.
             var big = sum.big || g.sport == .basketball
@@ -125,6 +149,7 @@ enum KeyMoments {
             let low = sum.text.lowercased()
             let field = g.sport == .football && low.contains("field goal")
             let cardTitle: String = {
+                if let hoop { return hoop }
                 guard g.sport == .football else { return title }
                 if field { return L.s("FIELD GOAL") }
                 if low.contains("interception") || low.contains("pick-six") { return L.s("INTERCEPTION") }
@@ -140,6 +165,48 @@ enum KeyMoments {
             if out.count >= 30 { break }
         }
         return out
+    }
+
+    /// Seconds left in the period from "1:22" / "41.2" / "0.0".
+    static func clockSeconds(_ c: String) -> Double? {
+        let parts = c.split(separator: ":")
+        if parts.count == 2, let m = Double(parts[0]), let s = Double(parts[1]) { return m * 60 + s }
+        return Double(c)
+    }
+
+    /// The card title for a basketball play worth a card, nil for an ordinary one.
+    static func hoopsTitle(_ p: Play, before prev: (Int, Int)?, league: String) -> String? {
+        let low = p.text.lowercased()
+        if low.contains("free throw") { return nil }
+        let made = low.contains(" makes ") || low.contains(" made ") || p.isScoring
+        let missed = low.contains(" misses ") || low.contains(" missed ")
+        let regulation = league.contains("college") && !league.contains("women") ? 2 : 4
+        let secs = clockSeconds(p.clock) ?? 999
+        let period = p.period ?? 0
+        let clutch = period >= regulation && secs <= 300
+        // Lead change / tie in the last 5 minutes of the 4th (or OT).
+        var leadChange = false
+        if made, let h = p.homeScore, let a = p.awayScore, let pr = prev {
+            let before = pr.0 == pr.1 ? 0 : (pr.0 > pr.1 ? 1 : -1), after = h == a ? 0 : (h > a ? 1 : -1)
+            leadChange = before != after
+        }
+        if made, secs <= 1.0, !missed { return L.s("BUZZER BEATER") }
+        if made, clutch, leadChange { return L.s("LEAD CHANGE") }
+        if made, low.contains("dunk") || low.contains("alley oop") || low.contains("alley-oop") || low.contains("slam") { return L.s("DUNK") }
+        if made, low.contains("three point") || low.contains("3-pt") || low.contains("three-point") {
+            let feet = low.range(of: #"(\d+)-foot"#, options: .regularExpression).flatMap { Int(low[$0].prefix { $0.isNumber }) } ?? 0
+            if clutch || leadChange || feet >= 28 { return L.s("3-POINTER") }
+            return nil
+        }
+        if low.contains("block") { return L.s("BLOCK") }
+        if low.contains("steal") { return L.s("STEAL") }
+        return nil
+    }
+
+    /// "makes free throw 1 of 1" right after a made shot = and-one.
+    static func isAndOneFreeThrow(_ p: Play) -> Bool {
+        let low = p.text.lowercased()
+        return low.contains("makes free throw 1 of 1") || low.contains("and one") || low.contains("and-one")
     }
 }
 
