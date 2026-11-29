@@ -63,10 +63,10 @@ struct CountdownView: View {
             if let g = entry.game {
                 switch family {
                 case .accessoryInline:
-                    Text("\(g.leftSide?.abbreviation ?? "") v \(g.rightSide?.abbreviation ?? "") · \(g.date, style: .relative)")
+                    Text("\(g.leftSide.map { TeamNames.compact($0.name) } ?? "") v \(g.rightSide.map { TeamNames.compact($0.name) } ?? "") · \(g.date, style: .relative)")
                 case .accessoryRectangular:
                     VStack(alignment: .leading) {
-                        Text("\(g.leftSide?.abbreviation ?? "") vs \(g.rightSide?.abbreviation ?? "")").font(.headline)
+                        Text("\(g.leftSide?.displayName ?? "") v \(g.rightSide?.displayName ?? "")").font(.headline).lineLimit(2).minimumScaleFactor(0.55)
                         if g.isLive { Text(entry.hidden ? "–" : "\(g.leftSide?.score ?? "") – \(g.rightSide?.score ?? "")") }
                         else { Text(g.date, style: .timer).monospacedDigit() }
                     }
@@ -122,14 +122,15 @@ struct StandByView: View {
             if let g = entry.game {
                 if family == .accessoryCircular {
                     VStack(spacing: 0) {
-                        Text(g.isLive && !entry.hidden ? "\(g.leftSide?.score ?? "")-\(g.rightSide?.score ?? "")" : (g.rightSide?.abbreviation ?? ""))
-                            .font(.system(size: 16, weight: .heavy)).monospacedDigit()
+                        Text(g.isLive && !entry.hidden ? "\(g.leftSide?.score ?? "")-\(g.rightSide?.score ?? "")" : (g.rightSide.map { TeamNames.compact($0.name) } ?? ""))
+                            .font(.system(size: 16, weight: .heavy)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.45)
                         Text(g.isLive ? GameText.status(g) : GameText.time(g.date)).font(.system(size: 9))
                     }
                     .widgetAccentable()
                 } else {
                     VStack(spacing: 2) {
-                        Text("\(g.leftSide?.abbreviation ?? "")  \(g.rightSide?.abbreviation ?? "")").font(.system(size: 16, weight: .bold)).foregroundStyle(.secondary)
+                        Text("\(g.leftSide?.displayName ?? "") · \(g.rightSide?.displayName ?? "")").font(.system(size: 16, weight: .bold)).foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.5)
                         Text(g.state == .pre ? GameText.time(g.date) : (entry.hidden ? "– –" : "\(g.leftSide?.score ?? "0")–\(g.rightSide?.score ?? "0")"))
                             .font(.system(size: 54, weight: .black)).fontWidth(.condensed).monospacedDigit().minimumScaleFactor(0.5)
                             .widgetAccentable()

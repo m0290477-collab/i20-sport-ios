@@ -129,7 +129,8 @@ public struct WNextGameView: View {
     private func side(_ c: Competitor?) -> some View {
         VStack(spacing: 4) {
             WLogo(url: c?.logoURL, size: 34)
-            Text(c?.abbreviation ?? "").font(wFont(12, .heavy)).lineLimit(1)
+            // Build 12: full name (Arabic in Arabic), scaled to fit, two lines at most.
+            Text(c?.displayName ?? "").font(wFont(12, .heavy)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.55)
         }
     }
 }
@@ -164,15 +165,15 @@ public struct WLiveListView: View {
         return Link(destination: Self.link(g)) {
             HStack(spacing: 6) {
                 WLogo(url: g.leftSide?.logoURL, size: 18)
-                Text(g.leftSide?.abbreviation ?? "").font(wFont(13, .bold)).frame(width: 40, alignment: .leading).lineLimit(1)
-                Spacer(minLength: 2)
+                Text(g.leftSide?.displayName ?? "").font(wFont(13, .bold)).lineLimit(1).minimumScaleFactor(0.55)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 if g.state == .pre {
                     Text(GameText.time(g.date)).font(wFont(13, .heavy)).monospacedDigit().foregroundStyle(.white.opacity(0.75))
                 } else {
                     Text(hidden ? "– : –" : "\(g.leftSide?.score ?? "0") – \(g.rightSide?.score ?? "0")").font(wFont(15, .heavy)).monospacedDigit()
                 }
-                Spacer(minLength: 2)
-                Text(g.rightSide?.abbreviation ?? "").font(wFont(13, .bold)).frame(width: 40, alignment: .trailing).lineLimit(1)
+                Text(g.rightSide?.displayName ?? "").font(wFont(13, .bold)).lineLimit(1).minimumScaleFactor(0.55)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
                 WLogo(url: g.rightSide?.logoURL, size: 18)
                 Text(g.state == .pre ? "" : GameText.status(g)).font(wFont(10, .heavy)).foregroundStyle(g.isLive ? widgetLive : .white.opacity(0.5))
                     .frame(width: 34, alignment: .trailing).lineLimit(1).minimumScaleFactor(0.7)
@@ -247,17 +248,29 @@ public struct WLockRectView: View {
                     if g.isLive { Circle().frame(width: 6, height: 6) }
                     Text(g.isLive ? GameText.status(g) : GameText.dayTime(g.date)).font(wFont(12, .heavy)).lineLimit(1)
                 }
-                Text(line(g))
-                    .font(wFont(17, .heavy)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
-                if g.state == .pre { Text(g.date, style: .relative).font(wFont(12, .semibold)).lineLimit(1) }
+                // Build 12: one row per team, full name scaled to fit, score on the end.
+                if g.state == .pre {
+                    Text((g.leftSide?.displayName ?? "") + " v " + (g.rightSide?.displayName ?? ""))
+                        .font(wFont(15, .heavy)).lineLimit(2).minimumScaleFactor(0.55)
+                } else {
+                    rectRow(g.leftSide, g.leftSide?.score)
+                    rectRow(g.rightSide, g.rightSide?.score)
+                }
             }
             .environment(\.layoutDirection, .leftToRight)
         } else {
             Text(L.s("Follow a team")).font(wFont(13, .semibold))
         }
     }
+    private func rectRow(_ c: Competitor?, _ score: String?) -> some View {
+        HStack(spacing: 4) {
+            Text(c?.displayName ?? "").font(wFont(14, .bold)).lineLimit(1).minimumScaleFactor(0.5)
+            Spacer(minLength: 2)
+            Text(hidden ? "–" : (score ?? "0")).font(wFont(15, .heavy)).monospacedDigit()
+        }
+    }
     private func line(_ g: Game) -> String {
-        let l = g.leftSide?.abbreviation ?? "", r = g.rightSide?.abbreviation ?? ""
+        let l = g.leftSide.map { TeamNames.compact($0.name) } ?? "", r = g.rightSide.map { TeamNames.compact($0.name) } ?? ""
         if g.state == .pre { return l + " vs " + r }
         if hidden { return l + " – " + r }
         return l + " " + (g.leftSide?.score ?? "0") + "–" + (g.rightSide?.score ?? "0") + " " + r
@@ -274,7 +287,7 @@ public struct WLockCircleView: View {
             if let g = game {
                 Text(g.state == .pre ? GameText.time(g.date) : (hidden ? "–" : "\(g.leftSide?.score ?? "0")-\(g.rightSide?.score ?? "0")"))
                     .font(wFont(g.state == .pre ? 11 : 15, .heavy)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
-                Text(g.leftSide?.abbreviation ?? "").font(wFont(9, .bold)).lineLimit(1)
+                Text(g.leftSide.map { TeamNames.compact($0.name) } ?? "").font(wFont(9, .bold)).lineLimit(1).minimumScaleFactor(0.5)
             } else {
                 Image(systemName: "star.fill")
             }

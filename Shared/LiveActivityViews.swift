@@ -6,6 +6,8 @@ import UIKit
 /// One side of a Live Activity, already in display order (soccer: home on the left).
 struct LASide {
     let abbr: String
+    /// Build 12: full name for the Lock Screen (Arabic when the app is in Arabic), the abbreviation when unknown.
+    var name: String = ""
     let logoFile: String?
     let colorHex: String
     let score: String
@@ -16,8 +18,8 @@ struct LASide {
 /// Left and right side for a Live Activity. The payload always carries away/home (the relay sends
 /// the same JSON), so the order is decided here, where it is drawn.
 func laSides(_ a: GameActivityAttributes, _ s: GameActivityAttributes.ContentState) -> (left: LASide, right: LASide) {
-    let away = LASide(abbr: a.awayAbbr, logoFile: a.awayLogoFile, colorHex: a.awayColorHex, score: s.awayScore, isHome: false, followed: a.awayFollowed == true)
-    let home = LASide(abbr: a.homeAbbr, logoFile: a.homeLogoFile, colorHex: a.homeColorHex, score: s.homeScore, isHome: true, followed: a.homeFollowed == true)
+    let away = LASide(abbr: a.awayAbbr, name: a.awayName.map { TeamNames.display($0) } ?? a.awayAbbr, logoFile: a.awayLogoFile, colorHex: a.awayColorHex, score: s.awayScore, isHome: false, followed: a.awayFollowed == true)
+    let home = LASide(abbr: a.homeAbbr, name: a.homeName.map { TeamNames.display($0) } ?? a.homeAbbr, logoFile: a.homeLogoFile, colorHex: a.homeColorHex, score: s.homeScore, isHome: true, followed: a.homeFollowed == true)
     return a.leagueKey.hasPrefix("soccer") ? (home, away) : (away, home)
 }
 
@@ -185,8 +187,11 @@ struct LAGameBody: View {
     private func team(_ s: LASide, star: HorizontalEdge) -> some View {
         VStack(spacing: 3) {
             laLogo(s, crest)
-            Text(s.abbr).font(.system(size: 13, weight: .bold, design: .rounded))
+            // Build 12: the full name, scaled to fit (two lines at most), never the 3-letter code.
+            Text(s.name.isEmpty ? s.abbr : s.name).font(.system(size: 13, weight: .bold, design: .rounded))
                 .foregroundStyle(Color.white.opacity(0.8))
+                .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.55)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .overlay(alignment: star == .leading ? .topLeading : .topTrailing) {
             if s.followed {
@@ -194,7 +199,7 @@ struct LAGameBody: View {
                     .offset(x: star == .leading ? -12 : 12, y: 12)
             }
         }
-        .frame(width: crest + 14)
+        .frame(width: max(crest + 14, 70))
     }
 }
 

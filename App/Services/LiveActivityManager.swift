@@ -92,7 +92,7 @@ final class LiveActivityManager {
             awayFollowed: store.prefs.isFollowing(teamId: away.id, leagueKey: g.leagueKey),
             homeFollowed: store.prefs.isFollowing(teamId: home.id, leagueKey: g.leagueKey),
             kickoff: g.date,
-            subtitle: [GameText.note(g), g.venue].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
+            subtitle: [GameText.note(g), g.venue].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "), awayName: away.name, homeName: home.name)
         let st = state(for: g, hidden: store.scoreHidden(g))
         do {
             let content = ActivityContent(state: st, staleDate: Date().addingTimeInterval(15 * 60))

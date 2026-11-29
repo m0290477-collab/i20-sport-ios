@@ -175,7 +175,7 @@ struct CompactGame: View {
     private func line(_ c: Competitor?) -> some View {
         HStack(spacing: 4) {
             WidgetLogo(url: c?.logoURL, size: 14)
-            Text(c?.abbreviation ?? "").font(.system(size: 11, weight: .semibold)).lineLimit(1)
+            Text(c?.displayName ?? "").font(.system(size: 11, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.55)
             Spacer(minLength: 2)
             if game.state != .pre {
                 Text(hidden ? "–" : (c?.score ?? ""))
@@ -192,9 +192,9 @@ struct SmallGame: View {
     var body: some View {
         VStack(spacing: 6) {
             HStack {
-                VStack { WidgetLogo(url: game.leftSide?.logoURL, size: 30); Text(game.leftSide?.abbreviation ?? "").font(.caption2.weight(.semibold)) }
+                VStack { WidgetLogo(url: game.leftSide?.logoURL, size: 30); Text(game.leftSide?.displayName ?? "").font(.caption2.weight(.semibold)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.55) }
                 Spacer()
-                VStack { WidgetLogo(url: game.rightSide?.logoURL, size: 30); Text(game.rightSide?.abbreviation ?? "").font(.caption2.weight(.semibold)) }
+                VStack { WidgetLogo(url: game.rightSide?.logoURL, size: 30); Text(game.rightSide?.displayName ?? "").font(.caption2.weight(.semibold)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.55) }
             }
             if game.state == .pre {
                 Text(GameText.dayTime(game.date)).font(.caption.weight(.bold))

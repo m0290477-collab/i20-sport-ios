@@ -262,7 +262,7 @@ struct LAPreviewScreen: View {
                                        homeColorHex: TeamColor.usable(home.colorHex, home.altColorHex),
                                        awayLogoFile: await al, homeLogoFile: await hl,
                                        awayFollowed: p.isFollowing(teamId: away.id, leagueKey: g.leagueKey),
-                                       homeFollowed: p.isFollowing(teamId: home.id, leagueKey: g.leagueKey))
+                                       homeFollowed: p.isFollowing(teamId: home.id, leagueKey: g.leagueKey), awayName: away.name, homeName: home.name)
         let last = store.details[g.id]?.plays.first(where: { !$0.text.isEmpty })
         var st = LiveActivityManager.shared.state(for: g, hidden: false, lastPlay: last)
         if let hot = UserDefaults.standard.string(forKey: "lahot") { st.hotMoment = hot }

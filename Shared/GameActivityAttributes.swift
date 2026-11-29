@@ -56,12 +56,16 @@ public struct GameActivityAttributes: ActivityAttributes {
     public var kickoff: Date?
     /// Small line under the league: stage / matchday · venue.
     public var subtitle: String?
+    /// Build 12: full team names (English as stored; drawn in Arabic when the app is in Arabic). Older payloads
+    /// without them fall back to the abbreviation.
+    public var awayName: String? = nil
+    public var homeName: String? = nil
 
     public init(gameId: String, eventId: String, leagueKey: String, leagueName: String,
                 awayAbbr: String, homeAbbr: String, awayColorHex: String, homeColorHex: String,
                 awayLogoFile: String?, homeLogoFile: String?, awayFollowed: Bool? = nil, homeFollowed: Bool? = nil,
-                kickoff: Date? = nil, subtitle: String? = nil) {
-        self.kickoff = kickoff; self.subtitle = subtitle
+                kickoff: Date? = nil, subtitle: String? = nil, awayName: String? = nil, homeName: String? = nil) {
+        self.kickoff = kickoff; self.subtitle = subtitle; self.awayName = awayName; self.homeName = homeName
         self.gameId = gameId; self.eventId = eventId; self.leagueKey = leagueKey; self.leagueName = leagueName
         self.awayAbbr = awayAbbr; self.homeAbbr = homeAbbr; self.awayColorHex = awayColorHex
         self.homeColorHex = homeColorHex; self.awayLogoFile = awayLogoFile; self.homeLogoFile = homeLogoFile

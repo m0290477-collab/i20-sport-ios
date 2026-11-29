@@ -1247,7 +1247,8 @@ function matchDayCheck(league, e) {
       awayAbbr: away.team?.abbreviation || '', homeAbbr: home.team?.abbreviation || '', awayColorHex: col(away), homeColorHex: col(home),
       awayLogoFile: logoFile(away.team?.logo), homeLogoFile: logoFile(home.team?.logo),
       awayFollowed: mine.includes(league + '#' + (away.id || away.team?.id)), homeFollowed: mine.includes(league + '#' + (home.id || home.team?.id)),
-      kickoff: ko / 1000 - REF, subtitle: c.notes?.[0]?.headline || null };
+      kickoff: ko / 1000 - REF, subtitle: c.notes?.[0]?.headline || null,
+      awayName: away.team?.displayName || null, homeName: home.team?.displayName || null };
     const content = { awayScore: '', homeScore: '', status: '', isLive: false, isFinal: false, lastPlay: null, lastPlayTeamIsHome: null, hidden: false, updatedAt: nowS - REF };
     const who = `${home.team?.shortDisplayName || ''} – ${away.team?.shortDisplayName || ''}`;
     apnsPush(starts[d.device].token, { aps: { timestamp: Math.floor(nowS), event: 'start', 'content-state': content, 'attributes-type': 'GameActivityAttributes', attributes,
