@@ -293,7 +293,7 @@ struct GameDetailView: View {
         #if DEBUG
         .navigationDestination(item: $debugInfo) { InfoPage(ref: $0) }
         #endif
-        .sheet(isPresented: $showTimeMachine) { if let d = rawDetail { TimeMachineView(game: rawG, detail: d) } }
+        .sheet(isPresented: $showTimeMachine) { Group { if let d = rawDetail { TimeMachineView(game: rawG, detail: d) } }.appDirection() }
         .onChange(of: rawG) { _, new in StreamDelay.shared.record(new, rawDetail) }
         .onChange(of: tabs) { _, new in if !new.contains(tab) { tab = new.first ?? .stats } }
         .task(id: isCurrent) {
@@ -398,11 +398,14 @@ struct GameDetailView: View {
                                 Text(GameText.shortDate(g.date)).font(.system(size: 14, weight: .medium)).foregroundStyle(DS.mist)
                             }
                         } else {
+                            // Three-digit scores (NBA, NFL totals) get a smaller size so they never run into the crests.
+                            let scoreLen = (g.leftSide?.score ?? "0").count + (g.rightSide?.score ?? "0").count
+                            let scoreSize: CGFloat = scoreLen >= 5 ? 42 : (scoreLen == 4 ? 50 : 56)
                             HStack(spacing: 8) {
-                                SpoilerScore(text: g.leftSide?.score ?? "0", hidden: hidden, size: 56,
+                                SpoilerScore(text: g.leftSide?.score ?? "0", hidden: hidden, size: scoreSize,
                                              dim: g.state == .post && g.leftSide.map { GameText.isLoser($0, in: g) } == true, animated: true) { store.revealed.insert(g.id) }
                                 Text("–").font(.num(30, .medium)).foregroundStyle(DS.slate)
-                                SpoilerScore(text: g.rightSide?.score ?? "0", hidden: hidden, size: 56,
+                                SpoilerScore(text: g.rightSide?.score ?? "0", hidden: hidden, size: scoreSize,
                                              dim: g.state == .post && g.rightSide.map { GameText.isLoser($0, in: g) } == true, animated: true) { store.revealed.insert(g.id) }
                             }
                             .fixedSize()

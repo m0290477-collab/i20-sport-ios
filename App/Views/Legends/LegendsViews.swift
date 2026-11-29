@@ -55,10 +55,10 @@ struct LegendsHomeLegacy: View {
             .padding(.bottom, 40)
         }
         .task { await legends.refreshLive() }
-        .sheet(item: $selectedLegend) { l in LegendProfileView(legendId: l.id) }
-        .sheet(item: $selectedMatchup) { m in MatchupDetailView(matchup: m) }
-        .sheet(isPresented: $showCompare) { CustomCompareView() }
-        .sheet(isPresented: $showQuiz) { LegendsQuizView() }
+        .sheet(item: $selectedLegend) { l in Group { LegendProfileView(legendId: l.id) }.appDirection() }
+        .sheet(item: $selectedMatchup) { m in Group { MatchupDetailView(matchup: m) }.appDirection() }
+        .sheet(isPresented: $showCompare) { Group { CustomCompareView() }.appDirection() }
+        .sheet(isPresented: $showQuiz) { Group { LegendsQuizView() }.appDirection() }
     }
 
     private func chip(_ id: String?, _ title: String) -> some View {
@@ -200,7 +200,7 @@ struct MatchupDetailView: View {
             .safeAreaInset(edge: .top, spacing: 0) {
                 SheetHeader(title: matchup.title, trailing: AnyView(CircleIconButton(systemImage: "xmark", size: 44) { dismiss() }))
             }
-            .sheet(item: $profile) { LegendProfileView(legendId: $0.id) }
+            .sheet(item: $profile) { x in Group { LegendProfileView(legendId: x.id) }.appDirection() }
         }
         .preferredColorScheme(.dark)
     }
@@ -458,7 +458,7 @@ struct OnThisDayCard: View {
                 }
             }
             .card()
-            .sheet(item: $open) { LegendProfileView(legendId: $0.id) }
+            .sheet(item: $open) { x in Group { LegendProfileView(legendId: x.id) }.appDirection() }
         }
     }
 }

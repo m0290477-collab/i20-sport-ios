@@ -140,10 +140,10 @@ struct LegendsHomeView: View {
         .scrollIndicators(.hidden)
         .background(NightBackground(glow: DS.champagne))
         .task { await store.refreshLive() }
-        .sheet(item: $selectedLegend) { l in LegendProfileView(legendId: l.id) }
-        .sheet(item: $selectedMatchup) { m in MatchupDetailView(matchup: m) }
-        .fullScreenCover(isPresented: $showQuiz) { LegendsQuizView() }
-        .sheet(isPresented: $showCompare) { CustomCompareView() }
+        .sheet(item: $selectedLegend) { l in Group { LegendProfileView(legendId: l.id) }.appDirection() }
+        .sheet(item: $selectedMatchup) { m in Group { MatchupDetailView(matchup: m) }.appDirection() }
+        .fullScreenCover(isPresented: $showQuiz) { Group { LegendsQuizView() }.appDirection() }
+        .sheet(isPresented: $showCompare) { Group { CustomCompareView() }.appDirection() }
         #if DEBUG
         .task {
             if let id = UserDefaults.standard.string(forKey: "legendid") { try? await Task.sleep(for: .seconds(1)); selectedLegend = store.legends[id] }
@@ -480,7 +480,7 @@ struct LegendProfileView: View {
                 CircleIconButton(systemImage: "xmark", size: 40) { dismiss() }.padding(.trailing, 16).padding(.top, 14)
             }
             .toolbar(.hidden, for: .navigationBar)
-            .sheet(item: $matchup) { MatchupDetailView(matchup: $0) }
+            .sheet(item: $matchup) { x in Group { MatchupDetailView(matchup: x) }.appDirection() }
             .task(id: legendId) { try? await Task.sleep(for: .seconds(1.2)); if let l = store.legends[legendId] { shareImage = LegendShare.render(l) } }
         }
         .preferredColorScheme(.dark)

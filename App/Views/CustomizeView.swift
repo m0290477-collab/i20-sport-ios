@@ -118,10 +118,10 @@ struct CustomizeView: View {
             .navigationDestination(for: LeagueDef.self) { TeamPicker(league: $0) }
         }
         .task { await status.refresh() }
-        .sheet(isPresented: $showPlayers) {
+        .sheet(isPresented: $showPlayers) { Group {
             PlayerPickStep(onBack: nil, onNext: { showPlayers = false })
                 .preferredColorScheme(.dark)
-        }
+        }.appDirection() }
         .onDisappear { store.prefs.onboarded = true }
         .preferredColorScheme(.dark)
     }

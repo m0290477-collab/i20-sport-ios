@@ -167,6 +167,29 @@ workflows:
               v3_cpu home_idle -screen home
               v3_cpu game_live -screen game -tab facts
             fi
+            if [ "$SHOTS" = "10" ]; then
+              # Build 8 RTL check: sheets and full-screen pages now follow the in-app language (Arabic right to left).
+              shoot 00_warmup 20 -screen home
+              shoot r_01_game_ar_summary 28 -screen game -lang ar -league soccer/esp.1 -tab facts
+              shoot r_02_game_ar_stats 26 -screen game -lang ar -league soccer/esp.1 -tab stats
+              shoot r_03_game_ar_stats_scrolled 30 -screen game -lang ar -league soccer/esp.1 -tab stats -scrolly 900
+              shoot r_04_game_ar_lineups 28 -screen game -lang ar -league soccer/esp.1 -tab lineup
+              shoot r_05_game_ar_replay 28 -screen game -lang ar -league soccer/esp.1 -tab highlights
+              shoot r_06_game_ar_table 26 -screen game -lang ar -league soccer/esp.1 -tab table
+              shoot r_07_nba_ar 26 -screen game -lang ar -league basketball/nba
+              shoot r_08_nba_en_table 26 -screen game -league basketball/nba -tab table
+              shoot r_09_leagues_ar 14 -screen menu -lang ar
+              shoot r_10_onb_ar 14 -screen onboarding -onbstep 1 -lang ar
+              shoot r_11_team_ar 16 -screen team -lang ar
+              shoot r_12_settings_ar 10 -screen settings -lang ar
+              shoot r_13_notif_ar 12 -screen settings -push notifications -lang ar
+              shoot r_14_builder_ar 22 -screen builder -builderdemo "Real Madrid" -lang ar
+              shoot r_15_quiz_ar 16 -screen legends -quiz YES -lang ar
+              shoot r_16_legend_ar 16 -screen legend -lang ar
+              shoot r_17_search_ar 14 -screen search -lang ar
+              shoot r_18_player_ar 16 -screen player -lang ar
+              shoot r_19_upgrade_ar 14 -screen upgrade -lang ar
+            fi
             if [ "$SHOTS" = "9" ]; then
               # Build 8 final check (v3 polish): one short pass over the screens touched last, EN + AR.
               shoot 00_warmup 20 -screen home
@@ -201,7 +224,7 @@ workflows:
               shoot g_07_builder_share 30 -screen builder -builderdemo "Real Madrid" -buildershare YES
               shoot g_08_lineup_bench 32 -screen game -league soccer/ita.1 -event 401875081 -tab lineup -scrolly 1350
               shoot g_09_lineup_rating 30 -screen game -league soccer/ita.1 -event 401875081 -tab lineup
-            elif [ -n "$SHOTS" ] && [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ]; then
+            elif [ -n "$SHOTS" ] && [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ] && [ "$SHOTS" != "10" ]; then
               # Build-7 verification: the full build-7 list (restored) + round-2 owner fixes (f_).
               shoot 00_warmup 20 -screen home
               shoot f_01_lineup_rating 30 -screen game -league soccer/ita.1 -event 401875081 -tab lineup
@@ -259,7 +282,7 @@ workflows:
               shoot d_26_live_home 18 -screen home -liveonly YES
               shoot d_27_nba_game 26 -screen game -league basketball/nba
               shoot d_28_league_table 18 -screen league -tab table
-            elif [ "$P" = "pm_" ] && [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ]; then
+            elif [ "$P" = "pm_" ] && [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ] && [ "$SHOTS" != "10" ]; then
               shoot 00_offline_firstlaunch 10 -screen home -offline YES
               shoot 01_onboarding 8 -screen onboarding
               shoot 02_customize 10 -screen customize
@@ -316,7 +339,7 @@ workflows:
               cpu_sample home_idle -screen home
               cpu_sample game_live -screen game -tab facts
               cpu_sample game_stats -screen game -tab stats -league soccer/esp.1
-            elif [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ]; then
+            elif [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ] && [ "$SHOTS" != "10" ]; then
               # A freshly booted second simulator takes ~10 s per TLS trust check at first; warm it up.
               shoot 00_warmup 25 -screen home
               shoot 03_home 16 -screen home

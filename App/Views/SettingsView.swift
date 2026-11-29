@@ -140,12 +140,12 @@ struct SettingsView: View {
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(isPresented: $pushNotifications) { NotificationsView() }
             .navigationDestination(isPresented: $pushPolicy) { PolicyView(kind: .privacy) }
-            .sheet(isPresented: $showLanguage) { LanguageSheet().presentationDetents([.height(330)]).presentationBackground(DS.night) }
-            .sheet(isPresented: $showIcons) { IconPickerSheet().presentationDetents([.medium, .large]).presentationBackground(DS.night) }
-            .fullScreenCover(isPresented: $showFavourites) {
+            .sheet(isPresented: $showLanguage) { Group { LanguageSheet().presentationDetents([.height(330)]).presentationBackground(DS.night) }.appDirection() }
+            .sheet(isPresented: $showIcons) { Group { IconPickerSheet().presentationDetents([.medium, .large]).presentationBackground(DS.night) }.appDirection() }
+            .fullScreenCover(isPresented: $showFavourites) { Group {
                 // Leagues → teams → players, pre-filled with what is followed now; Skip/Done close it.
                 OnboardingView(startStep: 1, onClose: { showFavourites = false })
-            }
+            }.appDirection() }
         }
         .preferredColorScheme(.dark)
         .tint(Theme.brand)

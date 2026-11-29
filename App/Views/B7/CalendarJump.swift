@@ -13,7 +13,7 @@ struct CalendarJumpButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(L.s("Jump to a date"))
-        .sheet(isPresented: $show) { SheetNav { CalendarJumpView() } }
+        .sheet(isPresented: $show) { Group { SheetNav { CalendarJumpView() } }.appDirection() }
         #if DEBUG
         .task { if UserDefaults.standard.bool(forKey: "calendar") { try? await Task.sleep(for: .seconds(3)); show = true } }
         #endif

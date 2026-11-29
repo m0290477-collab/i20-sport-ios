@@ -34,12 +34,12 @@ struct NotifyBellButton: View {
             ToastCenter.shared.show(L.s("Alerts on"), symbol: "bell.fill")
         }
         .firstTimeTip(key: "tip.bell", text: tipText, symbol: "bell.fill", enabled: !disabled)
-        .sheet(isPresented: $showSheet) {
+        .sheet(isPresented: $showSheet) { Group {
             NotifySheet(target: target)
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
                 .presentationBackground(DS.night)
-        }
+        }.appDirection() }
         #if DEBUG
         .task {
             if UserDefaults.standard.string(forKey: "bell") == target.scope.rawValue, !NotifyBellButton.debugShown {

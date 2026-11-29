@@ -140,7 +140,7 @@ struct PlayerPageView: View {
             p = await PlayerService.load(ref); loaded = true
             photoURLs = ref.leagueKey.hasPrefix("soccer") ? await PlayerPhotos.shared.urls(name: p?.name ?? ref.name, espn: p?.headshot) : [p?.headshot].compactMap { $0 }
         }
-        .sheet(item: $compare) { PlayerCompareView(left: $0) }
+        .sheet(item: $compare) { x in Group { PlayerCompareView(left: x) }.appDirection() }
     }
 
     private var header: some View {

@@ -43,7 +43,7 @@ private struct FirstTimeTip: ViewModifier {
     @State private var show = false
     func body(content: Content) -> some View {
         content
-            .popover(isPresented: $show, attachmentAnchor: .rect(.bounds), arrowEdge: .top) {
+            .popover(isPresented: $show, attachmentAnchor: .rect(.bounds), arrowEdge: .top) { Group {
                 HStack(spacing: 8) {
                     I20Icon(symbol, size: 15, weight: .bold).foregroundStyle(Theme.brand)
                     Text(text).font(.rounded(15, .bold)).fixedSize()
@@ -52,7 +52,7 @@ private struct FirstTimeTip: ViewModifier {
                 .presentationCompactAdaptation(.popover)
                 .presentationBackground(DS.s2)
                 .preferredColorScheme(.dark)
-            }
+            }.appDirection() }
             .task {
                 guard enabled, TipQueue.canShow(key) else { return }
                 try? await Task.sleep(for: .seconds(1.2))

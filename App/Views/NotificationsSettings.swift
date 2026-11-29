@@ -191,8 +191,8 @@ struct NotificationsView: View {
             SheetHeader(title: L.s("Notifications"), leading: AnyView(CircleIconButton(systemImage: "chevron.backward", size: 44) { dismiss() }))
                 .background(Theme.base)
         }
-        .sheet(isPresented: $showQuiet) { QuietHoursSheet().presentationDetents([.medium]) }
-        .sheet(isPresented: $showCustomize) { CustomizeView() }
+        .sheet(isPresented: $showQuiet) { Group { QuietHoursSheet().presentationDetents([.medium]) }.appDirection() }
+        .sheet(isPresented: $showCustomize) { Group { CustomizeView() }.appDirection() }
         .navigationDestination(item: $debugSport) { SportNotifView(sport: $0) }
         .onChange(of: store.prefs) { o, n in
             if o.alertKinds != n.alertKinds || o.soundMode != n.soundMode || o.onlyTeams != n.onlyTeams || o.quietHours != n.quietHours

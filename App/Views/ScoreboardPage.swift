@@ -93,7 +93,7 @@ struct ScoreboardPage: View {
             if UserDefaults.standard.bool(forKey: "liveonly") { liveOnly = true }
         }
         #endif
-        .sheet(isPresented: $showWhatIf) { if case .league(let k) = kind { WhatIfView(leagueKey: k) } }
+        .sheet(isPresented: $showWhatIf) { Group { if case .league(let k) = kind { WhatIfView(leagueKey: k) } }.appDirection() }
         .refreshable { await store.loadViews(leagues: leagues, day: day, force: true) }
         .task(id: "\(leagues.sorted())|\(day.rawValue)") {
             await store.loadViews(leagues: leagues, day: day)

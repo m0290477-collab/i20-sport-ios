@@ -15,7 +15,12 @@ public enum L {
 
     /// Format with arguments: L.f("%d games", 3)
     public static func f(_ key: String, _ args: CVarArg...) -> String {
-        String(format: s(key), locale: language.locale, arguments: args)
+        var fmt = s(key)
+        // Arabic counted noun: 3–10 take the plural, 11 and up the singular ("20 مباراة", not "20 مباريات").
+        if isArabic, args.count == 1, let n = args.first as? Int, n >= 11 {
+            fmt = fmt.replacingOccurrences(of: "مباريات", with: "مباراة")
+        }
+        return String(format: fmt, locale: language.locale, arguments: args)
     }
 
     static let ar: [String: String] = [

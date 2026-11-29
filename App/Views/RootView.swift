@@ -100,35 +100,35 @@ struct RootView: View {
             if case .league = p, router.section != .scores { router.section = .scores }
             Haptics.select()
         }
-        .fullScreenCover(item: $router.gameSheet) { ctx in
+        .fullScreenCover(item: $router.gameSheet) { ctx in Group {
             // Plain cover (no zoom): the zoom morph ghosted Home over the game header on open and re-rendered rows on close.
             GameSheet(context: ctx)
-        }
+        }.appDirection() }
         .environment(\.gameTransitionNS, gameNS)
-        .sheet(item: $router.teamSheet) { t in SheetNav { TeamPageView(ref: t) } }
-        .sheet(isPresented: $router.showCustomize) { CustomizeView() }
-        .sheet(isPresented: $router.showSettings) { SettingsView() }
-        .sheet(item: $router.playerSheet) { p in SheetNav { PlayerPageView(ref: p) } }
-        .sheet(item: Binding(get: { router.legendSheet.map { LegendSheetID(id: $0) } }, set: { router.legendSheet = $0?.id })) { l in
+        .sheet(item: $router.teamSheet) { t in Group { SheetNav { TeamPageView(ref: t) } }.appDirection() }
+        .sheet(isPresented: $router.showCustomize) { Group { CustomizeView() }.appDirection() }
+        .sheet(isPresented: $router.showSettings) { Group { SettingsView() }.appDirection() }
+        .sheet(item: $router.playerSheet) { p in Group { SheetNav { PlayerPageView(ref: p) } }.appDirection() }
+        .sheet(item: Binding(get: { router.legendSheet.map { LegendSheetID(id: $0) } }, set: { router.legendSheet = $0?.id })) { l in Group {
             LegendProfileView(legendId: l.id)
-        }
-        .sheet(isPresented: $router.showCredits) { NavigationStack { CreditsView() } }
-        .sheet(isPresented: $router.showMenu) { LeaguesSheet() }
-        .sheet(isPresented: $router.showSearch) {
+        }.appDirection() }
+        .sheet(isPresented: $router.showCredits) { Group { NavigationStack { CreditsView() } }.appDirection() }
+        .sheet(isPresented: $router.showMenu) { Group { LeaguesSheet() }.appDirection() }
+        .sheet(isPresented: $router.showSearch) { Group {
             SheetNav { SearchView() }
                 .presentationDragIndicator(.visible)
                 .presentationBackground(DS.night)
-        }
-        .sheet(item: $router.tool) { t in
+        }.appDirection() }
+        .sheet(item: $router.tool) { t in Group {
             switch t {
             case .transfers: TransferCenterView()
             case .predict: PredictView()
             case .builder: LineupBuilderView()
             }
-        }
-        .fullScreenCover(isPresented: $router.showOnboarding) { OnboardingView(startStep: router.onboardingStart) }
+        }.appDirection() }
+        .fullScreenCover(isPresented: $router.showOnboarding) { Group { OnboardingView(startStep: router.onboardingStart) }.appDirection() }
         .fullScreenCover(item: Binding(get: { router.bracketLeague.map { TeamRef(leagueKey: $0, teamId: "") } },
-                                       set: { router.bracketLeague = $0?.leagueKey })) { r in BracketView(leagueKey: r.leagueKey) }
+                                       set: { router.bracketLeague = $0?.leagueKey })) { r in Group { BracketView(leagueKey: r.leagueKey) }.appDirection() }
         .preferredColorScheme(.dark)
     }
 

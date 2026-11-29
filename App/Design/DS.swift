@@ -309,6 +309,8 @@ struct UnderlineTabs<T: Hashable>: View {
                     }
                 }
                 .padding(.horizontal, DS.S.margin)
+                .background(alignment: .leading) { Color.clear.frame(width: 1).id(TabEdge.start) }
+                .background(alignment: .trailing) { Color.clear.frame(width: 1).id(TabEdge.end) }
             }
             // Soft fade at both edges so a row that scrolls never shows a word cut by the screen edge.
             .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.025),
@@ -316,10 +318,21 @@ struct UnderlineTabs<T: Hashable>: View {
                                  startPoint: .leading, endPoint: .trailing))
             .overlay(alignment: .bottom) { Rectangle().fill(DS.separator).frame(height: 1) }
             // Minimal scroll (no centring): the first tabs stay in view whenever the selected one fits.
-            .onChange(of: selection) { _, new in withAnimation(DS.Motion.move) { proxy.scrollTo(new) } }
-            .onAppear { proxy.scrollTo(selection) }
+            // The first / last tab also brings the row's edge margin into view, so the selected word is never cut.
+            .onChange(of: selection) { _, new in withAnimation(DS.Motion.move) { reveal(new, proxy) } }
+            .onChange(of: items) { _, _ in reveal(selection, proxy) }
+            .task { try? await Task.sleep(for: .milliseconds(60)); reveal(selection, proxy) }
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    }
+
+    private enum TabEdge: Hashable { case start, end }
+
+    private func reveal(_ item: T, _ proxy: ScrollViewProxy) {
+        guard let i = items.firstIndex(of: item) else { return }
+        if i == 0 { proxy.scrollTo(TabEdge.start) }
+        else if i == items.count - 1 { proxy.scrollTo(TabEdge.end) }
+        else { proxy.scrollTo(item) }
     }
 }
 
@@ -360,5 +373,16 @@ struct RoundGlyphButton: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
+    }
+}
+
+// MARK: - Layout direction in presentations
+
+extension View {
+    /// Sheets and full-screen covers are hosted in their own UIKit controller, which takes the layout direction
+    /// from the system language, not from the app's in-app language. Re-apply ours (Arabic = right to left).
+    func appDirection() -> some View {
+        environment(\.layoutDirection, L.language.layoutDirection)
+            .environment(\.locale, L.language.locale)
     }
 }

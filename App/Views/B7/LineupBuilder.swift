@@ -104,14 +104,14 @@ struct LineupBuilderView: View {
         }
         .scrollIndicators(.hidden)
         .background(Theme.base.ignoresSafeArea())
-        .sheet(item: $editing) { s in
+        .sheet(item: $editing) { s in Group {
             SlotPicker(slot: s, roster: roster, current: picks[s.id], color: color) { p in picks[s.id] = p }
                 .presentationDetents([.medium, .large])
-        }
+        }.appDirection() }
         #if DEBUG
-        .sheet(isPresented: $showExport) {
+        .sheet(isPresented: $showExport) { Group {
             if let img = rendered { ScrollView { Image(uiImage: img).resizable().scaledToFit().padding() }.background(Color.black) }
-        }
+        }.appDirection() }
         #endif
         .onChange(of: picks) { _, _ in render() }
         .onChange(of: formation) { _, _ in render() }

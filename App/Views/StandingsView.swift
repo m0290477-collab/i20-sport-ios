@@ -257,7 +257,7 @@ struct BracketView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarLeading) { Button { dismiss() } label: { Image(systemName: "xmark") } } }
         }
-        .fullScreenCover(item: $sheet) { GameSheet(context: $0) }
+        .fullScreenCover(item: $sheet) { x in Group { GameSheet(context: x) }.appDirection() }
         .task { await load() }
     }
 

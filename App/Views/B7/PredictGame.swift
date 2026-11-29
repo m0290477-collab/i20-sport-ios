@@ -113,7 +113,7 @@ struct PredictView: View {
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.immediately)
         .background(NightBackground(glow: embedded ? DS.lilac : DS.emerald))
-        .fullScreenCover(isPresented: $showQuiz) { LegendsQuizView() }
+        .fullScreenCover(isPresented: $showQuiz) { Group { LegendsQuizView() }.appDirection() }
         .task { await loadGames() }
         .preferredColorScheme(.dark)
     }
