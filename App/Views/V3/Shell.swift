@@ -218,7 +218,7 @@ struct LeaguesSheet: View {
             Text(L.isArabic ? "العب" : "Play").overlineStyle().padding(.top, 6)
             HStack(spacing: 10) {
                 tool("predict", L.s("Predict")) { close(); router.tool = .predict }
-                tool("legends", L.s("Quiz")) { close(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { router.showQuiz = true } }
+                tool("quiz", L.s("Quiz")) { close(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { router.showQuiz = true } }
                 tool("builder", L.s("My XI")) { close(); router.tool = .builder }
                 tool("transfer", L.s("Transfers")) { close(); router.tool = .transfers }
             }

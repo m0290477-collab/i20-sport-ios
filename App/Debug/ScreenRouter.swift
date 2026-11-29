@@ -85,8 +85,8 @@ enum ScreenRouter {
             }
             try? await Task.sleep(for: .seconds(1.5))
             if let t = UserDefaults.standard.string(forKey: "intro").flatMap(FeatureTip.init(rawValue:)) {
-                TipsCenter.shared.open(t)
                 if let pg = UserDefaults.standard.string(forKey: "intropage").flatMap(Int.init) { IntroDebug.page = pg }
+                TipsCenter.shared.open(t)
             }
         case "empty": router.page = .league("baseball/mlb")
         case "myteams": router.page = .myTeams
