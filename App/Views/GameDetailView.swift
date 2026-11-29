@@ -433,7 +433,16 @@ struct GameDetailView: View {
                             }
                             .fixedSize()
                             if g.isLive {
-                                LiveCapsule(text: [GameText.status(g), periodText].compactMap { $0 }.joined(separator: " · "), size: 14, breathing: true)
+                                // Build 10: the clock ticks mm:ss in front of you (45+1:12 in stoppage).
+                                HStack(spacing: 6) {
+                                    LiveDot(size: 6.3, breathing: true)
+                                    LiveClockText(game: g, font: .num(14, .bold), color: DS.coralText)
+                                    if let p = periodText {
+                                        Text("· " + p).font(.num(14, .bold)).foregroundStyle(DS.coralText).lineLimit(1).minimumScaleFactor(0.7)
+                                    }
+                                }
+                                .padding(.horizontal, 10.5).padding(.vertical, 4.5)
+                                .background(Capsule().fill(DS.coral.opacity(0.16)))
                             } else {
                                 Text(GameText.status(g)).font(.system(size: 14, weight: .semibold)).foregroundStyle(DS.mist)
                                     .lineLimit(1).minimumScaleFactor(0.6)
@@ -559,7 +568,7 @@ struct GameDetailView: View {
             Spacer(minLength: 4)
             HStack(spacing: 8) {
                 if g.state != .pre { SpoilerScore(text: g.leftSide?.score ?? "0", hidden: hidden, size: 22) { store.revealed.insert(g.id) } }
-                if g.isLive { LivePill(text: GameText.status(g), size: 13) } else {
+                if g.isLive { LiveClockPill(game: g, size: 13) } else {
                     Text(g.state == .pre ? GameText.time(g.date) : GameText.status(g)).font(.rounded(13, .heavy)).foregroundStyle(.white.opacity(0.85)).lineLimit(1)
                 }
                 if g.state != .pre { SpoilerScore(text: g.rightSide?.score ?? "0", hidden: hidden, size: 22) { store.revealed.insert(g.id) } }

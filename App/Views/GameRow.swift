@@ -161,7 +161,7 @@ struct MinuteBadge: View {
     let game: Game
     var body: some View {
         VStack(spacing: 3) {
-            LivePill(text: GameText.status(game), size: 12)
+            LiveClockPill(game: game, size: 12)
             if game.sport == .soccer, let s = game.clockSeconds, s > 0 {
                 let f = min(1, s / (game.period ?? 1 > 2 ? 7200 : 5400))
                 ZStack(alignment: .leading) {

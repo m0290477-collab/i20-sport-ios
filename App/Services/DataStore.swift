@@ -91,6 +91,8 @@ final class DataStore {
     func scoreboard(_ league: String, _ day: DayTab) -> ESPNClient.Scoreboard? { scoreboards[sbKey(league, day)] }
 
     func games(_ league: String, _ day: DayTab) -> [Game] { scoreboard(league, day)?.games ?? [] }
+    /// When this day's scores were last fetched (or saved, for scores restored from disk).
+    func updatedAt(_ league: String, _ day: DayTab) -> Date? { fetchedAt[sbKey(league, day)] }
 
     /// The newest copy of a game anywhere in memory (team pages cache their schedule for longer).
     func freshest(_ g: Game) -> Game {
