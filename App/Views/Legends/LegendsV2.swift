@@ -435,6 +435,7 @@ struct LegendProfileView: View {
 
     var body: some View {
         NavigationStack {
+            ScrollViewReader { proxy in
             ScrollView {
                 if let l = store.legends[legendId] {
                     VStack(alignment: .leading, spacing: 0) {
@@ -444,7 +445,7 @@ struct LegendProfileView: View {
                                 .lineSpacing(3).fixedSize(horizontal: false, vertical: true)
                             facts(l)
                             numbers(l)
-                            cabinet(l)
+                            cabinet(l).id("cabinet")
                             if !l.moments.isEmpty { moments(l) }
                             if !l.records.isEmpty { records(l) }
                             if !l.clubPath.isEmpty { careerPath(l) }
@@ -458,6 +459,13 @@ struct LegendProfileView: View {
                 }
             }
             .scrollIndicators(.hidden)
+            #if DEBUG
+            .task {
+                guard UserDefaults.standard.integer(forKey: "scrolly") > 0 else { return }
+                try? await Task.sleep(for: .seconds(3)); withAnimation(nil) { proxy.scrollTo("cabinet", anchor: .top) }
+            }
+            #endif
+            }
             .ignoresSafeArea(edges: .top)
             .background(Theme.base)
             .overlay(alignment: .topTrailing) {

@@ -86,7 +86,12 @@ enum ScreenRouter {
                 for k in leagues { pool += store.games(k, day).filter { $0.sport.isTeamSport && $0.competitors.count == 2 } }
                 if pool.contains(where: { $0.state != .pre }) { break }
             }
-            let pick = pool.first(where: { $0.isLive }) ?? pool.first(where: { $0.state == .post }) ?? pool.first
+            let preferPre = UserDefaults.standard.string(forKey: "prefer") == "pre"
+            if preferPre {
+                await store.loadScoreboard(only ?? "soccer/eng.1", .upcoming)
+                pool = (only.map { [$0] } ?? leagues).flatMap { store.games($0, .upcoming) }.filter { $0.state == .pre && $0.competitors.count == 2 } + pool
+            }
+            let pick = preferPre ? pool.first(where: { $0.state == .pre }) : (pool.first(where: { $0.isLive }) ?? pool.first(where: { $0.state == .post }) ?? pool.first)
             if let g = pick {
                 let list = pool.filter { $0.leagueKey == g.leagueKey }
                 router.open(list, at: g)

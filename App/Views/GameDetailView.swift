@@ -148,6 +148,7 @@ struct GameDetailView: View {
     }
 
     var body: some View {
+        ScrollViewReader { proxy in
         ScrollView {
             LazyVStack(spacing: 14, pinnedViews: [.sectionHeaders]) {
                 header
@@ -156,18 +157,27 @@ struct GameDetailView: View {
                 Section {
                     content.padding(.horizontal, 12)
                         .frame(minHeight: 420, alignment: .top)
+                        .overlay(alignment: .top) { Color.clear.frame(height: 1).offset(y: 120).id("dbg-mid") }
                 } header: {
                     PillTabs(items: tabs, selection: $tab) { $0.title }
                         .padding(.vertical, 6)
                         .background(Theme.base.opacity(collapse > 0.02 ? 1 : 0))
                 }
+                #if DEBUG
+                Color.clear.frame(height: 1).id("dbg-bottom")
+                #endif
             }
             .padding(.bottom, 56 + bottomInset)
         }
+        #if DEBUG
+        .task(id: isCurrent) {
+            guard isCurrent, UserDefaults.standard.integer(forKey: "scrolly") > 0 else { return }
+            try? await Task.sleep(for: .seconds(9))
+            withAnimation(nil) { proxy.scrollTo("dbg-mid", anchor: .top) }
+        }
+        #endif
         .scrollIndicators(.hidden)
         .contentMargins(.top, barH, for: .scrollContent)
-        .ignoresSafeArea(edges: topInset == nil ? [] : .vertical)
-        // One continuous value (0 → 1) drives the compact bar: no on/off threshold, so nothing flickers.
         .onScrollGeometryChange(for: CGFloat.self) { geo in
             let y = geo.contentOffset.y + geo.contentInsets.top
             let start = max(60, headerH - barH - 90), span: CGFloat = 70
@@ -176,6 +186,8 @@ struct GameDetailView: View {
         .onScrollGeometryChange(for: CGFloat.self) { $0.contentInsets.top.rounded() } action: { _, v in
             if abs(v - contentInsetTop) >= 1 { contentInsetTop = v }
         }
+        }
+        .ignoresSafeArea(edges: topInset == nil ? [] : .vertical)
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY.rounded() } action: { v in
             // Ignore readings taken while the page is pulled down or mid-presentation.
             guard pull == 0, v >= -1, v <= (topInset ?? 0) + 120, abs(v - scrollTop) >= 1 else { return }
