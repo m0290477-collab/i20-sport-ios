@@ -539,13 +539,11 @@ struct RivalryHalfPortrait: View {
                 guard let img else { return }
                 let framed = await FaceCrop.framed(img, url: u, maxPixel: px)
                 let side = CGFloat(framed.cgImage?.width ?? 0)
-                lowRes = side < max(w(geo), geo.size.height) * scale * 0.7
+                lowRes = side < max(geo.size.width * 0.58, geo.size.height) * scale * 0.7
                 withAnimation(.easeInOut(duration: 0.2)) { face = framed }
             }
         }
     }
-
-    private func w(_ geo: GeometryProxy) -> CGFloat { geo.size.width * 0.58 }
 }
 
 struct DiagonalHalf: Shape {
