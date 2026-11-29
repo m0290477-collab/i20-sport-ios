@@ -202,7 +202,7 @@ workflows:
               shoot a_05_leaguepage_table 26 -screen leaguepage -league soccer/eng.1 -scrolly 1400
               B12APP=/tmp/b12/build/Build/Products/Debug-iphonesimulator/I20Sport.app
               if [ ! -d "$B12APP" ]; then
-                git -C "$CM_BUILD_DIR" fetch --depth 1 origin 7a09ce9d
+                git -C "$CM_BUILD_DIR" fetch --depth 1 origin 7a09ce9c3d5865e5795d9f8e22b530398ca75b77
                 git -C "$CM_BUILD_DIR" worktree add /tmp/b12 FETCH_HEAD
                 ( cd /tmp/b12 && xcodegen generate --spec project.yml >/dev/null && xcodebuild -project I20Sport.xcodeproj -scheme I20Sport \
                     -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/b12/build \

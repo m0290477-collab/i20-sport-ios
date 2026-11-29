@@ -160,10 +160,15 @@ struct LaunchGateView: View {
     var body: some View {
         let pick = LaunchGate.pick(store: store)
         ZStack {
+            // Build 13: the glow is drawn behind, so the gate's width is the screen's (a 520-pt child widened the
+            // stack and pushed the match card past both edges).
             DS.night.ignoresSafeArea()
-            RadialGradient(colors: [DS.emerald.opacity(0.26), DS.emerald.opacity(0.05), .clear], center: .center, startRadius: 0, endRadius: 260)
-                .frame(width: 520, height: 520)
-                .opacity(lit ? 1 : 0)
+                .overlay {
+                    RadialGradient(colors: [DS.emerald.opacity(0.26), DS.emerald.opacity(0.05), .clear], center: .center, startRadius: 0, endRadius: 260)
+                        .frame(width: 520, height: 520)
+                        .opacity(lit ? 1 : 0)
+                        .allowsHitTesting(false)
+                }
             VStack(spacing: 20) {
                 ZStack {
                     ForEach(0..<2, id: \.self) { i in

@@ -188,6 +188,10 @@ struct CachedImage<Placeholder: View>: View {
     /// Decode size in pixels (default 480: crests and faces). Big portraits pass their display size × 3.
     var maxPixel: Int = 480
     @State private var image: UIImage?
+    /// Build 13: which request `image` answers — a reused view (rows, launch gate) never shows the previous
+    /// URL's picture (it showed Alavés' crest for Real Madrid while the next one loaded).
+    @State private var imageKey: String = ""
+    private var requestKey: String { (urls.first?.absoluteString ?? "") + "#\(maxPixel)" }
 
     init(_ url: URL?, contentMode: ContentMode = .fit, fillAlignment: Alignment = .center, @ViewBuilder placeholder: @escaping () -> Placeholder) {
         self.urls = url.map { [$0] } ?? []
@@ -224,7 +228,7 @@ struct CachedImage<Placeholder: View>: View {
     private var faceMode: Bool { contentMode == .fill && fillAlignment == .top && maxPixel <= 480 }
 
     private var ready: UIImage? {
-        if let image { return image }
+        if let image, imageKey == requestKey { return image }
         if faceMode { return urls.lazy.compactMap { FaceCrop.cached($0, maxPixel: maxPixel) }.first }
         return urls.lazy.compactMap { ImageCache.shared.cached($0, maxPixel: maxPixel) }.first
     }
@@ -248,10 +252,13 @@ struct CachedImage<Placeholder: View>: View {
                 placeholder()
             }
         }
-        .task(id: (urls.first?.absoluteString ?? "") + "#\(maxPixel)") {
+        .task(id: requestKey) {
+            let k = requestKey
             if ready != nil { return }
             for u in urls {
                 if let img = await ImageCache.shared.image(u, maxPixel: maxPixel) {
+                    guard !Task.isCancelled else { return }
+                    imageKey = k
                     guard faceMode else {
                         withAnimation(.easeInOut(duration: 0.2)) { image = img }
                         return
