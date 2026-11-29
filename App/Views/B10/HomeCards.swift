@@ -71,7 +71,7 @@ struct YourPlayersCard: View {
     }
 
     private func line(_ p: FollowedPlayer, _ g: Game?) -> String {
-        guard let g else { return p.team ?? "" }
+        guard let g else { return p.team.map(TeamNames.display) ?? "" }
         if store.scoreHidden(g) { return g.isLive ? L.s("Live") : GameText.time(g.date) }
         if g.isLive || g.state == .post {
             return "\(g.leftSide?.score ?? "0")–\(g.rightSide?.score ?? "0") · " + (g.isLive ? (LiveClock.text(g, at: Date()) ?? GameText.status(g)) : L.s("FT"))
@@ -84,10 +84,17 @@ struct YourPlayersCard: View {
 struct MyTeamsSummaryCard: View {
     @Environment(DataStore.self) private var store
     @Environment(Router.self) private var router
+    /// Build 10: inside the My Teams page on a day without games — no card chrome and no header, every followed team,
+    /// each with its next game + countdown and its last result.
+    var embedded = false
 
     var body: some View {
-        let teams = Array(store.prefs.followedTeams.prefix(4))
+        let teams = Array(store.prefs.followedTeams.prefix(embedded ? 12 : 4))
         VStack(alignment: .leading, spacing: 4) {
+            if embedded {
+                Text(L.s("Next and last games")).font(.rounded(13, .bold)).foregroundStyle(Theme.tertiary)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 4)
+            } else {
             Button { router.go(.myTeams) } label: {
                 HStack(spacing: 8) {
                     Glyph(name: "star_on", size: 18).foregroundStyle(DS.champagne)
@@ -102,13 +109,14 @@ struct MyTeamsSummaryCard: View {
             }
             .buttonStyle(.plain)
             .padding(.bottom, 6)
+            }
             ForEach(Array(teams.enumerated()), id: \.element.id) { i, t in
                 if i > 0 { Rectangle().fill(DS.separator).frame(height: 1) }
                 row(t)
             }
         }
-        .padding(16)
-        .background(CardBackground(tint: DS.champagne, radius: 26))
+        .padding(embedded ? EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16) : EdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 16))
+        .background { if !embedded { CardBackground(tint: DS.champagne, radius: 26) } }
         .task(id: teams.map(\.id).joined()) {
             await withTaskGroup(of: Void.self) { group in
                 for t in teams {
@@ -162,7 +170,7 @@ struct MyTeamsSummaryCard: View {
     private func nextLine(_ t: FollowedTeam, _ g: Game) -> String {
         let opp = opponent(t, g)
         let home = g.home?.id == t.teamId
-        let vs = (home ? L.s("vs") : L.s("at")) + " " + (opp?.shortName ?? "")
+        let vs = (home ? L.s("vs") : L.s("at")) + " " + (opp?.displayShort ?? "")
         let when = Calendar.current.isDateInToday(g.date) ? L.s("Today") + " " + GameText.time(g.date) : GameText.dayTime(g.date)
         return [vs, when, LeagueCatalog.league(g.leagueKey)?.name(L.language)].compactMap { $0 }.joined(separator: " · ")
     }
@@ -194,7 +202,7 @@ struct MyTeamsSummaryCard: View {
         guard let me = g.competitors.first(where: { $0.id == t.teamId }), let opp = opponent(t, g) else { return "" }
         let r = result(t, g)
         let letter = r == .w ? L.s("W") : (r == .l ? L.s("L") : L.s("D"))
-        return L.s("Last:") + " " + letter + " \(me.score ?? "0")–\(opp.score ?? "0") " + opp.shortName
+        return L.s("Last:") + " " + letter + " \u{2066}\(me.score ?? "0")–\(opp.score ?? "0")\u{2069} " + opp.displayShort
     }
 
     private func countdown(_ g: Game) -> some View {
@@ -203,7 +211,12 @@ struct MyTeamsSummaryCard: View {
             if g.isLive {
                 LiveCapsule(text: L.s("Live"), size: 12)
             } else if days <= 0 {
-                Text(GameText.time(g.date)).font(.num(15, .bold)).foregroundStyle(DS.pearl)
+                // Kick-off today: a ticking countdown ("2:14:05"), refreshed every second while on screen.
+                TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                    let left = max(0, Int(g.date.timeIntervalSince(ctx.date)))
+                    Text(left > 0 ? String(format: "%d:%02d:%02d", left / 3600, left % 3600 / 60, left % 60) : GameText.time(g.date))
+                        .font(.num(15, .bold)).foregroundStyle(DS.pearl).monospacedDigit()
+                }
                 Text(L.s("Today")).font(.system(size: 11, weight: .semibold)).foregroundStyle(DS.slate)
             } else {
                 Text("\(days)").font(.num(20, .bold)).foregroundStyle(DS.pearl)

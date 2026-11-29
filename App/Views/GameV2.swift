@@ -147,13 +147,15 @@ struct MatchFlowCard: View {
                     }
                     Rectangle().fill(Color.white.opacity(0.3)).frame(width: 1, height: 14).position(x: w * 45 / end, y: mid)
                     let lanes = Self.lanes(shown, width: w, end: end)
+                    let labelled = Self.labelled(shown, width: w, end: end, lanes: lanes)
                     ForEach(shown) { e in
                         let x = w * min(1, Double(e.minute) / end)
                         let lane = CGFloat(lanes[e.id] ?? 0)
+                        let showLabel = labelled.contains(e.id)
                         VStack(spacing: 2) {
-                            if !e.isHome && lane == 0 { Text(e.clock).font(.rounded(10, .bold)).foregroundStyle(Theme.secondary) }
+                            if !e.isHome && showLabel { Text(e.clock).font(.rounded(10, .bold)).foregroundStyle(Theme.secondary).fixedSize() }
                             icon(e).frame(width: 22, height: 22)
-                            if e.isHome && lane == 0 { Text(e.clock).font(.rounded(10, .bold)).foregroundStyle(Theme.secondary) }
+                            if e.isHome && showLabel { Text(e.clock).font(.rounded(10, .bold)).foregroundStyle(Theme.secondary).fixedSize() }
                         }
                         .position(x: min(max(x, 12), w - 12), y: e.isHome ? mid - 22 : mid + 22)
                         .offset(x: lane * 13)
@@ -178,6 +180,23 @@ struct MatchFlowCard: View {
                 lane = (x - lastX < 20) ? lane + 1 : 0
                 if lane == 0 { lastX = x }
                 out[e.id] = min(lane, 3)
+            }
+        }
+        return out
+    }
+
+    /// Minute labels that fit: a label is drawn only when it does not run into the previous label on the same side
+    /// (build 10: "82'" and "90+1'" were drawn on top of each other at the right edge).
+    static func labelled(_ events: [MCEvent], width: CGFloat, end: Double, lanes: [String: Int]) -> Set<String> {
+        func labelW(_ e: MCEvent) -> CGFloat { CGFloat(e.clock.count) * 6.2 + 4 }
+        var out = Set<String>()
+        for home in [true, false] {
+            var last: (x: CGFloat, w: CGFloat)?
+            for e in events.filter({ $0.isHome == home && (lanes[$0.id] ?? 0) == 0 }).sorted(by: { $0.minute < $1.minute }) {
+                let x = min(max(width * min(1, Double(e.minute) / end), 12), width - 12)
+                let w = labelW(e)
+                if let l = last, x - l.x < (l.w + w) / 2 + 3 { continue }
+                out.insert(e.id); last = (x, w)
             }
         }
         return out
@@ -452,7 +471,7 @@ struct MatchInfoCard: View {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
                 if let v = info.venue { tile(L.s("Venue"), v, [info.city, info.capacity.map { L.f("%@ seats", $0.formatted()) }].compactMap { $0 }.joined(separator: " · ")) }
                 if let a = info.attendance { tile(L.s("Attendance"), a.formatted(), info.capacity.map { L.f("%d%% full", Int(Double(a) / Double(max($0, 1)) * 100)) } ?? "") }
-                if let k = info.kickoff { tile(L.s("Kick-off"), k.formatted(date: .omitted, time: .shortened), k.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())) }
+                if let k = info.kickoff { tile(L.s("Kick-off"), k.formatted(date: .omitted, time: .shortened), k.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().locale(L.language.locale))) }
                 if let w = weather { tile(L.s("Weather"), "\(Int(w.temp.rounded()))°C" + (w.desc.map { " · " + L.s($0) } ?? ""),
                                          [w.humidity.map { L.f("Humidity %d%%", $0) }, w.wind.map { L.f("wind %@ m/s", String(format: "%.0f", $0)) }].compactMap { $0 }.joined(separator: " · ")) }
             }
@@ -561,7 +580,7 @@ struct H2HV2: View {
                     V2CardHeader(symbol: "clock.arrow.circlepath", tint: Theme.brand, title: L.s("Last 5 meetings")).padding(.bottom, 8)
                     ForEach(ms) { m in
                         HStack(spacing: 8) {
-                            Text(m.date.map { $0.formatted(.dateTime.month(.abbreviated).day().year()) } ?? "").font(.rounded(13, .semibold))
+                            Text(m.date.map { $0.formatted(.dateTime.month(.abbreviated).day().year().locale(L.language.locale)) } ?? "").font(.rounded(13, .semibold))
                                 .foregroundStyle(Theme.tertiary).frame(width: 96, alignment: .leading)
                             Text(ClubName.short(m.home, game: game)).font(.rounded(15, .bold)).lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity, alignment: .trailing)
                             Text(m.score.replacingOccurrences(of: " - ", with: "–")).font(.num(17, .heavy)).monospacedDigit().frame(width: 50)

@@ -158,7 +158,9 @@ struct H3GameRow: View {
 
     private func displayName(_ c: Competitor) -> String {
         // Full names (owner rule: no abbreviations); college sports keep their school name.
-        let base = game.sport == .soccer ? c.displayName : c.displayShort
+        // A very long club name ("Brighton & Hove Albion") cut to "Brighton & Hov…": its short name instead.
+        let full = c.displayName
+        let base = game.sport == .soccer ? (full.count > 18 && c.displayShort.count < full.count ? c.displayShort : full) : c.displayShort
         return (c.seed.map { $0 + " " } ?? "") + base
     }
 

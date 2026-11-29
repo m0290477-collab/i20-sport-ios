@@ -155,7 +155,17 @@ struct ResultBar: View {
                 }
             }
             .frame(height: 30)
-            HStack { Text(labels.0); Spacer(); Text(labels.1); Spacer(); Text(labels.2) }.font(.rounded(12, .semibold)).foregroundStyle(Theme.secondary)
+            // Colour key with counts: a fixed left/middle/right label row pointed at the wrong segment when one was 0.
+            HStack(spacing: 14) {
+                ForEach(Array([(labels.0, home), (labels.1, draw), (labels.2, away)].enumerated()), id: \.offset) { i, x in
+                    HStack(spacing: 5) {
+                        Circle().fill(parts[i].1).frame(width: 8, height: 8)
+                        Text("\(x.0) \(x.1)").lineLimit(1).minimumScaleFactor(0.8)
+                    }
+                    if i < 2 { Spacer(minLength: 0) }
+                }
+            }
+            .font(.rounded(12, .semibold)).foregroundStyle(Theme.secondary)
         }
         .environment(\.layoutDirection, .leftToRight)
     }
@@ -272,11 +282,11 @@ struct RefereePage: View {
                         if i > 0 { Rectangle().fill(Theme.hairline).frame(height: 1) }
                         Button { Links.game(date: PP.iso(g["date"].string), team: g["home"].string, opponent: g["away"].string, leagueKey: league, store: store, router: router) } label: {
                             HStack(spacing: 8) {
-                                Text(PP.iso(g["date"].string).map { $0.formatted(.dateTime.day().month(.abbreviated)) } ?? "").font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary).frame(width: 46, alignment: .leading)
+                                Text(PP.iso(g["date"].string).map { $0.formatted(.dateTime.day().month(.abbreviated).locale(L.language.locale)) } ?? "").font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary).frame(width: 46, alignment: .leading)
                                 TeamLogo(url: g["homeCrest"].url, size: 22, fallbackText: "")
-                                Text(g["home"].string ?? "").font(.rounded(14, .bold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, alignment: .leading)
+                                Text(TeamNames.compact(g["home"].string ?? "")).font(.rounded(14, .bold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, alignment: .leading)
                                 Text("\(g["hs"].int ?? 0)–\(g["as"].int ?? 0)").font(.num(15, .heavy))
-                                Text(g["away"].string ?? "").font(.rounded(14, .bold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, alignment: .trailing)
+                                Text(TeamNames.compact(g["away"].string ?? "")).font(.rounded(14, .bold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, alignment: .trailing)
                                 TeamLogo(url: g["awayCrest"].url, size: 22, fallbackText: "")
                                 HStack(spacing: 3) {
                                     RoundedRectangle(cornerRadius: 2).fill(Theme.gold).frame(width: 10, height: 14)
@@ -352,7 +362,8 @@ struct VenuePage: View {
         if let w = weather {
             PPCard(symbol: "cloud.sun.fill", title: L.s("Weather at kick-off")) {
                 HStack(spacing: 8) {
-                    PPTile(value: "\(Int(w.temp.rounded()))°C", label: w.desc.map { L.s($0.capitalized) } ?? L.s("Temperature"))
+                    PPTile(value: "\(Int(w.temp.rounded()))°C", label: L.s("Temperature"))
+                    if let d = w.desc, !d.isEmpty { PPTile(value: L.s(d.capitalized), label: L.s("Conditions")) }
                     if let hm = w.humidity { PPTile(value: "\(hm)%", label: L.s("Humidity")) }
                     if let wind = w.wind { PPTile(value: String(format: "%.0f m/s", wind), label: L.s("Wind")) }
                 }

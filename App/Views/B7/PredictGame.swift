@@ -143,14 +143,29 @@ struct PredictView: View {
                         Spacer()
                     }
                     .padding(.bottom, 6)
-                    ForEach(rest.prefix(20)) { g in
+                    let shown = Array(rest.prefix(20))
+                    ForEach(Array(shown.enumerated()), id: \.element.id) { i, g in
+                        // Build 10: a day label ("Today", "Tomorrow", "Wed, Dec 2") wherever the day changes.
+                        if i == 0 || !Calendar.current.isDate(shown[i - 1].date, inSameDayAs: g.date) {
+                            Text(Self.dayLabel(g.date)).font(.rounded(12, .heavy)).foregroundStyle(Theme.gold)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.top, i == 0 ? 2 : 12).padding(.bottom, 4)
+                        } else {
+                            Rectangle().fill(Theme.hairline).frame(height: 1)
+                        }
                         Button { withAnimation(Theme.ease) { focus = g.id }; Haptics.select() } label: { compactRow(g) }.buttonStyle(PressableRowStyle())
-                        if g.id != rest.prefix(20).last?.id { Rectangle().fill(Theme.hairline).frame(height: 1) }
                     }
                 }
                 .padding(14).glassCard(radius: 24)
             }
         }
+    }
+
+    static func dayLabel(_ d: Date) -> String {
+        let cal = Calendar.current
+        if cal.isDateInToday(d) { return L.s("Today") }
+        if cal.isDateInTomorrow(d) { return L.s("Tomorrow") }
+        return d.formatted(.dateTime.weekday(.wide).day().month(.abbreviated).locale(L.language.locale))
     }
 
     private var statsStrip: some View {

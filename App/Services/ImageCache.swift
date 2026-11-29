@@ -193,8 +193,15 @@ struct CachedImage<Placeholder: View>: View {
             if ready != nil { return }
             for u in urls {
                 if let img = await ImageCache.shared.image(u, maxPixel: maxPixel) {
-                    let shown = faceMode ? await FaceCrop.framed(img, url: u, maxPixel: maxPixel) : img
-                    withAnimation(.easeInOut(duration: 0.2)) { image = shown }
+                    guard faceMode else {
+                        withAnimation(.easeInOut(duration: 0.2)) { image = img }
+                        return
+                    }
+                    // Build 10: the photo shows at once (plain top-centre framing); the face-aware crop replaces it
+                    // when Vision answers (never holds the picture back).
+                    withAnimation(.easeInOut(duration: 0.2)) { image = FaceCrop.quick(img, url: u, maxPixel: maxPixel) }
+                    let framed = await FaceCrop.framed(img, url: u, maxPixel: maxPixel)
+                    if !Task.isCancelled { image = framed }
                     return
                 }
             }

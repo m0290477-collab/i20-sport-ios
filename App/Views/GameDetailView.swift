@@ -210,9 +210,18 @@ struct GameDetailView: View {
     private var rawDetail: GameDetail? { store.details[game.id] }
     /// Freshest copy: summary header > latest scoreboard > the row we were opened from.
     private var rawG: Game {
-        if let d = rawDetail?.game { return d }
-        for day in DayTab.allCases { if let x = store.games(game.leagueKey, day).first(where: { $0.id == game.id }) { return x } }
-        return game
+        var board: Game?
+        for day in DayTab.allCases { if let x = store.games(game.leagueKey, day).first(where: { $0.id == game.id }) { board = x; break } }
+        if var d = rawDetail?.game {
+            // Build 10: the summary header only has the minute text; the scoreboard's raw clock (seconds) is the
+            // sharper anchor for the ticking mm:ss, so it is used whenever it describes the same period.
+            if let b = board, b.isLive, d.isLive, let bc = b.clockSeconds, b.period == d.period,
+               (b.fetchedAt ?? .distantPast) >= (d.fetchedAt ?? .distantPast).addingTimeInterval(-90) {
+                d.clockSeconds = bc; d.fetchedAt = b.fetchedAt
+            }
+            return d
+        }
+        return board ?? game
     }
     /// What is shown: delayed by the user's stream delay so nothing gets ahead of their TV.
     private var g: Game { StreamDelay.shared.delayed(rawG, rawDetail).0 }

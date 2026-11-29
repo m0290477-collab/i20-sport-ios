@@ -24,45 +24,87 @@ enum FaceCrop {
         NSURL(string: url.absoluteString + "#face\(px)") ?? (url as NSURL)
     }
 
-    /// The framed copy of `img` (computed off the main thread, then cached).
+    /// The framed copy of `img`. Vision runs on its own serial queue (never on the Swift concurrency pool: a slow or
+    /// stuck face request must not starve image loading app-wide) with a 1.2 s budget; past it, or when Vision is
+    /// unavailable, the plain top-centre crop is used.
     static func framed(_ img: UIImage, url: URL, maxPixel: Int) async -> UIImage {
         if let hit = images.object(forKey: nsKey(url, maxPixel)) { return hit }
         let k = key(url, maxPixel)
         let known = lock.withLock { rects[k] }
-        let result: (UIImage, CGRect) = await Task.detached(priority: .utility) { () -> (UIImage, CGRect) in
-            let r = known ?? cropRect(img)
-            return (render(img, r) ?? img, r)
-        }.value
-        images.setObject(result.0, forKey: nsKey(url, maxPixel))
-        if known == nil {
-            let save = lock.withLock { () -> Bool in rects[k] = result.1; dirty += 1; return dirty % 10 == 1 }
-            if save { saveRects() }
+        let skipVision = lock.withLock { visionBroken }
+        let rect: CGRect
+        var fromVision = false
+        if let known { rect = known }
+        else if skipVision { rect = fallbackRect(img) }
+        else if let r = await visionRect(img) { rect = r; fromVision = true }
+        else { rect = fallbackRect(img) }
+        let out = render(img, rect) ?? img
+        images.setObject(out, forKey: nsKey(url, maxPixel))
+        if fromVision {
+            let save = lock.withLock { () -> Bool in rects[k] = rect; dirty += 1; return dirty % 10 == 1 }
+            if save { visionQueue.async { saveRects() } }
         }
-        return result.0
+        return out
+    }
+
+    /// Cheap synchronous framing (no Vision): what a photo shows before / instead of the face-aware crop.
+    static func quick(_ img: UIImage, url: URL, maxPixel: Int) -> UIImage {
+        if let hit = images.object(forKey: nsKey(url, maxPixel)) { return hit }
+        if let r = lock.withLock({ rects[key(url, maxPixel)] }), let out = render(img, r) {
+            images.setObject(out, forKey: nsKey(url, maxPixel)); return out
+        }
+        return render(img, fallbackRect(img)) ?? img
+    }
+
+    private static let visionQueue = DispatchQueue(label: "i20.facecrop", qos: .utility)
+    nonisolated(unsafe) private static var visionBroken = false
+    nonisolated(unsafe) private static var slowCount = 0
+
+    /// Face rectangle from Vision, or nil after 1.2 s (the request keeps running on its queue; its answer is dropped).
+    private static func visionRect(_ img: UIImage) async -> CGRect? {
+        await withCheckedContinuation { (cont: CheckedContinuation<CGRect?, Never>) in
+            let once = OnceFlag()
+            visionQueue.async {
+                let r = faceRect(img)
+                if once.fire() { cont.resume(returning: r) }
+            }
+            DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 1.2) {
+                if once.fire() {
+                    lock.withLock { slowCount += 1; if slowCount >= 2 { visionBroken = true } }
+                    cont.resume(returning: nil)
+                }
+            }
+        }
     }
 
     /// Square crop in image points (top-left origin). The crop may extend past the picture (transparent padding).
-    static func cropRect(_ img: UIImage) -> CGRect {
+    static func cropRect(_ img: UIImage) -> CGRect { faceRect(img) ?? fallbackRect(img) }
+
+    /// Head-and-shoulders square around the largest face, nil when no face is found.
+    static func faceRect(_ img: UIImage) -> CGRect? {
+        let W = img.size.width, H = img.size.height
+        guard W > 0, H > 0, let cg = img.cgImage else { return nil }
+        let req = VNDetectFaceRectanglesRequest()
+        let handler = VNImageRequestHandler(cgImage: cg, orientation: .up, options: [:])
+        guard (try? handler.perform([req])) != nil,
+              let face = (req.results ?? []).max(by: { $0.boundingBox.width * $0.boundingBox.height < $1.boundingBox.width * $1.boundingBox.height })
+        else { return nil }
+        let b = face.boundingBox                     // normalised, bottom-left origin
+        let fw = b.width * W, fh = b.height * H
+        let fx = b.minX * W, fyTop = (1 - b.maxY) * H
+        // Face ≈ 47% of the circle; never zoom in past the picture's shorter side × 1.15.
+        var side = max(fh, fw) / 0.47
+        side = min(side, min(W, H) * 1.15)
+        let eyesY = fyTop + fh * 0.42
+        let x = fx + fw / 2 - side / 2
+        let y = eyesY - side * 0.44                  // eyes a little above the centre
+        return CGRect(x: x, y: y, width: side, height: side)
+    }
+
+    /// No face: top-centre square, 15% padding around it.
+    static func fallbackRect(_ img: UIImage) -> CGRect {
         let W = img.size.width, H = img.size.height
         guard W > 0, H > 0 else { return CGRect(x: 0, y: 0, width: 1, height: 1) }
-        if let cg = img.cgImage {
-            let req = VNDetectFaceRectanglesRequest()
-            let handler = VNImageRequestHandler(cgImage: cg, orientation: .up, options: [:])
-            if (try? handler.perform([req])) != nil,
-               let face = (req.results ?? []).max(by: { $0.boundingBox.width * $0.boundingBox.height < $1.boundingBox.width * $1.boundingBox.height }) {
-                let b = face.boundingBox                     // normalised, bottom-left origin
-                let fw = b.width * W, fh = b.height * H
-                let fx = b.minX * W, fyTop = (1 - b.maxY) * H
-                // Face ≈ 47% of the circle; never zoom in past the picture's shorter side × 1.15.
-                var side = max(fh, fw) / 0.47
-                side = min(side, min(W, H) * 1.15)
-                let eyesY = fyTop + fh * 0.42
-                let x = fx + fw / 2 - side / 2
-                let y = eyesY - side * 0.44                  // eyes a little above the centre
-                return CGRect(x: x, y: y, width: side, height: side)
-            }
-        }
-        // No face: top-centre square, 15% padding around it.
         let s = min(W, H)
         let pad = s * 0.15
         return CGRect(x: (W - s) / 2 - pad, y: -pad * 0.4, width: s + 2 * pad, height: s + 2 * pad)
@@ -101,4 +143,10 @@ enum FaceCrop {
         lock.unlock()
         if let d = try? JSONEncoder().encode(m) { try? d.write(to: file, options: .atomic) }
     }
+}
+
+private final class OnceFlag: @unchecked Sendable {
+    private let l = NSLock()
+    private var done = false
+    func fire() -> Bool { l.lock(); defer { l.unlock() }; if done { return false }; done = true; return true }
 }

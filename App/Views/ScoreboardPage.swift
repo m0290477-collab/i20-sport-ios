@@ -174,6 +174,14 @@ struct ScoreboardPage: View {
                     .padding(16).h3Segment(.middle)
             } else if mine.isEmpty, day == .upcoming, !store.myTeamLeagues.contains(where: { store.isLoading($0, day) }) {
                 NextFixtures().padding(.horizontal, 16).h3Segment(.middle)
+            } else if mine.isEmpty, !store.myTeamLeagues.contains(where: { store.isLoading($0, day) }) {
+                // Build 10: never a bare "No Events Today" — each team's next game (with countdown) and last result.
+                VStack(spacing: 6) {
+                    Text(day.emptyText).font(.rounded(14, .semibold)).foregroundStyle(Theme.secondary)
+                        .frame(maxWidth: .infinity).padding(.top, 14)
+                    MyTeamsSummaryCard(embedded: true)
+                }
+                .h3Segment(.middle)
             } else if mine.isEmpty {
                 stateBlock(leagues: store.myTeamLeagues)
             } else {

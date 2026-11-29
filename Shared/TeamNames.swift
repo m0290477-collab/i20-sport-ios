@@ -44,6 +44,21 @@ public enum TeamNames {
         return nil
     }
 
+    /// A club name for display: Arabic when the app is in Arabic and the table has it, else the name as given.
+    public static func display(_ english: String) -> String { arabic(english) ?? english }
+
+    /// English rows with little room: the common short form of a very long club name ("Man Utd", "Brighton").
+    public static func compact(_ english: String) -> String {
+        if let a = arabic(english) { return a }
+        let m: [String: String] = ["Manchester United": "Man Utd", "Manchester City": "Man City", "Tottenham Hotspur": "Tottenham",
+                                   "Brighton & Hove Albion": "Brighton", "Wolverhampton Wanderers": "Wolves", "Nottingham Forest": "Nott'm Forest",
+                                   "West Ham United": "West Ham", "Newcastle United": "Newcastle", "AFC Bournemouth": "Bournemouth",
+                                   "Leicester City": "Leicester", "Sheffield United": "Sheffield Utd", "Borussia Mönchengladbach": "Gladbach",
+                                   "Borussia Dortmund": "Dortmund", "Atlético Madrid": "Atlético",
+                                   "Deportivo La Coruña": "Deportivo", "Deportivo A Coruña": "Deportivo"]
+        return m[english] ?? english
+    }
+
     /// By the football data source's team id (transfers, squads).
     public static func arabic(id: String) -> String? {
         guard L.isArabic else { return nil }

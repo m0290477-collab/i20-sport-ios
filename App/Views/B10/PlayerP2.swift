@@ -115,7 +115,7 @@ struct PlayerPageView: View {
         let bornText = born.map { PP.dayText($0) } ?? espn?.dob
         let age = PP.age(born) ?? espn?.age
         let position = fm?.j["position"]["label"].string.map(L.s) ?? espn?.position
-        let contract = PP.day(fm?.j["contractEnd"].string).map { L.f("contract to %@", $0.formatted(.dateTime.month(.wide).year())) }
+        let contract = PP.day(fm?.j["contractEnd"].string).map { L.f("contract to %@", PP.monthYear($0)) }
         return ZStack(alignment: .bottomLeading) {
             // Big portrait on the trailing side; the face-aware crop keeps head and shoulders.
             HStack {
@@ -135,7 +135,7 @@ struct PlayerPageView: View {
                     Button { Links.team(teamName, leagueKey: leagueKey ?? (isSoccer ? nil : ref.leagueKey), store: store, router: router) } label: {
                         HStack(spacing: 6) {
                             TeamLogo(url: crest, size: 22, fallbackText: "")
-                            Text([teamName, league].compactMap { $0 }.joined(separator: " · ")).font(.rounded(15, .bold)).lineLimit(1)
+                            Text([TeamNames.display(teamName), league].compactMap { $0 }.joined(separator: " · ")).font(.rounded(15, .bold)).lineLimit(1)
                         }
                         .contentShape(Rectangle())
                     }
@@ -267,7 +267,8 @@ struct StrengthsCard: View {
     let fm: FMProfile
     var body: some View {
         let items = fm.season.filter { $0["pct"].int != nil && $0["format"].string != nil }
-        let strong = items.filter { ($0["pct"].int ?? 0) >= 80 }.sorted { ($0["pct"].int ?? 0) > ($1["pct"].int ?? 0) }.prefix(4)
+        // Discipline/mistake counts ("top 1% for yellow cards" = almost none) read like the opposite: never a strength chip.
+        let strong = items.filter { ($0["pct"].int ?? 0) >= 80 && !Self.lowIsGood($0["key"].string ?? "") }.sorted { ($0["pct"].int ?? 0) > ($1["pct"].int ?? 0) }.prefix(4)
         let weak = items.filter { ($0["pct"].int ?? 100) <= 15 && !Self.lowIsGood($0["key"].string ?? "") }.prefix(3)
         if !strong.isEmpty || !weak.isEmpty {
             PPCard(symbol: "slider.horizontal.3", title: L.s("Strengths & weak spots"), trailing: versus) {
@@ -278,11 +279,8 @@ struct StrengthsCard: View {
             }
         }
     }
-    private var versus: String? {
-        guard let t = fm.j["traits"]["title"].string else { return nil }
-        return L.s(t.replacingOccurrences(of: "Stats compared to", with: "vs"))
-    }
-    static func lowIsGood(_ k: String) -> Bool { ["yellow_cards", "red_cards", "fouls", "dispossessed", "dribbled_past", "goals_conceded", "goals_conceded_while_on_pitch", "expected_goals_against_while_on_pitch", "penalty_goals_conceded"].contains(k) }
+    private var versus: String? { StrengthsCardTitle.versus(fm) }
+    static func lowIsGood(_ k: String) -> Bool { ["yellow_cards", "red_cards", "fouls", "dispossessed", "dribbled_past", "goals_conceded", "goals_conceded_while_on_pitch", "expected_goals_against_while_on_pitch", "penalty_goals_conceded", "error_led_to_goal"].contains(k) }
     private func chip(_ x: J, good: Bool) -> some View {
         let p = x["pct"].int ?? 0
         return HStack(spacing: 6) {
@@ -359,7 +357,9 @@ struct RadarCard: View {
 enum StrengthsCardTitle {
     static func versus(_ fm: FMProfile) -> String? {
         guard let t = fm.j["traits"]["title"].string else { return nil }
-        return L.s(t.replacingOccurrences(of: "Stats compared to", with: "vs"))
+        let v = t.replacingOccurrences(of: "Stats compared to", with: "vs")
+        if L.isArabic, L.s(v) == v { return L.s("vs players in his position") }
+        return L.s(v)
     }
 }
 
@@ -533,7 +533,7 @@ struct ValueCard: View {
                     .frame(height: 140)
                     .environment(\.layoutDirection, .leftToRight)
                     HStack {
-                        Text(L.f("Peak €%@m · %@", String(format: "%.1f", peak.1), peak.0.formatted(.dateTime.month(.abbreviated).year()))).font(.rounded(13, .bold)).foregroundStyle(Theme.secondary)
+                        Text(L.f("Peak €%@m · %@", String(format: "%.1f", peak.1), peak.0.formatted(.dateTime.month(.abbreviated).year().locale(L.language.locale)))).font(.rounded(13, .bold)).foregroundStyle(Theme.secondary)
                         Spacer()
                         Text(L.f("€%@m now", String(format: "%.1f", now.1))).font(.rounded(15, .heavy))
                     }
@@ -550,7 +550,9 @@ struct ESPNStoryCard: View {
     var body: some View {
         if let s = p.seasons, let row = s.rows.last, !row.1.isEmpty {
             let pairs = Array(zip(s.labels, row.1).prefix(8))
-            PPCard(symbol: "sparkles", title: L.s("Season story"), trailing: row.0) {
+            // The feed's last row can be the career total: title it so ("Season story · Career" read wrong).
+            let career = row.0.lowercased().contains("career")
+            PPCard(symbol: "sparkles", title: career ? L.s("Career in numbers") : L.s("Season story"), trailing: career ? nil : row.0) {
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
                     ForEach(Array(pairs.enumerated()), id: \.offset) { _, x in PPTile(value: x.1, label: StatNames.plain(x.0)) }
                 }

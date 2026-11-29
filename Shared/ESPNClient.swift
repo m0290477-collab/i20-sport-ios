@@ -255,7 +255,7 @@ public struct ESPNClient: Sendable {
             competitors: competitors, broadcast: broadcast,
             venue: c["venue"]["fullName"].string ?? e["venue"]["displayName"].string,
             situation: situation,
-            clockSeconds: status["clock"].double,
+            clockSeconds: status["clock"].double ?? Self.clockSeconds(status["displayClock"].string, soccer: leagueKey.hasPrefix("soccer/")),
             fetchedAt: Date())
         // Build 10: goals listed on the scoreboard (soccer), for the scorer lines on Home rows.
         if leagueKey.hasPrefix("soccer/") {
@@ -287,6 +287,23 @@ public struct ESPNClient: Sendable {
     }
 
     // MARK: - Summary (game page)
+
+    /// Build 10: the game summary's header has no raw `clock`, only "67'", "45'+4'" (football) or "4:12" (others):
+    /// seconds from that text, so the game page's clock ticks like the Home rows.
+    static func clockSeconds(_ display: String?, soccer: Bool) -> Double? {
+        guard let d = display?.trimmingCharacters(in: .whitespaces), !d.isEmpty else { return nil }
+        if soccer {
+            let parts = d.replacingOccurrences(of: "'", with: "").split(separator: "+").compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }
+            guard let base = parts.first, base > 0 else { return nil }
+            // "67'" is the 67th minute: it starts at 66:00 (the feed shows it as soon as the minute begins).
+            let extra = parts.count > 1 ? max(0, parts[1] - 1) * 60 : 0
+            return parts.count > 1 ? base * 60 + extra : (base - 1) * 60 + extra
+        }
+        let mmss = d.split(separator: ":").compactMap { Double($0) }
+        if mmss.count == 2 { return mmss[0] * 60 + mmss[1] }
+        if mmss.count == 1 { return mmss[0] }
+        return nil
+    }
 
     public func summary(_ leagueKey: String, eventId: String, base: Game?, onlyIfChanged: Bool = false) async throws -> GameDetail {
         let j = try await get("\(siteFor(leagueKey))/\(leagueKey)/summary?event=\(eventId)", onlyIfChanged: onlyIfChanged)

@@ -56,12 +56,12 @@ struct CatchUpCard: View {
         var out: [String] = []
         // Same order as the header (soccer: home on the left).
         if let l = game.leftSide, let r = game.rightSide {
-            out.append("\(l.shortName) \(l.score ?? "") – \(r.score ?? "") \(r.shortName)")
+            out.append("\(l.displayShort) \(l.score ?? "") – \(r.score ?? "") \(r.displayShort)")
         }
         // Scorers (soccer) or scoring plays (others), oldest first.
         if !detail.scorers.isEmpty {
             for c in [game.leftSide, game.rightSide].compactMap({ $0 }) {
-                if let s = detail.scorers[c.id], !s.isEmpty { out.append("⚽ \(c.abbreviation): " + s.joined(separator: ", ")) }
+                if let s = detail.scorers[c.id], !s.isEmpty { out.append("⚽ \(c.displayShort): " + s.joined(separator: L.isArabic ? "، " : ", ")) }
             }
         }
         let key = detail.plays.filter(\.isKey).reversed()
@@ -75,7 +75,13 @@ struct CatchUpCard: View {
         }
         if changes > 0 { out.append(L.f("%d lead changes", changes)) }
         if game.sport != .soccer {
-            for p in scoring.suffix(3) { out.append("• \(p.clock) \(p.text)") }
+            // Arabic: the feed's play text is English, so the line is built from the play's type instead.
+            for p in scoring.suffix(3) {
+                if L.isArabic {
+                    let l = PlayText.line(p, game: game)
+                    out.append("• \(p.clock) \(l.title)" + (l.player.map { " · " + $0 } ?? "") + (l.score.map { " · " + $0 } ?? ""))
+                } else { out.append("• \(p.clock) \(p.text)") }
+            }
         } else {
             for p in key.filter({ [PlayText.Kind.red, .penaltyMissed, .varCheck].contains(PlayText.kind($0)) }).prefix(3) {
                 let l = PlayText.line(p, game: game)
@@ -83,7 +89,7 @@ struct CatchUpCard: View {
             }
         }
         if let poss = detail.teamStats.first(where: { $0.key == "possessionPct" }) {
-            out.append("\(L.s("Possession")): " + (game.homeFirst ? "\(poss.home)% – \(poss.away)%" : "\(poss.away)% – \(poss.home)%"))
+            out.append("\(L.s("Possession")): " + "\u{2066}" + (game.homeFirst ? "\(poss.home)% – \(poss.away)%" : "\(poss.away)% – \(poss.home)%") + "\u{2069}")
         }
         return out
     }

@@ -95,7 +95,7 @@ extension L {
         "%@ missed": "%@ ضائعة",
         "All stats": "كل الإحصائيات",
         "Match flow": "مجرى المباراة",
-        "HT": "ش1",
+        "HT": "استراحة",
         "Newest first": "الأحدث أولاً",
         "VAR": "الفار",
         "Momentum": "الزخم",

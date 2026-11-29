@@ -113,6 +113,8 @@ struct Legend: Codable, Hashable, Identifiable {
     var career: [CareerStep]
     var titles: [TitleGroup]
     var stats: [LegendStat]
+    /// Build 10: a zero count ("0 World Cups won") is not a career number; tiles show only what the legend has.
+    var shownStats: [LegendStat] { stats.filter { $0.value != 0 } }
     var records: [RecordLine]
     var live: LiveConfig?
     var espnAthleteId: String?

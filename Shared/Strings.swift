@@ -8,9 +8,13 @@ public enum L {
 
     public static var isArabic: Bool { language.resolved == .arabic }
 
+    /// Every Arabic table, oldest first (a key is looked up in that order).
+    private static let tables: [[String: String]] = [ar, ar2, ar3, ar4, ar5, ar6, ar7, ar8, ar9, ar10, ar11, ar12]
+
     public static func s(_ key: String) -> String {
         guard isArabic else { return key }
-        return ar[key] ?? ar2[key] ?? ar3[key] ?? ar4[key] ?? ar5[key] ?? ar6[key] ?? ar7[key] ?? ar8[key] ?? ar9[key] ?? ar10[key] ?? ar11[key] ?? key
+        for t in tables { if let v = t[key] { return v } }
+        return key
     }
 
     /// Format with arguments: L.f("%d games", 3)

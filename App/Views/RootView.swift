@@ -478,6 +478,7 @@ struct SectionPill: View {
                 Text(pillTitle(s))
                     .font(.system(size: 16.5, weight: .bold))
                     .lineLimit(1)
+                    .minimumScaleFactor(0.72)
                     .contentTransition(.opacity)
                 Glyph(name: "down", size: 14)
                     .rotationEffect(.degrees(router.showMenu ? 180 : 0))
@@ -486,7 +487,7 @@ struct SectionPill: View {
             .foregroundStyle(DS.pearl)
             .padding(.leading, 12).padding(.trailing, 14)
             .frame(height: 46)
-            .frame(maxWidth: 190)
+            .frame(maxWidth: 204)
             .contentShape(Capsule())
             .i20Glass(Capsule(), tint: s.palette.glowColor.opacity(0.55), interactive: true)
             .id(pillTitle(s))
@@ -501,7 +502,7 @@ struct SectionPill: View {
     private func pillTitle(_ s: MainSection) -> String {
         if case .league(let k) = s, let d = LeagueCatalog.league(k) {
             let n = d.name(L.language)
-            return n.count > 14 && !L.isArabic ? d.shortEn : n
+            return n.count > 18 && !L.isArabic ? d.shortEn : n
         }
         return s.title
     }

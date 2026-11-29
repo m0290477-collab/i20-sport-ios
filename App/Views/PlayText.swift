@@ -170,7 +170,7 @@ enum PlayText {
         case .kickoff, .halfTime, .periodEnd, .fullTime, .addedTime, .period:
             // "Full time · 0 – 4": the score belongs in the label, not on its own line.
             player = nil
-            if let s = sc { title += " · " + s; sc = nil }
+            if let s = sc { title += " · \u{2066}" + s + "\u{2069}"; sc = nil }   // LTR isolate: Arabic must not flip "0 – 4"
         case .yellow, .red:
             if let r = match(p.text, #"(?:yellow|red) card for (.+?)\.?$"#) { detail = L.s(reasonKey(r)) }
         case .shot, .shotSaved, .shotOff, .shotBlocked, .woodwork:

@@ -25,6 +25,12 @@ enum PP {
         f.setLocalizedDateFormatFromTemplate(year ? "d MMM yyyy" : "d MMM")
         return f.string(from: d)
     }
+    /// "June 2029" in the app's language (date-only field, so UTC).
+    static func monthYear(_ d: Date) -> String {
+        let f = DateFormatter(); f.locale = L.language.locale; f.timeZone = TimeZone(identifier: "UTC")
+        f.setLocalizedDateFormatFromTemplate("MMMM yyyy")
+        return f.string(from: d)
+    }
     static func age(_ born: Date?) -> Int? {
         guard let born else { return nil }
         var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "UTC")!
@@ -168,11 +174,17 @@ struct PPCard<Content: View>: View {
     @ViewBuilder var content: () -> Content
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+            // A long trailing note goes on its own line under the title, so the title never truncates (build 10).
+            let longNote = (trailing?.count ?? 0) > 18
             HStack(spacing: 10) {
                 I20Icon(symbol, size: 17, weight: .bold).foregroundStyle(tint)
-                Text(title).font(.rounded(19, .heavy)).lineLimit(1).minimumScaleFactor(0.8)
+                Text(title).font(.rounded(19, .heavy)).lineLimit(1).minimumScaleFactor(0.8).layoutPriority(1)
                 Spacer(minLength: 6)
-                if let trailing { Text(trailing).font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary).lineLimit(1).minimumScaleFactor(0.75) }
+                if let trailing, !longNote { Text(trailing).font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary).lineLimit(1).minimumScaleFactor(0.75) }
+            }
+            if let trailing, longNote {
+                Text(trailing).font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary).lineLimit(2)
+                    .padding(.top, -6)
             }
             content()
         }
@@ -195,7 +207,7 @@ struct PPGameRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 10) {
-                Text(date.map { $0.formatted(.dateTime.day().month(.abbreviated)) } ?? "").font(.rounded(13, .semibold)).foregroundStyle(Theme.tertiary)
+                Text(date.map { $0.formatted(.dateTime.day().month(.abbreviated).locale(L.language.locale)) } ?? "").font(.rounded(13, .semibold)).foregroundStyle(Theme.tertiary)
                     .frame(width: 52, alignment: .leading).lineLimit(1).minimumScaleFactor(0.7)
                 TeamLogo(url: crest, size: 26, fallbackText: String(opponent.prefix(3)))
                 VStack(alignment: .leading, spacing: 1) {

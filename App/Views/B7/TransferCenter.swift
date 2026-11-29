@@ -47,6 +47,14 @@ final class TransferStore {
     }
 }
 
+/// Build 10: position codes of the transfer feed ("CB") as plain names, in the app's language.
+enum TransferPos {
+    static let names: [String: String] = ["GK": "Goalkeeper", "CB": "Centre-back", "RB": "Right-back", "LB": "Left-back", "RWB": "Right wing-back",
+        "LWB": "Left wing-back", "DM": "Defensive midfielder", "CM": "Central midfielder", "AM": "Attacking midfielder", "RM": "Right midfielder",
+        "LM": "Left midfielder", "RW": "Right winger", "LW": "Left winger", "ST": "Striker", "CF": "Centre-forward", "SS": "Second striker"]
+    static func full(_ code: String) -> String { L.s(names[code.uppercased()] ?? code) }
+}
+
 struct TransferCenterView: View {
     enum Filter: Hashable { case all, myTeams, biggest, loans }
     @State private var filter: Filter = .all
@@ -157,7 +165,7 @@ struct TransferCenterView: View {
                     Circle().fill(Theme.live).frame(width: 7, height: 7)
                     Text(L.s("Biggest move this week")).font(.rounded(13, .heavy)).foregroundStyle(Theme.live)
                     Spacer()
-                    if let d = m.date { Text(d.formatted(.dateTime.day().month(.abbreviated))).font(.rounded(13, .bold)).foregroundStyle(Theme.secondary) }
+                    if let d = m.date { Text(d.formatted(.dateTime.day().month(.abbreviated).locale(L.language.locale))).font(.rounded(13, .bold)).foregroundStyle(Theme.secondary) }
                 }
                 HStack(alignment: .center) {
                     club(m.fromId, m.fromName)
@@ -165,7 +173,7 @@ struct TransferCenterView: View {
                     VStack(spacing: 4) {
                         PPFace(urls: CentrePhoto.url(m.playerId).map { [$0] } ?? [], name: m.name, size: 78, ring: .white.opacity(0.6))
                         Text(m.name).font(.rounded(21, .heavy)).lineLimit(1).minimumScaleFactor(0.7)
-                        if let p = m.position { Text(p).font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary) }
+                        if let p = m.position { Text(TransferPos.full(p)).font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary) }
                     }
                     Spacer()
                     club(m.toId, m.toName)
@@ -286,7 +294,7 @@ struct TransferRow: View {
                 .clipShape(Circle())
                 VStack(alignment: .leading, spacing: 2) {
                     Text(move.name).font(.rounded(17, .heavy)).lineLimit(1)
-                    Text([move.position, move.date?.formatted(.dateTime.day().month(.abbreviated).locale(L.language.locale))].compactMap { $0 }.joined(separator: " · "))
+                    Text([move.position.map(TransferPos.full), move.date?.formatted(.dateTime.day().month(.abbreviated).locale(L.language.locale))].compactMap { $0 }.joined(separator: " · "))
                         .font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary)
                 }
                 Spacer(minLength: 6)

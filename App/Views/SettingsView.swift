@@ -109,7 +109,7 @@ struct SettingsView: View {
                         GroupCard {
                             ForEach(Array(store.prefs.followedTeams.enumerated()), id: \.element.id) { i, t in
                                 if i > 0 { RowDivider() }
-                                logoToggle(t.logoURL, t.name, Binding(
+                                logoToggle(t.logoURL, TeamNames.display(t.name), Binding(
                                     get: { store.prefs.liveActivityTeams.contains(t.id) },
                                     set: { on in if on { store.prefs.liveActivityTeams.insert(t.id) } else { store.prefs.liveActivityTeams.remove(t.id) } }))
                             }
@@ -193,7 +193,9 @@ struct SettingsView: View {
     /// "4 leagues · 2 teams · 1 player"
     private var favouritesSummary: String {
         let p = store.prefs
-        return L.f("%d leagues · %d teams · %d players", p.followedLeagues.count, p.followedTeams.count, p.followedPlayers.count)
+        if L.isArabic { return L.f("%d leagues · %d teams · %d players", p.followedLeagues.count, p.followedTeams.count, p.followedPlayers.count) }
+        func n(_ c: Int, _ one: String, _ many: String) -> String { "\(c) " + (c == 1 ? one : many) }
+        return [n(p.followedLeagues.count, "league", "leagues"), n(p.followedTeams.count, "team", "teams"), n(p.followedPlayers.count, "player", "players")].joined(separator: " · ")
     }
 
     private func navRow<D: View>(_ icon: String, _ tint: Color, _ title: String, _ sub: String?, @ViewBuilder dest: @escaping () -> D) -> some View {

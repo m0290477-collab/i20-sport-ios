@@ -155,9 +155,9 @@ struct TeamOverviewCards: View {
             ForEach(c.upcoming.prefix(5)) { f in
                 Button { Links.game(date: f.date, team: teamName, opponent: f.opponent, leagueKey: leagueKey, store: store, router: router) } label: {
                 HStack(spacing: 10) {
-                    Text(f.date.map { $0.formatted(.dateTime.month(.abbreviated).day()) } ?? "").font(.rounded(13, .semibold))
+                    Text(f.date.map { $0.formatted(.dateTime.month(.abbreviated).day().locale(L.language.locale)) } ?? "").font(.rounded(13, .semibold))
                         .foregroundStyle(Theme.tertiary).frame(width: 60, alignment: .leading)
-                    Text((f.home ? "" : "@ ") + f.opponent).font(.rounded(16, .bold)).lineLimit(1)
+                    Text((f.home ? "" : "@ ") + TeamNames.display(f.opponent)).font(.rounded(16, .bold)).lineLimit(1)
                     if let p = f.opponentPos { Text(L.f("#%d", p)).font(.rounded(12, .semibold)).foregroundStyle(Theme.secondary) }
                     Spacer()
                     HStack(spacing: 3) {

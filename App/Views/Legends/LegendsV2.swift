@@ -557,7 +557,7 @@ struct LegendProfileView: View {
                             Text(l.bio).font(.system(size: 17, weight: .regular, design: .serif)).foregroundStyle(.white.opacity(0.88))
                                 .lineSpacing(3).fixedSize(horizontal: false, vertical: true)
                             facts(l)
-                            numbers(l)
+                            if !l.shownStats.isEmpty { numbers(l) }
                             cabinet(l).id("cabinet")
                             if !l.moments.isEmpty { moments(l) }
                             if !l.records.isEmpty { records(l) }
@@ -628,7 +628,8 @@ struct LegendProfileView: View {
             fact(L.s("Born"), LegendDate.pretty(l.born))
             if let d = l.died { fact(L.s("Died"), LegendDate.pretty(d)) }
             if let a = l.age { fact(l.died == nil ? L.s("Age") : L.s("Aged"), "\(a)") }
-            fact(L.s("Status"), l.status == "active" ? L.s("Active") : L.s("Retired"))
+            // With a date of death there is no room (or need) for "Retired": three facts, never touching.
+            if l.died == nil { fact(L.s("Status"), l.status == "active" ? L.s("Active") : L.s("Retired")) }
         }
         .padding(.vertical, 12)
         .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(DS.s1))
@@ -637,9 +638,10 @@ struct LegendProfileView: View {
     private func fact(_ k: String, _ v: String) -> some View {
         VStack(spacing: 3) {
             Text(k.uppercased()).font(.rounded(10, .heavy)).kerning(L.isArabic ? 0 : 0.8).foregroundStyle(Theme.tertiary)
-            Text(v).font(.num(14, .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+            Text(v).font(.num(14, .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
         }
         .frame(maxWidth: .infinity)
+        .padding(.horizontal, 4)
     }
 
     private func header(_ t: String, _ icon: String) -> some View {
@@ -653,7 +655,7 @@ struct LegendProfileView: View {
         VStack(alignment: .leading, spacing: 12) {
             header(L.s("Career in numbers"), "number")
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                ForEach(Array(l.stats.enumerated()), id: \.element.id) { i, s in
+                ForEach(Array(l.shownStats.enumerated()), id: \.element.id) { i, s in
                     VStack(alignment: .leading, spacing: 6) {
                         HStack(spacing: 5) {
                             CountUpText(stat: s).font(.system(size: i < 2 ? 38 : 30, weight: .black, design: .rounded))
@@ -865,7 +867,7 @@ enum LegendShare {
                 .padding(28)
             }
             HStack(spacing: 18) {
-                ForEach(l.stats.prefix(3)) { s in
+                ForEach(l.shownStats.prefix(3)) { s in
                     VStack(alignment: .leading, spacing: 2) {
                         Text(s.display).font(.system(size: 40, weight: .black, design: .rounded)).foregroundStyle(HOF.gold)
                         Text(s.label).font(.system(size: 16, weight: .semibold, design: .rounded)).foregroundStyle(.white.opacity(0.7)).lineLimit(2)
@@ -1015,7 +1017,7 @@ struct LegendsQuizView: View {
         let faces = Array(store.all.shuffledDaily().prefix(5))
         let mins = Int(Calendar.current.startOfDay(for: Date().addingTimeInterval(86400)).timeIntervalSinceNow / 60)
         return VStack(alignment: .leading, spacing: 12) {
-            Text(L.s("Daily 10") + " · " + Date().formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())).font(.rounded(12, .heavy)).foregroundStyle(HOF.gold)
+            Text(L.s("Daily 10") + " · " + Date().formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().locale(L.language.locale))).font(.rounded(12, .heavy)).foregroundStyle(HOF.gold)
             Text(L.f("Today's challenge: %@", m.title)).font(.serif(26)).lineLimit(2).minimumScaleFactor(0.8)
             HStack(spacing: 8) {
                 if Self.dailyStreak > 0 { Label(L.f("Streak %d days", Self.dailyStreak), systemImage: "flame.fill").font(.rounded(13, .heavy)).foregroundStyle(.orange).padding(.horizontal, 10).frame(height: 30).background(Capsule().fill(Color.orange.opacity(0.14))) }

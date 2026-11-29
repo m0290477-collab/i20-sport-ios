@@ -43,7 +43,13 @@ struct C5Menu: View {
         .frame(maxWidth: 370)
         .i20Glass(RoundedRectangle(cornerRadius: 28, style: .continuous), tint: Color(hex: "1D252A").opacity(0.55))
         .shadow(color: .black.opacity(0.5), radius: 34, y: 18)
-        .task { await status.refresh() }
+        .task {
+            await status.refresh()
+            // The next date under a quiet league ("Tue, Dec 8 · 8:00 PM") instead of just its sport.
+            for k in store.prefs.followedLeagues.prefix(12) where store.games(k, .today).allSatisfy({ $0.state != .pre }) && store.games(k, .upcoming).isEmpty {
+                await store.loadScoreboard(k, .upcoming)
+            }
+        }
         .accessibilityAddTraits(.isModal)
     }
 
@@ -167,6 +173,19 @@ struct C5Menu: View {
         return all.first(where: { $0.isLive }) ?? all.filter { $0.state == .pre && $0.date > now }.sorted { $0.date < $1.date }.first
     }
 
+    /// The followed teams' own schedules (loaded by Home's My Teams card): the next game beyond the scoreboard window.
+    private var nextFromTeamPages: Game? {
+        let now = Date()
+        return store.prefs.followedTeams.compactMap { t in store.teamPage(t.leagueKey, t.teamId)?.schedule.first { $0.state == .pre && $0.date > now } }
+            .sorted { $0.date < $1.date }.first
+    }
+
+    private var lastFromTeamPages: (FollowedTeam, Game)? {
+        store.prefs.followedTeams.compactMap { t -> (FollowedTeam, Game)? in
+            store.teamPage(t.leagueKey, t.teamId)?.schedule.last { $0.state == .post }.map { (t, $0) }
+        }.max { $0.1.date < $1.1.date }
+    }
+
     private var myTeamsRow: some View {
         let teams = store.prefs.followedTeams
         return Button { router.go(.myTeams) } label: {
@@ -207,9 +226,16 @@ struct C5Menu: View {
 
     private var nextLine: String {
         if store.prefs.followedTeams.isEmpty { return L.s("Follow your teams") }
-        guard let g = nextMine else { return L.s("No games today") }
+        guard let g = nextMine ?? nextFromTeamPages else {
+            // No game ahead in the feeds yet: the last result instead of "No games today".
+            if let tl = lastFromTeamPages, let me = tl.1.competitors.first(where: { $0.id == tl.0.teamId }),
+               let opp = tl.1.competitors.first(where: { $0.id != tl.0.teamId }) {
+                return tl.0.displayName + " · " + L.s("Last:") + " \u{2066}\(me.score ?? "0")–\(opp.score ?? "0")\u{2069} " + opp.displayShort
+            }
+            return L.s("No games today")
+        }
         let mine = g.competitors.first { c in store.prefs.isFollowing(teamId: c.id, leagueKey: g.leagueKey) }
-        let who = mine?.shortName ?? g.name
+        let who = mine?.displayShort ?? g.name
         if g.isLive { return who + " · " + L.s("Live") }
         let day = Calendar.current.isDateInToday(g.date) ? L.s("Today") : GameText.shortDate(g.date)
         return who + " · " + day + " " + GameText.time(g.date)
@@ -293,6 +319,6 @@ struct C5Menu: View {
         if let g = store.games(l.key, .upcoming).filter({ $0.state == .pre }).sorted(by: { $0.date < $1.date }).first {
             return GameText.shortDate(g.date) + " · " + GameText.time(g.date)
         }
-        return LeagueStatus.sportTag(l) ?? l.group
+        return LeagueStatus.sportTag(l) ?? L.s(l.group)
     }
 }

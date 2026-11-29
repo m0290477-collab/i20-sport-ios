@@ -130,7 +130,7 @@ struct LineupBuilderView: View {
     #endif
 
     private var subtitle: String {
-        squadName.isEmpty ? L.s("Tap a spot to choose or type a player.") : L.f("%@ squad · drag players onto the pitch", squadName)
+        squadName.isEmpty ? L.s("Tap a spot to choose or type a player.") : L.f("%@ squad · drag players onto the pitch", TeamNames.display(squadName))
     }
     private var displayTitle: String { squadName.isEmpty ? L.s("My XI") : L.f("%@ · my XI", squadName) }
 
@@ -254,7 +254,7 @@ struct LineupBuilderView: View {
     private var tray: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
-                Text(squadName.isEmpty ? L.s("Squad") : L.f("%@ squad", squadName))
+                Text(squadName.isEmpty ? L.s("Squad") : L.f("%@ squad", TeamNames.display(squadName)))
                     .font(.system(size: 16, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
                 Spacer(minLength: 6)
                 HStack(spacing: 0) {
