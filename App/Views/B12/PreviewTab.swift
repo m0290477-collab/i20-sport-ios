@@ -65,11 +65,15 @@ struct KickoffCard: View {
             // Seconds only in the last hour; otherwise the line changes once a minute (no idle redraws).
             let soon = game.date.timeIntervalSinceNow < 3600
             TimelineView(.periodic(from: .now, by: soon ? 1 : 30)) { ctx in
-                Text(KickoffCard.countdown(to: game.date, now: ctx.date))
-                    .font(.num(34, .heavy)).monospacedDigit().foregroundStyle(DS.pearl)
-                    .lineLimit(1).minimumScaleFactor(0.6)
-                    .environment(\.layoutDirection, .leftToRight)
-                    .frame(maxWidth: .infinity, alignment: L.isArabic ? .trailing : .leading)
+                let parts = KickoffCard.parts(to: game.date, now: ctx.date)
+                // Days and the clock as two pieces: each reads in its own direction (Arabic puts the days first, on the right).
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    if let d = parts.days { Text(d).font(.num(26, .heavy)).foregroundStyle(DS.amber) }
+                    Text(parts.clock).font(.num(34, .heavy)).monospacedDigit().foregroundStyle(DS.pearl)
+                        .environment(\.layoutDirection, .leftToRight)
+                    Spacer(minLength: 0)
+                }
+                .lineLimit(1).minimumScaleFactor(0.6)
             }
             if let venue, !venue.isEmpty {
                 HStack(spacing: 10) {
@@ -93,13 +97,12 @@ struct KickoffCard: View {
         return f.string(from: NSNumber(value: n)) ?? "\(n)"
     }
 
-    /// "2d 04:12:09" / "04:12:09" / "Starting now".
-    static func countdown(to d: Date, now: Date) -> String {
+    /// ("2d", "04:12:09") / (nil, "04:12:09") / (nil, "Starting now").
+    static func parts(to d: Date, now: Date) -> (days: String?, clock: String) {
         let s = Int(d.timeIntervalSince(now))
-        guard s > 0 else { return L.s("Starting now") }
+        guard s > 0 else { return (nil, L.s("Starting now")) }
         let days = s / 86400, h = (s % 86400) / 3600, m = (s % 3600) / 60, sec = s % 60
-        let clock = String(format: "%02d:%02d:%02d", h, m, sec)
-        return days > 0 ? L.f("%dd", days) + " " + clock : clock
+        return (days > 0 ? L.f("%dd", days) : nil, String(format: "%02d:%02d:%02d", h, m, sec))
     }
 }
 
