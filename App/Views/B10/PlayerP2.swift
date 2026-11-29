@@ -549,12 +549,14 @@ struct ESPNStoryCard: View {
     let p: PlayerProfile
     var body: some View {
         if let s = p.seasons, let row = s.rows.last, !row.1.isEmpty {
-            let pairs = Array(zip(s.labels, row.1).prefix(8))
+            // Points first (they were cut off by the 8-tile limit), then the feed's order; 9 tiles fill the 3-column grid.
+            let all = Array(zip(s.labels, row.1))
+            let pairs = Array((all.filter { $0.0 == "GP" } + all.filter { $0.0 == "PTS" } + all.filter { $0.0 != "GP" && $0.0 != "PTS" }).prefix(9))
             // The feed's last row can be the career total: title it so ("Season story · Career" read wrong).
             let career = row.0.lowercased().contains("career")
             PPCard(symbol: "sparkles", title: career ? L.s("Career in numbers") : L.s("Season story"), trailing: career ? nil : row.0) {
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-                    ForEach(Array(pairs.enumerated()), id: \.offset) { _, x in PPTile(value: x.1, label: StatNames.plain(x.0)) }
+                    ForEach(Array(pairs.enumerated()), id: \.offset) { _, x in PPTile(value: x.1, label: StatNames.label(x.0, value: x.1)) }
                 }
             }
         }
@@ -571,6 +573,13 @@ enum StatNames {
         "BB": "Walks", "YDS": "Yards", "TD": "Touchdowns", "INT": "Interceptions", "CMP": "Completions", "ATT": "Attempts", "REC": "Receptions", "CAR": "Carries",
         "SACK": "Sacks", "TOT": "Tackles", "QBR": "QBR", "RTG": "Passer rating", "YC": "Yellow cards", "RC": "Red cards", "SH": "Shots", "ST": "Shots on target", "OR": "Off. rebounds", "DR": "Def. rebounds"]
     static func plain(_ s: String) -> String { L.s(map[s] ?? s) }
+    /// Decimal values of counting stats are per-game averages in the athlete feed ("MIN 37.6"): say so.
+    static let perGame: [String: String] = ["MIN": "Minutes per game", "PTS": "Points per game", "REB": "Rebounds per game", "AST": "Assists per game",
+        "STL": "Steals per game", "BLK": "Blocks per game", "TO": "Turnovers per game", "PF": "Fouls per game", "OR": "Off. rebounds per game", "DR": "Def. rebounds per game"]
+    static func label(_ s: String, value: String) -> String {
+        if value.contains("."), let pg = perGame[s] { return L.s(pg) }
+        return plain(s)
+    }
 }
 
 struct ESPNGamesCard: View {

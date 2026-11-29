@@ -99,7 +99,7 @@ function make({ fetchJSON, UA, FM, cached, send, readBody, clean, allow, store, 
       if (!j || j.type === 'disambiguation') return null;
       const img = j.thumbnail?.source || null;
       // Only free images (Commons); non-free images live under /wikipedia/en/.
-      return { extract: j.extract || null, photo: img && img.includes('/wikipedia/commons/') ? img.replace(/\/\d+px-/, '/480px-') : null, desc: j.description || null };
+      return { extract: j.extract || null, photo: img && img.includes('/wikipedia/commons/') ? img.replace(/\/\d+px-/, '/500px-') : null, desc: j.description || null };
     } catch { return null; }
   }
 

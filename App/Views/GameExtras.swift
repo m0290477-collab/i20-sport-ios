@@ -61,7 +61,7 @@ struct CatchUpCard: View {
         // Scorers (soccer) or scoring plays (others), oldest first.
         if !detail.scorers.isEmpty {
             for c in [game.leftSide, game.rightSide].compactMap({ $0 }) {
-                if let s = detail.scorers[c.id], !s.isEmpty { out.append("⚽ \(c.displayShort): " + s.joined(separator: L.isArabic ? "، " : ", ")) }
+                if let s = detail.scorers[c.id], !s.isEmpty { out.append("⚽ \(c.displayShort): " + (L.isArabic ? s.map { "\u{2066}" + $0 + "\u{2069}" } : s).joined(separator: L.isArabic ? "، " : ", ")) }
             }
         }
         let key = detail.plays.filter(\.isKey).reversed()

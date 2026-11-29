@@ -5,6 +5,11 @@ extension L {
     /// stat names, countries, trophy names, transfer positions, stadium weather — plus the last two missing literals.
     static let ar12: [String: String] = [
         "Next and last games": "المباراة القادمة والأخيرة",
+        "This game has ended. No more alerts for it.": "انتهت هذه المباراة. لا تنبيهات لها بعد الآن.",
+        "Minutes per game": "دقائق في المباراة", "Points per game": "نقاط في المباراة", "Rebounds per game": "متابعات في المباراة",
+        "Assists per game": "تمريرات حاسمة في المباراة", "Steals per game": "سرقات في المباراة", "Blocks per game": "صدّات في المباراة",
+        "Turnovers per game": "كرات مفقودة في المباراة", "Fouls per game": "أخطاء في المباراة", "Off. rebounds per game": "متابعات هجومية في المباراة",
+        "Def. rebounds per game": "متابعات دفاعية في المباراة",
         "Conditions": "الأجواء",
         "vs players in his position": "مقارنة بلاعبي مركزه",
         "Attacking Midfielder": "لاعب وسط هجومي",

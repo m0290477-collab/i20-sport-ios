@@ -43,7 +43,7 @@ struct NotifyBellButton: View {
         }
         #if DEBUG
         .task {
-            if UserDefaults.standard.string(forKey: "bell") == target.scope.rawValue, !NotifyBellButton.debugShown {
+            if UserDefaults.standard.string(forKey: "bell") == target.scope.rawValue, !disabled, !NotifyBellButton.debugShown {
                 NotifyBellButton.debugShown = true
                 try? await Task.sleep(for: .seconds(1.5))
                 showSheet = true
@@ -66,7 +66,9 @@ struct NotifySheet: View {
 
     private var existing: AlertSub? { AlertSubs.existing(target, prefs: store.prefs) }
     private var subscribed: Bool { AlertSubs.isOn(target, prefs: store.prefs) }
-    private var events: [NotifEvent] { AlertSubs.events(for: target.leagueKey) }
+    /// Build 10: a finished (or postponed) game offers no alerts, whatever path opened the drawer.
+    private var ended: Bool { if case .game(let g) = target { return g.state == .post || g.state == .postponed }; return false }
+    private var events: [NotifEvent] { ended ? [] : AlertSubs.events(for: target.leagueKey) }
 
     private var title: String {
         switch target {
@@ -91,7 +93,12 @@ struct NotifySheet: View {
             ScrollView {
                 VStack(spacing: 12) {
                     head
-                    GroupCard {
+                    if ended {
+                        Text(L.s("This game has ended. No more alerts for it."))
+                            .font(.rounded(15, .semibold)).foregroundStyle(Theme.secondary).multilineTextAlignment(.center)
+                            .frame(maxWidth: .infinity).padding(.vertical, 18)
+                    }
+                    if !ended { GroupCard {
                         ForEach(Array(events.enumerated()), id: \.element.id) { i, ev in
                             if i > 0 { RowDivider() }
                             HStack(spacing: 12) {
@@ -109,8 +116,8 @@ struct NotifySheet: View {
                             }
                             .padding(.horizontal, 14).padding(.vertical, 10)
                         }
-                    }
-                    if case .game(let g) = target, g.sport.isTeamSport {
+                    } }
+                    if case .game(let g) = target, g.sport.isTeamSport, !ended {
                         GroupCard {
                             HStack(spacing: 12) {
                                 IconChip(symbol: "rectangle.inset.filled", tint: Theme.brand)
@@ -127,7 +134,7 @@ struct NotifySheet: View {
                     if denied {
                         Text(L.s("Notifications are off for i20 Sport in the phone's Settings."))
                             .font(.rounded(13, .semibold)).foregroundStyle(Theme.live).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 6)
-                    } else if case .game = target {
+                    } else if case .game = target, !ended {
                         Text(L.s("Ends by itself after full time."))
                             .font(.rounded(13, .medium)).foregroundStyle(Theme.tertiary).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 6)
                     }
@@ -172,7 +179,7 @@ struct NotifySheet: View {
 
     private var buttons: some View {
         VStack(spacing: 8) {
-            Button { Task { await save() } } label: {
+            if !ended { Button { Task { await save() } } label: {
                 Text(subscribed ? L.s("Save") : L.s("Notify me"))
                     .font(.rounded(17, .heavy)).foregroundStyle(.black)
                     .frame(maxWidth: .infinity).padding(.vertical, 14)
@@ -180,6 +187,7 @@ struct NotifySheet: View {
             }
             .buttonStyle(.plain)
             .disabled(kinds.isEmpty)
+            }
             if subscribed {
                 Button {
                     if let s = existing { AlertSubs.remove(s) }

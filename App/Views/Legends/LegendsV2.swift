@@ -993,12 +993,14 @@ struct LegendsQuizView: View {
                             VStack(alignment: .leading, spacing: 8) {
                                 I20Icon(m.icon, size: 22, weight: .bold).foregroundStyle(HOF.gold)
                                     .frame(width: 46, height: 46).background(Circle().fill(HOF.goldSoft))
-                                Spacer(minLength: 0)
-                                Text(m.title).font(.serif(19)).lineLimit(2).minimumScaleFactor(0.8)
+                                // Build 10: titles and subtitles reserve two lines each so all four cards line up.
+                                Text(m.title).font(.serif(19)).lineLimit(2, reservesSpace: true).minimumScaleFactor(0.8)
+                                    .frame(maxWidth: .infinity, alignment: .topLeading)
                                 let b = UserDefaults.standard.integer(forKey: Self.bestKey(m))
-                                Text(b > 0 ? L.f("Best %d/10", b) : subtitle(m)).font(.rounded(12, .semibold)).foregroundStyle(Theme.secondary).lineLimit(2)
+                                Text(b > 0 ? L.f("Best %d/10", b) : subtitle(m)).font(.rounded(12, .semibold)).foregroundStyle(Theme.secondary)
+                                    .lineLimit(2, reservesSpace: true).frame(maxWidth: .infinity, alignment: .topLeading)
                             }
-                            .frame(maxWidth: .infinity, minHeight: 150, alignment: .leading)
+                            .frame(maxWidth: .infinity, minHeight: 150, alignment: .topLeading)
                             .padding(14)
                             .glassCard(radius: 24)
                         }

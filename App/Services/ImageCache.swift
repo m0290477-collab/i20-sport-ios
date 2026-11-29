@@ -80,6 +80,20 @@ actor ImageCache {
         return UIImage(cgImage: cg)
     }
 
+    /// Build 10: Wikimedia now serves thumbnails only at its standard widths (250, 330, 500, 960, 1280, 1920 px);
+    /// any other width ("/480px-") answers HTTP 400, which left stadium and referee photos blank. The request
+    /// uses the next standard width up; the cache key stays the original URL.
+    nonisolated static func fetchURL(_ url: URL) -> URL {
+        let s = url.absoluteString
+        guard s.contains("wikimedia.org/"), s.contains("/thumb/"),
+              let r = s.range(of: #"/(\d+)px-"#, options: .regularExpression) else { return url }
+        let w = Int(s[r].dropFirst().dropLast(3)) ?? 500
+        let std = [250, 330, 500, 960, 1280, 1920]
+        guard !std.contains(w) else { return url }
+        let pick = std.first { $0 >= w } ?? 1920
+        return URL(string: s.replacingCharacters(in: r, with: "/\(pick)px-")) ?? url
+    }
+
     private func file(_ url: URL) -> URL {
         let h = url.absoluteString.unicodeScalars.reduce(UInt64(5381)) { ($0 << 5) &+ $0 &+ UInt64($1.value) }
         return dir.appendingPathComponent(String(h))
@@ -102,7 +116,7 @@ actor ImageCache {
         let path = file(url)
         let t = Task.detached(priority: .utility) { () -> UIImage? in
             if let d = try? Data(contentsOf: path), let img = ImageCache.decode(d, maxPixel: maxPixel) { return img }
-            var req = URLRequest(url: url)
+            var req = URLRequest(url: ImageCache.fetchURL(url))
             req.setValue("i20Sport/1.0 (https://i20i.com)", forHTTPHeaderField: "User-Agent") // Wikimedia asks for a UA
             guard let (d, r) = try? await ImageCache.session.data(for: req),
                   (r as? HTTPURLResponse)?.statusCode ?? 200 < 400,
