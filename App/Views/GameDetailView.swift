@@ -713,6 +713,7 @@ struct GameDetailView: View {
                 .environment(\.layoutDirection, .leftToRight)
                 .heroEntrance()   // build 9: crests + score settle in from the row's scale
                 scorersLine
+                headerMomentum
             } else {
                 Text(g.eventName ?? g.name).font(.rounded(24, .heavy)).multilineTextAlignment(.center)
                 Text(g.state == .pre ? GameText.dayTime(g.date) : GameText.status(g)).font(.rounded(17, .bold)).foregroundStyle(.white.opacity(0.8))
@@ -807,6 +808,38 @@ struct GameDetailView: View {
     static let sideWidth: CGFloat = 108
 
     @ViewBuilder
+    /// Build 13 (owner addition 3): a slim momentum bar on the game card (home pressure up, away down),
+    /// from the match's own per-minute momentum; only when that data exists.
+    @ViewBuilder private var headerMomentum: some View {
+        if g.sport == .soccer, g.state != .pre, let m = mc, m.momentum.count >= 4 {
+            let pts = Self.downsample(m.momentum, to: 48)
+            VStack(spacing: 3) {
+                PressureStrip(points: pts, homeColor: homeColor, awayColor: awayColor)
+                    .frame(height: 26)
+                HStack {
+                    Text(L.s("Momentum")).font(.system(size: 11, weight: .semibold)).foregroundStyle(DS.slate)
+                    Spacer()
+                    if let last = pts.last?.0 { Text("\(last)'").font(.num(11, .semibold)).foregroundStyle(DS.slate) }
+                }
+            }
+            .padding(.horizontal, 18).padding(.top, 6)
+            .environment(\.layoutDirection, .leftToRight)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(L.s("Momentum"))
+        }
+    }
+
+    /// Averages momentum into at most `n` bars (keeps the minute of each bar's last point).
+    static func downsample(_ p: [(Int, Double)], to n: Int) -> [(Int, Double)] {
+        guard p.count > n else { return p }
+        let step = Double(p.count) / Double(n)
+        return (0..<n).map { i in
+            let a = Int(Double(i) * step), b = max(a + 1, Int(Double(i + 1) * step))
+            let slice = p[a..<min(b, p.count)]
+            return (slice.last!.0, slice.map(\.1).reduce(0, +) / Double(slice.count))
+        }
+    }
+
     private var scorersLine: some View {
         if let d = detail, !hidden, !d.scorers.isEmpty {
             HStack(alignment: .top) {
