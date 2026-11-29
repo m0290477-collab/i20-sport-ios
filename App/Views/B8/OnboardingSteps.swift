@@ -326,7 +326,8 @@ struct PlayerPickStep: View {
             guard q.count >= 2 else { hits = []; searching = false; return }
             // Build 9: on-device index first (every keystroke), then soccer relay + other sports after 250 ms.
             SearchIndex.shared.warm()
-            let local = SearchIndex.shared.searchPlayers(q, limit: 12).map { FollowHit(player: PlayerQuery.hit($0).followed) }
+            let local = SearchIndex.shared.searchPlayers(q, limit: 12, followedTeams: Set(store.prefs.followedTeams.map(\.teamId)))
+                .map { FollowHit(player: PlayerQuery.hit($0).followed) }
             if !local.isEmpty { hits = local }
             searching = true
             try? await Task.sleep(for: .milliseconds(250))
@@ -334,7 +335,11 @@ struct PlayerPickStep: View {
             let r = await PlayerSearch.search(q)
             guard !Task.isCancelled else { return }
             var seen = Set(local.map(\.id))
-            hits = local + r.filter { seen.insert($0.id).inserted }
+            // Build 13: one ranking over both answers (messi → Lionel Messi first).
+            let followed = Set(store.prefs.followedTeams.map(\.teamId))
+            hits = PlayerRank.sort(local + r.filter { seen.insert($0.id).inserted }, query: q, name: \.player.name,
+                                   followed: { h in h.player.teamId.map(followed.contains) ?? false },
+                                   rank: { h in h.player.source == "fm" ? (SearchIndex.shared.player(id: h.player.playerId)?.rank ?? 9999) : 300 })
             searching = false
         }
         .task {
