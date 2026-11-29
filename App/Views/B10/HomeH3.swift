@@ -181,6 +181,8 @@ struct H3GameRow: View {
             let mine = store.prefs.isFollowing(teamId: c.id, leagueKey: game.leagueKey)
             let crest = TeamLogo(url: c.logoURL, size: 46, fallbackText: c.abbreviation)
                 .frame(width: 50, height: 50)
+                .contentShape(Circle())
+                .crestMenu(c, leagueKey: game.leagueKey, sport: game.sport)
                 .overlay(alignment: leading ? .topTrailing : .topLeading) {
                     if mine {
                         Glyph(name: "star_on", size: 11).foregroundStyle(DS.mint)

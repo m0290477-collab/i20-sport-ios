@@ -787,6 +787,8 @@ struct GameDetailView: View {
                 let col = Color(hex: TeamColor.usable(c.colorHex, c.altColorHex))
                 TeamLogo(url: c.logoURL, size: 50, fallbackText: c.abbreviation)
                     .frame(width: 78, height: 78)
+                    .contentShape(Circle())
+                    .crestMenu(c, leagueKey: g.leagueKey, sport: g.sport)
                     .background(Circle().fill(RadialGradient(colors: [col.opacity(0.35), DS.s1], center: .center, startRadius: 0, endRadius: 52)))
                     .overlay(Circle().strokeBorder(DS.hairline))
                 // Build 11 (owner): full names on the card ("Crystal Palace", not "C Palace").

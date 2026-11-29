@@ -11,5 +11,8 @@ extension L {
         "STEAL": "قطع كرة",
         "LEAD CHANGE": "تبادل التقدم",
         "BUZZER BEATER": "سلة مع الصافرة",
+        "Up %d": "صعود %d", "Down %d": "هبوط %d", "Playing now": "يلعب الآن",
+        "Player of the match": "رجل المباراة",
+        "Open %@": "فتح %@",
     ]
 }

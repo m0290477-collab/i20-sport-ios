@@ -59,6 +59,7 @@ struct GameRow: View {
             // Build 9: a followed team gets a small mint ★ on its crest's corner (never touches the name).
             let mine = store.prefs.isFollowing(teamId: c.id, leagueKey: game.leagueKey)
             let crest = TeamLogo(url: c.logoURL, size: 28, fallbackText: c.abbreviation)
+                .crestMenu(c, leagueKey: game.leagueKey, sport: game.sport)
                 .overlay(alignment: leading ? .topTrailing : .topLeading) {   // the corner facing the score, away from the name
                     if mine {
                         Glyph(name: "star_on", size: 10).foregroundStyle(DS.mint)
