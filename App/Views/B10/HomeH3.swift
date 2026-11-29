@@ -34,7 +34,16 @@ struct H3CardSegment: ViewModifier {
                 }
             }
             .overlay {
-                // Light edge on the outer sides only (segments join without seams).
+                // Build 11 (perf): every game row is a middle segment; its edges are two plain 1-pt lines, no
+                // GeometryReader per row. Top / bottom / single (two per card) keep the drawn path.
+                if segment == .middle {
+                    HStack(spacing: 0) {
+                        Rectangle().fill(Color.white.opacity(0.12)).frame(width: 1)
+                        Spacer(minLength: 0)
+                        Rectangle().fill(Color.white.opacity(0.12)).frame(width: 1)
+                    }
+                    .allowsHitTesting(false)
+                } else {
                 GeometryReader { g in
                     Path { p in
                         let w = g.size.width, h = g.size.height
@@ -61,6 +70,7 @@ struct H3CardSegment: ViewModifier {
                     .stroke(Color.white.opacity(0.12), lineWidth: 1)
                 }
                 .allowsHitTesting(false)
+                }
             }
     }
 }
