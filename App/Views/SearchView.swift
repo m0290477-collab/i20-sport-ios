@@ -58,6 +58,8 @@ struct SearchView: View {
                         leagueGrid(g.1)
                     }
                 } else {
+                    // Build 12: natural-language answer first ("Real Madrid games this week", "مباريات ريال", "Salah goals").
+                    NLSearchResults(query: query)
                     if !gameResults.isEmpty {
                         Text(L.s("Games")).font(.rounded(18, .heavy))
                         VStack(spacing: 0) {

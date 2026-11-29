@@ -59,6 +59,28 @@ public enum TeamNames {
         return m[english] ?? english
     }
 
+    /// Build 12: Arabic letters folded for matching (no harakat / tatweel, أ إ آ → ا, ة → ه, ى → ي).
+    public static func foldArabic(_ s: String) -> String {
+        var out = ""
+        for u in s.unicodeScalars {
+            switch u.value {
+            case 0x064B...0x065F, 0x0670, 0x0640: continue
+            case 0x0622, 0x0623, 0x0625: out.append("ا")
+            case 0x0629: out.append("ه")
+            case 0x0649: out.append("ي")
+            default: out.unicodeScalars.append(u)
+            }
+        }
+        return out.lowercased()
+    }
+
+    /// Build 12: folded English keys of the clubs whose Arabic name contains `q` ("ريال" → Real Madrid, Real Betis …).
+    public static func keys(matchingArabic q: String) -> Set<String> {
+        let n = foldArabic(q).trimmingCharacters(in: .whitespaces)
+        guard n.count >= 2 else { return [] }
+        return Set(table().filter { foldArabic($0.value).contains(n) }.map(\.key))
+    }
+
     /// By the football data source's team id (transfers, squads).
     public static func arabic(id: String) -> String? {
         guard L.isArabic else { return nil }
