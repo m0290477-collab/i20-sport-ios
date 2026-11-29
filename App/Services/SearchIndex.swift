@@ -99,20 +99,22 @@ final class SearchIndex {
         return String(mapped).split(separator: " ").joined(separator: " ")
     }
 
-    /// Every query word must start a word of the name; then a squashed "contains" for 3+ letters. Ranked by club rank.
-    func searchPlayers(_ q: String, limit: Int = 20) -> [IndexPlayer] {
+    /// Build 13: shared ranking (PlayerRank) — exact / whole-word surname first, then prefixes, then fuzzy;
+    /// stars, followed teams' players and the club rank order each tier. No early cut-off before ranking.
+    func searchPlayers(_ q: String, limit: Int = 20, followedTeams: Set<String> = []) -> [IndexPlayer] {
         let qf = Self.fold(q); guard qf.count >= 2 else { return [] }
         let qt = qf.split(separator: " ").map(String.init)
         let squash = qf.replacingOccurrences(of: " ", with: "")
-        var out: [(Int, IndexPlayer)] = []
-        for p in players {
-            var score = -1
-            if qt.allSatisfy({ w in p.tok.contains { $0.hasPrefix(w) } }) {
-                score = (p.tok.last?.hasPrefix(qt.last ?? "") ?? false) || p.fn.hasPrefix(qf) ? 0 : 1
-            } else if qf.count >= 3, p.fn.replacingOccurrences(of: " ", with: "").contains(squash) { score = 2 }
-            if score >= 0 { out.append((score, p)); if out.count > 300 { break } }
+        var out: [((Int, Int, Int, Int, Int), IndexPlayer)] = []
+        for (i, p) in players.enumerated() {
+            // Cheap pre-filter, then the exact tier.
+            let pre = qt.allSatisfy({ w in p.tok.contains { $0.hasPrefix(w) } })
+                || (qf.count >= 3 && p.fn.replacingOccurrences(of: " ", with: "").contains(squash))
+            guard pre, let k = PlayerRank.key(name: p.name, query: qf, followed: p.teamId.map(followedTeams.contains) ?? false,
+                                               rank: p.rank, order: i) else { continue }
+            out.append((k, p))
         }
-        return out.sorted { $0.0 != $1.0 ? $0.0 < $1.0 : $0.1.rank < $1.1.rank }.prefix(limit).map(\.1)
+        return out.sorted { $0.0 < $1.0 }.prefix(limit).map(\.1)
     }
 
     func searchTeams(_ q: String, limit: Int = 12) -> [IndexTeam] {
@@ -165,7 +167,8 @@ final class PlayerQuery {
         let q = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard q.count >= 2 else { hits = []; pending = false; settled = ""; return }
         SearchIndex.shared.warm()
-        let local = SearchIndex.shared.searchPlayers(q).map(Self.hit)
+        let followedIds = Set(DataStore.shared.prefs.followedTeams.map(\.teamId))
+        let local = SearchIndex.shared.searchPlayers(q, followedTeams: followedIds).map(Self.hit)
         // Never blank: keep what is on screen (filtered to what still matches) until better results land.
         if !local.isEmpty { hits = local }   // never blank: an empty local answer keeps what is on screen until the relay replies
         pending = true; settled = ""
@@ -180,6 +183,8 @@ final class PlayerQuery {
                 guard let id = x["id"].string, let n = x["name"].string, !seen.contains(id) else { return nil }
                 return Hit(id: id, name: n, teamId: x["teamId"].string, team: x["team"].string, pos: x["pos"].string, number: x["number"].string, flag: x["flag"].string)
             }
+            merged = PlayerRank.sort(merged, query: q, name: \.name, followed: { h in h.teamId.map(followedIds.contains) ?? false },
+                                     rank: { h in SearchIndex.shared.player(id: h.id)?.rank ?? 9999 })
             hits = merged
             guard j["partial"].bool == true, attempt == 0 else { break }
             try? await Task.sleep(for: .milliseconds(450))

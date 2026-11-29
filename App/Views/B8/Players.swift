@@ -21,14 +21,21 @@ enum PlayerSearch {
         async let others = otherHits(term)
         let a = await soccer, b = await others
         var seen = Set<String>()
-        return (a + b).filter { seen.insert($0.id).inserted }
+        // Build 13: one ranking across both sources (exact surname + stars first).
+        let followed = Set(DataStore.shared.prefs.followedTeams.map(\.teamId))
+        return PlayerRank.sort((a + b).filter { seen.insert($0.id).inserted }, query: term, name: \.player.name,
+                               followed: { h in h.player.teamId.map(followed.contains) ?? false },
+                               rank: { h in h.player.source == "fm" ? (SearchIndex.shared.player(id: h.player.playerId)?.rank ?? 9999) : 300 })
     }
 
     private static func soccerHits(_ q: String) async -> [FollowHit] {
         guard let j = await RelayClient.shared.get("players/search", ["q": q], timeout: 4) else {
             return SearchIndex.shared.searchPlayers(q, limit: 12).map { FollowHit(player: PlayerQuery.hit($0).followed) }
         }
-        return j["players"].array.prefix(12).compactMap { p in
+        // Build 13: rank the relay's whole answer before cutting to 12 (it lists "Messias" before "Messi").
+        let ranked = PlayerRank.sort(j["players"].array, query: q, name: { $0["name"].string ?? "" },
+                                     rank: { SearchIndex.shared.player(id: $0["id"].string ?? "")?.rank ?? 9999 })
+        return ranked.prefix(12).compactMap { p in
             guard let id = p["id"].string, let name = p["name"].string else { return nil }
             return FollowHit(player: FollowedPlayer(playerId: id, source: "fm", name: name, team: p["team"].string, teamId: p["teamId"].string,
                                                     leagueKey: nil, photoURL: fotmobPhoto(id), flag: p["flag"].string, position: p["pos"].string))

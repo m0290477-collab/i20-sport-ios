@@ -1,0 +1,15 @@
+import Foundation
+
+extension L {
+    /// Build 13: winner/loser styling, player hero, launch gate card, Moments basketball titles, Add players.
+    static let ar15: [String: String] = [
+        "Shirt %@": "القميص %@",
+        "AND-ONE": "سلة + رمية",
+        "DUNK": "تغميس",
+        "3-POINTER": "ثلاثية",
+        "BLOCK": "صدّ",
+        "STEAL": "قطع كرة",
+        "LEAD CHANGE": "تبادل التقدم",
+        "BUZZER BEATER": "سلة مع الصافرة",
+    ]
+}

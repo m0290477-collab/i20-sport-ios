@@ -60,7 +60,7 @@ enum MainSection: Hashable {
         case .quiz: L.s("Quiz")
         case .myXI: L.s("My XI")
         case .transfers: L.s("Transfers")
-        case .myPlayers: L.s("My Players")
+        case .myPlayers: L.s("Add players")   // build 13 (owner, IMG_8926)
         case .customize: L.s("Customize")
         case .widgets: L.s("Widget")
         case .alerts: L.s("Alerts")
