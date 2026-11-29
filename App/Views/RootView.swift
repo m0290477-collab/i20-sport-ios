@@ -440,8 +440,11 @@ struct FadingText: View {
     let text: String
     let font: Font
     var body: some View {
-        Text(text).font(font).lineLimit(1).fixedSize()
+        // The row's size comes from a one-line placeholder, never from the full name, so a long name can't
+        // widen the row (it used to push the edit-mode drag handle off screen).
+        Text(verbatim: "Ag").font(font).lineLimit(1).hidden()
             .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(alignment: .leading) { Text(text).font(font).lineLimit(1).fixedSize() }
             .mask(
                 GeometryReader { g in
                     LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: max(0, 1 - 28 / max(g.size.width, 1))),

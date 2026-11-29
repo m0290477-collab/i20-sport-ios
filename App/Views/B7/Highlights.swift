@@ -402,6 +402,9 @@ struct SafeVideoPlayer: UIViewRepresentable {
 
         func userContentController(_ uc: WKUserContentController, didReceive message: WKScriptMessage) {
             guard !failed, let m = message.body as? String else { return }
+            #if DEBUG
+            NSLog("i20video msg %@", m)
+            #endif
             switch m {
             case "cued": onEvent(.cued)
             case "playing": onEvent(.playing)
@@ -419,16 +422,30 @@ struct SafeVideoPlayer: UIViewRepresentable {
                 if !mainLoaded, url == base || url?.absoluteString == "about:blank" { mainLoaded = true; return .allow }
                 return .cancel
             }
-            if action.navigationType == .linkActivated { return .cancel }
+            if action.navigationType == .linkActivated {
+                #if DEBUG
+                NSLog("i20video blocked link %@", url?.absoluteString ?? "nil")
+                #endif
+                return .cancel
+            }
             let host = url?.host?.lowercased() ?? ""
             if url?.scheme == "about" || Self.playerHosts.contains(where: { host == $0 || host.hasSuffix("." + $0) }) { return .allow }
+            #if DEBUG
+            NSLog("i20video blocked subframe %@ type %d", url?.absoluteString ?? "nil", action.navigationType.rawValue)
+            #endif
             return .cancel
         }
 
         func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { fail() }
         func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { fail() }
         func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { fail() }
-        private func fail() { guard !failed else { return }; failed = true; onEvent(.failed) }
+        private func fail() {
+            guard !failed else { return }
+            #if DEBUG
+            NSLog("i20video navigation failure")
+            #endif
+            failed = true; onEvent(.failed)
+        }
 
         func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? { nil }
     }

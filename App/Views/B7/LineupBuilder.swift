@@ -197,6 +197,8 @@ struct LineupBuilderView: View {
         let board = BuilderBoard(slots: Self.formations[formation] ?? [], picks: picks, color: color, title: displayTitle, formation: formation, logo: nil, forExport: true) { _ in }
             .frame(width: 390).padding(16).background(Color.black)
             .environment(\.layoutDirection, .leftToRight)
+            .environment(\.colorScheme, .dark)          // the renderer has no window: names were drawn in black
+            .foregroundStyle(.white)
         let r = ImageRenderer(content: board)
         r.scale = 3
         rendered = r.uiImage

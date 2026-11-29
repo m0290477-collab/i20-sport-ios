@@ -49,7 +49,6 @@ struct LineupTabV3: View {
         return nil
         #endif
     }()
-    @State private var openPlayer: PlayerRef?
 
     var body: some View {
         let side = showHome ? home : away
@@ -81,7 +80,7 @@ struct LineupTabV3: View {
                     }
                 }
                 teamStrip(side, mode: mode, color: color)
-                BadgePitch(side: side, color: color, potm: potm, mode: mode) { p in open(p, teamId: teamId) }
+                BadgePitch(side: side, color: color, potm: potm, mode: mode) { p in ref(p, teamId: teamId) }
             }
             .card(padding: 10)
 
@@ -91,7 +90,6 @@ struct LineupTabV3: View {
             if !side.unavailable.isEmpty { UnavailableGrid(title: L.s("Injured and suspended"), players: side.unavailable, color: color) }
             if mode == .rating { EventLegend() }
         }
-        .navigationDestination(item: $openPlayer) { PlayerPageView(ref: $0) }
     }
 
     // MARK: team strip
@@ -186,7 +184,7 @@ struct LineupTabV3: View {
                 Text(L.s("Substitutes")).font(.rounded(18, .heavy)).padding(.bottom, 4)
                 ForEach(came) { p in
                     let off = side.starters.first { $0.subOut == p.subIn }
-                    Button { open(p, teamId: teamId) } label: {
+                    PlayerLink(ref: ref(p, teamId: teamId)) {
                         HStack(spacing: 10) {
                             PlayerFaceAsync(name: p.name, number: p.number, color: color, size: 36, photoId: p.id)
                             VStack(alignment: .leading, spacing: 2) {
@@ -222,7 +220,7 @@ struct LineupTabV3: View {
                 Text(L.s("Bench")).font(.rounded(18, .heavy))
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 10, alignment: .leading), GridItem(.flexible(), spacing: 10, alignment: .leading)], spacing: 12) {
                     ForEach(unused) { p in
-                        Button { open(p, teamId: teamId) } label: {
+                        PlayerLink(ref: ref(p, teamId: teamId)) {
                             HStack(spacing: 8) {
                                 PlayerFaceAsync(name: p.name, number: p.number, color: color, size: 36, photoId: p.id)
                                 VStack(alignment: .leading, spacing: 1) {
@@ -248,10 +246,26 @@ struct LineupTabV3: View {
         return "\(f). " + parts.dropFirst().joined(separator: " ")
     }
 
-    private func open(_ p: MCPlayer, teamId: String?) {
-        guard let e = PlayerMatch.espn(p, in: espnLineups, teamId: teamId) else { return }
-        Haptics.select()
-        openPlayer = PlayerRef(leagueKey: game.leagueKey, athleteId: e.id, name: e.name)
+    /// The player page this lineup entry opens (pushed by the sheet's own navigation stack), if the player is known.
+    private func ref(_ p: MCPlayer, teamId: String?) -> PlayerRef? {
+        guard let e = PlayerMatch.espn(p, in: espnLineups, teamId: teamId) else { return nil }
+        return PlayerRef(leagueKey: game.leagueKey, athleteId: e.id, name: e.name)
+    }
+}
+
+/// A row that pushes a player page through the enclosing stack's `PlayerRef` destination (no destination
+/// modifier inside the lazy game page); a plain row when the player can't be matched.
+struct PlayerLink<Label: View>: View {
+    let ref: PlayerRef?
+    @ViewBuilder var label: () -> Label
+    var body: some View {
+        if let ref {
+            NavigationLink(value: ref) { label() }
+                .buttonStyle(PressableRowStyle())
+                .simultaneousGesture(TapGesture().onEnded { Haptics.select() })
+        } else {
+            label()
+        }
     }
 }
 
@@ -261,7 +275,7 @@ struct BadgePitch: View {
     let color: Color
     let potm: String?
     let mode: LineupBadge?
-    var onPlayer: (MCPlayer) -> Void = { _ in }
+    var playerRef: (MCPlayer) -> PlayerRef? = { _ in nil }
 
     var body: some View {
         GeometryReader { geo in
@@ -269,9 +283,8 @@ struct BadgePitch: View {
                 RoundedRectangle(cornerRadius: 16).fill(LinearGradient(colors: [Color(red: 0.10, green: 0.36, blue: 0.20), Color(red: 0.07, green: 0.28, blue: 0.16)], startPoint: .top, endPoint: .bottom))
                 PitchMarkings().stroke(Color.white.opacity(0.22), lineWidth: 1.2)
                 ForEach(side.starters) { p in
-                    face(p)
+                    PlayerLink(ref: playerRef(p)) { face(p) }
                         .position(x: (p.x ?? 0.5) * geo.size.width, y: (1 - (p.y ?? 0.5)) * (geo.size.height - 56) + 28)
-                        .onTapGesture { onPlayer(p) }
                 }
             }
         }

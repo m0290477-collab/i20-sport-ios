@@ -97,7 +97,19 @@ workflows:
               xcrun simctl io "$UDID" screenshot "$OUT/$P$NAME.png" || echo "SHOT FAILED $P$NAME" >> "$OUT/errors.txt"
               xcrun simctl spawn "$UDID" launchctl list | grep -q "com.i20i.sport" || echo "NOT RUNNING after $P$NAME (crash?)" >> "$OUT/errors.txt"
             }
-            if [ -n "$SHOTS" ]; then
+            if [ "$SHOTS" = "2" ]; then
+              # Build-7 round-2 re-check: video playback, menu edit rows, share image, lineup links.
+              shoot 00_warmup 20 -screen home
+              shoot g_01_hl_seriea 40 -screen game -league soccer/ita.1 -event 401875081 -tab highlights
+              shoot g_02_hl_seriea_play 60 -screen game -league soccer/ita.1 -event 401875081 -tab highlights -autoplayvideo YES
+              shoot g_03_hl_mls_play 60 -screen game -league soccer/usa.1 -event 401933737 -tab highlights -autoplayvideo YES
+              shoot g_04_hl_leeds_play 60 -screen game -league soccer/eng.1 -event 401879227 -tab highlights -autoplayvideo YES
+              shoot g_05_menu_edit 16 -screen menu -menuedit YES
+              shoot g_06_menu 16 -screen menu
+              shoot g_07_builder_share 30 -screen builder -builderdemo "Real Madrid" -buildershare YES
+              shoot g_08_lineup_bench 32 -screen game -league soccer/ita.1 -event 401875081 -tab lineup -scrolly 1350
+              shoot g_09_lineup_rating 30 -screen game -league soccer/ita.1 -event 401875081 -tab lineup
+            elif [ -n "$SHOTS" ]; then
               # Build-7 verification: the full build-7 list (restored) + round-2 owner fixes (f_).
               shoot 00_warmup 20 -screen home
               shoot f_01_lineup_rating 30 -screen game -league soccer/ita.1 -event 401875081 -tab lineup
