@@ -17,20 +17,26 @@ on:
         description: "release only: base64 JSON of signing secrets"
         required: false
         default: ""
+permissions:
+  contents: read
 jobs:
   build:
+    # Only the owner can dispatch; never run for anyone else even if triggers change.
+    if: github.actor == 'm0290477-collab'
     runs-on: macos-26
     timeout-minutes: 80
     steps:
       - uses: actions/checkout@v4
       - name: Secrets (release)
         if: inputs.workflow == 'ios-release'
-        env:
-          BLOB: ${{ inputs.blob }}
+        # The blob is read from the event file on the runner, never via env/expressions, so it is
+        # never echoed in the step header of the (public) log. Mask the whole blob first.
         run: |
           python3 - <<'PY'
           import base64, json, os
-          d = json.loads(base64.b64decode(os.environ["BLOB"]))
+          raw = json.load(open(os.environ["GITHUB_EVENT_PATH"]))["inputs"]["blob"].strip()
+          print(f"::add-mask::{raw}")
+          d = json.loads(base64.b64decode(raw))
           with open(os.environ["GITHUB_ENV"], "a") as f:
               for k, v in d.items():
                   for line in v.splitlines():

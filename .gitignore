@@ -7,3 +7,20 @@ build/
 *.ipa
 *.dSYM.zip
 Scripts/__pycache__/
+
+# Secrets — never commit
+*.p8
+*.p12
+*.pem
+*.key
+*.mobileprovision
+*.cer
+*.keystore
+*.jks
+.env
+.env.*
+!.env.example
+secrets/
+secure/
+**/AuthKey_*
+*_blob.txt
