@@ -409,3 +409,31 @@ struct VenuePage: View {
         }
     }
 }
+/// Our own stadium drawing (no photo in the free data).
+struct StadiumArt: View {
+    var body: some View {
+        Canvas { ctx, size in
+            let w = size.width, h = size.height
+            let bowl = Path(ellipseIn: CGRect(x: 0, y: h * 0.18, width: w, height: h * 0.78))
+            ctx.fill(bowl, with: .linearGradient(Gradient(colors: [Color.white.opacity(0.22), Color.white.opacity(0.06)]), startPoint: CGPoint(x: 0, y: 0), endPoint: CGPoint(x: 0, y: h)))
+            for i in 0..<5 {
+                let inset = CGFloat(i) * w * 0.035
+                let r = CGRect(x: inset, y: h * 0.18 + inset * 0.55, width: w - inset * 2, height: h * 0.78 - inset * 1.1)
+                ctx.stroke(Path(ellipseIn: r), with: .color(.white.opacity(0.12)), lineWidth: 1)
+            }
+            let pitch = CGRect(x: w * 0.27, y: h * 0.42, width: w * 0.46, height: h * 0.3)
+            ctx.fill(Path(roundedRect: pitch, cornerRadius: 6), with: .linearGradient(Gradient(colors: [Theme.brand.opacity(0.9), Theme.brand.opacity(0.55)]), startPoint: CGPoint(x: 0, y: pitch.minY), endPoint: CGPoint(x: 0, y: pitch.maxY)))
+            ctx.stroke(Path(roundedRect: pitch, cornerRadius: 6), with: .color(.white.opacity(0.7)), lineWidth: 1)
+            var mid = Path(); mid.move(to: CGPoint(x: pitch.midX, y: pitch.minY)); mid.addLine(to: CGPoint(x: pitch.midX, y: pitch.maxY))
+            ctx.stroke(mid, with: .color(.white.opacity(0.7)), lineWidth: 1)
+            ctx.stroke(Path(ellipseIn: CGRect(x: pitch.midX - pitch.height * 0.18, y: pitch.midY - pitch.height * 0.18, width: pitch.height * 0.36, height: pitch.height * 0.36)), with: .color(.white.opacity(0.7)), lineWidth: 1)
+            for x in [w * 0.12, w * 0.88] {
+                var m = Path(); m.move(to: CGPoint(x: x, y: h * 0.32)); m.addLine(to: CGPoint(x: x, y: 0))
+                ctx.stroke(m, with: .color(.white.opacity(0.35)), lineWidth: 2)
+                ctx.fill(Path(ellipseIn: CGRect(x: x - 5, y: -2, width: 10, height: 6)), with: .color(Theme.gold.opacity(0.9)))
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+

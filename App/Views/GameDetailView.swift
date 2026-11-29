@@ -244,7 +244,8 @@ struct GameDetailView: View {
             return [.facts, .stats, .lineup, .h2h, .table, .tracker, .moments, .plays]
         default:
             let wp = (detail?.winProbability?.count ?? 0) > 2
-            var t: [DetailTab] = g.state == .pre ? [.stats, .box, .plays] : [.stats, .moments, .box, .plays]
+            // Build 10: head-to-head + form going in on every pre-match card, every team sport (opens on it).
+            var t: [DetailTab] = g.state == .pre ? [.h2h, .stats, .box, .plays] : [.stats, .moments, .box, .plays, .h2h]
             if wp { t.append(.winprob) }
             t.append(.table)
             return t
