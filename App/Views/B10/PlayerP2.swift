@@ -373,9 +373,9 @@ struct RadarShape: View {
             let c = CGPoint(x: geo.size.width / 2, y: geo.size.height / 2)
             let r = min(geo.size.width, geo.size.height) / 2 - 34
             let n = values.count
-            func pt(_ i: Int, _ v: Double) -> CGPoint {
-                let a = -Double.pi / 2 + Double(i) * 2 * .pi / Double(n)
-                return CGPoint(x: c.x + CGFloat(cos(a) * v) * r, y: c.y + CGFloat(sin(a) * v) * r)
+            let pt: (Int, Double) -> CGPoint = { i, v in
+                CGPoint(x: c.x + CGFloat(cos(-Double.pi / 2 + Double(i) * 2 * .pi / Double(n)) * v) * r,
+                        y: c.y + CGFloat(sin(-Double.pi / 2 + Double(i) * 2 * .pi / Double(n)) * v) * r)
             }
             ZStack {
                 ForEach([0.25, 0.5, 0.75, 1.0], id: \.self) { s in

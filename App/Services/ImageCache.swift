@@ -145,6 +145,14 @@ struct CachedImage<Placeholder: View>: View {
         self.placeholder = placeholder
     }
 
+    init(urls: [URL], contentMode: ContentMode = .fit, fillAlignment: Alignment = .center, maxPixel: Int, @ViewBuilder placeholder: @escaping () -> Placeholder) {
+        self.urls = urls
+        self.contentMode = contentMode
+        self.fillAlignment = fillAlignment
+        self.maxPixel = maxPixel
+        self.placeholder = placeholder
+    }
+
     init(urls: [URL], contentMode: ContentMode = .fit, fillAlignment: Alignment = .center, @ViewBuilder placeholder: @escaping () -> Placeholder) {
         self.urls = urls
         self.contentMode = contentMode

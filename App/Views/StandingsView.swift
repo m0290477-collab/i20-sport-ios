@@ -297,8 +297,10 @@ struct BracketView: View {
 /// NavigationStack used inside every sheet, so game ↔ team pages push instead of stacking sheets.
 struct SheetNav<Content: View>: View {
     @ViewBuilder var content: () -> Content
+    @Environment(Router.self) private var router
     var body: some View {
-        NavigationStack {
+        @Bindable var router = router
+        NavigationStack(path: $router.sheetPath) {
             content()
                 .background(SwipeBackEnabler().frame(width: 0, height: 0))
                 .i20Destinations()

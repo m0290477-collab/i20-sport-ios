@@ -58,52 +58,91 @@ struct GoalsListCard: View {
     let awayColor: Color
     /// Match-centre goals (they carry the photo-service player id): matched by surname for the scorer photo.
     var mcGoals: [MCShot] = []
+    @Environment(Router.self) private var router
+    @State private var selected: String?
 
-    private func photoId(_ g: GoalEvent) -> String? {
-        let last = SearchIndex.fold(g.scorer).split(separator: " ").last.map(String.init) ?? ""
+    private func photoId(_ name: String) -> String? {
+        let last = SearchIndex.fold(name).split(separator: " ").last.map(String.init) ?? ""
         guard last.count >= 3 else { return nil }
         return mcGoals.first { SearchIndex.fold($0.player).split(separator: " ").contains { $0 == last } }?.playerId
     }
+    private func team(_ g: GoalEvent) -> Competitor? { g.teamId == game.home?.id ? game.home : game.away }
+    private func color(_ g: GoalEvent) -> Color { g.teamId == game.home?.id ? homeColor : awayColor }
 
+    // Build 10 (approved G1): goals & assists with the scorer's and the assister's photos; tapping a goal puts its
+    // scorer in the spotlight (goals in this game, shots and xG from the match centre); photos open the profile.
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            V2CardHeader(symbol: "soccerball", tint: Theme.brand, title: L.s("Goals"), trailing: "\(goals.count)")
-                .padding(.bottom, 8)
-            ForEach(Array(goals.enumerated()), id: \.element.id) { i, g in
-                if i > 0 { Rectangle().fill(Theme.hairline).frame(height: 1).padding(.leading, 104) }
-                row(g)
+        VStack(alignment: .leading, spacing: 6) {
+            V2CardHeader(symbol: "soccerball", tint: Theme.brand, title: L.s("Goals & assists"), trailing: L.s("tap a goal to see the scorer"))
+                .padding(.bottom, 6)
+            if let g = goals.first(where: { $0.id == (selected ?? goals.first?.id) }) { spotlight(g) }
+            ForEach(goals) { g in
+                Button { withAnimation(Theme.ease) { selected = g.id }; Haptics.select() } label: { row(g, on: g.id == (selected ?? goals.first?.id)) }
+                    .buttonStyle(PressableRowStyle())
             }
         }
         .card()
     }
 
-    private func row(_ g: GoalEvent) -> some View {
+    private func spotlight(_ g: GoalEvent) -> some View {
+        let t = team(g), c = color(g)
+        let mine = goals.filter { SearchIndex.fold($0.scorer) == SearchIndex.fold(g.scorer) && !$0.ownGoal }.count
+        let shots = mcGoals.filter { SearchIndex.fold($0.player).split(separator: " ").last == SearchIndex.fold(g.scorer).split(separator: " ").last }
+        let xg = shots.map(\.xg).reduce(0, +)
+        return Button { openPlayer(g.scorer, id: g.scorerId) } label: {
+            HStack(alignment: .center, spacing: 14) {
+                ScorerPhoto(name: g.scorer, espn: nil, team: t?.name, color: c, photoId: photoId(g.scorer))
+                    .frame(width: 92, height: 92).background(Circle().fill(DS.s2)).clipShape(Circle())
+                    .overlay(Circle().strokeBorder(c, lineWidth: 3))
+                    .shadow(color: c.opacity(0.45), radius: 14)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(g.scorer).font(.rounded(22, .heavy)).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(t?.name ?? "").font(.rounded(14, .semibold)).foregroundStyle(Theme.secondary).lineLimit(1)
+                    Label(g.ownGoal ? L.s("Own goal") : mine == 1 ? L.s("1 goal in this game") : L.f("%d goals in this game", mine), systemImage: "soccerball")
+                        .font(.rounded(15, .heavy)).foregroundStyle(.white)
+                    if !shots.isEmpty {
+                        Text(L.f("xG %@", String(format: "%.2f", xg))).font(.rounded(13, .semibold)).foregroundStyle(Theme.tertiary)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.vertical, 10).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(L.s("Opens the player"))
+    }
+
+    private func row(_ g: GoalEvent, on: Bool) -> some View {
         let isHome = g.teamId == game.home?.id
-        let color = isHome ? homeColor : awayColor
-        let team = isHome ? game.home : game.away
+        let c = color(g), t = team(g)
         return HStack(spacing: 12) {
-            Text(g.clock).font(.num(15, .heavy)).monospacedDigit()
-                .lineLimit(1).minimumScaleFactor(0.7)
-                .frame(width: 46, alignment: .leading)
             ZStack(alignment: .bottomTrailing) {
-                ScorerPhoto(name: g.scorer, espn: g.photoURL, team: team?.name, color: color, photoId: photoId(g))
-                .frame(width: 44, height: 44)
-                .background(Circle().fill(DS.s2))
-                .clipShape(Circle())
-                .overlay(Circle().strokeBorder(color.opacity(0.9), lineWidth: 2))
-                TeamLogo(url: team?.logoURL, size: 18, fallbackText: team?.abbreviation ?? "")
-                    .background(Circle().fill(Color.black).frame(width: 22, height: 22))
-                    .offset(x: 4, y: 3)
+                ScorerPhoto(name: g.scorer, espn: nil, team: t?.name, color: c, photoId: photoId(g.scorer))
+                    .frame(width: 48, height: 48).background(Circle().fill(DS.s2)).clipShape(Circle())
+                    .overlay(Circle().strokeBorder(c.opacity(0.9), lineWidth: 2))
+                if let a = g.assist, !a.isEmpty {
+                    ScorerPhoto(name: a, espn: nil, team: t?.name, color: c, photoId: photoId(a))
+                        .frame(width: 28, height: 28).background(Circle().fill(DS.s2)).clipShape(Circle())
+                        .overlay(Circle().strokeBorder(Color.black, lineWidth: 2))
+                        .offset(x: 8, y: 6)
+                } else {
+                    TeamLogo(url: t?.logoURL, size: 18, fallbackText: t?.abbreviation ?? "")
+                        .background(Circle().fill(Color.black).frame(width: 22, height: 22)).offset(x: 4, y: 3)
+                }
             }
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
+                    Text(g.clock).font(.num(15, .heavy)).foregroundStyle(Theme.live).monospacedDigit()
                     Text(g.scorer).font(.rounded(16, .bold)).lineLimit(1).minimumScaleFactor(0.8)
                     if g.penalty { tag(L.s("Pen")) }
                     if g.ownGoal { tag(L.s("OG")) }
                 }
                 if let a = g.assist, !a.isEmpty {
-                    Text(L.f("Assist: %@", a)).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary).lineLimit(1)
+                    Button { openPlayer(a, id: nil) } label: {
+                        Label(L.f("Assist · %@", a), systemImage: "arrow.turn.up.right").font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary).lineLimit(1)
+                    }
+                    .buttonStyle(.plain)
                 }
             }
             Spacer(minLength: 6)
@@ -113,11 +152,20 @@ struct GoalsListCard: View {
                 Text("\(g.awayScore)").foregroundStyle(isHome ? Theme.tertiary : .white)
             }
             .font(.num(17, .heavy)).monospacedDigit()
+            .padding(.horizontal, 10).padding(.vertical, 6)
+            .background(Capsule().fill(Color.white.opacity(0.08)))
             .environment(\.layoutDirection, .leftToRight)
         }
-        .padding(.vertical, 8)
+        .padding(.vertical, 8).padding(.horizontal, 8)
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(on ? Color.white.opacity(0.07) : .clear))
         .environment(\.layoutDirection, .leftToRight)
-        .accessibilityElement(children: .combine)
+        .contentShape(Rectangle())
+    }
+
+    private func openPlayer(_ name: String, id: String?) {
+        Haptics.tap()
+        if let id, !id.isEmpty { router.push(PlayerRef(leagueKey: game.leagueKey, athleteId: id, name: name, fmId: photoId(name))) }
+        else if let fm = photoId(name) ?? SearchIndex.shared.player(named: name, team: nil)?.id { router.push(PlayerRef(leagueKey: game.leagueKey, athleteId: "fm" + fm, name: name, fmId: fm)) }
     }
 
     private func tag(_ t: String) -> some View {

@@ -4,42 +4,95 @@ import SwiftUI
 
 struct LeagueLeadersCard: View {
     let leagueKey: String
-    @State private var assists = false
     private var centre: LeagueCentre? { CentreStore.shared.league(leagueKey) }
 
+    // Build 10 (approved G2): top scorers and top assists, each with the leader in a big photo and the next four
+    // below; every photo/name opens the player, every crest the team.
     var body: some View {
-        Group {
+        VStack(spacing: 14) {
             if let c = centre, !(c.scorers.isEmpty && c.assists.isEmpty) {
-                let list = Array((assists ? c.assists : c.scorers).prefix(10))
-                VStack(alignment: .leading, spacing: 10) {
-                    V2CardHeader(symbol: "soccerball", tint: Theme.brand, title: L.s("Top players"))
-                    Segmented(items: [false, true], selection: $assists) { $0 ? L.s("Assists") : L.s("Goals") }
-                    ForEach(Array(list.enumerated()), id: \.element.id) { i, p in
-                        HStack(spacing: 10) {
-                            Text("\(i + 1)").font(.rounded(15, .heavy)).foregroundStyle(i == 0 ? Theme.gold : Theme.secondary).frame(width: 24)
-                            CachedImage(urls: CentrePhoto.url(p.id).map { [$0] } ?? []) {
-                                Circle().fill(Color.white.opacity(0.1))
-                                    .overlay(Text(p.name.prefix(1)).font(.rounded(14, .bold)).foregroundStyle(.white.opacity(0.7)))
-                            }
-                            .frame(width: 36, height: 36).clipShape(Circle())
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(p.name).font(.rounded(16, .bold)).lineLimit(1)
-                                Text([p.team, p.matches.map { L.f("%d matches", $0) }].compactMap { $0 }.joined(separator: " · "))
-                                    .font(.rounded(12, .medium)).foregroundStyle(Theme.secondary).lineLimit(1)
-                            }
-                            Spacer()
-                            Text("\(Int(p.value))").font(.num(22, .heavy)).monospacedDigit()
-                        }
-                        .padding(.vertical, 4)
-                    }
-                }
-                .card()
+                if !c.scorers.isEmpty { LeadersList(title: L.s("Top scorers"), symbol: "soccerball", unit: L.s("goals"), list: c.scorers, leagueKey: leagueKey) }
+                if !c.assists.isEmpty { LeadersList(title: L.s("Top assists"), symbol: "arrow.turn.up.right", unit: L.s("assists"), list: c.assists, leagueKey: leagueKey) }
             } else {
-                // Keeps the Group non-empty so .task below actually runs.
+                // Keeps the stack non-empty so .task below actually runs.
                 Color.clear.frame(height: 1).accessibilityHidden(true)
             }
         }
         .task { await CentreStore.shared.loadLeague(leagueKey) }
+    }
+}
+
+private struct LeadersList: View {
+    let title: String
+    let symbol: String
+    let unit: String
+    let list: [CentrePlayer]
+    let leagueKey: String
+    @Environment(Router.self) private var router
+    @Environment(DataStore.self) private var store
+
+    var body: some View {
+        let league = LeagueCatalog.league(leagueKey)?.name(L.language)
+        VStack(alignment: .leading, spacing: 10) {
+            V2CardHeader(symbol: symbol, tint: Theme.brand, title: title, trailing: league)
+            if let first = list.first {
+                Button { open(first) } label: {
+                    HStack(spacing: 14) {
+                        ZStack(alignment: .bottomTrailing) {
+                            PPFace(urls: CentrePhoto.url(first.id).map { [$0] } ?? [], name: first.name, size: 96, ring: Theme.gold)
+                            TeamLogo(url: first.teamId.flatMap { TransferMove.crest($0) }, size: 24, fallbackText: "")
+                                .padding(4).background(Circle().fill(Color.black.opacity(0.75)))
+                        }
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("#1").font(.rounded(14, .heavy)).foregroundStyle(Theme.gold)
+                            Text(first.name).font(.rounded(22, .heavy)).lineLimit(2).minimumScaleFactor(0.7)
+                            Text(first.team ?? "").font(.rounded(14, .semibold)).foregroundStyle(Theme.secondary).lineLimit(1)
+                        }
+                        Spacer(minLength: 4)
+                        VStack(alignment: .trailing, spacing: 0) {
+                            Text("\(Int(first.value))").font(.num(44, .heavy)).monospacedDigit()
+                            Text(unit).font(.rounded(13, .bold)).foregroundStyle(Theme.secondary)
+                            if let m = first.matches { Text(L.f("in %d games", m)).font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary) }
+                        }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(PressableRowStyle())
+            }
+            ForEach(Array(list.dropFirst().prefix(4).enumerated()), id: \.element.id) { i, p in
+                Button { open(p) } label: {
+                    HStack(spacing: 10) {
+                        Text("\(rank(of: p, at: i + 1))").font(.rounded(15, .heavy)).foregroundStyle(Theme.secondary).frame(width: 22)
+                        PPFace(urls: CentrePhoto.url(p.id).map { [$0] } ?? [], name: p.name, size: 46)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(p.name).font(.rounded(16, .bold)).lineLimit(1)
+                            HStack(spacing: 5) {
+                                TeamLogo(url: p.teamId.flatMap { TransferMove.crest($0) }, size: 16, fallbackText: "")
+                                Text(p.team ?? "").font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary).lineLimit(1)
+                            }
+                        }
+                        Spacer()
+                        VStack(alignment: .trailing, spacing: 0) {
+                            Text("\(Int(p.value))").font(.num(22, .heavy)).monospacedDigit()
+                            if let m = p.matches { Text(L.f("in %d games", m)).font(.rounded(11, .semibold)).foregroundStyle(Theme.tertiary) }
+                        }
+                    }
+                    .padding(.vertical, 4).contentShape(Rectangle())
+                }
+                .buttonStyle(PressableRowStyle())
+            }
+        }
+        .card()
+    }
+
+    /// Ties share a rank (6, 6, 6 → 3, 3, 3).
+    private func rank(of p: CentrePlayer, at i: Int) -> Int {
+        (list.firstIndex { $0.value == p.value } ?? i) + 1
+    }
+
+    private func open(_ p: CentrePlayer) {
+        Haptics.tap()
+        router.push(PlayerRef(leagueKey: leagueKey, athleteId: "fm" + p.id, name: p.name, fmId: p.id))
     }
 }
 

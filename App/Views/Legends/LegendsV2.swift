@@ -24,6 +24,8 @@ enum HOF {
         case "swimming": return "figure.pool.swim"
         case "gymnastics": return "figure.gymnastics"
         case "cricket": return "cricket.ball.fill"
+        case "cycling": return "figure.outdoor.cycle"
+        case "rugby": return "figure.rugby"
         default: return "star.fill"
         }
     }
@@ -38,18 +40,42 @@ struct GradedPortrait: View {
     var blur: CGFloat = 0
     /// Build 9: slow Ken Burns drift (only while on screen, one pass, never loops).
     var drift = false
+    @State private var img: UIImage?
+    @State private var failed = false
+    @Environment(\.displayScale) private var scale
     var body: some View {
         GeometryReader { geo in
+            let need = max(geo.size.width, geo.size.height) * scale
             let px = Int((max(geo.size.width, geo.size.height) * 3).rounded(.up))
-            CachedImage(URL(string: legend.photo.url), contentMode: .fill, fillAlignment: .top, maxPixel: max(480, min(2400, px))) {
-                ZStack {
+            ZStack {
+                if let img {
+                    let side = CGFloat(max(img.cgImage?.width ?? 0, img.cgImage?.height ?? 0))
+                    // Build 10: a photo smaller than the frame is never blown up. It sits sharp at its own size on a
+                    // blurred copy of itself (the backdrop fills the frame without showing the softness as detail).
+                    if side > 0, side < need * 0.72 {
+                        Image(uiImage: img).resizable().scaledToFill()
+                            .frame(width: geo.size.width, height: geo.size.height).clipped()
+                            .blur(radius: 22).saturation(0.8).overlay(Color.black.opacity(0.35))
+                        let w = CGFloat(img.cgImage?.width ?? 1) / scale, h = CGFloat(img.cgImage?.height ?? 1) / scale
+                        let fit = min(1, min(geo.size.width * 0.86 / max(w, 1), geo.size.height * 0.8 / max(h, 1)))
+                        Image(uiImage: img).resizable().interpolation(.high)
+                            .frame(width: w * fit, height: h * fit)
+                            .clipShape(RoundedRectangle(cornerRadius: min(18, corner + 6), style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: min(18, corner + 6), style: .continuous).strokeBorder(HOF.gold.opacity(0.35), lineWidth: 1))
+                            .shadow(color: .black.opacity(0.5), radius: 16, y: 8)
+                            .frame(width: geo.size.width, height: geo.size.height, alignment: geo.size.height > 300 ? .center : .center)
+                    } else {
+                        Image(uiImage: img).resizable().interpolation(.high).scaledToFill()
+                            .frame(width: geo.size.width, height: geo.size.height, alignment: .top).clipped()
+                            .modifier(OptionalKenBurns(on: drift))
+                    }
+                } else {
                     LinearGradient(colors: [DS.s3, DS.night], startPoint: .top, endPoint: .bottom)
                     Text(String(legend.nameEn.prefix(1))).font(.system(size: min(geo.size.width, geo.size.height) * 0.4, weight: .black, design: .rounded))
                         .foregroundStyle(HOF.gold.opacity(0.5))
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height)
-            .modifier(OptionalKenBurns(on: drift))
             .saturation(0.9)
             .contrast(1.04)
             .blur(radius: blur)
@@ -60,6 +86,12 @@ struct GradedPortrait: View {
                     .allowsHitTesting(false)
             }
             .clipped()
+            .task(id: legend.id + "#\(px)") {
+                guard let u = URL(string: legend.photo.url) else { return }
+                let p = max(480, min(2400, px))
+                if let hit = ImageCache.shared.cached(u, maxPixel: p) { img = hit; return }
+                if let x = await ImageCache.shared.image(u, maxPixel: p) { withAnimation(.easeInOut(duration: 0.2)) { img = x } }
+            }
         }
         .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
     }
@@ -84,6 +116,9 @@ struct LegendsHomeView: View {
     @Environment(LegendsStore.self) private var store
     @Environment(Router.self) private var router
     @State private var sport: String? = nil
+    /// Build 10: sport → category (position, weight class …) → region chips; lists ordered by real honours.
+    @State private var category: String? = nil
+    @State private var region: String? = nil
     @State private var selectedLegend: Legend?
     @State private var selectedMatchup: Matchup?
     @State private var showQuiz = false
@@ -115,15 +150,26 @@ struct LegendsHomeView: View {
                 actions
                 EraTimeline(legends: store.all) { selectedLegend = $0 }
                 chips
+                if let sport, !store.categories(for: sport).isEmpty { categoryChips(sport) }
+                regionChips
                 ForEach(sports.filter { sport == nil || $0.id == sport }) { s in
-                    let list = store.all.filter { $0.sport == s.id }.sorted { ($0.era?.start ?? 0) < ($1.era?.start ?? 0) }
-                    Section {
-                        VStack(spacing: 10) {
-                            ForEach(list) { l in
-                                Button { selectedLegend = l } label: { LegendListCard(legend: l) }.buttonStyle(PressableRowStyle())
+                    let list = store.ranked(sport: s.id, category: sport == nil ? nil : category, region: region)
+                    if !list.isEmpty {
+                        Section {
+                            VStack(alignment: .leading, spacing: 10) {
+                                if let b = basisLine(s.id, list) {
+                                    Text(L.f("Ranked by: %@", b)).font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary).lineLimit(2)
+                                }
+                                ForEach(Array(list.enumerated()), id: \.element.id) { i, l in
+                                    Button { selectedLegend = l } label: { LegendListCard(legend: l, rank: l.rank ?? (i + 1)) }.buttonStyle(PressableRowStyle())
+                                }
                             }
-                        }
-                    } header: { sportHeader(s, count: list.count) }
+                        } header: { sportHeader(s, count: list.count) }
+                    }
+                }
+                if sports.allSatisfy({ s in (sport == nil || s.id == sport) ? store.ranked(sport: s.id, category: sport == nil ? nil : category, region: region).isEmpty : true }) {
+                    Text(L.s("No legends here yet. Try another region.")).font(.rounded(15, .semibold)).foregroundStyle(Theme.secondary)
+                        .frame(maxWidth: .infinity).padding(.vertical, 20)
                 }
                 let rivals = store.matchups
                 let rivalSports = sports.filter { s in rivals.contains { store.legends[$0.a]?.sport == s.id } }
@@ -224,9 +270,52 @@ struct LegendsHomeView: View {
         }
     }
 
+    private func categoryChips(_ sport: String) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                smallChip(L.s("All"), on: category == nil) { category = nil }
+                ForEach(store.categories(for: sport)) { c in smallChip(c.name, on: category == c.id) { category = c.id } }
+            }
+        }
+    }
+
+    private var regionChips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                smallChip(L.s("World"), on: region == nil, icon: "globe") { region = nil }
+                ForEach(store.regions.filter { r in store.all.contains { ($0.regionTags ?? [$0.region].compactMap { $0 }).contains(r.id) && (sport == nil || $0.sport == sport) } }) { r in
+                    smallChip(r.name, on: region == r.id) { region = r.id }
+                }
+            }
+        }
+    }
+
+    private func smallChip(_ title: String, on: Bool, icon: String? = nil, _ action: @escaping () -> Void) -> some View {
+        Button { withAnimation(Theme.ease) { action() }; Haptics.select() } label: {
+            HStack(spacing: 5) {
+                if let icon { I20Icon(icon, size: 11, weight: .bold) }
+                Text(title).font(.rounded(13, .bold))
+            }
+            .padding(.horizontal, 12).padding(.vertical, 7)
+            .foregroundStyle(on ? Color.black : Color.white)
+            .background(Capsule().fill(on ? HOF.gold.opacity(0.85) : Color.white.opacity(0.06)))
+            .overlay(Capsule().strokeBorder(on ? Color.clear : HOF.gold.opacity(0.25)))
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// "World Cups · Ballons d'Or · …": the selected category's basis, else the honours behind the top legend's rank.
+    private func basisLine(_ sport: String, _ list: [Legend]) -> String? {
+        if let c = category, self.sport == sport, let b = store.categories(for: sport).first(where: { $0.id == c })?.basis {
+            return b.replacingOccurrences(of: ", then ", with: " · ").replacingOccurrences(of: ", ", with: " · ").replacingOccurrences(of: " ثم ", with: " · ")
+        }
+        let labels = (list.first?.rankBasis ?? []).prefix(4).map(\.label)
+        return labels.isEmpty ? nil : labels.joined(separator: " · ")
+    }
+
     private func chip(_ id: String?, _ title: String, _ icon: String) -> some View {
         let on = sport == id
-        return Button { withAnimation(Theme.ease) { sport = id }; Haptics.select() } label: {
+        return Button { withAnimation(Theme.ease) { sport = id; category = nil }; Haptics.select() } label: {
             HStack(spacing: 6) {
                 I20Icon(icon, size: 13, weight: .bold)
                 Text(title).font(.rounded(14, .bold))
@@ -286,8 +375,12 @@ struct HeroCard: View {
 /// One legend in a sport section: portrait, epithet, name, flag · era, main teams, one line of context.
 struct LegendListCard: View {
     let legend: Legend
+    var rank: Int? = nil
     var body: some View {
         HStack(spacing: 14) {
+            if let rank {
+                Text("\(rank)").font(.serif(20)).foregroundStyle(rank <= 3 ? HOF.gold : Theme.secondary).frame(width: 26)
+            }
             GradedPortrait(legend: legend, corner: 16).frame(width: 78, height: 98)
             VStack(alignment: .leading, spacing: 4) {
                 if let e = legend.epithet { Text(e.uppercased()).font(.rounded(11, .heavy)).kerning(L.isArabic ? 0 : 1).foregroundStyle(HOF.gold).lineLimit(1) }

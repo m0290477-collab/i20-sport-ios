@@ -161,7 +161,10 @@ final class Router {
     var path = NavigationPath()
     /// The C5 popover under the header pill.
     var showMenu = false
-    var gameSheet: GameSheetContext?
+    var gameSheet: GameSheetContext? { didSet { if gameSheet == nil { sheetPath = NavigationPath() } } }
+    /// Build 10: the game card's own stack. `push` targets it while the card is open, so a link inside the card
+    /// (a player, a coach, a team) opens on top of the card instead of behind it.
+    var sheetPath = NavigationPath()
     var showOnboarding = false
     /// Step the onboarding cover opens on (0 = welcome; 1 = leagues, for upgrades).
     var onboardingStart = 0
@@ -176,7 +179,7 @@ final class Router {
     /// Push a detail screen (team, player, legend, game, match-centre person …).
     func push<V: Hashable>(_ v: V) {
         if showMenu { showMenu = false }
-        path.append(v)
+        if gameSheet != nil { sheetPath.append(v) } else { path.append(v) }
     }
 
     func open(_ games: [Game], at game: Game) {
