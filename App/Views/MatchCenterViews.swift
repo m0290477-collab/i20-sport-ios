@@ -147,7 +147,7 @@ struct EventLegend: View {
     var body: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), alignment: .leading)], alignment: .leading, spacing: 6) {
             ForEach(EventIcon.allCases, id: \.self) { e in
-                Label { Text(e.title).font(.caption2) } icon: { Image(systemName: e.symbol).foregroundStyle(e.color).font(.caption2) }
+                Label { Text(e.title).font(.rounded(11, .regular)) } icon: { Image(systemName: e.symbol).foregroundStyle(e.color).font(.rounded(11, .regular)) }
             }
         }
         .card()
@@ -172,9 +172,9 @@ struct UnavailableGrid: View {
                                         .padding(2).background(Circle().fill(.black.opacity(0.6)))
                                 }
                             VStack(alignment: .leading, spacing: 1) {
-                                Text(p.name).font(.caption.weight(.semibold)).lineLimit(1)
-                                Text(p.type.contains("susp") ? L.s("Suspended") : L.s("Injured")).font(.caption2).foregroundStyle(Theme.secondary)
-                                if let r = p.expectedReturn { Text(r).font(.caption2).foregroundStyle(Theme.tertiary).lineLimit(1) }
+                                Text(p.name).font(.rounded(12, .semibold)).lineLimit(1)
+                                Text(p.type.contains("susp") ? L.s("Suspended") : L.s("Injured")).font(.rounded(11, .regular)).foregroundStyle(Theme.secondary)
+                                if let r = p.expectedReturn { Text(r).font(.rounded(11, .regular)).foregroundStyle(Theme.tertiary).lineLimit(1) }
                             }
                             Spacer(minLength: 0)
                         }
@@ -240,7 +240,7 @@ struct ShotMapView: View {
             }
             .frame(height: 200)
             if let s = selected {
-                Text("\(s.minute)' \(s.player) · xG \(String(format: "%.2f", s.xg)) · \(s.type)").font(.caption).foregroundStyle(Theme.secondary)
+                Text("\(s.minute)' \(s.player) · xG \(String(format: "%.2f", s.xg)) · \(s.type)").font(.rounded(12, .regular)).foregroundStyle(Theme.secondary)
             }
         }
         .environment(\.layoutDirection, .leftToRight)
@@ -289,7 +289,7 @@ struct VoteCard: View {
                 if game.sport == .soccer { option("draw", L.s("Draw")) }
                 option("home", game.home?.abbreviation ?? "2")
             }
-            if let t = tally, t.total > 0 { Text(L.f("%d votes", t.total)).font(.caption2).foregroundStyle(Theme.tertiary) }
+            if let t = tally, t.total > 0 { Text(L.f("%d votes", t.total)).font(.rounded(11, .regular)).foregroundStyle(Theme.tertiary) }
         }
         .card()
         .task { tally = await Votes.load(game) }
@@ -302,8 +302,8 @@ struct VoteCard: View {
             Task { if let t = await Votes.cast(game, key) { withAnimation(.spring) { tally = t } }; Haptics.select() }
         } label: {
             VStack(spacing: 4) {
-                Text(title).font(.subheadline.weight(.bold))
-                if voted, let t = tally { Text("\(t.pct(n ?? 0))%").font(.caption.weight(.heavy)).monospacedDigit().contentTransition(.numericText()) }
+                Text(title).font(.rounded(15, .bold))
+                if voted, let t = tally { Text("\(t.pct(n ?? 0))%").font(.rounded(12, .heavy)).monospacedDigit().contentTransition(.numericText()) }
             }
             .frame(maxWidth: .infinity).padding(.vertical, 10)
             .background(
@@ -333,7 +333,7 @@ struct FactsTimeline: View {
                 ForEach(shown) { e in
                     HStack {
                         if e.isHome { row(e).frame(maxWidth: .infinity, alignment: .leading) } else { Spacer() }
-                        Text(e.type == "Half" ? "HT" : "\(e.minute)'").font(.caption.weight(.bold)).monospacedDigit().frame(width: 38)
+                        Text(e.type == "Half" ? "HT" : "\(e.minute)'").font(.rounded(12, .bold)).monospacedDigit().frame(width: 38)
                             .padding(4).background(Capsule().fill(Color.white.opacity(0.1)))
                         if !e.isHome && e.type != "Half" { row(e).frame(maxWidth: .infinity, alignment: .trailing) } else { Spacer() }
                     }
@@ -346,14 +346,14 @@ struct FactsTimeline: View {
     private func row(_ e: MCEvent) -> some View {
         let icon: EventIcon? = e.type == "Goal" ? .goal : e.type == "Card" ? EventIcon.from(e.card ?? "yellow") : e.type == "Substitution" ? .sub : e.type == "MissedPenalty" ? .missedPenalty : nil
         return HStack(spacing: 6) {
-            if let i = icon { Image(systemName: i.symbol).foregroundStyle(i.color).font(.caption) }
+            if let i = icon { Image(systemName: i.symbol).foregroundStyle(i.color).font(.rounded(12, .regular)) }
             VStack(alignment: .leading, spacing: 0) {
-                Text(e.player ?? "").font(.caption.weight(.semibold))
-                if let a = e.assist { Text(a).font(.caption2).foregroundStyle(Theme.tertiary) }
+                Text(e.player ?? "").font(.rounded(12, .semibold))
+                if let a = e.assist { Text(a).font(.rounded(11, .regular)).foregroundStyle(Theme.tertiary) }
             }
             // The event carries the score before the goal; show the score after it.
             if e.type == "Goal", let h = e.homeScore, let a = e.awayScore {
-                Text(e.isHome ? "\(h + 1)–\(a)" : "\(h)–\(a + 1)").font(.caption.weight(.heavy)).monospacedDigit()
+                Text(e.isHome ? "\(h + 1)–\(a)" : "\(h)–\(a + 1)").font(.rounded(12, .heavy)).monospacedDigit()
             }
         }
     }

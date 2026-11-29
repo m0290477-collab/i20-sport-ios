@@ -90,7 +90,7 @@ struct OnboardingView: View {
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 VStack(spacing: 14) {
-                    Text(L.s("No account needed. Your teams and settings stay on this iPhone."))
+                    Text(L.s("No account needed. Your teams and settings stay on this phone."))
                         .font(.rounded(14, .medium)).foregroundStyle(Theme.tertiary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Button {

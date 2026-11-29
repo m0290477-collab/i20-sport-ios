@@ -1,0 +1,326 @@
+import SwiftUI
+
+/// Predict game: pick scores for upcoming soccer matches, play in private leagues with friends.
+/// Anonymous (nickname + 6-letter invite code), no money, no prizes. Exact score 3 points, right result 1.
+@MainActor
+@Observable
+final class PredictStore {
+    static let shared = PredictStore()
+    struct League: Identifiable, Hashable { var id: String { code }; let code: String; let name: String; let members: Int }
+    struct Row: Identifiable, Hashable { let id: String; let nick: String; let points: Int; let exact: Int; let played: Int }
+    struct Pick: Hashable { let home: Int; let away: Int; let result: [Int]?; let points: Int? }
+
+    private(set) var leagues: [League] = []
+    private(set) var picks: [String: Pick] = [:]            // "league#eventId"
+    private(set) var boards: [String: (rows: [Row], me: String)] = [:]
+    var lastError: String?
+
+    var nickname: String = AppGroup.defaults.string(forKey: "i20.nick") ?? "" {
+        didSet { AppGroup.defaults.set(String(nickname.prefix(20)), forKey: "i20.nick") }
+    }
+    private var dev: String { RelayClient.shared.deviceId }
+    static func key(_ g: Game) -> String { g.leagueKey + "#" + g.eventId }
+
+    func refreshLeagues() async {
+        guard let j = await RelayClient.shared.get("pl/mine", ["device": dev]) else { return }
+        leagues = j["leagues"].array.map { League(code: $0["code"].string ?? "", name: $0["name"].string ?? "", members: $0["members"].int ?? 1) }
+    }
+    func create(name: String) async -> Bool {
+        guard let j = await RelayClient.shared.post("pl/create", ["device": dev, "nick": nickname, "name": name]), j["code"].string != nil else {
+            lastError = L.s("Couldn't create the league. Check your connection."); return false
+        }
+        await refreshLeagues(); return true
+    }
+    func join(code: String) async -> Bool {
+        guard let j = await RelayClient.shared.post("pl/join", ["device": dev, "nick": nickname, "code": code.uppercased()]), j["code"].string != nil else {
+            lastError = L.s("No league with that code."); return false
+        }
+        await refreshLeagues(); return true
+    }
+    func leave(_ code: String) async {
+        _ = await RelayClient.shared.post("pl/leave", ["device": dev, "code": code])
+        await refreshLeagues()
+    }
+    func board(_ code: String) async {
+        guard let j = await RelayClient.shared.get("pl/board", ["device": dev, "code": code]) else { return }
+        let rows = j["rows"].array.map { Row(id: $0["id"].string ?? UUID().uuidString, nick: $0["nick"].string ?? "", points: $0["points"].int ?? 0, exact: $0["exact"].int ?? 0, played: $0["played"].int ?? 0) }
+        boards[code] = (rows, j["me"].string ?? "")
+    }
+    func loadPicks(_ games: [Game]) async {
+        guard !games.isEmpty else { return }
+        let keys = games.prefix(80).map(Self.key).joined(separator: ",")
+        guard let j = await RelayClient.shared.get("predict", ["device": dev, "games": keys]) else { return }
+        for (k, v) in j["picks"].dict {
+            let p = v["pick"].array.compactMap(\.int)
+            guard p.count == 2 else { continue }
+            let r = v["result"].array.compactMap(\.int)
+            picks[k] = Pick(home: p[0], away: p[1], result: r.count == 2 ? r : nil, points: v["points"].int)
+        }
+    }
+    func save(_ g: Game, home: Int, away: Int) async -> Bool {
+        let iso = ISO8601DateFormatter().string(from: g.date)
+        guard await RelayClient.shared.post("predict", ["device": dev, "league": g.leagueKey, "eventId": g.eventId, "home": home, "away": away, "kickoff": iso]) != nil else {
+            lastError = L.s("Picks close a minute before kick-off."); return false
+        }
+        picks[Self.key(g)] = Pick(home: home, away: away, result: nil, points: nil)
+        return true
+    }
+}
+
+struct PredictView: View {
+    @Environment(DataStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    enum Tab: Hashable { case picks, leagues }
+    @State private var tab: Tab = .picks
+    @State private var nickDraft = ""
+    @State private var games: [Game] = []
+    @State private var loading = true
+    private var ps: PredictStore { PredictStore.shared }
+
+    private var soccerLeagues: [String] {
+        let all = Array(Set(store.prefs.followedLeagues + store.myTeamLeagues)).filter { $0.hasPrefix("soccer/") }
+        return all.isEmpty ? ["soccer/eng.1", "soccer/esp.1", "soccer/uefa.champions"] : all
+    }
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(spacing: 12) {
+                SheetHeader(title: L.s("Predict"), subtitle: L.s("Exact score 3 points, right result 1. Just for fun, no money."),
+                            trailing: AnyView(CircleIconButton(systemImage: "xmark", size: 40) { dismiss() }))
+                if ps.nickname.isEmpty {
+                    nicknameCard
+                } else {
+                    Segmented(items: [Tab.picks, .leagues], selection: $tab) { $0 == .picks ? L.s("My picks") : L.s("Leagues") }
+                    if tab == .picks { picksList } else { PredictLeaguesView() }
+                }
+            }
+            .padding(.horizontal, 12).padding(.bottom, 40)
+        }
+        .scrollIndicators(.hidden)
+        .scrollDismissesKeyboard(.immediately)
+        .background(Theme.base.ignoresSafeArea())
+        .task { await loadGames() }
+        .preferredColorScheme(.dark)
+        .fontDesign(.rounded)
+    }
+
+    private var nicknameCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            V2CardHeader(symbol: "person.crop.circle.badge.questionmark", tint: Theme.gold, title: L.s("Pick a nickname"))
+            Text(L.s("Only members of your private leagues see it. No account, no email.")).font(.rounded(14, .medium)).foregroundStyle(Theme.secondary)
+            StyledField(placeholder: L.s("Nickname"), text: $nickDraft)
+            Button {
+                let n = nickDraft.trimmingCharacters(in: .whitespaces)
+                guard n.count >= 2 else { return }
+                Haptics.select(); ps.nickname = n; nickDraft = ""
+            } label: { PrimaryLabel(title: L.s("Continue")) }
+            .buttonStyle(.plain)
+            .disabled(nickDraft.trimmingCharacters(in: .whitespaces).count < 2)
+        }
+        .card(tint: Theme.gold.opacity(0.5))
+    }
+
+    @ViewBuilder
+    private var picksList: some View {
+        if loading && games.isEmpty { SkeletonCard(lines: 5) }
+        else if games.isEmpty { EmptyCard(title: L.s("No upcoming matches"), subtitle: L.s("Follow a soccer league to predict its matches.")).card() }
+        else {
+            ForEach(games) { g in PredictRow(game: g) }
+        }
+    }
+
+    private func loadGames() async {
+        loading = true
+        await store.loadViews(leagues: soccerLeagues, day: .today)
+        await store.loadViews(leagues: soccerLeagues, day: .upcoming)
+        let list = soccerLeagues.flatMap { store.games($0, .today) + store.games($0, .upcoming) }
+            .filter { $0.state == .pre && $0.date > Date().addingTimeInterval(60) && $0.home != nil && $0.away != nil }
+        var seen = Set<String>()
+        games = list.filter { seen.insert($0.id).inserted }.sorted { $0.date < $1.date }.prefix(40).map { $0 }
+        await ps.loadPicks(games)
+        await ps.refreshLeagues()
+        loading = false
+    }
+}
+
+struct PredictRow: View {
+    let game: Game
+    @State private var home = 1
+    @State private var away = 1
+    @State private var saved = false
+    @State private var busy = false
+    private var ps: PredictStore { PredictStore.shared }
+    var body: some View {
+        let existing = ps.picks[PredictStore.key(game)]
+        VStack(spacing: 10) {
+            HStack {
+                Text(LeagueCatalog.league(game.leagueKey)?.name(L.language) ?? "").font(.rounded(12, .heavy)).foregroundStyle(Theme.tertiary)
+                Spacer()
+                Text(GameText.dayTime(game.date)).font(.rounded(12, .bold)).foregroundStyle(Theme.secondary)
+            }
+            HStack(spacing: 10) {
+                side(game.home)
+                Stepper2(value: $home)
+                Text("–").font(.rounded(22, .heavy)).foregroundStyle(Theme.tertiary)
+                Stepper2(value: $away)
+                side(game.away)
+            }
+            .environment(\.layoutDirection, .leftToRight)
+            Button {
+                guard !busy else { return }
+                busy = true; Haptics.select()
+                Task { saved = await ps.save(game, home: home, away: away); busy = false }
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: existing != nil ? "checkmark.circle.fill" : "paperplane.fill")
+                    Text(existing.map { L.f("Saved %d–%d · Update", $0.home, $0.away) } ?? L.s("Save pick"))
+                }
+                .font(.rounded(15, .heavy)).foregroundStyle(existing != nil ? .white : .black)
+                .frame(maxWidth: .infinity).frame(height: 42)
+                .background(Capsule().fill(existing != nil ? Color.white.opacity(0.1) : Theme.brand))
+            }
+            .buttonStyle(.plain)
+        }
+        .card(padding: 14)
+        .onAppear { if let e = existing { home = e.home; away = e.away } }
+        .onChange(of: existing) { _, e in if let e { home = e.home; away = e.away } }
+    }
+    private func side(_ c: Competitor?) -> some View {
+        VStack(spacing: 4) {
+            TeamLogo(url: c?.logoURL, size: 34, fallbackText: c?.abbreviation ?? "")
+            Text(c?.shortName ?? "").font(.rounded(13, .bold)).lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+/// Compact − value + control in our style.
+struct Stepper2: View {
+    @Binding var value: Int
+    var body: some View {
+        VStack(spacing: 4) {
+            Button { if value < 15 { value += 1; Haptics.select() } } label: { Image(systemName: "chevron.up").frame(width: 44, height: 26) }
+            Text("\(value)").font(.rounded(30, .heavy)).monospacedDigit().frame(width: 44)
+                .contentTransition(.numericText())
+            Button { if value > 0 { value -= 1; Haptics.select() } } label: { Image(systemName: "chevron.down").frame(width: 44, height: 26) }
+        }
+        .font(.system(size: 14, weight: .heavy))
+        .buttonStyle(.plain)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(0.07)))
+    }
+}
+
+struct StyledField: View {
+    let placeholder: String
+    @Binding var text: String
+    var body: some View {
+        TextField(placeholder, text: $text)
+            .font(.rounded(17, .semibold))
+            .autocorrectionDisabled()
+            .padding(.horizontal, 16).frame(height: 48)
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(0.08)))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.white.opacity(0.1)))
+    }
+}
+
+struct PrimaryLabel: View {
+    let title: String
+    var tint: Color = Theme.brand
+    var body: some View {
+        Text(title).font(.rounded(16, .heavy)).foregroundStyle(.black)
+            .frame(maxWidth: .infinity).frame(height: 46)
+            .background(Capsule().fill(tint))
+    }
+}
+
+struct PredictLeaguesView: View {
+    @State private var newName = ""
+    @State private var code = ""
+    @State private var open: String?
+    @State private var message: String?
+    private var ps: PredictStore { PredictStore.shared }
+    var body: some View {
+        VStack(spacing: 12) {
+            if ps.leagues.isEmpty {
+                EmptyCard(title: L.s("No leagues yet"), subtitle: L.s("Start one and send the code to friends, or join with theirs.")).card()
+            }
+            ForEach(ps.leagues) { lg in
+                VStack(alignment: .leading, spacing: 10) {
+                    Button { withAnimation(Theme.ease) { open = open == lg.code ? nil : lg.code } } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: "trophy.fill").foregroundStyle(Theme.gold).font(.system(size: 18, weight: .bold))
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(lg.name).font(.rounded(18, .heavy))
+                                Text(L.f("%d players · code %@", lg.members, lg.code)).font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary)
+                            }
+                            Spacer()
+                            Image(systemName: open == lg.code ? "chevron.up" : "chevron.down").foregroundStyle(Theme.tertiary)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    if open == lg.code {
+                        board(lg.code)
+                        HStack(spacing: 8) {
+                            ShareLink(item: L.f("Join my i20 Sport predict league \"%@\" with code %@", lg.name, lg.code)) {
+                                Label(L.s("Invite"), systemImage: "square.and.arrow.up").font(.rounded(14, .heavy))
+                                    .frame(maxWidth: .infinity).frame(height: 40).background(Capsule().fill(Theme.brand)).foregroundStyle(.black)
+                            }
+                            Button { Task { await ps.leave(lg.code) } } label: {
+                                Text(L.s("Leave")).font(.rounded(14, .heavy)).frame(maxWidth: .infinity).frame(height: 40)
+                                    .background(Capsule().fill(Color.white.opacity(0.1)))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                .card(tint: Theme.gold.opacity(0.35))
+                .task(id: open == lg.code) { if open == lg.code { await ps.board(lg.code) } }
+            }
+            VStack(alignment: .leading, spacing: 10) {
+                V2CardHeader(symbol: "plus.circle.fill", tint: Theme.brand, title: L.s("Start a league"))
+                StyledField(placeholder: L.s("League name"), text: $newName)
+                Button {
+                    let n = newName.trimmingCharacters(in: .whitespaces); guard n.count >= 2 else { return }
+                    Task { if await ps.create(name: n) { newName = ""; message = nil } else { message = ps.lastError } }
+                } label: { PrimaryLabel(title: L.s("Create")) }
+                .buttonStyle(.plain)
+            }
+            .card()
+            VStack(alignment: .leading, spacing: 10) {
+                V2CardHeader(symbol: "person.badge.plus", tint: Color(red: 0.4, green: 0.65, blue: 1), title: L.s("Join with a code"))
+                StyledField(placeholder: "ABC123", text: $code)
+                    .textInputAutocapitalization(.characters)
+                Button {
+                    let c = code.trimmingCharacters(in: .whitespaces); guard c.count == 6 else { return }
+                    Task { if await ps.join(code: c) { code = ""; message = nil } else { message = ps.lastError } }
+                } label: { PrimaryLabel(title: L.s("Join"), tint: Color(red: 0.4, green: 0.65, blue: 1)) }
+                .buttonStyle(.plain)
+            }
+            .card()
+            if let message { Text(message).font(.rounded(14, .semibold)).foregroundStyle(Theme.live) }
+        }
+        .task { await ps.refreshLeagues() }
+    }
+
+    @ViewBuilder
+    private func board(_ code: String) -> some View {
+        if let b = ps.boards[code] {
+            VStack(spacing: 0) {
+                ForEach(Array(b.rows.enumerated()), id: \.element.id) { i, r in
+                    HStack(spacing: 10) {
+                        Text("\(i + 1)").font(.rounded(15, .heavy)).monospacedDigit().foregroundStyle(i == 0 ? Theme.gold : Theme.secondary).frame(width: 24)
+                        Text(r.nick).font(.rounded(16, r.id == b.me ? .heavy : .semibold)).foregroundStyle(r.id == b.me ? Theme.brand : .white).lineLimit(1)
+                        Spacer()
+                        Text(L.f("%d exact", r.exact)).font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary)
+                        Text("\(r.points)").font(.rounded(18, .heavy)).monospacedDigit().frame(width: 40, alignment: .trailing)
+                    }
+                    .padding(.vertical, 8)
+                    Rectangle().fill(Theme.hairline).frame(height: 1)
+                }
+            }
+        } else {
+            SkeletonCard(lines: 3)
+        }
+    }
+}

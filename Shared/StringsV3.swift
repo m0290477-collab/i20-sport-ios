@@ -68,7 +68,7 @@ extension L {
         "Events, sounds, quiet hours, games & leagues": "الأحداث والأصوات وساعات الهدوء والمباريات والدوريات",
         "Fan horn blast": "بوق مشجعين",
         "Featured": "مختار",
-        "Follows your iPhone": "حسب لغة الآيفون",
+        "Follows your phone": "حسب لغة الهاتف",
         "Free kick": "ركلة حرة",
         "Goals only": "الأهداف فقط",
         "Gold": "ذهبي",

@@ -573,12 +573,20 @@ struct H2HV2: View {
     }
     private func stat(_ v: String, _ t: String, _ c: Color) -> some View {
         VStack(spacing: 2) {
-            Text(v).font(.rounded(30, .heavy)).foregroundStyle(c).monospacedDigit()
+            Text(v).font(.rounded(30, .heavy)).foregroundStyle(c.readable).monospacedDigit()
             Text(t).font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary).lineLimit(1)
         }
         .frame(maxWidth: .infinity)
     }
     private func formRow(_ c: Competitor?, _ f: [String]) -> some View {
+        Group {
+            if let c {
+                NavigationLink(value: TeamRef(leagueKey: game.leagueKey, teamId: c.id)) { formRowBody(c, f).contentShape(Rectangle()) }
+                    .buttonStyle(PressableRowStyle())
+            } else { formRowBody(c, f) }
+        }
+    }
+    private func formRowBody(_ c: Competitor?, _ f: [String]) -> some View {
         HStack(spacing: 8) {
             TeamLogo(url: c?.logoURL, size: 24, fallbackText: c?.abbreviation ?? "")
             Text(c?.shortName ?? "").font(.rounded(16, .bold)).lineLimit(1).frame(width: 110, alignment: .leading)

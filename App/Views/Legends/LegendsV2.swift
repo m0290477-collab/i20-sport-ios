@@ -984,7 +984,7 @@ struct LegendsQuizView: View {
                         VStack(spacing: 6) {
                             if picked != nil {
                                 Text(Self.format(v)).font(.system(size: 34, weight: .black, design: .rounded)).foregroundStyle(l.id == q.answer ? HOF.gold : .white)
-                                    .monospacedDigit().transition(.scale.combined(with: .opacity))
+                                    .monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).frame(maxWidth: .infinity).transition(.opacity)
                                 Capsule().fill(l.id == q.answer ? HOF.gold : Color.white.opacity(0.4))
                                     .frame(width: 120 * CGFloat(v / mx) * reveal, height: 6)
                             }

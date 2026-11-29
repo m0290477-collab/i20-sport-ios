@@ -378,3 +378,22 @@ final class DataStore {
         WidgetCenter.shared.reloadAllTimelines()
     }
 }
+
+extension DataStore {
+    /// Games on one calendar day across the given leagues (calendar jump). Cached per day for the session.
+    func gamesOn(_ day: Date, leagues: [String]) async -> [(String, [Game])] {
+        let key = ESPNDate.dayKey(day)
+        let out: [(String, [Game])] = await withTaskGroup(of: (String, [Game]).self) { group in
+            for l in leagues {
+                group.addTask {
+                    let sb = try? await ESPNClient.shared.scoreboard(l, dates: key)
+                    return (l, sb?.games ?? [])
+                }
+            }
+            var r: [(String, [Game])] = []
+            for await x in group where !x.1.isEmpty { r.append(x) }
+            return r
+        }
+        return out.sorted { (leagues.firstIndex(of: $0.0) ?? 99) < (leagues.firstIndex(of: $1.0) ?? 99) }
+    }
+}

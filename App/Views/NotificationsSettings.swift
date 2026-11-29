@@ -50,7 +50,7 @@ struct MatchAlertsMasterCard: View {
             Image("BrandMark").resizable().frame(width: 40, height: 40).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.rounded(17, .bold))
-                Text(denied ? L.s("Notifications are off for i20 Sport in iOS Settings.") : subtitle)
+                Text(denied ? L.s("Notifications are off for i20 Sport in the phone's Settings.") : subtitle)
                     .font(.rounded(13, .medium)).foregroundStyle(denied ? Theme.live : Theme.secondary)
             }
             Spacer(minLength: 8)

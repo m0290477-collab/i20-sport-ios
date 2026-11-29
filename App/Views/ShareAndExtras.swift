@@ -251,7 +251,7 @@ enum GoalAlerts {
 struct OfflineBanner: View {
     var body: some View {
         Label(L.s("Offline — showing saved scores"), systemImage: "wifi.slash")
-            .font(.caption.weight(.semibold))
+            .font(.rounded(12, .semibold))
             .padding(.horizontal, 12).padding(.vertical, 6)
             .background(Capsule().fill(Color.orange.opacity(0.35)))
     }

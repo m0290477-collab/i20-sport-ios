@@ -55,7 +55,7 @@ struct MomentCardView: View {
                     .scaleEffect(0.6 + 0.4 * min(1, t * 2)).opacity(min(1, t * 3))
                 TeamLogo(url: (moment.scoringHome ? game.home : game.away)?.logoURL, size: 90)
                     .opacity(min(1, max(0, t * 3 - 0.5)))
-                Text(moment.player).font(.title2.weight(.bold)).opacity(min(1, max(0, t * 3 - 1)))
+                Text(moment.player).font(.rounded(22, .bold)).opacity(min(1, max(0, t * 3 - 1)))
                 Text(moment.detail).font(.rounded(18, .heavy)).foregroundStyle(.white.opacity(0.8)).opacity(min(1, max(0, t * 3 - 1.2)))
                 HStack(spacing: 18) {
                     TeamLogo(url: game.away?.logoURL, size: 36)
@@ -65,7 +65,7 @@ struct MomentCardView: View {
                 .opacity(min(1, max(0, t * 3 - 1.5)))
                 HStack(spacing: 4) {
                     Image("BrandMark").resizable().frame(width: 18, height: 18).clipShape(RoundedRectangle(cornerRadius: 4))
-                    Text("i20 Sport").font(.caption.weight(.bold))
+                    Text("i20 Sport").font(.rounded(12, .bold))
                 }
                 .padding(.top, 10)
             }
@@ -102,7 +102,7 @@ struct MomentPlayer: View {
                     .disabled(exporting)
                 }
             }
-            .font(.subheadline.weight(.semibold))
+            .font(.rounded(15, .semibold))
         }
         .card()
         .onAppear { replay() }
@@ -223,7 +223,7 @@ struct StreamDelayControl: View {
                 Text("\(Int(delay.delay(game.id))) s").monospacedDigit().frame(width: 50)
             }
             Button { delay.calibrate(game); Haptics.select() } label: { Label(L.s("Goal just happened on my TV"), systemImage: "hand.tap") }
-                .font(.subheadline.weight(.semibold))
+                .font(.rounded(15, .semibold))
         }
         .card()
     }
@@ -268,7 +268,7 @@ struct TimeMachineView: View {
                         .font(.system(size: 52, weight: .heavy)).fontWidth(.condensed).monospacedDigit().contentTransition(.numericText())
                     TeamLogo(url: game.home?.logoURL, size: 50)
                 }
-                Text("\(Int(minute))'").font(.title3.weight(.bold)).monospacedDigit()
+                Text("\(Int(minute))'").font(.rounded(20, .bold)).monospacedDigit()
                 Slider(value: $minute, in: 0...maxMinute).tint(Theme.brand)
                 Picker("", selection: $speed) { Text("1×").tag(1.0); Text("10×").tag(10.0); Text("60×").tag(60.0) }.pickerStyle(.segmented)
                 Button { running.toggle() } label: { Label(running ? L.s("Pause") : L.s("Play"), systemImage: running ? "pause.fill" : "play.fill") }
@@ -319,12 +319,12 @@ struct WatchPartyBar: View {
             Label(L.s("Watch Party"), systemImage: "person.3.fill").font(.rounded(18, .heavy))
             if let code = party.code {
                 HStack {
-                    Text(code).font(.title3.weight(.heavy)).monospaced()
+                    Text(code).font(.rounded(20, .heavy)).monospaced()
                     ShareLink(item: "i20 Sport watch party: \(code)") { Image(systemName: "square.and.arrow.up") }
                     Spacer()
-                    Button(L.s("Leave")) { party.leave() }.font(.caption)
+                    Button(L.s("Leave")) { party.leave() }.font(.rounded(12, .regular))
                 }
-                HStack { ForEach(emojis, id: \.self) { e in Button(e) { party.send(e) }.font(.title2) } }
+                HStack { ForEach(emojis, id: \.self) { e in Button(e) { party.send(e) }.font(.rounded(22, .regular)) } }
             } else {
                 HStack {
                     Button(L.s("Start")) { _ = party.create() }.buttonStyle(.borderedProminent).tint(Theme.brand)
@@ -394,7 +394,7 @@ struct WhileYouSleptCard: View {
         if hour >= 5 && hour < 12, !store.prefs.followedTeams.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
                 Label(L.s("While You Slept"), systemImage: "moon.zzz.fill").font(.rounded(18, .heavy)).foregroundStyle(Theme.gold)
-                Text(text).font(.subheadline)
+                Text(text).font(.rounded(15, .regular))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .card()

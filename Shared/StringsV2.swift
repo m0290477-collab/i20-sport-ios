@@ -15,7 +15,7 @@ extension L {
         "Three whistles": "ثلاث صافرات",
         "Allow i20 notifications": "السماح بإشعارات i20",
         "Master switch for every sport": "المفتاح الرئيسي لكل الرياضات",
-        "Notifications are off for i20 Sport in iOS Settings.": "الإشعارات مطفأة لـ i20 سبورت في إعدادات iOS.",
+        "Notifications are off for i20 Sport in the phone's Settings.": "الإشعارات مطفأة لـ i20 سبورت في إعدادات الهاتف.",
         "General": "عام",
         "In-app sounds": "أصوات داخل التطبيق",
         "Short i20 sounds while a game is open": "أصوات i20 قصيرة أثناء فتح المباراة",

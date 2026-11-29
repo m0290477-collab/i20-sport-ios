@@ -10,7 +10,7 @@ public enum L {
 
     public static func s(_ key: String) -> String {
         guard isArabic else { return key }
-        return ar[key] ?? ar2[key] ?? ar3[key] ?? key
+        return ar[key] ?? ar2[key] ?? ar3[key] ?? ar4[key] ?? key
     }
 
     /// Format with arguments: L.f("%d games", 3)
@@ -27,7 +27,7 @@ public enum L {
         "Privacy": "الخصوصية", "Share score": "مشاركة النتيجة",
         "No account. i20 Sport never asks who you are.": "بدون حساب. لا يسألك i20 سبورت عن هويتك أبداً.",
         "No tracking and no ads. Nothing is shared with advertisers.": "بلا تتبّع وبلا إعلانات. لا يُشارك أي شيء مع المعلنين.",
-        "Your teams, leagues and settings stay on this iPhone.": "فرقك ودورياتك وإعداداتك تبقى على هذا الآيفون.",
+        "Your teams, leagues and settings stay on this phone.": "فرقك ودورياتك وإعداداتك تبقى على هذا الهاتف.",
         "Scores are fetched from public sports feeds. Requests carry no personal data.": "تُجلب النتائج من مصادر رياضية عامة، ولا تحمل الطلبات أي بيانات شخصية.",
         "If you turn on alerts or Live Activities, an anonymous device token is used only to deliver them.": "عند تفعيل التنبيهات أو الأنشطة المباشرة يُستخدم رمز جهاز مجهول لإيصالها فقط.",
         "Legend photos are used under their free licences. Each photo's author and licence are listed below.": "صور الأساطير مستخدمة وفق تراخيصها المجانية. مؤلف كل صورة وترخيصها مذكوران أدناه.",
@@ -141,7 +141,7 @@ public enum L {
         "Spoiler mode": "وضع إخفاء النتائج",
         "Hide scores until you choose to see them.": "أخفِ النتائج حتى تختار رؤيتها.",
         "All-time greats, head-to-head, exact numbers.": "عظماء كل العصور، مواجهات مباشرة، أرقام دقيقة.",
-        "No account needed. Your teams and settings stay on this iPhone.": "لا حاجة لحساب. فرقك وإعداداتك تبقى على هذا الآيفون.",
+        "No account needed. Your teams and settings stay on this phone.": "لا حاجة لحساب. فرقك وإعداداتك تبقى على هذا الهاتف.",
         "A firm tap when someone scores in the game you are watching.": "اهتزاز واضح عند تسجيل هدف في المباراة التي تشاهدها.",
         "Basketball": "كرة السلة",
         "Football": "كرة القدم الأمريكية",

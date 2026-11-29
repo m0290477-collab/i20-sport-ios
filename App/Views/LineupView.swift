@@ -171,12 +171,12 @@ struct BenchList: View {
     private func rowContent(_ p: LineupPlayer) -> some View {
         HStack(spacing: 10) {
             PlayerFaceAsync(name: p.name, number: p.jersey, color: color, size: 28, espn: p.headshotURL)
-            Text(p.jersey).font(.subheadline.weight(.bold)).frame(width: 26).foregroundStyle(Theme.secondary)
-            Text(p.shortName).font(.subheadline)
-            if let r = p.replacedName { Text("↔ \(r)").font(.caption).foregroundStyle(Theme.tertiary).lineLimit(1) }
+            Text(p.jersey).font(.rounded(15, .bold)).frame(width: 26).foregroundStyle(Theme.secondary)
+            Text(p.shortName).font(.rounded(15, .regular))
+            if let r = p.replacedName { Text("↔ \(r)").font(.rounded(12, .regular)).foregroundStyle(Theme.tertiary).lineLimit(1) }
             Spacer()
             if p.subbedIn, let m = p.subMinute {
-                Label(m, systemImage: "arrow.up").font(.caption.weight(.semibold)).foregroundStyle(.green)
+                Label(m, systemImage: "arrow.up").font(.rounded(12, .semibold)).foregroundStyle(.green)
             }
         }
     }

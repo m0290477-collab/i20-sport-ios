@@ -45,6 +45,7 @@ final class Router {
     var playerSheet: PlayerRef?
     var legendSheet: String?
     var showCredits = false
+    var tool: ToolSheet?
 
     func open(_ games: [Game], at game: Game) {
         let i = games.firstIndex(of: game) ?? 0
@@ -53,6 +54,7 @@ final class Router {
 }
 
 struct LegendSheetID: Identifiable { let id: String }
+enum ToolSheet: String, Identifiable { case transfers, predict, builder; var id: String { rawValue } }
 struct GameSheetContext: Identifiable { let id = UUID(); var games: [Game]; var index: Int }
 struct TeamRef: Identifiable, Hashable { var id: String { leagueKey + "#" + teamId }; let leagueKey: String; let teamId: String }
 
@@ -69,20 +71,20 @@ struct RootView: View {
     var body: some View {
         @Bindable var router = router
         ZStack(alignment: .top) {
-            // Full-screen tint: page colour at the top fading to near-black.
-            LinearGradient(stops: [.init(color: Color(hex: router.page.tintHex), location: 0),
-                                   .init(color: Color(hex: router.page.tintHex).opacity(0.55), location: 0.22),
-                                   .init(color: .black, location: 0.55)],
-                           startPoint: .top, endPoint: .bottom)
-                .background(Color.black)
+            // Full-screen tint: page colour at the top fading to near-black. While swiping, the two pages'
+            // colours cross-fade with the finger (only this background re-renders).
+            PageTintBackground(current: router.page)
                 .ignoresSafeArea()
-                .animation(.easeInOut(duration: 0.35), value: router.page)
 
             VStack(spacing: 0) {
                 header
                 TabView(selection: $router.page) {
                     ForEach(pages) { p in
                         pageView(p).tag(p)
+                            .onGeometryChange(for: Double.self) { g in
+                                let w = max(g.size.width, 1)
+                                return (max(0, 1 - abs(Double(g.frame(in: .global).minX) / Double(w))) * 20).rounded() / 20
+                            } action: { v in PageTint.shared.set(p, v) }
                     }
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
@@ -112,6 +114,13 @@ struct RootView: View {
             LegendProfileView(legendId: l.id)
         }
         .sheet(isPresented: $router.showCredits) { NavigationStack { CreditsView() } }
+        .sheet(item: $router.tool) { t in
+            switch t {
+            case .transfers: TransferCenterView()
+            case .predict: PredictView()
+            case .builder: LineupBuilderView()
+            }
+        }
         .fullScreenCover(isPresented: $router.showOnboarding) { OnboardingView() }
         .fullScreenCover(item: Binding(get: { router.bracketLeague.map { TeamRef(leagueKey: $0, teamId: "") } },
                                        set: { router.bracketLeague = $0?.leagueKey })) { r in BracketView(leagueKey: r.leagueKey) }
@@ -176,6 +185,39 @@ struct RootView: View {
     }
 }
 
+/// Visible fraction of each page while the scoreboard pages are swiped (0…1, in 5% steps).
+@MainActor
+@Observable
+final class PageTint {
+    static let shared = PageTint()
+    private(set) var visible: [Page: Double] = [:]
+    func set(_ p: Page, _ v: Double) {
+        if v <= 0 { if visible[p] != nil { visible[p] = nil } }
+        else if visible[p] != v { visible[p] = v }
+    }
+}
+
+struct PageTintBackground: View {
+    let current: Page
+    var body: some View {
+        let vis = PageTint.shared.visible.filter { $0.value > 0 }
+        // Most visible page fully underneath, the incoming one on top at its visible fraction.
+        let sorted: [(Page, Double)] = vis.isEmpty ? [(current, 1)] : vis.sorted { $0.value > $1.value }.map { ($0.key, $0.value) }
+        let layers: [(Page, Double)] = sorted.enumerated().map { i, x in (x.0, i == 0 ? 1 : x.1) }
+        ZStack {
+            Color.black
+            ForEach(layers, id: \.0) { pair in
+                LinearGradient(stops: [.init(color: Color(hex: pair.0.tintHex), location: 0),
+                                       .init(color: Color(hex: pair.0.tintHex).opacity(0.55), location: 0.22),
+                                       .init(color: .black, location: 0.55)],
+                               startPoint: .top, endPoint: .bottom)
+                    .opacity(pair.1)
+            }
+        }
+        .animation(.linear(duration: 0.08), value: vis.count)
+    }
+}
+
 /// Own wordmark, matching the app icon: white italic "i20" whose dot is the red live dot, an emerald
 /// accent line, then "Sport".
 struct Wordmark: View {
@@ -226,7 +268,7 @@ struct MenuPanel: View {
         VStack(spacing: 0) {
             HStack {
                 Button { close(); router.showSettings = true } label: {
-                    Image(systemName: "gearshape.fill").font(.title3).frame(width: 40, height: 40)
+                    Image(systemName: "gearshape.fill").font(.rounded(20, .regular)).frame(width: 40, height: 40)
                         .background(Circle().fill(Color.white.opacity(0.12)))
                 }
                 .accessibilityLabel(L.s("Settings"))
@@ -239,6 +281,12 @@ struct MenuPanel: View {
             .buttonStyle(.plain)
             .padding(12)
 
+            HStack(spacing: 6) {
+                tool(.predict, "target", L.s("Predict"), Theme.gold)
+                tool(.transfers, "arrow.left.arrow.right", L.s("Transfers"), Theme.brand)
+                tool(.builder, "square.grid.3x3.square", L.s("Builder"), Color(red: 0.45, green: 0.65, blue: 1))
+            }
+            .padding(.horizontal, 12).padding(.bottom, 8)
             ScrollView {
                 VStack(spacing: 2) {
                     ForEach(pages) { p in
@@ -251,7 +299,7 @@ struct MenuPanel: View {
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(p.title).font(.rounded(17, .bold))
                                     if case .league(let k) = p, store.isOffseason(k) {
-                                        Text(L.s("Offseason")).font(.caption).foregroundStyle(Theme.tertiary)
+                                        Text(L.s("Offseason")).font(.rounded(12, .regular)).foregroundStyle(Theme.tertiary)
                                     }
                                 }
                                 Spacer()
@@ -275,6 +323,19 @@ struct MenuPanel: View {
     }
 
     private func close() { withAnimation(Theme.ease) { router.showMenu = false } }
+
+    private func tool(_ t: ToolSheet, _ symbol: String, _ title: String, _ tint: Color) -> some View {
+        Button { close(); router.tool = t; Haptics.select() } label: {
+            VStack(spacing: 5) {
+                Image(systemName: symbol).font(.system(size: 17, weight: .bold)).foregroundStyle(tint)
+                Text(title).font(.rounded(12, .heavy)).lineLimit(1).minimumScaleFactor(0.7)
+            }
+            .frame(maxWidth: .infinity).frame(height: 60)
+            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(tint.opacity(0.14)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
 }
 
 struct RootViewIcon: View {

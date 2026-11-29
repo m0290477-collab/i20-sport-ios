@@ -53,6 +53,7 @@ struct TeamOverviewCards: View {
                 if !c.upcoming.isEmpty { difficulty(c) }
                 news(c)
                 if let n = c.topScorerName, let goals = c.topScorerGoals, goals > 0 { topScorer(n, id: c.topScorerId, goals: goals, assists: c.topScorerAssists ?? 0) }
+                if let t = c.trophies, !t.isEmpty { TeamHonoursCard(trophies: t, color: color) }
             } else if CentreStore.supports(leagueKey) {
                 SkeletonCard(lines: 3)
             }
@@ -164,5 +165,37 @@ struct TeamOverviewCards: View {
         }
         .frame(maxWidth: .infinity).padding(.vertical, 10)
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(0.06)))
+    }
+}
+
+/// Honours with our own trophy illustrations (never the real trophy designs).
+struct TeamHonoursCard: View {
+    let trophies: [TeamTrophy]
+    let color: Color
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            V2CardHeader(symbol: "trophy.fill", tint: Theme.gold, title: L.s("Honours"), trailing: L.f("%d titles", trophies.reduce(0) { $0 + $1.won }))
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    ForEach(trophies) { t in
+                        VStack(spacing: 6) {
+                            ZStack(alignment: .topTrailing) {
+                                Image(TrophyArt.image(for: t.name, sport: "soccer")).resizable().scaledToFit().frame(height: 74)
+                                    .shadow(color: Theme.gold.opacity(0.25), radius: 10)
+                                    .frame(width: 96)
+                                Text("×\(t.won)").font(.rounded(13, .black)).monospacedDigit().foregroundStyle(.black)
+                                    .padding(.horizontal, 6).frame(height: 20)
+                                    .background(Capsule().fill(Theme.gold))
+                            }
+                            Text(t.name).font(.rounded(13, .bold)).lineLimit(2).multilineTextAlignment(.center).frame(width: 104, height: 34, alignment: .top)
+                            if let l = t.last { Text(L.f("Last %@", l)).font(.rounded(11, .semibold)).foregroundStyle(Theme.tertiary).lineLimit(1) }
+                        }
+                        .padding(10)
+                        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.white.opacity(0.05)))
+                    }
+                }
+            }
+        }
+        .card(tint: Theme.gold.opacity(0.35))
     }
 }

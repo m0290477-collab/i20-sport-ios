@@ -105,7 +105,7 @@ struct TennisRow: View {
                     Spacer(minLength: 6)
                     if game.state != .pre {
                         if hidden {
-                            Image(systemName: "eye.slash").font(.caption).foregroundStyle(Theme.tertiary)
+                            Image(systemName: "eye.slash").font(.rounded(12, .regular)).foregroundStyle(Theme.tertiary)
                         } else {
                             TennisSetCells(game: game, index: i).layoutPriority(2)
                         }

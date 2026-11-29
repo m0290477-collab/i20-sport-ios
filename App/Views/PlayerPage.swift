@@ -109,7 +109,7 @@ struct PlayerPageView: View {
                 if let p {
                     if let inj = p.injury {
                         Label(inj + (p.injuryReturn.map { " · \(L.s("Return")) \($0)" } ?? ""), systemImage: "cross.case.fill")
-                            .font(.subheadline.weight(.semibold)).foregroundStyle(.orange).frame(maxWidth: .infinity, alignment: .leading).card()
+                            .font(.rounded(15, .semibold)).foregroundStyle(.orange).frame(maxWidth: .infinity, alignment: .leading).card()
                     }
                     infoGrid(p)
                     if let s = p.seasons { table(L.s("Season"), s) }
@@ -118,7 +118,7 @@ struct PlayerPageView: View {
                     if !p.awards.isEmpty {
                         VStack(alignment: .leading, spacing: 6) {
                             Text(L.s("Awards")).font(.rounded(18, .heavy))
-                            ForEach(p.awards, id: \.0) { a in HStack { Text(a.1).font(.subheadline.weight(.bold)).frame(width: 36, alignment: .leading); Text(a.0).font(.subheadline) } }
+                            ForEach(p.awards, id: \.0) { a in HStack { Text(a.1).font(.rounded(15, .bold)).frame(width: 36, alignment: .leading); Text(a.0).font(.rounded(15, .regular)) } }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading).card()
                     }
@@ -245,13 +245,13 @@ struct PlayerCompareView: View {
                             let da = Double(va) ?? 0, db = Double(vb) ?? 0
                             HStack {
                                 Text(va).fontWeight(da > db ? .heavy : .regular).foregroundStyle(da > db ? Theme.brand : .white)
-                                Spacer(); Text(label).font(.caption).foregroundStyle(Theme.secondary); Spacer()
+                                Spacer(); Text(label).font(.rounded(12, .regular)).foregroundStyle(Theme.secondary); Spacer()
                                 Text(vb).fontWeight(db > da ? .heavy : .regular).foregroundStyle(db > da ? Theme.brand : .white)
                             }
                             .monospacedDigit()
                         }
                         .card()
-                        Button(L.s("Change")) { self.right = nil; _ = right }.font(.subheadline)
+                        Button(L.s("Change")) { self.right = nil; _ = right }.font(.rounded(15, .regular))
                     } else {
                         TextField(L.s("Search players"), text: $query).padding(10).background(Capsule().fill(Color.white.opacity(0.1)))
                         ForEach(candidates.filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) }.prefix(60)) { c in

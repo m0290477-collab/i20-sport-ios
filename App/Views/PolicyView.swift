@@ -9,15 +9,15 @@ struct PolicyView: View {
 
     static let effective = "28 November 2026"
     static let privacyEn: [(String, String)] = [
-        ("Who we are", "i20 Sport is a sports scores app for iPhone. This policy explains what the app and our own server handle, and what they never do."),
+        ("Who we are", "i20 Sport is a sports scores app for phones. This policy explains what the app and our own server handle, and what they never do."),
         ("No account", "You never create an account or sign in. The app never asks for your name, email, phone number or location."),
-        ("What stays on your iPhone", "Your followed teams and leagues, language, spoiler settings, alert choices, quiz scores and app icon choice are stored only on your iPhone, inside the app."),
-        ("What our server receives", "If you turn on alerts, the app sends our own server an anonymous push token (a random code from Apple that lets us deliver a notification to this app), together with what you asked to be alerted about: teams, leagues or games, event types, sounds and quiet hours. If you pin a score to the Lock Screen, a Live Activity token for that game is sent the same way. A random install identifier is used for one-vote-per-device features. None of this identifies you."),
-        ("How long it is kept", "Game alerts are deleted automatically after full time. Other alert choices are kept until you turn them off, delete the app, or Apple tells us the token is no longer valid, at which point it is removed."),
+        ("What stays on your phone", "Your followed teams and leagues, language, spoiler settings, alert choices, quiz scores and app icon choice are stored only on your phone, inside the app."),
+        ("What our server receives", "If you turn on alerts, the app sends our own server an anonymous push token (a random code from the phone's push service that lets us deliver a notification to this app), together with what you asked to be alerted about: teams, leagues or games, event types, sounds and quiet hours. If you pin a score to the Lock Screen, a Live Activity token for that game is sent the same way. A random install identifier is used for one-per-phone features (match votes and fan ratings) and for the predict game, where you pick a nickname that only members of your private leagues see. None of this identifies you."),
+        ("How long it is kept", "Game alerts are deleted automatically after full time. Other alert choices are kept until you turn them off, delete the app, or the push service tells us the token is no longer valid, at which point it is removed."),
         ("Scores and statistics", "Scores, statistics and images are fetched from public sports data services. These requests contain no personal information."),
         ("No ads, no tracking", "i20 Sport shows no ads, uses no analytics or tracking SDKs, does not track you across apps or websites, and never sells or shares data with advertisers or data brokers."),
         ("Children", "The app is suitable for all ages and does not knowingly collect personal information from anyone."),
-        ("Your choices", "Turn alerts off in Settings → Notifications, or remove a single subscription by swiping it. Deleting the app removes everything stored on your iPhone; tokens on our server stop working and are deleted."),
+        ("Your choices", "Turn alerts off in Settings → Notifications, or remove a single subscription by swiping it. Deleting the app removes everything stored on your phone; tokens on our server stop working and are deleted."),
         ("Changes", "If this policy changes, the new version will appear in the app with a new effective date."),
         ("Contact", "Questions about privacy: m0290477@gmail.com")
     ]
@@ -25,8 +25,8 @@ struct PolicyView: View {
         ("من نحن", "i20 سبورت تطبيق نتائج رياضية للآيفون. توضّح هذه السياسة ما يتعامل معه التطبيق وخادمنا، وما لا يفعلانه أبداً."),
         ("بدون حساب", "لا تنشئ حساباً ولا تسجّل الدخول. لا يطلب التطبيق اسمك أو بريدك أو رقمك أو موقعك."),
         ("ما يبقى على جهازك", "الفرق والدوريات التي تتابعها واللغة وإعدادات إخفاء النتائج واختيارات التنبيهات ونتائج المسابقة والأيقونة تُحفظ على جهازك فقط."),
-        ("ما يستلمه خادمنا", "عند تفعيل التنبيهات يرسل التطبيق إلى خادمنا رمز إشعارات مجهولاً (رمز عشوائي من Apple لإيصال الإشعار) مع ما طلبت التنبيه عنه: فرق أو دوريات أو مباريات، وأنواع الأحداث، والأصوات، وساعات الهدوء. عند تثبيت النتيجة على شاشة القفل يُرسل رمز النشاط المباشر لتلك المباراة. يُستخدم معرّف تثبيت عشوائي لميزات التصويت مرة واحدة لكل جهاز. لا شيء من ذلك يعرّف بك."),
-        ("مدة الاحتفاظ", "تُحذف تنبيهات المباراة تلقائياً بعد نهايتها. تبقى بقية الاختيارات حتى تطفئها أو تحذف التطبيق أو تبلغنا Apple أن الرمز لم يعد صالحاً فيُحذف."),
+        ("ما يستلمه خادمنا", "عند تفعيل التنبيهات يرسل التطبيق إلى خادمنا رمز إشعارات مجهولاً (رمز عشوائي من خدمة الإشعارات في الهاتف) مع ما طلبت التنبيه عنه: فرق أو دوريات أو مباريات، وأنواع الأحداث، والأصوات، وساعات الهدوء. عند تثبيت النتيجة على شاشة القفل يُرسل رمز النشاط المباشر لتلك المباراة. يُستخدم معرّف تثبيت عشوائي لميزات المرة الواحدة لكل هاتف (التصويت وتقييم الجماهير) ولعبة التوقعات، حيث تختار لقباً لا يراه إلا أعضاء دورياتك الخاصة. لا شيء من ذلك يعرّف بك."),
+        ("مدة الاحتفاظ", "تُحذف تنبيهات المباراة تلقائياً بعد نهايتها. تبقى بقية الاختيارات حتى تطفئها أو تحذف التطبيق أو تبلغنا خدمة الإشعارات أن الرمز لم يعد صالحاً فيُحذف."),
         ("النتائج والإحصاءات", "تُجلب النتائج والإحصاءات والصور من خدمات بيانات رياضية عامة، ولا تحمل الطلبات أي بيانات شخصية."),
         ("بلا إعلانات ولا تتبّع", "لا إعلانات، ولا أدوات تحليل أو تتبّع، ولا تتبّع عبر التطبيقات أو المواقع، ولا نبيع أو نشارك أي بيانات مع المعلنين أو وسطاء البيانات."),
         ("الأطفال", "التطبيق مناسب لكل الأعمار ولا يجمع عن قصد معلومات شخصية من أي أحد."),

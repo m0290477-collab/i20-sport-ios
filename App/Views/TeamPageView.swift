@@ -124,7 +124,7 @@ struct TeamPageView: View {
                 } label: {
                     let on = store.prefs.goalAlertTeams.contains(key)
                     Image(systemName: on ? "soccerball.inverse" : "soccerball")
-                        .font(.subheadline.weight(.semibold)).frame(width: 36, height: 36)
+                        .font(.rounded(15, .semibold)).frame(width: 36, height: 36)
                         .background(Circle().fill(on ? Color.white.opacity(0.35) : Color.white.opacity(0.15)))
                 }
                 .accessibilityLabel(L.s("Goal alerts")) }
@@ -140,7 +140,7 @@ struct TeamPageView: View {
                 .accessibilityLabel(L.s("Add fixtures to Calendar"))
             }
             .buttonStyle(.plain)
-            if let n = calendarNote { Text(n).font(.caption).foregroundStyle(Theme.secondary) }
+            if let n = calendarNote { Text(n).font(.rounded(12, .regular)).foregroundStyle(Theme.secondary) }
         }
         .padding(.top, 10)
     }
@@ -180,12 +180,12 @@ struct TeamPageView: View {
                         PlayerDot(urls: [p.headshotURL].compactMap { $0 }, number: p.jersey ?? "", color: color, size: 36)
                     }
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(p.name).font(.subheadline.weight(.semibold))
-                        Text([p.position, p.nationality].compactMap { $0 }.joined(separator: " · ")).font(.caption).foregroundStyle(Theme.tertiary)
+                        Text(p.name).font(.rounded(15, .semibold))
+                        Text([p.position, p.nationality].compactMap { $0 }.joined(separator: " · ")).font(.rounded(12, .regular)).foregroundStyle(Theme.tertiary)
                     }
                     Spacer()
-                    if let j = p.jersey { Text("#\(j)").font(.subheadline.weight(.bold)).foregroundStyle(Theme.secondary) }
-                    if let a = p.age { Text(L.f("age %d", a)).font(.caption).foregroundStyle(Theme.tertiary) }
+                    if let j = p.jersey { Text("#\(j)").font(.rounded(15, .bold)).foregroundStyle(Theme.secondary) }
+                    if let a = p.age { Text(L.f("age %d", a)).font(.rounded(12, .regular)).foregroundStyle(Theme.tertiary) }
                 }
                 .contentShape(Rectangle())
                 }

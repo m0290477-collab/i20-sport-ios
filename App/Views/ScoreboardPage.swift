@@ -55,7 +55,7 @@ struct ScoreboardPage: View {
                                     Image(systemName: "wand.and.stars").foregroundStyle(Theme.gold)
                                     VStack(alignment: .leading) {
                                         Text(L.s("What-if")).font(.rounded(18, .heavy))
-                                        Text(L.s("Simulate results")).font(.caption).foregroundStyle(Theme.secondary)
+                                        Text(L.s("Simulate results")).font(.rounded(12, .regular)).foregroundStyle(Theme.secondary)
                                     }
                                     Spacer()
                                     Image(systemName: "chevron.forward").foregroundStyle(Theme.tertiary)
@@ -167,6 +167,7 @@ struct ScoreboardPage: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(L.s("Show only live games"))
+            CalendarJumpButton()
         }
         .animation(Theme.spring, value: day)
         let mine = store.myTeamsGames(day).filter { !liveOnly || $0.isLive }

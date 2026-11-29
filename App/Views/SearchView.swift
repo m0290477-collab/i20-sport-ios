@@ -47,7 +47,7 @@ struct SearchView: View {
                                     TeamLogo(url: l.logoURL, size: 54).padding(14).background(Circle().fill(Color.white.opacity(0.08)))
                                     HStack(spacing: 3) {
                                         if store.prefs.followedLeagues.contains(l.key) { Image(systemName: "star.fill").font(.system(size: 9)).foregroundStyle(Theme.gold) }
-                                        Text(l.name(L.language)).font(.caption.weight(.semibold)).lineLimit(2).multilineTextAlignment(.center)
+                                        Text(l.name(L.language)).font(.rounded(12, .semibold)).lineLimit(2).multilineTextAlignment(.center)
                                     }
                                 }
                             }
@@ -75,7 +75,7 @@ struct SearchView: View {
                                             TeamLogo(url: t.logoURL, size: 28, fallbackText: t.abbreviation)
                                             VStack(alignment: .leading) {
                                                 Text(t.name)
-                                                Text(LeagueCatalog.league(t.leagueKey)?.name(L.language) ?? "").font(.caption).foregroundStyle(Theme.tertiary)
+                                                Text(LeagueCatalog.league(t.leagueKey)?.name(L.language) ?? "").font(.rounded(12, .regular)).foregroundStyle(Theme.tertiary)
                                             }
                                             Spacer()
                                         }

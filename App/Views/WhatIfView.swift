@@ -58,7 +58,7 @@ struct WhatIfView: View {
 
     private func pickRow(_ g: Game) -> some View {
         HStack(spacing: 8) {
-            Text(GameText.shortDate(g.date)).font(.caption2).foregroundStyle(Theme.tertiary).frame(width: 64, alignment: .leading)
+            Text(GameText.shortDate(g.date)).font(.rounded(11, .regular)).foregroundStyle(Theme.tertiary).frame(width: 64, alignment: .leading)
             choice(g, .away, g.away?.abbreviation ?? "")
             if sport == .soccer { choice(g, .draw, L.s("Draw")) }
             choice(g, .home, g.home?.abbreviation ?? "")
@@ -72,7 +72,7 @@ struct WhatIfView: View {
             picks[g.id] = on ? nil : o
             Haptics.select()
         } label: {
-            Text(title).font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity).padding(.vertical, 8)
+            Text(title).font(.rounded(15, .semibold)).frame(maxWidth: .infinity).padding(.vertical, 8)
                 .foregroundStyle(on ? .black : .white)
                 .background(Capsule().fill(on ? Color.white : Color.white.opacity(0.1)))
         }
@@ -148,7 +148,7 @@ struct WhatIfView: View {
                             .fontWeight(c == cols.last ? .bold : .regular)
                     }
                 }
-                .font(.subheadline).monospacedDigit()
+                .font(.rounded(15, .regular)).monospacedDigit()
                 .padding(.vertical, 6)
             }
         }

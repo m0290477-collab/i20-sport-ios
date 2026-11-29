@@ -212,7 +212,7 @@ struct LanguageSheet: View {
                             Text(flag(lang)).font(.system(size: 24)).frame(width: 34)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(name(lang)).font(.rounded(17, .bold))
-                                if lang == .system { Text(L.s("Follows your iPhone")).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary) }
+                                if lang == .system { Text(L.s("Follows your phone")).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary) }
                             }
                             Spacer()
                             if store.prefs.language == lang {
@@ -287,7 +287,7 @@ struct PrivacyView: View {
     private let points: [(String, String)] = [
         ("person.crop.circle.badge.xmark", "No account. i20 Sport never asks who you are."),
         ("hand.raised.fill", "No tracking and no ads. Nothing is shared with advertisers."),
-        ("iphone", "Your teams, leagues and settings stay on this iPhone."),
+        ("iphone", "Your teams, leagues and settings stay on this phone."),
         ("antenna.radiowaves.left.and.right", "Scores are fetched from public sports feeds. Requests carry no personal data."),
         ("bell.badge.fill", "If you turn on alerts or Live Activities, an anonymous device token is used only to deliver them."),
     ]

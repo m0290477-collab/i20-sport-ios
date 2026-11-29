@@ -50,7 +50,7 @@ struct StandingsCard: View {
                 Text(table.name).font(.rounded(18, .heavy)).lineLimit(1).minimumScaleFactor(0.8)
                 Spacer(minLength: 0)
                 if isLive {
-                    Text(L.s("LIVE")).font(.caption2.weight(.heavy)).padding(.horizontal, 6).padding(.vertical, 2)
+                    Text(L.s("LIVE")).font(.rounded(11, .heavy)).padding(.horizontal, 6).padding(.vertical, 2)
                         .background(Capsule().fill(Theme.live)).foregroundStyle(.white)
                 }
             }
@@ -298,6 +298,7 @@ struct SheetNav<Content: View>: View {
                 .navigationDestination(for: TeamRef.self) { TeamPageView(ref: $0) }
                 .navigationDestination(for: PlayerRef.self) { PlayerPageView(ref: $0) }
                 .navigationDestination(for: Game.self) { g in GameDetailView(game: g, isCurrent: true).background(Theme.base) }
+                .navigationDestination(for: InfoRef.self) { InfoPage(ref: $0) }
         }
     }
 }

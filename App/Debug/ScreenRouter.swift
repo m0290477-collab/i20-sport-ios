@@ -60,6 +60,11 @@ enum ScreenRouter {
         case "credits": router.showCredits = true
         case "menu": router.showMenu = true
         case "customize": router.showCustomize = true
+        case "transfers": router.tool = .transfers
+        case "predict":
+            if let n = UserDefaults.standard.string(forKey: "nick") { PredictStore.shared.nickname = n }
+            router.tool = .predict
+        case "builder": router.tool = .builder
         case "team": router.teamSheet = TeamRef(leagueKey: "soccer/esp.1", teamId: "86")
         case "player": router.playerSheet = PlayerRef(leagueKey: "basketball/nba", athleteId: "1966", name: "LeBron James")
         case "tennis": router.page = .league(UserDefaults.standard.string(forKey: "league") ?? "tennis/wta")
@@ -123,7 +128,7 @@ struct LAPreviewScreen: View {
                     LockScreenGame(attrs: attrs, state: state)
                         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                         .padding(.horizontal, 12)
-                    Text("Dynamic Island (expanded)").font(.caption).foregroundStyle(.white.opacity(0.5)).padding(.top, 24)
+                    Text("Dynamic Island (expanded)").font(.rounded(12, .regular)).foregroundStyle(.white.opacity(0.5)).padding(.top, 24)
                     LAGameBody(attrs: attrs, state: state, crest: 34, scoreSize: 34)
                         .padding(18)
                         .background(RoundedRectangle(cornerRadius: 44, style: .continuous).fill(.black))

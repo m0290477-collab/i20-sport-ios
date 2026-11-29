@@ -561,7 +561,9 @@ async function teamCentre(key, name) {
   const injured = squad.filter((m) => m.injury).map((m) => ({ id: String(m.id), name: m.name, number: m.shirtNumber ?? null, type: m.injury?.id === '-1' ? 'suspension' : 'injury', expectedReturn: m.injury?.expectedReturn || null }));
   const top = squad.filter((m) => m.group !== 'coach').sort((a, b) => (b.goals || 0) - (a.goals || 0))[0] || null;
   const players = squad.filter((m) => m.group !== 'coach').map((m) => ({ id: String(m.id), name: m.name, number: m.shirtNumber ?? null, group: m.group, rating: m.rating ?? null, goals: m.goals ?? 0, assists: m.assists ?? 0, age: m.age ?? null, country: m.cname || null }));
-  return { teamId: String(id), last10, upcoming, injured, topScorer: top ? { id: String(top.id), name: top.name, goals: top.goals || 0, assists: top.assists || 0 } : null, players, tablePos: posOf(id) };
+  const trophies = (t.history?.trophyList || []).filter((x) => (x.won || 0) > 0).map((x) => ({ name: String(x.name || ''), won: x.won || 0, runnerup: x.runnerup || 0,
+    last: String(x.seasonsWon || '').split(',')[0] || null })).sort((a, b) => b.won - a.won).slice(0, 12);
+  return { teamId: String(id), trophies, last10, upcoming, injured, topScorer: top ? { id: String(top.id), name: top.name, goals: top.goals || 0, assists: top.assists || 0 } : null, players, tablePos: posOf(id) };
 }
 
 // ---------------------------------------------------------------- routes

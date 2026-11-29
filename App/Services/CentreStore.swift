@@ -57,6 +57,14 @@ struct SquadPlayer: Codable, Hashable, Identifiable {
     var age: Int?
 }
 
+struct TeamTrophy: Codable, Hashable, Identifiable {
+    var id: String { name }
+    var name: String
+    var won: Int
+    var runnerup: Int
+    var last: String?
+}
+
 struct TeamCentre: Codable, Hashable {
     var last10: [FormGame]
     var upcoming: [DifficultyFixture]
@@ -67,6 +75,7 @@ struct TeamCentre: Codable, Hashable {
     var topScorerAssists: Int?
     var players: [SquadPlayer]
     var tablePos: Int?
+    var trophies: [TeamTrophy]? = nil
 
     var goalsFor: Int { last10.reduce(0) { $0 + $1.gf } }
     var goalsAgainst: Int { last10.reduce(0) { $0 + $1.ga } }
@@ -141,7 +150,11 @@ final class CentreStore {
         }
         let ts = j["topScorer"]
         let c = TeamCentre(last10: last, upcoming: up, injured: inj, topScorerName: ts["name"].string, topScorerId: ts["id"].string,
-                           topScorerGoals: ts["goals"].int, topScorerAssists: ts["assists"].int, players: pl, tablePos: j["tablePos"].int)
+                           topScorerGoals: ts["goals"].int, topScorerAssists: ts["assists"].int, players: pl, tablePos: j["tablePos"].int,
+                           trophies: j["trophies"].array.compactMap { (t: J) -> TeamTrophy? in
+                               guard let n = t["name"].string, let w = t["won"].int, w > 0 else { return nil }
+                               return TeamTrophy(name: n, won: w, runnerup: t["runnerup"].int ?? 0, last: t["last"].string)
+                           })
         fetchedAt[k] = Date()
         if teams[id] != c { teams[id] = c }
         await DiskCache.shared.write(c, key: k)

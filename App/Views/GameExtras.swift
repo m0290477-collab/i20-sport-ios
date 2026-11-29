@@ -16,7 +16,7 @@ struct WinProbabilityCard: View {
                 Text(L.s("Win Probability")).font(.rounded(18, .heavy))
                 Spacer()
                 Text("\(game.home?.abbreviation ?? "") \(Int((last * 100).rounded()))%")
-                    .font(.subheadline.weight(.bold)).monospacedDigit().foregroundStyle(homeColor)
+                    .font(.rounded(15, .bold)).monospacedDigit().foregroundStyle(homeColor)
             }
             Chart {
                 ForEach(Array(values.enumerated()), id: \.offset) { i, v in
@@ -91,7 +91,7 @@ struct CatchUpCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Label(L.s("30-second catch-up"), systemImage: "stopwatch").font(.rounded(18, .heavy))
-            ForEach(lines, id: \.self) { Text($0).font(.subheadline).fixedSize(horizontal: false, vertical: true) }
+            ForEach(lines, id: \.self) { Text($0).font(.rounded(15, .regular)).fixedSize(horizontal: false, vertical: true) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()

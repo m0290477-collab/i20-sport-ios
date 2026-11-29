@@ -82,7 +82,7 @@ struct GameRow: View {
     private var center: some View {
         VStack(spacing: 3) {
             if game.isLive {
-                LivePill(text: GameText.status(game), size: 15)
+                MinuteBadge(game: game)
             } else {
                 Text(GameText.status(game))
                     .font(.rounded(game.state == .pre ? 16 : 14, game.state == .pre ? .bold : .semibold))
@@ -105,32 +105,56 @@ struct GameRow: View {
                 HStack(spacing: 4) {
                     if game.isLive { Circle().fill(Theme.live).frame(width: 6, height: 6) }
                     Text(game.state == .pre ? GameText.dayTime(game.date) : GameText.status(game))
-                        .font(.caption.weight(.semibold)).foregroundStyle(Theme.secondary)
+                        .font(.rounded(12, .semibold)).foregroundStyle(Theme.secondary)
                 }
             }
             let shown = game.competitors.count <= 2 ? game.competitors : Array(game.competitors.prefix(3))
             ForEach(Array(shown.enumerated()), id: \.offset) { idx, c in
                 HStack(spacing: 8) {
-                    if game.competitors.count > 2 { Text("\(idx + 1)").font(.caption.weight(.bold)).foregroundStyle(Theme.tertiary).frame(width: 16) }
+                    if game.competitors.count > 2 { Text("\(idx + 1)").font(.rounded(12, .bold)).foregroundStyle(Theme.tertiary).frame(width: 16) }
                     TeamLogo(url: c.headshotURL ?? c.logoURL, size: 26, fallbackText: c.abbreviation)
                     Text(c.shortName).font(.rounded(16, c.isWinner == true ? .bold : .medium)).lineLimit(1)
-                    if let r = c.record { Text(r).font(.caption).foregroundStyle(Theme.tertiary) }
+                    if let r = c.record { Text(r).font(.rounded(12, .medium)).foregroundStyle(Theme.tertiary) }
                     Spacer()
                     if !hidden, game.state != .pre {
                         Text(c.linescores.isEmpty ? (c.score ?? "") : c.linescores.joined(separator: " "))
                             .font(.rounded(16, .bold)).monospacedDigit()
                     } else if hidden, game.state != .pre {
-                        Image(systemName: "eye.slash").font(.caption).foregroundStyle(Theme.tertiary)
+                        Image(systemName: "eye.slash").font(.rounded(12, .regular)).foregroundStyle(Theme.tertiary)
                     }
                     if c.isWinner == true, !hidden { Image(systemName: "arrowtriangle.left.fill").font(.system(size: 8)) }
                 }
             }
             if game.competitors.count > 3 {
-                Text("+\(game.competitors.count - 3)").font(.caption2).foregroundStyle(Theme.tertiary)
+                Text("+\(game.competitors.count - 3)").font(.rounded(11, .semibold)).foregroundStyle(Theme.tertiary)
             }
         }
         .padding(.vertical, 10)
         .contentShape(Rectangle())
         .onTapGesture { if hidden { store.revealed.insert(game.id) } }
+    }
+}
+
+/// Live minute on a game row: red-tinted capsule, and for soccer a thin bar showing how far into the match we are.
+/// Drawn once per score update (no looping animation).
+struct MinuteBadge: View {
+    let game: Game
+    var body: some View {
+        VStack(spacing: 4) {
+            LivePill(text: GameText.status(game), size: 14)
+                .padding(.horizontal, 9).padding(.vertical, 4)
+                .background(Capsule().fill(Theme.live.opacity(0.16)))
+                .overlay(Capsule().strokeBorder(Theme.live.opacity(0.35), lineWidth: 1))
+            if game.sport == .soccer, let s = game.clockSeconds, s > 0 {
+                let f = min(1, s / (game.period ?? 1 > 2 ? 7200 : 5400))
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.white.opacity(0.12))
+                    Capsule().fill(Theme.live).frame(width: 52 * f)
+                }
+                .frame(width: 52, height: 3)
+                .environment(\.layoutDirection, .leftToRight)
+                .accessibilityHidden(true)
+            }
+        }
     }
 }
