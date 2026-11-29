@@ -114,7 +114,7 @@ struct Glyph: View {
     var size: CGFloat = 22
     var on: Bool = false
     var body: some View {
-        Image(on && Glyph.hasOn.contains(name) ? "ic.\(name).on" : "ic.\(name)")
+        Image(on && Glyph.hasOn.contains(name) ? "ic.\(name).duo" : "ic.\(name)")
             .renderingMode(.template)
             .resizable()
             .interpolation(.high)
