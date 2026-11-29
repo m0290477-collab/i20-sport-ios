@@ -55,10 +55,10 @@ enum Links {
     static func team(_ name: String?, leagueKey: String?, store: DataStore, router: Router) {
         guard let name, !name.isEmpty else { return }
         Haptics.tap()
-        Task {
+        Task { @MainActor in
             if let k = leagueKey, store.teams[k] == nil { await store.loadTeams(k) }
             let f = SearchIndex.fold(name)
-            func find() -> TeamInfo? {
+            @MainActor func find() -> TeamInfo? {
                 let pools = (leagueKey.flatMap { store.teams[$0] } ?? []) + store.teams.values.flatMap { $0 }
                 return pools.first { SearchIndex.fold($0.name) == f || SearchIndex.fold($0.shortName) == f }
                     ?? pools.first { let a = SearchIndex.fold($0.name); return a.count > 3 && (a.contains(f) || f.contains(a)) }
