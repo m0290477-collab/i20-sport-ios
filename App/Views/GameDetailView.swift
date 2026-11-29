@@ -136,21 +136,28 @@ struct GameCardPeek: View {
             Color.clear.frame(height: 18)
             if g.competitors.count == 2 {
                 HStack(alignment: .top, spacing: 0) {
-                    side(g.leftSide)
+                    side(g.leftSide, tone: hidden ? .plain : GameText.tone(g.leftSide, in: g))
                     VStack(spacing: 10) {
                         if g.state == .pre {
                             Text(GameText.time(g.date)).font(.num(30, .bold)).lineLimit(1).minimumScaleFactor(0.6)
                         } else {
                             let len = (g.leftSide?.score ?? "0").count + (g.rightSide?.score ?? "0").count
                             let size: CGFloat = len >= 6 ? 38 : (len == 5 ? 44 : (len == 4 ? 50 : 56))
-                            Text(hidden ? "– –" : "\(g.leftSide?.score ?? "0") – \(g.rightSide?.score ?? "0")")
+                            Group {
+                                if hidden { Text("– –") } else {
+                                    let lt = GameText.tone(g.leftSide, in: g), rt = GameText.tone(g.rightSide, in: g)
+                                    Text("\(g.leftSide?.score ?? "0")").foregroundStyle(DS.pearl.opacity(lt.opacity))
+                                    + Text(" – ").foregroundStyle(DS.slate)
+                                    + Text("\(g.rightSide?.score ?? "0")").foregroundStyle(DS.pearl.opacity(rt.opacity))
+                                }
+                            }
                                 .font(.system(size: size, weight: .bold, design: .rounded)).monospacedDigit()
                                 .lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 6)
                             Text(GameText.status(g)).font(.system(size: 14, weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1)
                         }
                     }
                     .frame(maxWidth: .infinity).padding(.top, 18)
-                    side(g.rightSide)
+                    side(g.rightSide, tone: hidden ? .plain : GameText.tone(g.rightSide, in: g))
                 }
                 .environment(\.layoutDirection, .leftToRight)
             } else {
@@ -171,14 +178,14 @@ struct GameCardPeek: View {
         .allowsHitTesting(false)
     }
 
-    private func side(_ c: Competitor?) -> some View {
+    private func side(_ c: Competitor?, tone: ResultTone) -> some View {
         VStack(spacing: 8) {
             if let c {
                 TeamLogo(url: c.logoURL, size: 50, fallbackText: c.abbreviation)
                     .frame(width: 78, height: 78)
                     .background(Circle().fill(DS.s1))
                     .overlay(Circle().strokeBorder(DS.hairline))
-                Text(c.displayName).font(.system(size: 16, weight: .semibold))
+                Text(c.displayName).font(.system(size: 16, weight: tone.weight(.semibold))).opacity(tone.opacity)
                     .lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.75)
             }
         }
@@ -670,10 +677,10 @@ struct GameDetailView: View {
                             let scoreSize: CGFloat = scoreLen >= 6 ? 38 : (scoreLen == 5 ? 44 : (scoreLen == 4 ? 50 : 56))
                             HStack(spacing: 6) {
                                 SpoilerScore(text: g.leftSide?.score ?? "0", hidden: hidden, size: scoreSize,
-                                             dim: g.state == .post && g.leftSide.map { GameText.isLoser($0, in: g) } == true, animated: true) { store.revealed.insert(g.id) }
+                                             tone: GameText.tone(g.leftSide, in: g), animated: true) { store.revealed.insert(g.id) }
                                 Text("–").font(.num(30, .medium)).foregroundStyle(DS.slate)
                                 SpoilerScore(text: g.rightSide?.score ?? "0", hidden: hidden, size: scoreSize,
-                                             dim: g.state == .post && g.rightSide.map { GameText.isLoser($0, in: g) } == true, animated: true) { store.revealed.insert(g.id) }
+                                             tone: GameText.tone(g.rightSide, in: g), animated: true) { store.revealed.insert(g.id) }
                             }
                             .lineLimit(1)
                             .frame(maxWidth: .infinity)
@@ -782,7 +789,9 @@ struct GameDetailView: View {
                     .background(Circle().fill(RadialGradient(colors: [col.opacity(0.35), DS.s1], center: .center, startRadius: 0, endRadius: 52)))
                     .overlay(Circle().strokeBorder(DS.hairline))
                 // Build 11 (owner): full names on the card ("Crystal Palace", not "C Palace").
-                Text((c.seed.map { $0 + " " } ?? "") + c.displayName).font(.system(size: 16, weight: .semibold)).foregroundStyle(DS.pearl)
+                let tone = hidden ? ResultTone.plain : GameText.tone(c, in: g)
+                Text((c.seed.map { $0 + " " } ?? "") + c.displayName).font(.system(size: 16, weight: tone.weight(.semibold))).foregroundStyle(DS.pearl)
+                    .opacity(tone.opacity)
                     .lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.75)
                     .fixedSize(horizontal: false, vertical: true)
                 if let r = c.record, !r.isEmpty {
@@ -819,21 +828,23 @@ struct GameDetailView: View {
                 HStack(spacing: 6) {
                     TeamLogo(url: g.leftSide?.logoURL, size: 26)
                     Text(g.leftSide?.displayShort ?? "").font(.rounded(14, .bold)).lineLimit(1).minimumScaleFactor(0.7)
+                        .opacity(hidden ? 1 : GameText.tone(g.leftSide, in: g).opacity)
                 }
             }
             Spacer(minLength: 4)
             HStack(spacing: 8) {
-                if g.state != .pre { SpoilerScore(text: g.leftSide?.score ?? "0", hidden: hidden, size: 22) { store.revealed.insert(g.id) } }
+                if g.state != .pre { SpoilerScore(text: g.leftSide?.score ?? "0", hidden: hidden, size: 22, tone: GameText.tone(g.leftSide, in: g)) { store.revealed.insert(g.id) } }
                 if g.isLive { LiveClockPill(game: g, size: 13) } else {
                     Text(g.state == .pre ? GameText.time(g.date) : GameText.status(g)).font(.rounded(13, .heavy)).foregroundStyle(.white.opacity(0.85)).lineLimit(1)
                 }
-                if g.state != .pre { SpoilerScore(text: g.rightSide?.score ?? "0", hidden: hidden, size: 22) { store.revealed.insert(g.id) } }
+                if g.state != .pre { SpoilerScore(text: g.rightSide?.score ?? "0", hidden: hidden, size: 22, tone: GameText.tone(g.rightSide, in: g)) { store.revealed.insert(g.id) } }
             }
             .fixedSize()
             Spacer(minLength: 4)
             teamLink(g.rightSide) {
                 HStack(spacing: 6) {
                     Text(g.rightSide?.displayShort ?? "").font(.rounded(14, .bold)).lineLimit(1).minimumScaleFactor(0.7)
+                        .opacity(hidden ? 1 : GameText.tone(g.rightSide, in: g).opacity)
                     TeamLogo(url: g.rightSide?.logoURL, size: 26)
                 }
             }
@@ -1118,9 +1129,12 @@ struct StatsTab: View {
             .font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary)
             ForEach([game.away, game.home].compactMap { $0 }) { c in
                 HStack(spacing: 0) {
-                    Text(c.abbreviation).font(.rounded(15, .semibold)).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                    let tone = GameText.tone(c, in: game)
+                    Text(c.abbreviation).font(.rounded(15, tone.weight(.semibold))).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                        .opacity(tone.opacity)
                     ForEach(0..<n, id: \.self) { i in Text(c.linescores[safe: i] ?? "").frame(width: col, alignment: .trailing) }
-                    Text(c.score ?? "").fontWeight(.bold).frame(width: col + 6, alignment: .trailing)
+                    Text(c.score ?? "").fontWeight(tone.scoreWeight(.bold)).frame(width: col + 6, alignment: .trailing)
+                        .opacity(tone.opacity)
                 }
                 .font(.num(15, .regular)).monospacedDigit()
             }
@@ -1491,7 +1505,8 @@ struct ResultsTab: View {
                     Text("\(i + 1)").font(.rounded(15, .bold)).frame(width: 26).foregroundStyle(Theme.secondary)
                     TeamLogo(url: c.headshotURL ?? c.logoURL, size: 26, fallbackText: c.abbreviation)
                     VStack(alignment: .leading) {
-                        Text(c.displayName).font(.subheadline.weight(c.isWinner == true ? .bold : .regular))
+                        let tone = hidden ? ResultTone.plain : GameText.tone(c, in: game)
+                        Text(c.displayName).font(.subheadline.weight(tone.weight(.regular))).opacity(tone.opacity)
                         if let r = c.record { Text(r).font(.rounded(12, .regular)).foregroundStyle(Theme.tertiary) }
                     }
                     Spacer()

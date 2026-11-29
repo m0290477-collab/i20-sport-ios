@@ -579,12 +579,13 @@ struct H2HV2: View {
                 VStack(alignment: .leading, spacing: 0) {
                     V2CardHeader(symbol: "clock.arrow.circlepath", tint: Theme.brand, title: L.s("Last 5 meetings")).padding(.bottom, 8)
                     ForEach(ms) { m in
+                        let t = ResultTone.pair(text: m.score)
                         HStack(spacing: 8) {
                             Text(m.date.map { $0.formatted(.dateTime.month(.abbreviated).day().year().locale(L.language.locale)) } ?? "").font(.rounded(13, .semibold))
                                 .foregroundStyle(Theme.tertiary).frame(width: 96, alignment: .leading)
-                            Text(ClubName.short(m.home, game: game)).font(.rounded(15, .bold)).lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity, alignment: .trailing)
-                            Text(m.score.replacingOccurrences(of: " - ", with: "–")).font(.num(17, .heavy)).monospacedDigit().frame(width: 50)
-                            Text(ClubName.short(m.away, game: game)).font(.rounded(15, .bold)).lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity, alignment: .leading)
+                            Text(ClubName.short(m.home, game: game)).font(.rounded(15, t.0.weight(.semibold))).lineLimit(1).minimumScaleFactor(0.8).opacity(t.0.opacity).frame(maxWidth: .infinity, alignment: .trailing)
+                            ToneScore(text: m.score, size: 17).frame(width: 56)
+                            Text(ClubName.short(m.away, game: game)).font(.rounded(15, t.1.weight(.semibold))).lineLimit(1).minimumScaleFactor(0.8).opacity(t.1.opacity).frame(maxWidth: .infinity, alignment: .leading)
                         }
                         .padding(.vertical, 11)
                         Rectangle().fill(Theme.hairline).frame(height: 1)

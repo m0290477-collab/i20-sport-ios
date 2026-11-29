@@ -98,8 +98,8 @@ struct TennisRow: View {
                 HStack(spacing: 8) {
                     TennisFlags(c: c)
                     Text(c.pairName ?? c.shortName)
-                        .font(.rounded(16, c.isWinner == true ? .bold : .medium))
-                        .foregroundStyle(c.isWinner == false && game.state == .post ? Color.white.opacity(0.7) : .white)
+                        .font(.rounded(16, (hidden ? ResultTone.plain : GameText.tone(c, in: game)).weight(.medium)))
+                        .foregroundStyle(.white)
                         .lineLimit(1).minimumScaleFactor(0.75).truncationMode(.tail)
                     if let s = c.seed, !s.isEmpty { Text("(\(s))").font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary).fixedSize() }
                     Spacer(minLength: 6)
@@ -117,6 +117,7 @@ struct TennisRow: View {
                     .frame(width: 10)
                 }
                 .frame(minHeight: 26)
+                .opacity((hidden ? ResultTone.plain : GameText.tone(c, in: game)).opacity)
             }
         }
         .environment(\.layoutDirection, .leftToRight)
@@ -148,7 +149,7 @@ struct TennisScoreCard: View {
                 HStack(spacing: 10) {
                     TennisFlags(c: c, width: 28)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(c.pairName ?? c.name).font(.rounded(17, c.isWinner == true ? .heavy : .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                        Text(c.pairName ?? c.name).font(.rounded(17, (hidden ? ResultTone.plain : GameText.tone(c, in: game)).weight(.semibold))).lineLimit(1).minimumScaleFactor(0.7)
                         if c.pairName != nil { Text(c.name).font(.rounded(12, .medium)).foregroundStyle(Theme.tertiary).lineLimit(1).minimumScaleFactor(0.7) }
                     }
                     Spacer(minLength: 6)
@@ -159,6 +160,7 @@ struct TennisScoreCard: View {
                     }
                     .frame(width: 14)
                 }
+                .opacity((hidden ? ResultTone.plain : GameText.tone(c, in: game)).opacity)
             }
         }
         .environment(\.layoutDirection, .leftToRight)

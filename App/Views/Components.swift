@@ -436,7 +436,10 @@ struct SpoilerScore: View {
     var size: CGFloat = 30
     var dim: Bool = false
     var animated: Bool = false
+    /// Build 13: winner heavy + bright, loser semibold at 45 %.
+    var tone: ResultTone = .plain
     var reveal: () -> Void
+    private var t: ResultTone { dim && tone == .plain ? .loss : tone }
     var body: some View {
         if hidden {
             Button(action: { withAnimation(Theme.ease) { reveal() } }) {
@@ -456,8 +459,8 @@ struct SpoilerScore: View {
     }
     private var label: some View {
         Text(text)
-            .font(.system(size: size, weight: .bold, design: .rounded)).monospacedDigit()
-            .foregroundStyle(dim ? DS.mist : DS.pearl)
+            .font(.system(size: size, weight: t.scoreWeight(.bold), design: .rounded)).monospacedDigit()
+            .foregroundStyle(DS.pearl).opacity(t.opacity)
             .lineLimit(1).minimumScaleFactor(0.6)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -541,5 +544,38 @@ struct SportBadge: View {
             .overlay(Glyph(name: SportBadge.glyph(sport), size: size * 0.56).foregroundStyle(.white.opacity(0.92)))
             .frame(width: size, height: size)
             .accessibilityHidden(true)
+    }
+}
+
+/// Build 13: a text score ("2–1", "2 - 1", "1–1 (4–3)") drawn as two numbers, winner heavy + bright,
+/// loser semibold at 45 %, draw both normal. `tones` overrides the score comparison (feed winner flag).
+struct ToneScore: View {
+    let text: String
+    var size: CGFloat = 17
+    var tones: (ResultTone, ResultTone)? = nil
+    var body: some View {
+        let parts = Self.split(text)
+        if let parts {
+            let t = tones ?? ResultTone.pair(text: text)
+            HStack(spacing: 0) {
+                Text(parts.0).font(.num(size, t.0.scoreWeight(.heavy))).foregroundStyle(DS.pearl).opacity(t.0.opacity)
+                Text("–").font(.num(size, .medium)).foregroundStyle(DS.slate).padding(.horizontal, 2)
+                Text(parts.1).font(.num(size, t.1.scoreWeight(.heavy))).foregroundStyle(DS.pearl).opacity(t.1.opacity)
+                if let extra = parts.2 { Text(" " + extra).font(.num(size * 0.7, .semibold)).foregroundStyle(DS.mist) }
+            }
+            .monospacedDigit().lineLimit(1).fixedSize()
+            .environment(\.layoutDirection, .leftToRight)
+        } else {
+            Text(text).font(.num(size, .heavy)).monospacedDigit()
+        }
+    }
+    /// ("2", "1", "(4–3)")
+    static func split(_ s: String) -> (String, String, String?)? {
+        let t = s.trimmingCharacters(in: .whitespaces)
+        let main: Substring, rest: String?
+        if let p = t.firstIndex(of: "(") { main = t[..<p]; rest = String(t[p...]).replacingOccurrences(of: "-", with: "–") } else { main = Substring(t); rest = nil }
+        let n = main.split(whereSeparator: { $0 == "-" || $0 == "–" || $0 == ":" || $0 == " " }).map(String.init).filter { !$0.isEmpty }
+        guard n.count == 2, Int(n[0]) != nil, Int(n[1]) != nil else { return nil }
+        return (n[0], n[1], rest)
     }
 }

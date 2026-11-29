@@ -75,8 +75,6 @@ public enum GameText {
 
     /// Loser's score is dimmed on final games.
     public static func isLoser(_ c: Competitor, in g: Game) -> Bool {
-        guard g.state == .post else { return false }
-        if let w = c.isWinner { return !w && g.competitors.contains { $0.isWinner == true } }
-        return false
+        tone(c, in: g) == .loss
     }
 }

@@ -182,16 +182,17 @@ struct HeadToHeadCard: View {
             if !detail.previousMeetings.isEmpty {
                 Rectangle().fill(Theme.hairline).frame(height: 1).padding(.vertical, 2)
                 ForEach(detail.previousMeetings.prefix(5)) { m in
+                    let lt = GameText.tone(m.leftSide, in: m), rt = GameText.tone(m.rightSide, in: m)
                     HStack(spacing: 8) {
                         Text(GameText.shortDate(m.date)).font(.rounded(13, .semibold)).foregroundStyle(Theme.tertiary)
                             .frame(width: 92, alignment: .leading)
                         Spacer(minLength: 0)
-                        Text(m.leftSide?.abbreviation ?? "").font(.rounded(14, .bold)).frame(width: 40, alignment: .trailing)
+                        Text(m.leftSide?.abbreviation ?? "").font(.rounded(14, lt.weight(.semibold))).opacity(lt.opacity).frame(width: 40, alignment: .trailing)
                         TeamLogo(url: m.leftSide?.logoURL, size: 20, fallbackText: m.leftSide?.abbreviation ?? "")
-                        Text("\(m.leftSide?.score ?? "") – \(m.rightSide?.score ?? "")").font(.num(16, .heavy)).monospacedDigit()
+                        ToneScore(text: "\(m.leftSide?.score ?? "")–\(m.rightSide?.score ?? "")", size: 16, tones: lt == .plain ? nil : (lt, rt))
                             .frame(width: 58)
                         TeamLogo(url: m.rightSide?.logoURL, size: 20, fallbackText: m.rightSide?.abbreviation ?? "")
-                        Text(m.rightSide?.abbreviation ?? "").font(.rounded(14, .bold)).frame(width: 40, alignment: .leading)
+                        Text(m.rightSide?.abbreviation ?? "").font(.rounded(14, rt.weight(.semibold))).opacity(rt.opacity).frame(width: 40, alignment: .leading)
                     }
                 }
             }

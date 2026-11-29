@@ -131,7 +131,7 @@ struct StandByView: View {
                     VStack(spacing: 2) {
                         Text("\(g.leftSide?.displayName ?? "") · \(g.rightSide?.displayName ?? "")").font(.system(size: 16, weight: .bold)).foregroundStyle(.secondary)
                             .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.5)
-                        Text(g.state == .pre ? GameText.time(g.date) : (entry.hidden ? "– –" : "\(g.leftSide?.score ?? "0")–\(g.rightSide?.score ?? "0")"))
+                        (g.state == .pre ? Text(GameText.time(g.date)) : (entry.hidden ? Text("– –") : GameText.toneScore(g, hidden: false, base: .primary)))
                             .font(.system(size: 54, weight: .black)).fontWidth(.condensed).monospacedDigit().minimumScaleFactor(0.5)
                             .widgetAccentable()
                         Text(g.state == .pre ? GameText.shortDate(g.date) : GameText.status(g)).font(.system(size: 14, weight: .semibold))

@@ -211,12 +211,14 @@ struct PPGameRow: View {
                     .frame(width: 52, alignment: .leading).lineLimit(1).minimumScaleFactor(0.7)
                 TeamLogo(url: crest, size: 26, fallbackText: String(opponent.prefix(3)))
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(opponent).font(.rounded(16, .bold)).lineLimit(1).minimumScaleFactor(0.8)
+                    // Build 13: the opponent is dimmed when it lost (the score reads "ours–theirs").
+                    let opp = ResultTone.pair(text: score).1
+                    Text(opponent).font(.rounded(16, opp == .loss ? .semibold : .bold)).lineLimit(1).minimumScaleFactor(0.8).opacity(opp.opacity)
                     let sub = [home.map { $0 ? L.s("Home") : L.s("Away") }, extra].compactMap { $0 }.joined(separator: " · ")
                     if !sub.isEmpty { Text(sub).font(.rounded(12, .semibold)).foregroundStyle(Theme.secondary).lineLimit(1) }
                 }
                 Spacer(minLength: 6)
-                Text(score).font(.num(17, .heavy)).monospacedDigit().environment(\.layoutDirection, .leftToRight)
+                ToneScore(text: score, size: 17)
                 if let pill {
                     Text(pill.0).font(.num(14, .heavy)).foregroundStyle(.black).frame(minWidth: 38).padding(.vertical, 4)
                         .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(pill.1))

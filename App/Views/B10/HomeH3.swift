@@ -177,7 +177,7 @@ struct H3GameRow: View {
     @ViewBuilder
     private func side(_ c: Competitor?, leading: Bool) -> some View {
         if let c {
-            let loser = game.state == .post && GameText.isLoser(c, in: game) && !hidden
+            let tone = hidden ? ResultTone.plain : GameText.tone(c, in: game)
             let mine = store.prefs.isFollowing(teamId: c.id, leagueKey: game.leagueKey)
             let crest = TeamLogo(url: c.logoURL, size: 46, fallbackText: c.abbreviation)
                 .frame(width: 50, height: 50)
@@ -197,8 +197,8 @@ struct H3GameRow: View {
                     if leading, let record, game.state != .post { recordText(record) }
                 }
                 Text(displayName(c))
-                    .font(.system(size: 16.5, weight: .semibold))
-                    .foregroundStyle(loser ? DS.mist : DS.pearl)
+                    .font(.system(size: 16.5, weight: tone.weight(.semibold)))
+                    .foregroundStyle(DS.pearl).opacity(tone.opacity)
                     .lineLimit(1).minimumScaleFactor(0.72)
             }
             .frame(maxWidth: .infinity, alignment: leading ? .leading : .trailing)
@@ -225,10 +225,10 @@ struct H3GameRow: View {
                 let size: CGFloat = len >= 5 ? 24 : (len == 4 ? 28 : 32)
                 HStack(spacing: 7) {
                     SpoilerScore(text: game.leftSide?.score ?? "0", hidden: hidden, size: size,
-                                 dim: game.state == .post && game.leftSide.map { GameText.isLoser($0, in: game) } == true, animated: true) { store.revealed.insert(game.id) }
+                                 tone: GameText.tone(game.leftSide, in: game), animated: true) { store.revealed.insert(game.id) }
                     Text("–").font(.num(20, .medium)).foregroundStyle(DS.slate)
                     SpoilerScore(text: game.rightSide?.score ?? "0", hidden: hidden, size: size,
-                                 dim: game.state == .post && game.rightSide.map { GameText.isLoser($0, in: game) } == true, animated: true) { store.revealed.insert(game.id) }
+                                 tone: GameText.tone(game.rightSide, in: game), animated: true) { store.revealed.insert(game.id) }
                 }
                 .fixedSize()
                 if game.isLive {

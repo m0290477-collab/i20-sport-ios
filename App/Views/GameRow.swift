@@ -50,10 +50,10 @@ struct GameRow: View {
     @ViewBuilder
     private func team(_ c: Competitor?, leading: Bool) -> some View {
         if let c {
-            let loser = game.state == .post && GameText.isLoser(c, in: game) && !hidden
+            let tone = hidden ? ResultTone.plain : GameText.tone(c, in: game)
             let name = Text((c.seed.map { $0 + " " } ?? "") + c.shortName)
-                .font(.system(size: 15.5, weight: loser ? .regular : .medium))
-                .foregroundStyle(loser ? DS.mist : DS.pearl)
+                .font(.system(size: 15.5, weight: tone.weight(.medium)))
+                .foregroundStyle(DS.pearl).opacity(tone.opacity)
                 .lineLimit(1).minimumScaleFactor(0.72)
             let record = (game.state == .pre || game.state == .postponed) ? c.record : nil
             // Build 9: a followed team gets a small mint ★ on its crest's corner (never touches the name).
@@ -93,11 +93,11 @@ struct GameRow: View {
                     .lineLimit(1).minimumScaleFactor(0.6)
             } else {
                 HStack(spacing: 6) {
-                    SpoilerScore(text: game.leftSide?.score ?? "0", hidden: hidden, size: 22, dim: game.state == .post && game.leftSide.map { GameText.isLoser($0, in: game) } == true, animated: true) {
+                    SpoilerScore(text: game.leftSide?.score ?? "0", hidden: hidden, size: 22, tone: GameText.tone(game.leftSide, in: game), animated: true) {
                         store.revealed.insert(game.id)
                     }
                     Text("–").font(.num(16, .medium)).foregroundStyle(DS.slate)
-                    SpoilerScore(text: game.rightSide?.score ?? "0", hidden: hidden, size: 22, dim: game.state == .post && game.rightSide.map { GameText.isLoser($0, in: game) } == true, animated: true) {
+                    SpoilerScore(text: game.rightSide?.score ?? "0", hidden: hidden, size: 22, tone: GameText.tone(game.rightSide, in: game), animated: true) {
                         store.revealed.insert(game.id)
                     }
                 }
@@ -130,15 +130,16 @@ struct GameRow: View {
             }
             let shown = game.competitors.count <= 2 ? game.competitors : Array(game.competitors.prefix(3))
             ForEach(Array(shown.enumerated()), id: \.offset) { idx, c in
+                let tone = hidden ? ResultTone.plain : GameText.tone(c, in: game)
                 HStack(spacing: 8) {
                     if game.competitors.count > 2 { Text("\(idx + 1)").font(.rounded(12, .bold)).foregroundStyle(Theme.tertiary).frame(width: 16) }
                     TeamLogo(url: c.headshotURL ?? c.logoURL, size: 26, fallbackText: c.abbreviation)
-                    Text(c.displayShort).font(.rounded(16, c.isWinner == true ? .bold : .medium)).lineLimit(1)
+                    Text(c.displayShort).font(.rounded(16, tone.weight(.medium))).lineLimit(1).opacity(tone.opacity)
                     if let r = c.record { Text(r).font(.rounded(12, .medium)).foregroundStyle(Theme.tertiary) }
                     Spacer()
                     if !hidden, game.state != .pre {
                         Text(c.linescores.isEmpty ? (c.score ?? "") : c.linescores.joined(separator: " "))
-                            .font(.num(16, .bold)).monospacedDigit()
+                            .font(.num(16, tone.scoreWeight(.bold))).monospacedDigit().opacity(tone.opacity)
                     } else if hidden, game.state != .pre {
                         I20Icon("eye.slash", size: 12, weight: .regular).foregroundStyle(Theme.tertiary)
                     }

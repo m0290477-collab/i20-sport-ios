@@ -148,14 +148,15 @@ struct LAGameBody: View {
                 }
             }
             HStack(alignment: .center, spacing: 10) {
-                team(sides.left, star: .leading)
-                if !pre { score(sides.left.score) }
+                let tones = state.isFinal && !state.hidden ? ResultTone.pair(Int(sides.left.score), Int(sides.right.score)) : (.plain, .plain)
+                team(sides.left, star: .leading).opacity(tones.0.opacity)
+                if !pre { score(sides.left.score).opacity(tones.0.opacity) }
                 Spacer(minLength: 4)
                 if pre, let ko = attrs.kickoff { LAPreGame(kickoff: ko).frame(minWidth: 120) }
                 else { LAClock(state: state).frame(minWidth: 70) }
                 Spacer(minLength: 4)
-                if !pre { score(sides.right.score) }
-                team(sides.right, star: .trailing)
+                if !pre { score(sides.right.score).opacity(tones.1.opacity) }
+                team(sides.right, star: .trailing).opacity(tones.1.opacity)
             }
             if let hot = state.hotMoment, !state.hidden, !hot.isEmpty {
                 HStack(spacing: 5) {

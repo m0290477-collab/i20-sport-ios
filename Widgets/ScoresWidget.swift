@@ -173,16 +173,17 @@ struct CompactGame: View {
         }
     }
     private func line(_ c: Competitor?) -> some View {
-        HStack(spacing: 4) {
+        let tone = hidden ? ResultTone.plain : GameText.tone(c, in: game)
+        return HStack(spacing: 4) {
             WidgetLogo(url: c?.logoURL, size: 14)
             Text(c?.displayName ?? "").font(.system(size: 11, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.55)
             Spacer(minLength: 2)
             if game.state != .pre {
                 Text(hidden ? "–" : (c?.score ?? ""))
                     .font(.system(size: 13, weight: .heavy)).fontWidth(.condensed).monospacedDigit()
-                    .foregroundStyle(GameText.isLoser(c ?? Competitor(id: "", name: "", shortName: "", abbreviation: ""), in: game) ? .secondary : .primary)
             }
         }
+        .opacity(tone.opacity)
     }
 }
 
@@ -192,14 +193,14 @@ struct SmallGame: View {
     var body: some View {
         VStack(spacing: 6) {
             HStack {
-                VStack { WidgetLogo(url: game.leftSide?.logoURL, size: 30); Text(game.leftSide?.displayName ?? "").font(.caption2.weight(.semibold)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.55) }
+                VStack { WidgetLogo(url: game.leftSide?.logoURL, size: 30); Text(game.leftSide?.displayName ?? "").font(.caption2.weight(.semibold)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.55).opacity(hidden ? 1 : GameText.tone(game.leftSide, in: game).opacity) }
                 Spacer()
-                VStack { WidgetLogo(url: game.rightSide?.logoURL, size: 30); Text(game.rightSide?.displayName ?? "").font(.caption2.weight(.semibold)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.55) }
+                VStack { WidgetLogo(url: game.rightSide?.logoURL, size: 30); Text(game.rightSide?.displayName ?? "").font(.caption2.weight(.semibold)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.55).opacity(hidden ? 1 : GameText.tone(game.rightSide, in: game).opacity) }
             }
             if game.state == .pre {
                 Text(GameText.dayTime(game.date)).font(.caption.weight(.bold))
             } else {
-                Text(hidden ? "– · –" : "\(game.leftSide?.score ?? "0") – \(game.rightSide?.score ?? "0")")
+                (hidden ? Text("– · –") : GameText.toneScore(game, hidden: false, sep: " – ", base: .primary))
                     .font(.system(size: 26, weight: .heavy)).fontWidth(.condensed).monospacedDigit()
                 Text(GameText.status(game)).font(.caption2).foregroundStyle(game.isLive ? Color(red: 1, green: 0.322, blue: 0.278) : .secondary)
             }

@@ -98,16 +98,16 @@ public struct WNextGameView: View {
             VStack(spacing: 6) {
                 Text(LeagueCatalog.league(g.leagueKey)?.shortEn ?? "").font(wFont(11, .heavy)).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
                 HStack {
-                    side(g.leftSide)
+                    side(g.leftSide, hidden ? .plain : GameText.tone(g.leftSide, in: g))
                     Spacer(minLength: 2)
                     if g.state == .pre {
                         Text("vs").font(wFont(13, .heavy)).foregroundStyle(.white.opacity(0.5))
                     } else {
-                        Text(hidden ? "–" : "\(g.leftSide?.score ?? "0")–\(g.rightSide?.score ?? "0")").font(wFont(24, .heavy)).monospacedDigit()
+                        (hidden ? Text("–") : GameText.toneScore(g, hidden: hidden)).font(wFont(24, .heavy)).monospacedDigit()
                             .lineLimit(1).minimumScaleFactor(0.6)
                     }
                     Spacer(minLength: 2)
-                    side(g.rightSide)
+                    side(g.rightSide, hidden ? .plain : GameText.tone(g.rightSide, in: g))
                 }
                 if g.state == .pre {
                     Text(g.date, style: .relative).font(wFont(15, .heavy)).foregroundStyle(widgetBrand).monospacedDigit()
@@ -126,11 +126,12 @@ public struct WNextGameView: View {
             }
         }
     }
-    private func side(_ c: Competitor?) -> some View {
+    private func side(_ c: Competitor?, _ tone: ResultTone) -> some View {
         VStack(spacing: 4) {
             WLogo(url: c?.logoURL, size: 34)
             // Build 12: full name (Arabic in Arabic), scaled to fit, two lines at most.
-            Text(c?.displayName ?? "").font(wFont(12, .heavy)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.55)
+            Text(c?.displayName ?? "").font(wFont(12, tone.isLoss ? .semibold : .heavy)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.55)
+                .opacity(tone.opacity)
         }
     }
 }
@@ -166,13 +167,15 @@ public struct WLiveListView: View {
             HStack(spacing: 6) {
                 WLogo(url: g.leftSide?.logoURL, size: 18)
                 Text(g.leftSide?.displayName ?? "").font(wFont(13, .bold)).lineLimit(1).minimumScaleFactor(0.55)
+                    .opacity(hidden ? 1 : GameText.tone(g.leftSide, in: g).opacity)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if g.state == .pre {
                     Text(GameText.time(g.date)).font(wFont(13, .heavy)).monospacedDigit().foregroundStyle(.white.opacity(0.75))
                 } else {
-                    Text(hidden ? "– : –" : "\(g.leftSide?.score ?? "0") – \(g.rightSide?.score ?? "0")").font(wFont(15, .heavy)).monospacedDigit()
+                    (hidden ? Text("– : –") : GameText.toneScore(g, hidden: hidden, sep: " – ")).font(wFont(15, .heavy)).monospacedDigit()
                 }
                 Text(g.rightSide?.displayName ?? "").font(wFont(13, .bold)).lineLimit(1).minimumScaleFactor(0.55)
+                    .opacity(hidden ? 1 : GameText.tone(g.rightSide, in: g).opacity)
                     .frame(maxWidth: .infinity, alignment: .trailing)
                 WLogo(url: g.rightSide?.logoURL, size: 18)
                 Text(g.state == .pre ? "" : GameText.status(g)).font(wFont(10, .heavy)).foregroundStyle(g.isLive ? widgetLive : .white.opacity(0.5))
@@ -253,8 +256,8 @@ public struct WLockRectView: View {
                     Text((g.leftSide?.displayName ?? "") + " v " + (g.rightSide?.displayName ?? ""))
                         .font(wFont(15, .heavy)).lineLimit(2).minimumScaleFactor(0.55)
                 } else {
-                    rectRow(g.leftSide, g.leftSide?.score)
-                    rectRow(g.rightSide, g.rightSide?.score)
+                    rectRow(g.leftSide, g.leftSide?.score, hidden ? .plain : GameText.tone(g.leftSide, in: g))
+                    rectRow(g.rightSide, g.rightSide?.score, hidden ? .plain : GameText.tone(g.rightSide, in: g))
                 }
             }
             .environment(\.layoutDirection, .leftToRight)
@@ -262,12 +265,13 @@ public struct WLockRectView: View {
             Text(L.s("Follow a team")).font(wFont(13, .semibold))
         }
     }
-    private func rectRow(_ c: Competitor?, _ score: String?) -> some View {
+    private func rectRow(_ c: Competitor?, _ score: String?, _ tone: ResultTone) -> some View {
         HStack(spacing: 4) {
-            Text(c?.displayName ?? "").font(wFont(14, .bold)).lineLimit(1).minimumScaleFactor(0.5)
+            Text(c?.displayName ?? "").font(wFont(14, tone.isLoss ? .semibold : .bold)).lineLimit(1).minimumScaleFactor(0.5)
             Spacer(minLength: 2)
             Text(hidden ? "–" : (score ?? "0")).font(wFont(15, .heavy)).monospacedDigit()
         }
+        .opacity(tone.opacity)
     }
     private func line(_ g: Game) -> String {
         let l = g.leftSide.map { TeamNames.compact($0.name) } ?? "", r = g.rightSide.map { TeamNames.compact($0.name) } ?? ""
