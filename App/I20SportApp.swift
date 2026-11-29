@@ -56,6 +56,9 @@ struct I20SportApp: App {
                     #endif
                     // Warm the image cache once a day: every league logo, then followed teams' crests.
                     ImageCache.prefetch(LeagueCatalog.all.compactMap(\.logoURL) + store.prefs.followedTeams.compactMap(\.logoURL).flatMap { TeamLogo.candidates($0) })
+                    // Build 12: Legends hero portraits (featured + the top of every sport) and their small faces from our
+                    // mirror, so the Hall of Fame never opens on letter placeholders.
+                    LegendsStore.shared.prefetchPhotos()
                     MatchAlerts.refreshOnLaunch()
                     MatchDay.onLaunch(store: store)
                 }

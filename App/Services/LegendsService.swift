@@ -194,6 +194,24 @@ final class LegendsStore {
     }
     var all: [Legend] { (file?.legends ?? []).compactMap { legends[$0.id] } }
 
+    /// Build 12: hero portraits (large) for the featured legends and each sport's top 3, small faces for all,
+    /// fetched from our photo mirror into the disk cache (once a launch, background priority).
+    @ObservationIgnored private var prefetched = false
+    func prefetchPhotos() {
+        guard !prefetched else { return }
+        prefetched = true
+        let all = self.all
+        let picks = ["messi", "ronaldo", "jordan", "gretzky", "ali"].compactMap { legends[$0] }
+        let day = Calendar.current.ordinality(of: .day, in: .year, for: Date()) ?? 1
+        var heroes: [Legend] = all.isEmpty ? [] : [all[day % all.count]]
+        heroes += picks
+        for s in Set(all.map(\.sport)) { heroes += ranked(sport: s).prefix(3) }
+        var seen = Set<String>()
+        let big = heroes.filter { seen.insert($0.id).inserted }.compactMap { URL(string: $0.photo.url) }
+        ImageCache.warm(big, maxPixel: 1200)
+        ImageCache.warm(all.compactMap { URL(string: $0.photo.url) }.filter { !big.contains($0) }, maxPixel: 480)
+    }
+
     // MARK: categories & regions (v2)
 
     var regions: [LegendCategory] { file?.regions ?? [] }

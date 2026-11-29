@@ -1299,7 +1299,10 @@ async function lineupsCheck(league, e) {
 }
 
 // ---------------------------------------------------------------- build 10: people & place pages, crash log
-const b10 = require('./b10').make({ fetchJSON, UA: UA_MC, FM, cached, send, readBody: (req, limit) => new Promise((ok, no) => { let n = 0, b = ''; req.on('data', (c) => { n += c.length; if (n > limit) { no(new Error('big')); req.destroy(); } else b += c; }); req.on('end', () => ok(b)); req.on('error', no); }),
+// Build 12: photo mirror (two sizes, long cache); people/place payloads get their photos mirrored as they go out.
+const b12 = require('./b12').make({ dataDir: DATA, log, UA: 'i20Sport/1.0 (https://i20i.com; m0290477@gmail.com) relay' });
+Object.assign(routes, b12.routes);
+const b10 = require('./b10').make({ fetchJSON, UA: UA_MC, FM, cached, send: (res, code, obj, hdr) => { if (code === 200) b12.scan(obj); return send(res, code, obj, hdr); }, readBody: (req, limit) => new Promise((ok, no) => { let n = 0, b = ''; req.on('data', (c) => { n += c.length; if (n > limit) { no(new Error('big')); req.destroy(); } else b += c; }); req.on('end', () => ok(b)); req.on('error', no); }),
   clean, allow, store, log, dataDir: DATA, fmLeague, FM_LEAGUE, findTeamId, flagOf });
 b10.setCacheDel((k) => cache.delete(k));
 Object.assign(routes, b10.routes);
@@ -1310,7 +1313,8 @@ const server = http.createServer(async (req, res) => {
   p = p.replace(/\/+$/, '') || '/';
   const h = routes[`${req.method} ${p}`];
   const ip = req.headers['x-real-ip'] || req.socket.remoteAddress;
-  if (!allow('ip:' + ip, 120, 10000)) return send(res, 429, { error: 'rate limited' });
+  // Photos come in bursts (a legends grid): their own, larger budget.
+  if (p === '/img' ? !allow('img:' + ip, 900, 10000) : !allow('ip:' + ip, 120, 10000)) return send(res, 429, { error: 'rate limited' });
   if (!h && req.method === 'GET' && p.startsWith('/sb/')) { if (await fmsb.handle(p, url, send, res)) return; }
   if (!h) return send(res, 404, { error: 'not found' });
   try { await h(req, res, url); } catch (e) { log('route', p, e.message); if (!res.headersSent) send(res, 500, { error: 'internal' }); }

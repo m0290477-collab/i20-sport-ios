@@ -41,6 +41,14 @@ actor ImageCache {
         Task.detached(priority: .utility) { for u in urls.prefix(24) where ImageCache.shared.cached(u) == nil { _ = await ImageCache.shared.image(u) } }
     }
 
+    /// Build 12: disk warm-up from our photo mirror at a size class (Legends portraits), utility priority, one at a time.
+    nonisolated static func warm(_ urls: [URL], maxPixel: Int) {
+        guard !urls.isEmpty else { return }
+        Task.detached(priority: .utility) {
+            for u in urls.prefix(240) where ImageCache.shared.cached(u, maxPixel: maxPixel) == nil { await ImageCache.shared.toDisk(u, maxPixel: maxPixel) }
+        }
+    }
+
     /// Keeps the on-disk image files under ~200 MB (oldest first out).
     func trimDisk(limit: Int = 200 * 1024 * 1024) {
         let keys: [URLResourceKey] = [.contentModificationDateKey, .fileSizeKey]
@@ -94,6 +102,31 @@ actor ImageCache {
         return URL(string: s.replacingCharacters(in: r, with: "/\(pick)px-")) ?? url
     }
 
+    /// Build 12: our photo mirror on the relay for any Wikimedia-hosted image (s ≤ 480 px for faces and rows,
+    /// l ≤ 1280 px for hero portraits). Nil for every other host.
+    nonisolated static func mirrorURL(_ url: URL, maxPixel: Int) -> URL? {
+        let s = url.absoluteString
+        guard s.hasPrefix("https://upload.wikimedia.org/") || s.hasPrefix("https://thumb.wikimedia.org/") else { return nil }
+        var allowed = CharacterSet.alphanumerics; allowed.insert(charactersIn: "-._~")
+        guard let q = s.addingPercentEncoding(withAllowedCharacters: allowed) else { return nil }
+        return URL(string: "https://srv.irqus.com/i20/img?s=\(maxPixel > 600 ? "l" : "s")&u=" + q)
+    }
+
+    /// Mirrored photos are stored per size class (a small face file must never stand in for a hero portrait).
+    private func diskPath(_ url: URL, _ maxPixel: Int) -> URL {
+        ImageCache.mirrorURL(url, maxPixel: maxPixel) == nil ? file(url)
+            : file(URL(string: url.absoluteString + (maxPixel > 600 ? "#mirror-l" : "#mirror-s")) ?? url)
+    }
+
+    /// Build 12: puts a mirrored photo on disk without decoding it (prefetch: no memory churn).
+    func toDisk(_ url: URL, maxPixel: Int) async {
+        let path = diskPath(url, maxPixel)
+        guard !FileManager.default.fileExists(atPath: path.path), let m = ImageCache.mirrorURL(url, maxPixel: maxPixel) else { return }
+        if let (d, r) = try? await ImageCache.session.data(from: m), (r as? HTTPURLResponse)?.statusCode == 200, d.count > 64 {
+            try? d.write(to: path, options: .atomic)
+        }
+    }
+
     private func file(_ url: URL) -> URL {
         let h = url.absoluteString.unicodeScalars.reduce(UInt64(5381)) { ($0 << 5) &+ $0 &+ UInt64($1.value) }
         return dir.appendingPathComponent(String(h))
@@ -113,9 +146,21 @@ actor ImageCache {
         let mkey = ImageCache.key(url, maxPixel)
         if let m = memory.object(forKey: mkey as NSURL) { return m }
         if let t = inFlight[mkey] { return await t.value }
-        let path = file(url)
+        // Mirrored photos are stored per size class (a small face file must never stand in for a hero portrait).
+        let path = diskPath(url, maxPixel)
         let t = Task.detached(priority: .utility) { () -> UIImage? in
             if let d = try? Data(contentsOf: path), let img = ImageCache.decode(d, maxPixel: maxPixel) { return img }
+            // Build 12: Wikimedia-hosted photos come from our own mirror first (two pre-resized sizes, cached for a
+            // year); upstream only when the mirror has nothing for it.
+            if let m = ImageCache.mirrorURL(url, maxPixel: maxPixel) {
+                var mr = URLRequest(url: m)
+                mr.timeoutInterval = 8
+                if let (d, r) = try? await ImageCache.session.data(for: mr), (r as? HTTPURLResponse)?.statusCode == 200,
+                   let img = ImageCache.decode(d, maxPixel: maxPixel) {
+                    try? d.write(to: path, options: .atomic)
+                    return img
+                }
+            }
             var req = URLRequest(url: ImageCache.fetchURL(url))
             req.setValue("i20Sport/1.0 (https://i20i.com)", forHTTPHeaderField: "User-Agent") // Wikimedia asks for a UA
             guard let (d, r) = try? await ImageCache.session.data(for: req),
