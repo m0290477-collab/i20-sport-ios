@@ -42,7 +42,10 @@ enum MainSection: Hashable {
     /// above My Teams; On this day removed; Rivalries and Compare live inside Legends; Calendar is the header's
     /// calendar button; My Players is Home's card; Customize (menu Edit + Settings), Widget and Alerts (Settings
     /// rows) left the buttons.
-    static let quick: [MainSection] = [.moments, .legends, .play, .predict, .quiz, .myXI, .transfers]
+    /// Build 12 (owner): one row, no paging: Predict, Quiz and My XI live inside Play (inline switch).
+    static let quick: [MainSection] = [.moments, .legends, .play, .transfers]
+    /// The games inside Play, in switch order.
+    static let playGames: [MainSection] = [.predict, .quiz, .myXI]
 
     var title: String {
         switch self {
@@ -179,8 +182,17 @@ final class Router {
     func go(_ s: MainSection) {
         if showMenu { showMenu = false }
         if !path.isEmpty { path = NavigationPath() }
+        // Build 12: Predict, Quiz and My XI are panes of Play (no screens of their own).
+        if MainSection.playGames.contains(s) {
+            if playGame != s { playGame = s }
+            if main != .play { main = .play }
+            return
+        }
         if main != s { main = s }
     }
+
+    /// Build 12: the game shown inside Play (Predict · Quiz · My XI).
+    var playGame: MainSection = .predict
 
     /// Push a detail screen (team, player, legend, game, match-centre person …).
     func push<V: Hashable>(_ v: V) {
@@ -255,7 +267,7 @@ final class Router {
             switch t { case .predict: go(.predict); case .builder: go(.myXI); case .transfers: go(.transfers) }
         }
     }
-    var showQuiz: Bool { get { main == .quiz } set { if newValue { go(.quiz) } } }
+    var showQuiz: Bool { get { main == .play && playGame == .quiz } set { if newValue { go(.quiz) } } }
     var showSearch: Bool { get { main == .search } set { if newValue { go(.search) } } }
     var showSettings: Bool { get { main == .settings } set { if newValue { go(.settings) } } }
     var showCustomize: Bool { get { main == .customize } set { if newValue { go(.customize) } } }
@@ -538,7 +550,17 @@ struct MainTitle: View {
     var subtitle: String? = nil
     var tip: FeatureTip? = nil
     var trailing: AnyView? = nil
+    @Environment(\.i20PlayPane) private var playPane
     var body: some View {
+        if playPane {
+            // Inside Play: Play's title and switch are above; keep only the screen's own action (e.g. Share).
+            if let trailing { HStack { Spacer(minLength: 0); trailing }.padding(.bottom, 2) }
+        } else {
+            full
+        }
+    }
+
+    private var full: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 10) {
                 if let glyph {

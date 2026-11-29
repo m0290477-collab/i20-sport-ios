@@ -16,7 +16,6 @@ import SwiftUI
 struct C5Menu: View {
     @Environment(DataStore.self) private var store
     @Environment(Router.self) private var router
-    @State private var page: Int? = 0
     private var status: LeagueStatus { LeagueStatus.shared }
 
     // Mockup numbers.
@@ -39,11 +38,11 @@ struct C5Menu: View {
         return s.isEmpty ? "i20" : s.uppercased()
     }
 
-    /// The fixed part above the leagues list: padding 10 + top 44 + 10 + search 62 + circles 79 + dots 12 + divider 16 + cards 112.
+    /// The fixed part above the leagues list: padding 10 + top 44 + 10 + search 62 + circles 79 + divider 16 + cards 112.
     private var listMax: CGFloat {
         let screen = UIScreen.main.bounds.height
         let pop = min(M.maxHeight, screen - 118 - 34)
-        return max(200, pop - 345)
+        return max(200, pop - 333)
     }
 
     var body: some View {
@@ -144,47 +143,14 @@ struct C5Menu: View {
 
     // MARK: quick circles (52 on a 58 step; swipe by 4, the next one peeks)
 
-    private var pages: [[MainSection]] {
-        stride(from: 0, to: MainSection.quick.count, by: 4).map { Array(MainSection.quick[$0..<min($0 + 4, MainSection.quick.count)]) }
-    }
-
+    /// Build 12 (owner): the four circles on ONE row (Moments · Legends · Play · Transfers), no paging, no dots.
     private var quickRow: some View {
-        VStack(spacing: 7) {
-            ScrollView(.horizontal) {
-                HStack(spacing: 0) {
-                    ForEach(Array(pages.enumerated()), id: \.offset) { i, items in
-                        HStack(spacing: 0) { ForEach(items, id: \.self) { s in quick(s).frame(width: M.step) } }
-                            .frame(width: M.step * 4, alignment: .leading)
-                            .id(i)
-                    }
-                }
-                .scrollTargetLayout()
-                .padding(.leading, 2)
-                .padding(.trailing, M.width - 16 - M.step * 4 - 2)
-            }
-            .scrollIndicators(.hidden)
-            .scrollTargetBehavior(.viewAligned)
-            .scrollPosition(id: $page)
-            .frame(height: 79)
-            .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.865),
-                                         .init(color: .black.opacity(0.28), location: 0.93), .init(color: .clear, location: 0.98)],
-                                 startPoint: .leading, endPoint: .trailing))
-            if pages.count > 1 {
-                HStack(spacing: 5) {
-                    ForEach(0..<pages.count, id: \.self) { i in
-                        Capsule().fill(i == (page ?? 0) ? DS.pearl.opacity(0.85) : Color.white.opacity(0.2))
-                            .frame(width: i == (page ?? 0) ? 14 : 5, height: 5)
-                    }
-                }
-                .animation(DS.Motion.move, value: page)
-                .accessibilityHidden(true)
-            }
+        HStack(spacing: 0) {
+            ForEach(MainSection.quick, id: \.self) { s in quick(s).frame(maxWidth: .infinity) }
         }
+        .frame(height: 79)
+        .padding(.horizontal, 4)
         .environment(\.layoutDirection, .leftToRight)
-        .onAppear {
-            // Open on the page that holds the current section.
-            if let i = MainSection.quick.firstIndex(of: router.main) { page = i / 4 }
-        }
     }
 
     private var anyLive: Bool { store.prefs.homeLeagues.contains { status.live($0, store: store) > 0 } }
@@ -194,13 +160,13 @@ struct C5Menu: View {
     private func badge(_ s: MainSection) -> Badge? {
         switch s {
         case .moments: return liveGames > 0 ? .count(liveGames) : nil        // live games making moments now
-        case .predict: return anyLive ? .dot : nil
+        case .play: return anyLive ? .dot : nil          // Predict lives in Play
         default: return nil
         }
     }
 
     private func quick(_ s: MainSection) -> some View {
-        let on = router.main == s
+        let on = router.main == s || (s == .play && MainSection.playGames.contains(router.main))
         let tint = Color(hex: s.tintHex)
         return Button { router.go(s) } label: {
             VStack(spacing: 7) {
