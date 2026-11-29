@@ -113,7 +113,7 @@ struct TablePositionsCard: View {
     let homeColor: Color
     let awayColor: Color
 
-    private struct Row: Identifiable { let id: String; let rank: Int; let name: String; let logo: URL?; let played: String?; let points: String?; let color: Color }
+    private struct Row: Identifiable { let id: String; let rank: Int; let name: String; let logo: URL?; let played: String?; let points: String?; let color: Color; let pointsLabel: String }
 
     private var rows: (String, [Row])? {
         let ids = game.competitors.map(\.id)
@@ -126,7 +126,8 @@ struct TablePositionsCard: View {
             let color = c.id == game.home?.id ? homeColor : awayColor
             return Row(id: c.id, rank: r.rank, name: c.displayName, logo: c.logoURL,
                        played: gp.flatMap { $0 < r.values.count ? r.values[$0] : nil },
-                       points: pts.flatMap { $0 < r.values.count ? r.values[$0] : nil }, color: color)
+                       points: pts.flatMap { $0 < r.values.count ? r.values[$0] : nil }, color: color,
+                       pointsLabel: pts.map { L.s(t.columns[$0].uppercased()) } ?? L.s("PTS"))
         }.sorted { $0.rank < $1.rank }
         return out.isEmpty ? nil : (t.name, out)
     }
@@ -143,7 +144,7 @@ struct TablePositionsCard: View {
                         Text(r.name).font(.rounded(16, .semibold)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.75)
                         Spacer(minLength: 6)
                         if let p = r.played { stat(p, L.s("GP")) }
-                        if let p = r.points { stat(p, L.s("PTS")) }
+                        if let p = r.points { stat(p, r.pointsLabel) }
                     }
                     .padding(.vertical, 6).padding(.horizontal, 10)
                     .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(r.color.opacity(0.14)))
@@ -176,7 +177,7 @@ struct KeyPlayersCard: View {
     private func picks(_ c: Competitor?, side: MCSide?) -> [Pick] {
         guard let c else { return [] }
         var out: [Pick] = []
-        if let ls = detail?.leaders?[c.id] {
+        if game.sport != .soccer, let ls = detail?.leaders?[c.id] {
             for l in ls.prefix(2) { out.append(Pick(name: l.name, line: [L.s(l.title), l.value].filter { !$0.isEmpty }.joined(separator: " · "), photo: l.headshot, team: c.id)) }
         }
         if game.sport == .soccer {
@@ -189,7 +190,8 @@ struct KeyPlayersCard: View {
                 out.append(Pick(name: s.name, line: s.pos.map { L.s($0) } ?? L.s("Key player"), photo: CentrePhoto.url(s.id), team: c.id))
             }
         }
-        return Array(out.prefix(2))
+        var seen = Set<String>()
+        return Array(out.filter { seen.insert($0.name).inserted }.prefix(2))
     }
 
     var body: some View {

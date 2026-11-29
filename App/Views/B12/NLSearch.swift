@@ -139,17 +139,13 @@ enum NLParser {
 
 extension MatchStory {
     /// The on-device model is there and ready (any language: the parse output is English filters).
-    static var modelReady: Bool {
-        #if canImport(FoundationModels)
-        if #available(iOS 26.0, *) { if case .available = SystemLanguageModel.default.availability { return true } }
-        #endif
-        return false
-    }
+    static var modelReady: Bool { modelOn }
 }
 
 /// Inline answer block at the top of Search.
 struct NLSearchResults: View {
     let query: String
+    @Binding var answered: Bool
     @Environment(DataStore.self) private var store
     @Environment(Router.self) private var router
     @State private var filter = NLFilter()
@@ -213,7 +209,8 @@ struct NLSearchResults: View {
     }
 
     var body: some View {
-        Group {
+        VStack(spacing: 0) {
+            Color.clear.frame(height: 0)   // keeps the view mounted (its task parses every query)
             if filter.meaningful || filter.player != nil && filter.goals {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 8) {
@@ -262,8 +259,15 @@ struct NLSearchResults: View {
             }
         }
         .task(id: query) {
+            // A fresh install downloads the search index first: wait for it briefly (names need it).
+            if !SearchIndex.shared.isReady {
+                SearchIndex.shared.warm()
+                for _ in 0..<40 where !SearchIndex.shared.isReady { try? await Task.sleep(for: .milliseconds(100)) }
+            }
+            guard !Task.isCancelled else { return }
             let f = NLParser.parse(query)
             filter = f
+            answered = f.meaningful
             await loadFor(f)
             // The model only where the rules could not place the subject, after a short pause (typing).
             let words = query.split(separator: " ").count
@@ -271,6 +275,7 @@ struct NLSearchResults: View {
             try? await Task.sleep(for: .milliseconds(450))
             guard !Task.isCancelled, let m = await NLParser.model(query), !Task.isCancelled else { return }
             filter = m
+            answered = m.meaningful
             await loadFor(m)
         }
     }

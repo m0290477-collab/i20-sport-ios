@@ -197,14 +197,22 @@ final class LegendsStore {
     /// Build 12: hero portraits (large) for the featured legends and each sport's top 3, small faces for all,
     /// fetched from our photo mirror into the disk cache (once a launch, background priority).
     @ObservationIgnored private var prefetched = false
-    func prefetchPhotos() {
-        guard !prefetched else { return }
-        prefetched = true
+    @ObservationIgnored private var prefetchedHeroes = false
+    /// `heroesOnly`: the Hall of Fame's featured carousel (launch); otherwise everything (when Legends opens).
+    func prefetchPhotos(heroesOnly: Bool = false) {
         let all = self.all
         let picks = ["messi", "ronaldo", "jordan", "gretzky", "ali"].compactMap { legends[$0] }
         let day = Calendar.current.ordinality(of: .day, in: .year, for: Date()) ?? 1
         var heroes: [Legend] = all.isEmpty ? [] : [all[day % all.count]]
         heroes += picks
+        if heroesOnly {
+            guard !prefetchedHeroes else { return }
+            prefetchedHeroes = true
+            ImageCache.warm(heroes.compactMap { URL(string: $0.photo.url) }, maxPixel: 1200)
+            return
+        }
+        guard !prefetched else { return }
+        prefetched = true
         for s in Set(all.map(\.sport)) { heroes += ranked(sport: s).prefix(3) }
         var seen = Set<String>()
         let big = heroes.filter { seen.insert($0.id).inserted }.compactMap { URL(string: $0.photo.url) }

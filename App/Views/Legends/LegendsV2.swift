@@ -169,7 +169,7 @@ struct LegendsHomeView: View {
         }
         .scrollIndicators(.hidden)
         .background(NightBackground(glow: DS.champagne))
-        .task { await store.refreshLive() }
+        .task { store.prefetchPhotos(); await store.refreshLive() }
         // Build 10: no sheets. Profiles and rivalries push (swipe back); Quiz is a main screen.
         .pushOnSet($selectedLegend) { router.push(DetailRoute.legend($0.id)) }
         .pushOnSet($selectedMatchup) { router.push($0) }

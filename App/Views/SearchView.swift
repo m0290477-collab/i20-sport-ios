@@ -5,6 +5,8 @@ struct SearchView: View {
     @Environment(DataStore.self) private var store
     @Environment(Router.self) private var router
     @State private var query = ""
+    /// Build 12: the natural-language block answered this query (no "No results" under it).
+    @State private var nlAnswered = false
     @State private var players = PlayerQuery()
     @FocusState private var focused: Bool
 
@@ -59,7 +61,7 @@ struct SearchView: View {
                     }
                 } else {
                     // Build 12: natural-language answer first ("Real Madrid games this week", "مباريات ريال", "Salah goals").
-                    NLSearchResults(query: query)
+                    NLSearchResults(query: query, answered: $nlAnswered)
                     if !gameResults.isEmpty {
                         Text(L.s("Games")).font(.rounded(18, .heavy))
                         VStack(spacing: 0) {
@@ -156,7 +158,7 @@ struct SearchView: View {
                         }
                         .card()
                     }
-                    if gameResults.isEmpty && teamResults.isEmpty && indexTeams.isEmpty && leagueResults.isEmpty && players.hits.isEmpty && !players.pending {
+                    if !nlAnswered && gameResults.isEmpty && teamResults.isEmpty && indexTeams.isEmpty && leagueResults.isEmpty && players.hits.isEmpty && !players.pending {
                         // Never an empty screen: say so, then the leagues to browse.
                         Text(L.s("No results")).foregroundStyle(Theme.secondary).frame(maxWidth: .infinity).padding(.vertical, 18)
                         leagueGrid(Array(store.prefs.homeLeagues.compactMap(LeagueCatalog.league).prefix(8)))

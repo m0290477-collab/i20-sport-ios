@@ -19,19 +19,34 @@ enum MatchStory {
         return m
     }()
 
-    /// Model on this phone, ready, and speaking the app language.
+    /// Model on this phone, ready, and speaking the app language. Read from a value checked once in the background
+    /// (`checkModel()`, a few seconds after launch): asking the system on the main thread costs a frame or more.
     static var available: Bool {
         #if DEBUG
         if UserDefaults.standard.bool(forKey: "storydemo") { return true }
         #endif
-        #if canImport(FoundationModels)
-        if #available(iOS 26.0, *) {
-            let m = SystemLanguageModel.default
-            guard case .available = m.availability else { return false }
-            return m.supportsLocale(Locale(identifier: L.isArabic ? "ar" : "en"))
+        return L.isArabic ? modelArabic : modelEnglish
+    }
+    private(set) static var modelOn = false
+    private(set) static var modelEnglish = false
+    private(set) static var modelArabic = false
+
+    /// Called once after launch (and on return to the foreground): checks the on-device model off the main thread.
+    nonisolated static func checkModel() {
+        Task.detached(priority: .utility) {
+            var on = false, en = false, ar = false
+            #if canImport(FoundationModels)
+            if #available(iOS 26.0, *) {
+                let m = SystemLanguageModel.default
+                if case .available = m.availability {
+                    on = true
+                    en = m.supportsLocale(Locale(identifier: "en"))
+                    ar = m.supportsLocale(Locale(identifier: "ar"))
+                }
+            }
+            #endif
+            await MainActor.run { modelOn = on; modelEnglish = en; modelArabic = ar }
         }
-        #endif
-        return false
     }
 
     private static func key(_ g: Game) -> String { g.id + "|" + (L.isArabic ? "ar" : "en") + "|" + (g.leftSide?.score ?? "") + "-" + (g.rightSide?.score ?? "") }

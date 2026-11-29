@@ -58,7 +58,12 @@ struct I20SportApp: App {
                     ImageCache.prefetch(LeagueCatalog.all.compactMap(\.logoURL) + store.prefs.followedTeams.compactMap(\.logoURL).flatMap { TeamLogo.candidates($0) })
                     // Build 12: Legends hero portraits (featured + the top of every sport) and their small faces from our
                     // mirror, so the Hall of Fame never opens on letter placeholders.
-                    LegendsStore.shared.prefetchPhotos()
+                    MatchStory.checkModel()
+                    Task.detached(priority: .background) {
+                        // Featured hero portraits only, well after launch (never competes with first paint or the first game).
+                        try? await Task.sleep(for: .seconds(12))
+                        await LegendsStore.shared.prefetchPhotos(heroesOnly: true)
+                    }
                     MatchAlerts.refreshOnLaunch()
                     MatchDay.onLaunch(store: store)
                 }
@@ -66,7 +71,7 @@ struct I20SportApp: App {
         .onChange(of: phase) { _, p in
             store.isForeground = (p == .active)
             if p == .background { BackgroundRefresh.schedule(); RelayClient.shared.disconnect(); LaunchGate.shared.didEnterBackground() }
-            if p == .active { RelayClient.shared.connect(store: store); LaunchGate.shared.didBecomeActive(store: store) }
+            if p == .active { RelayClient.shared.connect(store: store); LaunchGate.shared.didBecomeActive(store: store); MatchStory.checkModel() }
         }
     }
 
