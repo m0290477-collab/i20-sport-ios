@@ -198,7 +198,7 @@ workflows:
               shoot a_01_goalglow 22 -screen home -rowgoal YES
               shoot a_02_potm 32 -screen game -league soccer/eng.1 -prefer post -scrolly 600
               shoot a_03_team_position 30 -screen team -teamtab results
-              shoot a_04_search_recent 16 -screen search
+              shoot a_04_search_recent 16 -screen search -recentdemo YES
               shoot a_05_leaguepage_table 26 -screen leaguepage -league soccer/eng.1 -scrolly 1400
               B12APP=/tmp/b12/build/Build/Products/Debug-iphonesimulator/I20Sport.app
               if [ ! -d "$B12APP" ]; then

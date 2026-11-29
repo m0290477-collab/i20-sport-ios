@@ -207,7 +207,10 @@ struct SearchView: View {
         .task(id: q) { await players.run(q, timeout: 3) }
         .onDisappear { if q.count >= 3 { remember(query) } }
         #if DEBUG
-        .onAppear { if let s = UserDefaults.standard.string(forKey: "searchq") { query = s } }
+        .onAppear {
+            if let s = UserDefaults.standard.string(forKey: "searchq") { query = s }
+            if UserDefaults.standard.bool(forKey: "recentdemo") { recentRaw = "Lionel Messi\nArsenal\nLakers\nSalah goals" }
+        }
         #endif
         .task {
             // Team index for search: every league's team list, cached for a week on disk.
