@@ -177,6 +177,7 @@ struct LegendsHomeView: View {
         #if DEBUG
         .task {
             if let p = UserDefaults.standard.string(forKey: "legendspane").flatMap(Pane.init(rawValue:)) { pane = p }
+            if let sp = UserDefaults.standard.string(forKey: "legendsport") { sport = sp }
             if let id = UserDefaults.standard.string(forKey: "legendid") { try? await Task.sleep(for: .seconds(1)); selectedLegend = store.legends[id] }
             if UserDefaults.standard.bool(forKey: "quiz") { try? await Task.sleep(for: .seconds(1)); showQuiz = true }
             if let m = UserDefaults.standard.string(forKey: "matchup") { try? await Task.sleep(for: .seconds(1)); selectedMatchup = store.matchups.first { $0.id == m } }

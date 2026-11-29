@@ -49,8 +49,9 @@ struct GameSheet: View {
                             Group {
                                 if B11Legacy.on {
                                     GameDetailView(game: g, isCurrent: current == g.id, topInset: 0, bottomInset: bottom, card: true)
-                                } else if g.id == current && g.id == settled {
-                                    GameDetailView(game: g, isCurrent: true, topInset: 0, bottomInset: bottom, card: true)
+                                } else if g.id == settled {
+                                    // The settled page stays built while it slides out; the new one builds after it rests.
+                                    GameDetailView(game: g, isCurrent: g.id == current, topInset: 0, bottomInset: bottom, card: true)
                                 } else if abs(i - index) <= 1 {
                                     GameCardPeek(game: g)
                                 } else {
@@ -84,7 +85,7 @@ struct GameSheet: View {
             // The page has to rest for a moment before its full page is built (a fast swipe through several games
             // builds none of them); cancelled automatically when the user swipes on.
             if settled != current {
-                try? await Task.sleep(for: .milliseconds(240))
+                try? await Task.sleep(for: .milliseconds(420))
                 guard !Task.isCancelled else { return }
                 var t = Transaction(); t.disablesAnimations = true
                 withTransaction(t) { settled = current }
