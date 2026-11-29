@@ -13,7 +13,10 @@ enum FeatureFlags {
     static let goalAlerts = false
     /// Official league highlight embeds: rights holders block playback in third-party apps (the player shows its own
     /// error page with branding and an outside link), so off until playback is verified per channel.
-    static let officialVideo = true
+    /// Build 7 re-check (2026-11-28): every official upload cues, then playVideo() returns error 150 (embedding not
+    /// allowed in this player) for Serie A, MLS and Premier League. The card would offer Play and vanish on tap, so it
+    /// stays off; the tab says video highlights aren't available and shows our own goal replay.
+    static let officialVideo = false
 }
 
 /// The bracket entry only shows while a knockout stage can actually exist, so it is never an empty screen.
