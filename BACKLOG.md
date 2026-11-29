@@ -46,3 +46,19 @@ Accessibility: Dynamic Type audit · VoiceOver labels audit · high-contrast · 
 - NHL: power-play goal (feed does not mark strength on the scoreboard)
 - Tennis: set won (per-set completion not verified live)
 - F1: lead change (live running order not verified)
+
+## Build 8 (coded 2026-11-28, not released)
+- Leagues: 121 in one flat list (95 new, off by default). ESPN-covered ones verified from the sandbox; Arab/North African
+  leagues (Iraqi Stars League, Egyptian PL, Qatar SL, UAE PL, Botola Pro, Kuwait PL, Algerian L1, Tunisian L1) come from
+  the relay (`server/fmsb.js`, keys `soccer/fm.<id>`). Dropped (no free data): MotoGP, EuroLeague, IPL/PSL (no games now).
+- Onboarding v2: welcome → leagues → teams → favourite players (photos). Followed players: Home row + relay alerts
+  (goal, red card, full-time rating). Customize → Your Players.
+- Moments tab (soccer from match-centre events; other sports from scoring/key plays): player photo + stat line,
+  2D replay for goals with shot data, 6 preset reactions, heat meter, 8 preset chants (EN/AR), Moment of the match
+  vote at full time, share image (rendered on demand), hottest moment on the Live Activity (relay `b8.js`).
+- Widgets: My Team (small + Lock Screen circular/rectangular/inline), Today (medium), League table (large, configurable).
+- Match Day: opt-in toggle (Settings → Notifications); relay sends push-to-start ~1 h before a followed team's game.
+- Voice: "Score of <team>", "Next game of <team>" phrases; shortcut parameters refresh when teams change.
+- NOT done: Watch app + complications (needs a watchOS target, App ID com.i20i.sport.watchkitapp and signing in CI).
+- Relay changes need deploying to /opt/i20-relay (relay.js, fmsb.js, b8.js, Dockerfile) before the app's new
+  relay features work: Arab leagues, Moments counts, player alerts, Match Day.

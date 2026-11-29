@@ -51,7 +51,7 @@ extension Array {
 }
 
 enum DetailTab: String, Hashable {
-    case facts, stats, plays, lineup, box, table, series, results, h2h, winprob, highlights, tracker
+    case facts, stats, plays, lineup, box, table, series, results, h2h, winprob, highlights, tracker, moments
     var title: String {
         switch self {
         case .facts: L.s("Timeline")
@@ -66,6 +66,7 @@ enum DetailTab: String, Hashable {
         case .winprob: L.s("Win %")
         case .highlights: L.s("Highlights")
         case .tracker: L.s("Pitch")
+        case .moments: L.s("Moments")
         }
     }
 }
@@ -146,13 +147,13 @@ struct GameDetailView: View {
         // Head-to-head lives at the bottom of Stats once the game has started (keeps the row to five pills).
         case .soccer:
             if g.state == .pre { return [.h2h, .lineup, .table] }
-            if g.state == .post { return [.facts, .highlights, .stats, .lineup, .plays, .h2h, .table] }
+            if g.state == .post { return [.facts, .moments, .highlights, .stats, .lineup, .plays, .h2h, .table] }
             // The live pitch needs momentum data: the tab appears once it has arrived, never as a stuck skeleton.
-            if mc?.momentum.isEmpty ?? true { return [.facts, .stats, .lineup, .plays, .h2h, .table] }
-            return [.facts, .tracker, .stats, .lineup, .plays, .h2h, .table]
+            if mc?.momentum.isEmpty ?? true { return [.facts, .moments, .stats, .lineup, .plays, .h2h, .table] }
+            return [.facts, .moments, .tracker, .stats, .lineup, .plays, .h2h, .table]
         default:
             let wp = (detail?.winProbability?.count ?? 0) > 2
-            var t: [DetailTab] = [.stats, .box, .plays]
+            var t: [DetailTab] = g.state == .pre ? [.stats, .box, .plays] : [.stats, .moments, .box, .plays]
             if wp { t.append(.winprob) }
             t.append(.table)
             return t
@@ -585,6 +586,9 @@ struct GameDetailView: View {
         case .highlights:
             if hidden { EmptyCard(title: L.s("Scores are hidden"), subtitle: L.s("Tap the score to reveal it first.")).card() }
             else { HighlightsTab(game: g, mc: mc, homeColor: homeColor, awayColor: awayColor) }
+        case .moments:
+            if hidden { EmptyCard(title: L.s("Scores are hidden"), subtitle: L.s("Tap the score to reveal it first.")).card() }
+            else { MomentsTab(game: g, mc: mc, detail: detail, homeColor: homeColor, awayColor: awayColor) }
         case .tracker:
             if hidden { EmptyCard(title: L.s("Scores are hidden"), subtitle: L.s("Tap the score to reveal it first.")).card() }
             else { PitchTrackerCard(game: g, mc: mc, homeColor: homeColor, awayColor: awayColor) }

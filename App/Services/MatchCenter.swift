@@ -72,6 +72,8 @@ final class MatchCenterStore {
         let maxAge: TimeInterval = g.isLive ? 20 : 600
         if let at = fetchedAt[g.id], Date().timeIntervalSince(at) < maxAge { return }
         fetchedAt[g.id] = Date()
+        // Relay-served leagues ("soccer/fm.<id>") already use the match-centre id as their event id.
+        if ids[g.id] == nil, ESPNClient.isRelayLeague(g.leagueKey) { ids[g.id] = g.eventId }
         if ids[g.id] == nil {
             // Match dates are UTC on the other side.
             var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!

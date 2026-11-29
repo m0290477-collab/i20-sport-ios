@@ -202,6 +202,9 @@ enum MatchAlerts {
     static func sync() async {
         let p = DataStore.shared.prefs
         guard let token = AppGroup.defaults.string(forKey: "i20.apnsToken") else { return }
+        var leagueNames: [String: String] = [:]
+        for t in p.followedTeams { if let l = LeagueCatalog.league(t.leagueKey) { leagueNames[t.leagueKey] = l.name(L.language) } }
+        let players: [[String: String]] = p.followedPlayers.map { ["id": $0.playerId, "name": $0.name, "team": $0.team ?? ""] }
         var body: [String: Any] = [
             "token": token, "master": p.matchAlerts,
             "teams": p.followedTeams.map { $0.leagueKey + "#" + $0.teamId },
@@ -209,6 +212,11 @@ enum MatchAlerts {
             "events": Array(p.alertKinds), "sounds": p.alertSounds,
             "device": RelayClient.shared.deviceId, "lang": L.isArabic ? "ar" : "en",
             "muted": Array(p.mutedTeams),
+            // Build 8: followed players (their goals, red cards, full-time rating) and Match Day.
+            "players": players,
+            "playerKinds": Array(p.playerAlertKinds),
+            "matchDay": p.matchDay,
+            "leagueNames": leagueNames,
         ]
         if p.quietHours {
             body["quiet"] = ["start": p.quietStart, "end": p.quietEnd, "tz": TimeZone.current.secondsFromGMT() / 60]

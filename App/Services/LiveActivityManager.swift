@@ -42,6 +42,12 @@ final class LiveActivityManager {
     func isRunning(_ gameId: String) -> Bool { activity(for: gameId) != nil }
 
     func state(for g: Game, hidden: Bool, lastPlay: Play? = nil) -> GameActivityAttributes.ContentState {
+        var st = baseState(for: g, hidden: hidden, lastPlay: lastPlay)
+        st.hotMoment = MomentsStore.hotLabel(for: g)      // build 8: keep the fans' hottest moment on local updates too
+        return st
+    }
+
+    private func baseState(for g: Game, hidden: Bool, lastPlay: Play?) -> GameActivityAttributes.ContentState {
         .init(awayScore: g.state == .pre ? "" : (g.away?.score ?? "0"),
               homeScore: g.state == .pre ? "" : (g.home?.score ?? "0"),
               status: g.state == .pre ? GameText.time(g.date) : GameText.status(g),

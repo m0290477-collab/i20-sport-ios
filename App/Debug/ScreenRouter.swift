@@ -48,6 +48,13 @@ enum ScreenRouter {
                                  kinds: ["soccer.goal", "soccer.red", "soccer.kickoff", "soccer.fulltime"]))
             p.alertSubs = subs
         }
+        if UserDefaults.standard.bool(forKey: "demoplayers"), p.followedPlayers.isEmpty {
+            // Build 8: real search results (photos from the live sources), first hit per name.
+            for n in ["Kylian Mbappé", "Vinícius Júnior", "Jude Bellingham", "Lamine Yamal", "LeBron James"] {
+                if let h = await PlayerSearch.search(n).first { p.followedPlayers.append(h.player) }
+            }
+        }
+        if UserDefaults.standard.bool(forKey: "matchday") { p.matchDay = true }
         store.prefs = p
         if let t = UserDefaults.standard.string(forKey: "toast") {
             Task { try? await Task.sleep(for: .seconds(6)); ToastCenter.shared.show(t, symbol: "bell.fill") }
@@ -72,6 +79,11 @@ enum ScreenRouter {
         case "team": router.teamSheet = TeamRef(leagueKey: "soccer/esp.1", teamId: "86")
         case "player": router.playerSheet = PlayerRef(leagueKey: "basketball/nba", athleteId: "1966", name: "LeBron James")
         case "tennis": router.page = .league(UserDefaults.standard.string(forKey: "league") ?? "tennis/wta")
+        case "anyleague":
+            // Build 8: any catalogue league page (`-league rugby/270557`), followed for the shot.
+            let k = UserDefaults.standard.string(forKey: "league") ?? "soccer/ned.1"
+            if !store.prefs.followedLeagues.contains(k) { store.prefs.followedLeagues.append(k) }
+            router.page = .league(k)
         case "tennisgame":
             var pool: [Game] = []
             for k in ["tennis/wta", "tennis/atp"] {
@@ -188,6 +200,7 @@ struct LAPreviewScreen: View {
                                        homeFollowed: p.isFollowing(teamId: home.id, leagueKey: g.leagueKey))
         let last = store.details[g.id]?.plays.first(where: { !$0.text.isEmpty })
         var st = LiveActivityManager.shared.state(for: g, hidden: false, lastPlay: last)
+        if let hot = UserDefaults.standard.string(forKey: "lahot") { st.hotMoment = hot }
         if UserDefaults.standard.bool(forKey: "laclock"), g.sport != .soccer {
             st.isLive = true; st.clockEnd = Date().addingTimeInterval(g.clockSeconds ?? 754)
             if !st.status.contains(" - ") { st.status = "12:34 - 2nd" }

@@ -15,10 +15,21 @@ final class LeagueStatus {
         if let at, Date().timeIntervalSince(at) < 600 { return }
         guard !loading else { return }
         loading = true; defer { loading = false }
-        let keys = LeagueCatalog.all.map(\.key).joined(separator: ",")
-        guard let j = await RelayClient.shared.get("leagues/status", ["keys": keys]) else { return }
+        // The relay answers at most 40 keys per request (build 8 has ~120 leagues): ask in chunks, in parallel.
+        let all = LeagueCatalog.all.map(\.key)
+        let chunks = stride(from: 0, to: all.count, by: 40).map { Array(all[$0..<min($0 + 40, all.count)]) }
         var out: [String: Info] = [:]
-        for (k, v) in j["leagues"].dict { out[k] = Info(live: v["live"].int ?? 0, offseason: v["offseason"].bool ?? false) }
+        await withTaskGroup(of: [String: Info].self) { group in
+            for c in chunks {
+                group.addTask { @MainActor in
+                    guard let j = await RelayClient.shared.get("leagues/status", ["keys": c.joined(separator: ",")]) else { return [:] }
+                    var part: [String: Info] = [:]
+                    for (k, v) in j["leagues"].dict { part[k] = Info(live: v["live"].int ?? 0, offseason: v["offseason"].bool ?? false) }
+                    return part
+                }
+            }
+            for await p in group { out.merge(p) { a, _ in a } }
+        }
         if !out.isEmpty { info = out; at = Date() }
     }
 

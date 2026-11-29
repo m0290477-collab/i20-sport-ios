@@ -155,6 +155,13 @@ struct LAGameBody: View {
                 if !pre { score(sides.right.score) }
                 team(sides.right, star: .trailing)
             }
+            if let hot = state.hotMoment, !state.hidden, !hot.isEmpty {
+                HStack(spacing: 5) {
+                    Image(systemName: "flame.fill").font(.system(size: 11, weight: .bold)).foregroundStyle(Color(red: 1, green: 0.55, blue: 0.15))
+                    Text(hot).font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundStyle(.white.opacity(0.85)).lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+            }
             if let p = state.lastPlay, !state.hidden, !p.isEmpty {
                 HStack(alignment: .top, spacing: 8) {
                     Capsule().fill(state.lastPlayTeamIsHome == nil ? Color.white.opacity(0.45)

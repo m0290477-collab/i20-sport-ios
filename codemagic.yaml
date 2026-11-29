@@ -97,6 +97,36 @@ workflows:
               xcrun simctl io "$UDID" screenshot "$OUT/$P$NAME.png" || echo "SHOT FAILED $P$NAME" >> "$OUT/errors.txt"
               xcrun simctl spawn "$UDID" launchctl list | grep -q "com.i20i.sport" || echo "NOT RUNNING after $P$NAME (crash?)" >> "$OUT/errors.txt"
             }
+            if [ "$SHOTS" = "8" ]; then
+              # Build 8: leagues list, onboarding (leagues → teams → players), followed players on Home, Moments,
+              # widgets (same views as the extension), Live Activity hot moment, new sports' league/game pages.
+              # The full list below (pm_) runs right after, on the same device.
+              shoot 00_warmup 20 -screen home
+              shoot h_01_onb_leagues 14 -screen onboarding -onbstep 1
+              shoot h_02_onb_teams 24 -screen onboarding -onbstep 2
+              shoot h_03_onb_players 26 -screen onboarding -onbstep 3
+              shoot h_04_onb_players_search 28 -screen onboarding -onbstep 3 -onbq Salah
+              shoot h_05_onb_leagues_ar 14 -screen onboarding -onbstep 1 -lang ar
+              shoot h_06_onb_players_ar 26 -screen onboarding -onbstep 3 -onbq Messi -lang ar
+              shoot h_07_customize_leagues 16 -screen customize
+              shoot h_08_home_players 34 -screen home -demoplayers YES
+              shoot h_09_moments_laliga 32 -screen game -league soccer/esp.1 -tab moments
+              shoot h_10_moments_laliga_scrolled 34 -screen game -league soccer/esp.1 -tab moments -scrolly 900
+              shoot h_11_moments_epl 32 -screen game -league soccer/eng.1 -tab moments
+              shoot h_12_moments_nba 30 -screen game -league basketball/nba -tab moments
+              shoot h_13_moments_ar 32 -screen game -lang ar -league soccer/esp.1 -tab moments
+              shoot h_14_widgets 34 -screen widgets
+              shoot h_15_widgets_ar 34 -screen widgets -lang ar
+              shoot h_16_la_hot 26 -screen liveactivity -lahot "GOAL · Mbappé 67'"
+              shoot h_17_league_eredivisie 20 -screen anyleague -league soccer/ned.1
+              shoot h_18_league_rugby 20 -screen anyleague -league rugby/270557
+              shoot h_19_league_cricket 20 -screen anyleague -league cricket/8044
+              shoot h_20_league_iraq 22 -screen anyleague -league soccer/fm.524
+              shoot h_21_league_egypt 22 -screen anyleague -league soccer/fm.519
+              shoot h_22_game_rugby 26 -screen game -league rugby/270557
+              shoot h_23_notifications_matchday 14 -screen settings -push notifications
+              shoot h_24_menu_all 16 -screen menu
+            fi
             if [ "$SHOTS" = "2" ]; then
               # Build-7 round-2 re-check: video playback, menu edit rows, share image, lineup links.
               shoot 00_warmup 20 -screen home
@@ -109,7 +139,7 @@ workflows:
               shoot g_07_builder_share 30 -screen builder -builderdemo "Real Madrid" -buildershare YES
               shoot g_08_lineup_bench 32 -screen game -league soccer/ita.1 -event 401875081 -tab lineup -scrolly 1350
               shoot g_09_lineup_rating 30 -screen game -league soccer/ita.1 -event 401875081 -tab lineup
-            elif [ -n "$SHOTS" ]; then
+            elif [ -n "$SHOTS" ] && [ "$SHOTS" != "8" ]; then
               # Build-7 verification: the full build-7 list (restored) + round-2 owner fixes (f_).
               shoot 00_warmup 20 -screen home
               shoot f_01_lineup_rating 30 -screen game -league soccer/ita.1 -event 401875081 -tab lineup

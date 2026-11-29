@@ -46,7 +46,7 @@ const SCOPES = ['game', 'league', 'team'];
 function cleanSub(x) {
   if (!x || !SCOPES.includes(x.scope)) return null;
   const league = clean(x.league, 40); const id = clean(x.id, 40);
-  if (!/^[a-z]+\/[a-z0-9.\-]+$/.test(league) || !id) return null;
+  if (!/^[a-z\-]+\/[a-z0-9.\-]+$/.test(league) || !id) return null;
   const events = (Array.isArray(x.events) ? x.events : []).map((k) => clean(k, 30)).filter((k) => ALL_KINDS.includes(k)).slice(0, 20);
   const until = Number.isFinite(+x.until) && +x.until > 0 ? Math.min(+x.until, Date.now() + 30 * 864e5) : null;
   return { scope: x.scope, league, id, events, until, at: Date.now() };
@@ -126,7 +126,7 @@ function wantedLeagues() {
   for (const t of Object.values(tokens.get().activities)) s.add(t.league);
   for (const d of Object.values(tokens.get().devices)) { for (const l of d.leagues || []) s.add(l); for (const t of d.teams || []) s.add(String(t).split('#')[0]); }
   for (const list of Object.values(subsStore.get())) for (const x of list) s.add(x.league);
-  return [...s].filter((l) => /^[a-z]+\/[a-z0-9.\-]+$/.test(l)).slice(0, 60);
+  return [...s].filter((l) => /^[a-z\-]+\/[a-z0-9.\-]+$/.test(l)).slice(0, 60);
 }
 // A "unit" is what one alert is about: the game (team sports) or each bout / race session / tennis match.
 const INDIVIDUAL = /^(tennis|racing|mma|boxing)\//;
@@ -237,7 +237,8 @@ async function pollLeague(league) {
     const grp = /college-basketball$/.test(league) ? '&groups=50' : league === 'football/college-football' ? '&groups=80' : '';
     // Day in US Eastern time: ESPN's "day" rolls over there, and late US games are still live after UTC midnight.
     const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()).replace(/-/g, '');
-    const j = await fetchJSON(`${SITE}/${league}/scoreboard?dates=${day}&limit=300${grp}`);
+    const fmId = /^soccer\/fm\.(\d+)$/.exec(league);
+    const j = fmId ? await fmsb.scoreboard(+fmId[1], day) : await fetchJSON(`${SITE}/${league}/scoreboard?dates=${day}&limit=300${grp}`);
     const changed = new Set(); let live = false;
     for (const e of j.events || []) {
       for (const u of unitsOf(league, e)) {
@@ -250,6 +251,7 @@ async function pollLeague(league) {
           if (prev.state === 'in' && now.state === 'post' && !INDIVIDUAL.test(league)) endGameSubs(league, e.id);
         }
         if (!INDIVIDUAL.test(league) && hasActivity(league, e.id)) onActivityUpdate(league, e, prev, now);
+        if (!INDIVIDUAL.test(league) && now.state === 'pre') matchDayCheck(league, e);
         st.snap.set(u.id, now);
       }
     }
@@ -408,6 +410,7 @@ function onMatchEvent(league, u, kind) {
       kind, key, league, eventId: e.id }, { 'apns-topic': APNS.topic, 'apns-push-type': 'alert', 'apns-priority': '10', 'apns-collapse-id': (u.id + kind).slice(0, 60) }, 'alert ' + key + ' ' + e.id);
   }
   if (['fulltime', 'final', 'finish', 'result', 'match'].includes(kind) && !INDIVIDUAL.test(league)) endGameSubs(league, e.id);
+  if (sport === 'soccer' && ['goal', 'red', 'fulltime'].includes(kind)) playerAlerts(league, u, kind).catch((x) => log('player alerts', x.message));
 }
 const laLast = new Map(); // token -> { at, key, soft }
 function hasActivity(league, eventId) {
@@ -434,6 +437,7 @@ function onActivityUpdate(league, e, prev, now) {
     status: st.type?.shortDetail || '', isLive: state === 'in', isFinal: state === 'post', lastPlay: lp?.text || null,
     lastPlayTeamIsHome: lp?.team?.id ? String(lp.team.id) === String(home.id || home.team?.id) : null, hidden: false,
     updatedAt: nowS - REF };
+  { const hot = b8.hotLabel(league, e.id); if (hot) content.hotMoment = hot; }
   if (soccerRunning) content.clockAnchor = nowS - REF - st.clock;
   if (cdRunning) content.clockEnd = nowS - REF + now.clock;
   const hard = [content.awayScore, content.homeScore, st.period || 0, state, name].join('|');
@@ -664,7 +668,12 @@ const routes = {
     tokens.get().devices[tok] = { teams: (Array.isArray(b.teams) ? b.teams : []).map((t) => clean(t)).slice(0, 80),
       leagues: (Array.isArray(b.leagues) ? b.leagues : []).map((t) => clean(t, 40)).slice(0, 40),
       events: evs, sounds, quiet: q, master: b.master !== false,
-      muted: (Array.isArray(b.muted) ? b.muted : []).map((t) => clean(t)).slice(0, 80), onlyTeams: b.onlyTeams !== false, lang: b.lang === 'ar' ? 'ar' : 'en', at: Date.now() }; tokens.save();
+      muted: (Array.isArray(b.muted) ? b.muted : []).map((t) => clean(t)).slice(0, 80), onlyTeams: b.onlyTeams !== false, lang: b.lang === 'ar' ? 'ar' : 'en', at: Date.now(),
+      // Build 8: followed players (alerts for their goals, red cards and full-time rating) and Match Day.
+      device: clean(b.device, 64), matchDay: b.matchDay === true,
+      players: (Array.isArray(b.players) ? b.players : []).slice(0, 40).map((x) => ({ id: clean(x && x.id, 20), name: clean(x && x.name, 60), team: clean(x && x.team, 60) })).filter((x) => x.name),
+      playerKinds: (Array.isArray(b.playerKinds) ? b.playerKinds : ['goal', 'card', 'rating']).filter((k) => ['goal', 'card', 'rating'].includes(k)),
+      leagueNames: Object.fromEntries(Object.entries(b.leagueNames && typeof b.leagueNames === 'object' ? b.leagueNames : {}).slice(0, 80).map(([k, v]) => [clean(k, 40), String(v || '').slice(0, 40)])) }; tokens.save();
     { const d = tokens.get().devices[tok]; log('register device …' + last4(tok), 'teams', d.teams.length, 'leagues', d.leagues.length, 'events', d.events.length, 'master', d.master); }
     send(res, 200, { ok: true, apns: apnsEnabled() });
   },
@@ -842,11 +851,12 @@ async function espnCached(key, ttl, url) {
   try { const v = await fetchJSON(url, 8000); espnCache.set(key, { at: Date.now(), v }); if (espnCache.size > 500) espnCache.delete(espnCache.keys().next().value); return v; }
   catch (e) { if (c) return c.v; throw e; }
 }
-const ESPN_KEY = /^(soccer|basketball|football|hockey|baseball|mma|racing|tennis|golf)\/[a-z0-9.\-]{2,40}$/;
+const ESPN_KEY = /^(soccer|basketball|football|hockey|baseball|mma|racing|tennis|golf|cricket|rugby|rugby-league|australian-football|lacrosse|volleyball)\/[a-z0-9.\-]{2,40}$/;
 async function leagueStatus(key) {
   const now = new Date(); const ym = (d) => `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
   const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
-  const [a, b, today] = await Promise.all([
+  const fmId = /^soccer\/fm\.(\d+)$/.exec(key);
+  const [a, b, today] = fmId ? await Promise.all([fmsb.scoreboard(+fmId[1], ym(now)).catch(() => null), fmsb.scoreboard(+fmId[1], ym(next)).catch(() => null), fmsb.scoreboard(+fmId[1], '').catch(() => null)]) : await Promise.all([
     espnCached(`m:${key}:${ym(now)}`, 3600000, `${SITE}/${key}/scoreboard?dates=${ym(now)}&limit=500`).catch(() => null),
     espnCached(`m:${key}:${ym(next)}`, 3600000, `${SITE}/${key}/scoreboard?dates=${ym(next)}&limit=500`).catch(() => null),
     espnCached(`t:${key}`, 60000, `${SITE}/${key}/scoreboard`).catch(() => null),
@@ -983,7 +993,7 @@ const extraRoutes = {
   'POST /predict': async (req, res) => {
     const b = await readBody(req); const dev = clean(b.device, 64), league = clean(b.league, 40), id = clean(b.eventId, 20);
     const h = parseInt(b.home, 10), a = parseInt(b.away, 10); const ko = Date.parse(b.kickoff || '');
-    if (!devOk(dev) || !/^[a-z]+\/[a-z0-9.\-]+$/.test(league) || !/^\d+$/.test(id) || !(h >= 0 && h <= 20) || !(a >= 0 && a <= 20) || !Number.isFinite(ko)) return send(res, 400, { error: 'bad' });
+    if (!devOk(dev) || !/^[a-z\-]+\/[a-z0-9.\-]+$/.test(league) || !/^\d+$/.test(id) || !(h >= 0 && h <= 20) || !(a >= 0 && a <= 20) || !Number.isFinite(ko)) return send(res, 400, { error: 'bad' });
     if (Date.now() > ko - 60000) return send(res, 409, { error: 'locked' });           // closes a minute before kick-off
     if (!allow('pred:' + dev, 120, 3600000)) return send(res, 429, { error: 'slow down' });
     const k = league + '|' + id; const all = preds.get(); const pr = (all[k] = all[k] || { kickoff: new Date(ko).toISOString(), picks: {}, at: {} });
@@ -999,6 +1009,103 @@ const extraRoutes = {
   },
 };
 Object.assign(routes, extraRoutes);
+const b8 = require('./b8');
+const fmsb = require('./fmsb').make({ fetchJSON, UA: UA_MC, fmDate, cached });
+Object.assign(routes, b8.routes({ send, readBody, clean, allow, store, log, broadcast }));
+
+// ---------------------------------------------------------------- build 8: followed players + Match Day
+const normName = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z ]/g, '').trim();
+function samePlayer(a, b) {
+  a = normName(a); b = normName(b); if (!a || !b) return false; if (a === b) return true;
+  const la = a.split(' ').pop(), lb = b.split(' ').pop();
+  return la === lb && la.length > 3 && (a[0] === b[0]);          // "M. Salah" ~ "Mohamed Salah"
+}
+const playerSent = new Map(); // tok|unit|kind|player -> at
+async function playerAlerts(league, u, kind) {
+  if (!apnsEnabled()) return;
+  const c = u.c || {}; const comp = c.competitors || [];
+  const devices = tokens.get().devices;
+  const want = Object.entries(devices).filter(([, d]) => d.master !== false && (d.players || []).length);
+  if (!want.length) return;
+  const home = comp.find((x) => x.homeAway === 'home') || comp[0] || {}, away = comp.find((x) => x.homeAway === 'away') || comp[1] || {};
+  const line = `${nameOf(home)} ${home.score ?? ''}–${away.score ?? ''} ${nameOf(away)}`;
+  let hits = []; // [{ name, text }]
+  if (kind === 'goal' || kind === 'red') {
+    const d = lastDetail(c, (x) => (kind === 'goal' ? x.scoringPlay : x.redCard));
+    const who = d?.athletesInvolved?.[0]?.displayName; if (!who) return;
+    hits = [{ name: who, kind: kind === 'goal' ? 'goal' : 'card', clock: d?.clock?.displayValue || '' }];
+  } else {
+    // Full time: ratings from the match centre (one lookup per match, only when someone follows a player).
+    const names = want.flatMap(([, d]) => d.players.map((p) => p.name));
+    const date = String(u.e.date || '').slice(0, 10).replace(/-/g, '');
+    const f = await findMatch(date, home.team?.displayName || nameOf(home), away.team?.displayName || nameOf(away)).catch(() => null);
+    if (!f) return;
+    const m = await cached('mcfull:' + f.matchId, 10 * 60000, () => fetchJSON(`${FM}/matchDetails?matchId=${f.matchId}`, 10000, UA_MC)).catch(() => null);
+    if (!m) return;
+    const t = trimMatch(m);
+    for (const side of [t.home, t.away]) for (const p of [...(side?.starters || []), ...(side?.subs || [])]) {
+      if (p.rating && names.some((n) => samePlayer(n, p.name))) hits.push({ name: p.name, kind: 'rating', rating: Number(p.rating).toFixed(1) });
+    }
+  }
+  for (const [tok, d] of want) {
+    if (inQuiet(d)) continue;
+    const kinds = d.playerKinds || ['goal', 'card', 'rating'];
+    for (const h of hits) {
+      const p = d.players.find((x) => samePlayer(x.name, h.name)); if (!p || !kinds.includes(h.kind)) continue;
+      const dk = `${tok}|${u.id}|${h.kind}|${p.name}|${h.clock || ''}`; if (playerSent.has(dk)) continue; playerSent.set(dk, Date.now());
+      const ar = d.lang === 'ar';
+      const title = h.kind === 'goal' ? (ar ? `هدف · ${p.name}` : `GOAL · ${p.name}`) : h.kind === 'card' ? (ar ? `بطاقة حمراء · ${p.name}` : `RED CARD · ${p.name}`)
+        : (ar ? `تقييم ${p.name}: ${h.rating}` : `${p.name} rated ${h.rating}`);
+      apnsPush(tok, { aps: { alert: { title, body: [line, h.clock].filter(Boolean).join(' · ') }, sound: h.kind === 'goal' ? 'i20_goal.caf' : h.kind === 'card' ? 'i20_red.caf' : 'i20_chime.caf',
+        'thread-id': u.e.id, 'interruption-level': h.kind === 'rating' ? 'passive' : 'time-sensitive' }, kind: 'player.' + h.kind, league, eventId: u.e.id },
+        { 'apns-topic': APNS.topic, 'apns-push-type': 'alert', 'apns-priority': h.kind === 'rating' ? '5' : '10' }, 'player ' + h.kind + ' ' + u.e.id);
+    }
+  }
+  for (const [k, t] of playerSent) if (Date.now() - t > 6 * 3600e3) playerSent.delete(k);
+}
+// Same file name the app's LogoStore gives a crest URL (djb2, 64-bit wrap over unicode scalars).
+function logoFile(url) {
+  if (!url) return null;
+  let h = 5381n; const M = (1n << 64n) - 1n;
+  for (const ch of String(url)) h = ((h << 5n) + h + BigInt(ch.codePointAt(0))) & M;
+  return h.toString() + '.png';
+}
+const mdSent = store('matchday', {}); // "device|league|event" -> at
+function matchDayCheck(league, e) {
+  if (!apnsEnabled()) return;
+  const c = e.competitions?.[0]; if (!c) return;
+  const ko = Date.parse(c.date || e.date); const mins = (ko - Date.now()) / 60000;
+  if (!(mins > 45 && mins <= 65)) return;                     // ~1 hour before kick-off
+  const comp = c.competitors || [];
+  const teamKeys = comp.map((x) => league + '#' + (x.id || x.team?.id));
+  const starts = tokens.get().startTokens || {};
+  const sent = mdSent.get(); let changed = false;
+  for (const d of Object.values(tokens.get().devices)) {
+    if (!d.matchDay || !d.device || !starts[d.device]) continue;
+    const mine = (d.teams || []).filter((t) => teamKeys.includes(t) && !(d.muted || []).includes(t));
+    if (!mine.length) continue;
+    const k = d.device + '|' + league + '|' + e.id; if (sent[k]) continue;
+    // One activity per device already running for this game? The app registers it under the same event.
+    if (Object.values(tokens.get().activities).some((a) => a.device === d.device && a.league === league && a.eventId === String(e.id))) { sent[k] = Date.now(); changed = true; continue; }
+    sent[k] = Date.now(); changed = true;
+    const away = comp.find((x) => x.homeAway === 'away') || comp[0] || {}, home = comp.find((x) => x.homeAway === 'home') || comp[1] || {};
+    const REF = 978307200, nowS = Date.now() / 1000;
+    const col = (x) => (x.team?.color && x.team.color !== '000000' ? x.team.color : x.team?.alternateColor) || '444444';
+    const ar = d.lang === 'ar';
+    const attributes = { gameId: String(c.id || e.id), eventId: String(e.id), leagueKey: league, leagueName: d.leagueNames?.[league] || '',
+      awayAbbr: away.team?.abbreviation || '', homeAbbr: home.team?.abbreviation || '', awayColorHex: col(away), homeColorHex: col(home),
+      awayLogoFile: logoFile(away.team?.logo), homeLogoFile: logoFile(home.team?.logo),
+      awayFollowed: mine.includes(league + '#' + (away.id || away.team?.id)), homeFollowed: mine.includes(league + '#' + (home.id || home.team?.id)),
+      kickoff: ko / 1000 - REF, subtitle: c.notes?.[0]?.headline || null };
+    const content = { awayScore: '', homeScore: '', status: '', isLive: false, isFinal: false, lastPlay: null, lastPlayTeamIsHome: null, hidden: false, updatedAt: nowS - REF };
+    const who = `${home.team?.shortDisplayName || ''} – ${away.team?.shortDisplayName || ''}`;
+    apnsPush(starts[d.device].token, { aps: { timestamp: Math.floor(nowS), event: 'start', 'content-state': content, 'attributes-type': 'GameActivityAttributes', attributes,
+      'stale-date': Math.floor(ko / 1000) + 4 * 3600, alert: { title: ar ? 'يوم المباراة' : 'Match Day', body: ar ? `${who} بعد ساعة تقريباً` : `${who} in about an hour` } } },
+      { 'apns-topic': APNS.topic + '.push-type.liveactivity', 'apns-push-type': 'liveactivity', 'apns-priority': '10' }, 'matchday ' + league.split('/')[1] + ' ' + e.id);
+    log('matchday start', d.device.slice(0, 6), league, e.id);
+  }
+  if (changed) { for (const [k, t] of Object.entries(sent)) if (Date.now() - t > 3 * 864e5) delete sent[k]; mdSent.save(); }
+}
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
@@ -1007,6 +1114,7 @@ const server = http.createServer(async (req, res) => {
   const h = routes[`${req.method} ${p}`];
   const ip = req.headers['x-real-ip'] || req.socket.remoteAddress;
   if (!allow('ip:' + ip, 120, 10000)) return send(res, 429, { error: 'rate limited' });
+  if (!h && req.method === 'GET' && p.startsWith('/sb/')) { if (await fmsb.handle(p, url, send, res)) return; }
   if (!h) return send(res, 404, { error: 'not found' });
   try { await h(req, res, url); } catch (e) { log('route', p, e.message); if (!res.headersSent) send(res, 500, { error: 'internal' }); }
 });
@@ -1015,4 +1123,4 @@ if (require.main === module) {
   server.listen(PORT, HOST, () => log(`i20 relay on ${HOST}:${PORT} · apns ${apnsEnabled() ? 'ON' : 'off'} · leagues ${DEFAULT_LEAGUES.length}`));
   loop();
 }
-module.exports = { subFor, cleanSub, endGameSubs, subsStore, onMatchEvent, tokens, unitEvents, snapOf, ALL_KINDS, DEFAULT_KINDS, inQuiet, alertText, server, trimMatch, findMatch, sim, sig, matchEvents, leagueCentre, teamCentre, fmDate };
+module.exports = { logoFile, samePlayer, matchDayCheck, playerAlerts, subFor, cleanSub, endGameSubs, subsStore, onMatchEvent, tokens, unitEvents, snapOf, ALL_KINDS, DEFAULT_KINDS, inQuiet, alertText, server, trimMatch, findMatch, sim, sig, matchEvents, leagueCentre, teamCentre, fmDate };

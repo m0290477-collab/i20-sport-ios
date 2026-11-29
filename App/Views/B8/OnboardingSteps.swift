@@ -1,0 +1,325 @@
+import SwiftUI
+
+// MARK: - First launch (build 8): leagues → teams → players. What is picked here is exactly what Home shows.
+
+/// Shared chrome for one onboarding step: progress, title, subtitle, content, bottom bar with search + Next.
+struct OnboardStepChrome<Content: View>: View {
+    let step: Int            // 1…3
+    let title: String
+    let subtitle: String
+    let count: Int
+    let nextTitle: String
+    @Binding var query: String
+    let prompt: String
+    var onBack: (() -> Void)?
+    let onNext: () -> Void
+    @ViewBuilder var content: () -> Content
+    @FocusState private var searching: Bool
+
+    var body: some View {
+        ScrollView(showsIndicators: false) {
+            LazyVStack(alignment: .leading, spacing: 0) { content() }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 24)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            VStack(spacing: 10) {
+                HStack(spacing: 10) {
+                    if let onBack {
+                        CircleIconButton(systemImage: "chevron.backward", size: 40) { onBack() }
+                            .accessibilityLabel(L.s("Back"))
+                    }
+                    if onBack != nil {
+                        HStack(spacing: 6) {
+                            ForEach(1...3, id: \.self) { i in
+                                Capsule().fill(i <= step ? Theme.brand : Color.white.opacity(0.16)).frame(height: 5)
+                            }
+                        }
+                        .accessibilityElement().accessibilityLabel(L.f("Step %d of %d", step, 3))
+                    }
+                }
+                VStack(spacing: 4) {
+                    Text(title).font(.rounded(30, .heavy)).multilineTextAlignment(.center)
+                    Text(subtitle).font(.rounded(15, .medium)).foregroundStyle(Theme.secondary).multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 10)
+            .background(Color.black.opacity(0.001))
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: 10) {
+                SearchField(text: $query, prompt: prompt, focused: $searching)
+                Button { Haptics.select(); searching = false; onNext() } label: {
+                    HStack(spacing: 8) {
+                        Text(nextTitle).font(.rounded(19, .heavy))
+                        if count > 0 {
+                            Text("\(count)").font(.rounded(14, .black)).monospacedDigit()
+                                .padding(.horizontal, 8).padding(.vertical, 2)
+                                .background(Capsule().fill(Color.black.opacity(0.12)))
+                        }
+                    }
+                    .foregroundStyle(.black)
+                    .frame(maxWidth: .infinity).padding(.vertical, 16)
+                    .background(Capsule().fill(Color.white))
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 8)
+            .background(alignment: .bottom) {
+                LinearGradient(colors: [.clear, .black.opacity(0.94), .black], startPoint: .top, endPoint: .bottom)
+                    .padding(.top, -40).ignoresSafeArea(edges: .bottom)
+            }
+        }
+        .background { ScreenBackground(tint: Theme.brand) }
+    }
+}
+
+/// Section label inside a step list.
+struct OnboardSection: View {
+    let title: String
+    var body: some View {
+        Text(title).font(.rounded(13, .heavy)).foregroundStyle(Theme.tertiary).textCase(.uppercase).tracking(0.6)
+            .padding(.top, 18).padding(.bottom, 6)
+    }
+}
+
+/// Step 1: every league in one flat list (the phone's Sports-app way). Star to follow; nothing new is on by default.
+struct LeaguePickStep: View {
+    @Environment(DataStore.self) private var store
+    var onBack: (() -> Void)?
+    let onNext: () -> Void
+    @State private var query = ""
+
+    private var leagues: [LeagueDef] {
+        let q = query.trimmingCharacters(in: .whitespaces).lowercased()
+        let all = store.prefs.orderedLeagues.compactMap(LeagueCatalog.league)
+        guard !q.isEmpty else { return all }
+        return all.filter { $0.nameEn.lowercased().contains(q) || $0.nameAr.contains(query) || $0.shortEn.lowercased().contains(q) || L.s($0.group).lowercased().contains(q) || $0.group.lowercased().contains(q) }
+    }
+
+    var body: some View {
+        let list = leagues
+        OnboardStepChrome(step: 1, title: L.s("Pick your leagues"), subtitle: L.s("Star every league you want on Home. You can change it any time."),
+                          count: store.prefs.followedLeagues.count, nextTitle: L.s("Next"), query: $query, prompt: L.s("Search leagues"),
+                          onBack: onBack, onNext: onNext) {
+            if list.isEmpty {
+                Text(L.s("No leagues found")).font(.rounded(17, .semibold)).foregroundStyle(Theme.secondary)
+                    .frame(maxWidth: .infinity).padding(.vertical, 40)
+            }
+            ForEach(list) { l in
+                let on = store.prefs.followedLeagues.contains(l.key)
+                Button { withAnimation(Theme.spring) { store.toggleLeague(l.key) } } label: {
+                    HStack(spacing: 14) {
+                        LeagueLogo(league: l, size: 34)
+                            .frame(width: 44, height: 44)
+                            .background(Circle().fill(Color.white.opacity(0.06)))
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(l.name(L.language)).font(.rounded(18, .bold)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                            Text(L.s(l.group)).font(.rounded(13, .semibold)).foregroundStyle(Theme.tertiary)
+                        }
+                        Spacer(minLength: 6)
+                        StarDisc(on: on)
+                    }
+                    .padding(.vertical, 7)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(l.name(L.language))
+                .accessibilityValue(on ? L.s("Following") : "")
+                Rectangle().fill(Theme.hairline).frame(height: 1).padding(.leading, 58)
+            }
+        }
+    }
+}
+
+/// Step 2: teams. Without a search: the teams of every followed team-sport league, league by league.
+/// With a search: every team the app can load from followed leagues plus the big leagues.
+struct TeamPickStep: View {
+    @Environment(DataStore.self) private var store
+    var onBack: (() -> Void)?
+    let onNext: () -> Void
+    @State private var query = ""
+
+    private static let searchPool = ["soccer/eng.1", "soccer/esp.1", "soccer/ita.1", "soccer/ger.1", "soccer/fra.1", "soccer/ksa.1",
+                                     "soccer/fm.524", "soccer/fm.519", "soccer/fm.535", "soccer/fm.538", "soccer/fm.530", "soccer/uefa.champions",
+                                     "soccer/usa.1", "basketball/nba", "football/nfl", "hockey/nhl", "baseball/mlb"]
+
+    private var teamLeagues: [String] {
+        store.prefs.followedLeagues.filter { LeagueCatalog.league($0)?.sport.isTeamSport == true }
+    }
+
+    var body: some View {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        OnboardStepChrome(step: 2, title: L.s("Pick your teams"), subtitle: L.s("Their games come first on Home, with alerts if you want them."),
+                          count: store.prefs.followedTeams.count, nextTitle: L.s("Next"), query: $query, prompt: L.s("Search teams"),
+                          onBack: onBack, onNext: onNext) {
+            if !store.prefs.followedTeams.isEmpty, q.isEmpty {
+                OnboardSection(title: L.s("My Teams"))
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 10) {
+                        ForEach(store.prefs.followedTeams) { t in
+                            VStack(spacing: 6) {
+                                TeamLogo(url: t.logoURL, size: 40, fallbackText: t.abbreviation)
+                                Text(t.abbreviation).font(.rounded(12, .heavy)).lineLimit(1)
+                            }
+                            .frame(width: 62)
+                        }
+                    }
+                }
+            }
+            if q.isEmpty {
+                if teamLeagues.isEmpty {
+                    Text(L.s("Star a league first, or search for any team below."))
+                        .font(.rounded(16, .semibold)).foregroundStyle(Theme.secondary)
+                        .frame(maxWidth: .infinity).padding(.vertical, 30)
+                }
+                ForEach(teamLeagues, id: \.self) { k in
+                    if let l = LeagueCatalog.league(k) {
+                        OnboardSection(title: l.name(L.language))
+                        teamGrid(store.teams[k] ?? [], loading: store.teams[k] == nil)
+                            .task { await store.loadTeams(k) }
+                    }
+                }
+            } else {
+                let pool = Array(Set(teamLeagues + Self.searchPool))
+                let hits = pool.flatMap { store.teams[$0] ?? [] }
+                    .filter { $0.name.localizedCaseInsensitiveContains(q) || $0.shortName.localizedCaseInsensitiveContains(q) || $0.abbreviation.caseInsensitiveCompare(q) == .orderedSame }
+                    .sorted { $0.name < $1.name }
+                OnboardSection(title: L.s("Results"))
+                if hits.isEmpty {
+                    Text(pool.contains { store.teams[$0] == nil } ? L.s("Searching…") : L.s("No teams found"))
+                        .font(.rounded(16, .semibold)).foregroundStyle(Theme.secondary)
+                        .frame(maxWidth: .infinity).padding(.vertical, 24)
+                }
+                ForEach(Array(hits.prefix(40))) { t in teamRow(t) }
+                Color.clear.frame(height: 1)
+                    .task(id: q.count >= 2) {
+                        guard q.count >= 2 else { return }
+                        await withTaskGroup(of: Void.self) { g in for k in pool { g.addTask { await store.loadTeams(k) } } }
+                    }
+            }
+        }
+    }
+
+    private func teamGrid(_ teams: [TeamInfo], loading: Bool) -> some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 10) {
+            if loading { ForEach(0..<8, id: \.self) { _ in RoundedRectangle(cornerRadius: 18).fill(Color.white.opacity(0.05)).frame(height: 92) } }
+            ForEach(teams) { t in
+                let on = store.prefs.isFollowing(teamId: t.id, leagueKey: t.leagueKey)
+                Button { withAnimation(Theme.spring) { store.toggleTeam(t) } } label: {
+                    VStack(spacing: 6) {
+                        TeamLogo(url: t.logoURL, size: 40, fallbackText: t.abbreviation)
+                        Text(t.shortName).font(.rounded(12, .bold)).lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.8)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 92)
+                    .padding(.horizontal, 4)
+                    .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(on ? Theme.brand.opacity(0.22) : Color.white.opacity(0.05)))
+                    .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(on ? Theme.brand : Color.white.opacity(0.06), lineWidth: on ? 2 : 1))
+                    .overlay(alignment: .topTrailing) {
+                        if on { Image(systemName: "star.fill").font(.system(size: 10, weight: .black)).foregroundStyle(Theme.gold).padding(7) }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(t.name)
+                .accessibilityValue(on ? L.s("Following") : "")
+            }
+        }
+    }
+
+    private func teamRow(_ t: TeamInfo) -> some View {
+        let on = store.prefs.isFollowing(teamId: t.id, leagueKey: t.leagueKey)
+        return Button { withAnimation(Theme.spring) { store.toggleTeam(t) } } label: {
+            HStack(spacing: 14) {
+                TeamLogo(url: t.logoURL, size: 38, fallbackText: t.abbreviation)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(t.name).font(.rounded(18, .bold)).lineLimit(1)
+                    Text(LeagueCatalog.league(t.leagueKey)?.name(L.language) ?? "").font(.rounded(13, .semibold)).foregroundStyle(Theme.tertiary)
+                }
+                Spacer(minLength: 6)
+                StarDisc(on: on)
+            }
+            .padding(.vertical, 6)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// Step 3: favourite players, searched by name with photos. Followed players get a Home row and their own alerts.
+struct PlayerPickStep: View {
+    @Environment(DataStore.self) private var store
+    var onBack: (() -> Void)?
+    let onNext: () -> Void
+    @State private var query = ""
+    @State private var hits: [FollowHit] = []
+    @State private var suggested: [FollowHit] = []
+    @State private var searching = false
+
+    private static let suggestions = ["Mohamed Salah", "Kylian Mbappé", "Lamine Yamal", "Erling Haaland", "Cristiano Ronaldo", "Lionel Messi", "LeBron James", "Stephen Curry"]
+
+    var body: some View {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        OnboardStepChrome(step: 3, title: L.s("Favourite players"), subtitle: L.s("Get an alert when they score, see red, or get their rating at full time."),
+                          count: store.prefs.followedPlayers.count, nextTitle: L.s("Done"), query: $query, prompt: L.s("Search any player"),
+                          onBack: onBack, onNext: onNext) {
+            if q.count < 2 {
+                if !store.prefs.followedPlayers.isEmpty {
+                    OnboardSection(title: L.s("Your Players"))
+                    ForEach(store.prefs.followedPlayers) { p in FollowHitRow(hit: FollowHit(player: p)) }
+                }
+                OnboardSection(title: L.s("Popular"))
+                if suggested.isEmpty { ForEach(0..<5, id: \.self) { _ in SkeletonRow() } }
+                ForEach(suggested.filter { s in !store.prefs.followedPlayers.contains { $0.id == s.id } }) { h in FollowHitRow(hit: h) }
+            } else {
+                OnboardSection(title: L.s("Results"))
+                if hits.isEmpty {
+                    if searching { ForEach(0..<4, id: \.self) { _ in SkeletonRow() } }
+                    else { Text(L.s("No players found")).font(.rounded(16, .semibold)).foregroundStyle(Theme.secondary).frame(maxWidth: .infinity).padding(.vertical, 24) }
+                }
+                ForEach(hits) { h in FollowHitRow(hit: h) }
+            }
+        }
+        .task(id: q) {
+            guard q.count >= 2 else { hits = []; return }
+            searching = true
+            try? await Task.sleep(for: .milliseconds(350))     // debounce typing
+            guard !Task.isCancelled else { return }
+            let r = await PlayerSearch.search(q)
+            guard !Task.isCancelled else { return }
+            hits = r; searching = false
+        }
+        .task {
+            guard suggested.isEmpty else { return }
+            var out: [FollowHit] = []
+            for name in Self.suggestions {
+                if let first = await PlayerSearch.search(name).first(where: { $0.player.name.localizedCaseInsensitiveContains(name.split(separator: " ").last.map(String.init) ?? name) }) {
+                    out.append(first)
+                    suggested = out
+                }
+            }
+        }
+        #if DEBUG
+        .onAppear { if let s = UserDefaults.standard.string(forKey: "onbq") { query = s } }
+        #endif
+    }
+}
+
+/// Grey placeholder row while a search runs (never a spinner on its own).
+struct SkeletonRow: View {
+    var body: some View {
+        HStack(spacing: 14) {
+            Circle().fill(Color.white.opacity(0.07)).frame(width: 52, height: 52)
+            VStack(alignment: .leading, spacing: 7) {
+                RoundedRectangle(cornerRadius: 4).fill(Color.white.opacity(0.08)).frame(width: 150, height: 14)
+                RoundedRectangle(cornerRadius: 4).fill(Color.white.opacity(0.05)).frame(width: 100, height: 11)
+            }
+            Spacer()
+        }
+        .padding(.vertical, 6)
+        .accessibilityHidden(true)
+    }
+}

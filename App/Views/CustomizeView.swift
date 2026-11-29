@@ -10,6 +10,7 @@ struct CustomizeView: View {
     var onFinish: (() -> Void)? = nil
     @State private var query = ""
     @State private var path: [LeagueDef] = []
+    @State private var showPlayers = false
     @FocusState private var searching: Bool
     private var status: LeagueStatus { LeagueStatus.shared }
 
@@ -63,6 +64,38 @@ struct CustomizeView: View {
                         .deleteDisabled(true)
                     } header: { sectionTitle(L.s("My Teams")) }
                 }
+                if query.isEmpty {
+                    Section {
+                        ForEach(store.prefs.followedPlayers) { p in
+                            HStack(spacing: 14) {
+                                StarBadge(on: true) { withAnimation(Theme.spring) { store.togglePlayer(p) } }
+                                PlayerAvatar(player: p, size: 38)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(p.name).font(.rounded(18, .bold)).lineLimit(1)
+                                    if let t = p.team { Text(t).font(.rounded(13, .semibold)).foregroundStyle(Theme.tertiary).lineLimit(1) }
+                                }
+                                Spacer(minLength: 0)
+                            }
+                            .padding(.vertical, 4)
+                            .customRow()
+                        }
+                        .onMove { store.prefs.followedPlayers.move(fromOffsets: $0, toOffset: $1); Haptics.select() }
+                        .deleteDisabled(true)
+                        Button { showPlayers = true } label: {
+                            HStack(spacing: 14) {
+                                Image(systemName: "plus").font(.system(size: 16, weight: .heavy)).foregroundStyle(.black)
+                                    .frame(width: 40, height: 40).background(Circle().fill(Theme.brand))
+                                Text(L.s("Add players")).font(.rounded(18, .bold))
+                                Spacer()
+                            }
+                            .padding(.vertical, 4)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.borderless)
+                        .customRow()
+                        .moveDisabled(true)
+                    } header: { sectionTitle(L.s("Your Players")) }
+                }
                 Color.clear.frame(height: 60).listRowBackground(Color.clear).listRowSeparator(.hidden).moveDisabled(true)
             }
             .listStyle(.plain)
@@ -84,6 +117,10 @@ struct CustomizeView: View {
             .navigationDestination(for: LeagueDef.self) { TeamPicker(league: $0) }
         }
         .task { await status.refresh() }
+        .sheet(isPresented: $showPlayers) {
+            PlayerPickStep(onBack: nil, onNext: { showPlayers = false })
+                .preferredColorScheme(.dark).fontDesign(.rounded)
+        }
         .onDisappear { store.prefs.onboarded = true }
         .preferredColorScheme(.dark)
         .fontDesign(.rounded)

@@ -25,6 +25,8 @@ public struct GameActivityAttributes: ActivityAttributes {
         /// Countdown clocks (basketball, football, hockey): the moment the running game clock reaches 0:00.
         /// Nil while the clock is stopped (the status text then shows the frozen time).
         public var clockEnd: Date?
+        /// Build 8: the most-reacted moment of the game ("GOAL · Salah 67'"), set by the relay from fans' reactions.
+        public var hotMoment: String? = nil
 
         public init(awayScore: String, homeScore: String, status: String, isLive: Bool, isFinal: Bool,
                     lastPlay: String?, lastPlayTeamIsHome: Bool?, hidden: Bool, updatedAt: Date, clockAnchor: Date? = nil, clockEnd: Date? = nil) {

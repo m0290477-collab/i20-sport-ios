@@ -1,3 +1,4 @@
+import AppIntents
 import Foundation
 import SwiftUI
 import UIKit
@@ -370,6 +371,8 @@ final class DataStore {
                                                     colorHex: TeamColor.usable(t.colorHex, t.altColorHex)))
         }
         UISelectionFeedbackGenerator().selectionChanged()
+        // Voice phrases ("Score of <team>") list the followed teams by name.
+        I20Shortcuts.updateAppShortcutParameters()
     }
 
     func toggleSpoiler(teamId: String, leagueKey: String) {

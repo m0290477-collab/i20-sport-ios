@@ -10,6 +10,13 @@ public struct ESPNClient: Sendable {
 
     private let site = "https://site.api.espn.com/apis/site/v2/sports"
     private let siteV2 = "https://site.api.espn.com/apis/v2/sports"
+    /// Build 8: leagues the public feed does not carry ("soccer/fm.<id>": Iraqi, Egyptian, Qatari, UAE, Moroccan …)
+    /// are answered by the i20 relay in the very same JSON shape, so every parser below stays unchanged.
+    private static let relaySite = "https://srv.irqus.com/i20/sb/site"
+    private static let relaySiteV2 = "https://srv.irqus.com/i20/sb/v2"
+    public static func isRelayLeague(_ key: String) -> Bool { key.hasPrefix("soccer/fm.") }
+    private func siteFor(_ key: String) -> String { Self.isRelayLeague(key) ? Self.relaySite : site }
+    private func siteV2For(_ key: String) -> String { Self.isRelayLeague(key) ? Self.relaySiteV2 : siteV2 }
     private let session: URLSession
 
     public init(session: URLSession? = nil) {
@@ -137,7 +144,7 @@ public struct ESPNClient: Sendable {
     /// One request: a single day "YYYYMMDD" or a month "YYYYMM".
     func scoreboardOne(_ leagueKey: String, dates: String, onlyIfChanged: Bool = false, limit n: Int = 300) async throws -> Scoreboard {
         let limit = leagueKey.hasPrefix("football/college") || leagueKey.contains("college-basketball") ? "&groups=50&limit=\(n)" : "&limit=\(n)"
-        let j = try await get("\(site)/\(leagueKey)/scoreboard?dates=\(dates)\(limit)", onlyIfChanged: onlyIfChanged)
+        let j = try await get("\(siteFor(leagueKey))/\(leagueKey)/scoreboard?dates=\(dates)\(limit)", onlyIfChanged: onlyIfChanged)
         let league = j["leagues"][0]
         var games: [Game] = []
         for e in j["events"].array { games += Self.games(fromEvent: e, leagueKey: leagueKey) }
@@ -284,7 +291,7 @@ public struct ESPNClient: Sendable {
     // MARK: - Summary (game page)
 
     public func summary(_ leagueKey: String, eventId: String, base: Game?, onlyIfChanged: Bool = false) async throws -> GameDetail {
-        let j = try await get("\(site)/\(leagueKey)/summary?event=\(eventId)", onlyIfChanged: onlyIfChanged)
+        let j = try await get("\(siteFor(leagueKey))/\(leagueKey)/summary?event=\(eventId)", onlyIfChanged: onlyIfChanged)
         let header = j["header"]
         guard var game = Self.games(fromEvent: header, leagueKey: leagueKey).first ?? base else { throw ClientError.http(0) }
         if let base {
@@ -489,7 +496,7 @@ public struct ESPNClient: Sendable {
     // MARK: - Standings
 
     public func standings(_ leagueKey: String) async throws -> [StandingsTable] {
-        let j = try await get("\(siteV2)/\(leagueKey)/standings")
+        let j = try await get("\(siteV2For(leagueKey))/\(leagueKey)/standings")
         var groups: [J] = []
         func collect(_ n: J) {
             if n["standings"]["entries"].exists { groups.append(n) }
@@ -569,7 +576,7 @@ public struct ESPNClient: Sendable {
     // MARK: - Teams
 
     public func teams(_ leagueKey: String) async throws -> [TeamInfo] {
-        let j = try await get("\(site)/\(leagueKey)/teams?limit=500")
+        let j = try await get("\(siteFor(leagueKey))/\(leagueKey)/teams?limit=500")
         return j["sports"][0]["leagues"][0]["teams"].array.map { Self.team($0["team"], leagueKey: leagueKey) }
             .sorted { $0.name < $1.name }
     }
@@ -585,11 +592,11 @@ public struct ESPNClient: Sendable {
     }
 
     public func teamPage(_ leagueKey: String, teamId: String) async throws -> TeamPage {
-        async let infoJ = get("\(site)/\(leagueKey)/teams/\(teamId)")
-        async let schedJ = get("\(site)/\(leagueKey)/teams/\(teamId)/schedule")
-        async let rosterJ = get("\(site)/\(leagueKey)/teams/\(teamId)/roster")
+        async let infoJ = get("\(siteFor(leagueKey))/\(leagueKey)/teams/\(teamId)")
+        async let schedJ = get("\(siteFor(leagueKey))/\(leagueKey)/teams/\(teamId)/schedule")
+        async let rosterJ = get("\(siteFor(leagueKey))/\(leagueKey)/teams/\(teamId)/roster")
         // Soccer schedule returns results only; fixtures need ?fixture=true.
-        async let fixturesJ: J? = leagueKey.hasPrefix("soccer") ? try? get("\(site)/\(leagueKey)/teams/\(teamId)/schedule?fixture=true") : nil
+        async let fixturesJ: J? = leagueKey.hasPrefix("soccer") ? try? get("\(siteFor(leagueKey))/\(leagueKey)/teams/\(teamId)/schedule?fixture=true") : nil
         let info = Self.team((try await infoJ)["team"], leagueKey: leagueKey)
         var sched = (try? await schedJ)?["events"].array.flatMap { Self.games(fromEvent: $0, leagueKey: leagueKey) } ?? []
         if let fx = await fixturesJ {

@@ -134,6 +134,8 @@ struct NotificationsView: View {
                     .padding(14)
                 }
 
+                MatchDayPlayersGroup()
+
                 SubscriptionsSection()
 
                 GroupLabel(text: L.s("Teams you follow"))

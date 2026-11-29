@@ -26,6 +26,26 @@ public struct AlertSub: Codable, Hashable, Sendable, Identifiable {
     }
 }
 
+/// Build 8: a favourite player. `source` "fm" = soccer (match-centre ids, photo from its image host),
+/// "espn" = every other sport (athlete id + league key, headshot from the scoreboard image host).
+public struct FollowedPlayer: Codable, Hashable, Sendable, Identifiable {
+    public var id: String { source + ":" + playerId }
+    public var playerId: String
+    public var source: String
+    public var name: String
+    public var team: String?
+    public var teamId: String?
+    public var leagueKey: String?
+    public var photoURL: URL?
+    public var flag: String?
+    public var position: String?
+    public init(playerId: String, source: String, name: String, team: String? = nil, teamId: String? = nil, leagueKey: String? = nil,
+                photoURL: URL? = nil, flag: String? = nil, position: String? = nil) {
+        self.playerId = playerId; self.source = source; self.name = name; self.team = team; self.teamId = teamId
+        self.leagueKey = leagueKey; self.photoURL = photoURL; self.flag = flag; self.position = position
+    }
+}
+
 /// Everything the user chooses. Stored as one JSON blob in the App Group so the widget
 /// extension and Live Activity read exactly what the app wrote.
 public struct UserPrefs: Codable, Equatable, Sendable {
@@ -76,6 +96,14 @@ public struct UserPrefs: Codable, Equatable, Sendable {
     public var leagueOrder: [String] = []
     /// Leagues the user hid from the menu (Edit in the menu).
     public var menuHidden: Set<String> = []
+    /// Build 8: favourite players (Home row + alerts for their goals, red cards and full-time rating).
+    public var followedPlayers: [FollowedPlayer] = []
+    /// "goal", "card", "rating" — which followed-player alerts the relay sends.
+    public var playerAlertKinds: Set<String> = ["goal", "card", "rating"]
+    /// Match Day: a Live Activity starts by itself about an hour before a followed team's game (relay push-to-start).
+    public var matchDay: Bool = false
+    /// Onboarding version the user finished (2 = build 8: leagues → teams → players).
+    public var onboardingVersion: Int = 0
 
     /// Every catalogue league in the user's order: followed leagues first (in their order) for a new install.
     public var orderedLeagues: [String] {
@@ -97,7 +125,7 @@ public struct UserPrefs: Codable, Equatable, Sendable {
         case followedLeagues, followedTeams, showOdds, oddsFormat, language, spoilerTeams, spoilerAll,
              liveActivityTeams, liveActivityLeagues, goalHaptics, onboarded, dismissedTips, goalAlertTeams,
              matchAlerts, alertKinds, inAppSounds, morningRecap, alertSounds, quietHours, quietStart, quietEnd, onlyTeams, alertSubs, mutedTeams,
-             leagueOrder, menuHidden
+             leagueOrder, menuHidden, followedPlayers, playerAlertKinds, matchDay, onboardingVersion
     }
 
     /// Tolerant decoding: a field added in a later version never wipes the user's follows.
@@ -132,6 +160,10 @@ public struct UserPrefs: Codable, Equatable, Sendable {
         mutedTeams = (try? c.decodeIfPresent(Set<String>.self, forKey: .mutedTeams)) ?? d.mutedTeams
         leagueOrder = (try? c.decodeIfPresent([String].self, forKey: .leagueOrder)) ?? d.leagueOrder
         menuHidden = (try? c.decodeIfPresent(Set<String>.self, forKey: .menuHidden)) ?? d.menuHidden
+        followedPlayers = (try? c.decodeIfPresent([FollowedPlayer].self, forKey: .followedPlayers)) ?? d.followedPlayers
+        playerAlertKinds = (try? c.decodeIfPresent(Set<String>.self, forKey: .playerAlertKinds)) ?? d.playerAlertKinds
+        matchDay = (try? c.decodeIfPresent(Bool.self, forKey: .matchDay)) ?? d.matchDay
+        onboardingVersion = (try? c.decodeIfPresent(Int.self, forKey: .onboardingVersion)) ?? d.onboardingVersion
     }
 
     public func sub(_ scope: AlertSub.Scope, _ leagueKey: String, _ target: String) -> AlertSub? {

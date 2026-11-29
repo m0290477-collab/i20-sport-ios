@@ -101,10 +101,12 @@ struct I20Shortcuts: AppShortcutsProvider {
                     phrases: ["Is \(\.$team) playing today in \(.applicationName)", "Does \(\.$team) play today in \(.applicationName)"],
                     shortTitle: "Playing today?", systemImageName: "calendar")
         AppShortcut(intent: NextGameIntent(),
-                    phrases: ["Next \(\.$team) game in \(.applicationName)", "When is the next \(\.$team) game in \(.applicationName)"],
+                    phrases: ["Next \(\.$team) game in \(.applicationName)", "When is the next \(\.$team) game in \(.applicationName)",
+                              "Next game of \(\.$team) in \(.applicationName)"],
                     shortTitle: "Next game", systemImageName: "clock")
         AppShortcut(intent: TeamScoreIntent(),
-                    phrases: ["\(\.$team) score in \(.applicationName)", "What's the \(\.$team) score in \(.applicationName)"],
+                    phrases: ["\(\.$team) score in \(.applicationName)", "What's the \(\.$team) score in \(.applicationName)",
+                              "Score of \(\.$team) in \(.applicationName)"],
                     shortTitle: "Score", systemImageName: "sportscourt")
     }
 }

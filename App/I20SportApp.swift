@@ -20,7 +20,9 @@ struct I20SportApp: App {
         WindowGroup {
             Group {
                 #if DEBUG
-                if ScreenRouter.requested == "liveactivity" { LAPreviewScreen() } else { RootView() }
+                if ScreenRouter.requested == "liveactivity" { LAPreviewScreen() }
+                else if ScreenRouter.requested == "widgets" { WidgetGalleryScreen() }
+                else { RootView() }
                 #else
                 RootView()
                 #endif
@@ -35,7 +37,7 @@ struct I20SportApp: App {
                 .onChange(of: deepLink.url) { _, u in if let u { deepLink.url = nil; handle(u) } }
                 .task {
                     #if DEBUG
-                    if let screen = ScreenRouter.requested, screen != "liveactivity" {
+                    if let screen = ScreenRouter.requested, screen != "liveactivity", screen != "widgets" {
                         await ScreenRouter.apply(screen, store: store, router: router)
                         return
                     }
@@ -44,6 +46,7 @@ struct I20SportApp: App {
                     // Warm the image cache once a day: every league logo, then followed teams' crests.
                     ImageCache.prefetch(LeagueCatalog.all.compactMap(\.logoURL) + store.prefs.followedTeams.compactMap(\.logoURL).flatMap { TeamLogo.candidates($0) })
                     MatchAlerts.refreshOnLaunch()
+                    MatchDay.onLaunch(store: store)
                     if let u = deepLink.url { deepLink.url = nil; handle(u) }
                 }
         }

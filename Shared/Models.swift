@@ -5,11 +5,14 @@ import Foundation
 
 public enum Sport: String, Codable, CaseIterable, Sendable {
     case soccer, basketball, football, hockey, baseball, mma, racing, tennis, golf
+    // Build 8: more free-data sports (two teams with a score, like the team sports above).
+    case cricket, rugby, rugbyLeague = "rugby-league", aussieRules = "australian-football", lacrosse, volleyball
 
     /// True for sports where a "game" is two teams with a score.
     public var isTeamSport: Bool {
         switch self {
         case .soccer, .basketball, .football, .hockey, .baseball: return true
+        case .cricket, .rugby, .rugbyLeague, .aussieRules, .lacrosse, .volleyball: return true
         case .mma, .racing, .tennis, .golf: return false
         }
     }

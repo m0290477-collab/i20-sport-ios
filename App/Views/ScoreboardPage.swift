@@ -183,6 +183,7 @@ struct ScoreboardPage: View {
             CalendarJumpButton()
         }
         .animation(Theme.spring, value: day)
+        if !store.prefs.followedPlayers.isEmpty, !liveOnly, day == .today { FollowedPlayersRow() }
         let mine = store.myTeamsGames(day).filter { !liveOnly || $0.isLive }
         if !store.prefs.followedTeams.isEmpty {
             Section {

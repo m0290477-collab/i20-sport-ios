@@ -9,20 +9,34 @@ struct OnboardingView: View {
 
     var body: some View {
         ZStack {
-            if step == 0 {
+            // Build 8: welcome → leagues → teams → favourite players. What is picked becomes Home.
+            switch step {
+            case 0:
                 welcome.transition(.asymmetric(insertion: .opacity, removal: .move(edge: .leading).combined(with: .opacity)))
-            } else {
-                CustomizeView(onFinish: {
-                    store.prefs.onboarded = true
-                    router.showOnboarding = false
-                })
-                .transition(.move(edge: .trailing).combined(with: .opacity))
+            case 1:
+                LeaguePickStep(onBack: { step = 0 }, onNext: { step = 2 }).transition(.opacity)
+            case 2:
+                TeamPickStep(onBack: { step = 1 }, onNext: { step = 3 }).transition(.opacity)
+            default:
+                PlayerPickStep(onBack: { step = 2 }, onNext: { finish() }).transition(.opacity)
             }
         }
         .animation(Theme.spring, value: step)
         .preferredColorScheme(.dark)
         .fontDesign(.rounded)
         .interactiveDismissDisabled()
+        #if DEBUG
+        .onAppear { if let n = UserDefaults.standard.string(forKey: "onbstep").flatMap(Int.init) { step = n } }
+        #endif
+    }
+
+    private func finish() {
+        var p = store.prefs
+        p.onboarded = true
+        p.onboardingVersion = 2
+        store.prefs = p
+        router.showOnboarding = false
+        MatchAlerts.scheduleSync()
     }
 
     private var bubbleLeagues: [[LeagueDef]] {
