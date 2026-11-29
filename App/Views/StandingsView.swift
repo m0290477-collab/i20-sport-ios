@@ -101,6 +101,7 @@ struct StandingsCard: View {
     private var header: some View {
         HStack(spacing: 0) {
             Text("#").frame(width: 34, alignment: .center)
+            if isLive { Color.clear.frame(width: 12) }
             Text(L.s("Teams")).frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 26)
             ForEach(table.columns, id: \.self) { c in
                 Text(c).lineLimit(1).fixedSize().frame(width: Self.width(c))
@@ -126,6 +127,20 @@ struct StandingsCard: View {
                 .frame(width: 26, height: 22)
                 .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(zone?.color.opacity(0.85) ?? (leader ? Theme.gold.opacity(0.18) : Color.clear)))
                 .frame(width: 34)
+            // Build 13 (owner addition 2): live table arrows — places gained/lost since kick-off.
+            if isLive {
+                Group {
+                    if let m = r.liveMove, m != 0 {
+                        Image(systemName: m > 0 ? "arrowtriangle.up.fill" : "arrowtriangle.down.fill")
+                            .font(.system(size: 8, weight: .bold))
+                            .foregroundStyle(m > 0 ? Color(red: 0.3, green: 0.85, blue: 0.5) : Color(red: 1, green: 0.42, blue: 0.35))
+                            .accessibilityLabel(m > 0 ? L.f("Up %d", m) : L.f("Down %d", -m))
+                    } else if r.playingLive == true {
+                        Circle().fill(DS.coral).frame(width: 5, height: 5).accessibilityLabel(L.s("Playing now"))
+                    } else { Color.clear }
+                }
+                .frame(width: 12)
+            }
             HStack(spacing: 8) {
                 TeamLogo(url: r.logoURL, size: 18, fallbackText: r.abbreviation)
                     .shadow(color: (club ?? .clear).opacity(0.9), radius: club == nil ? 0 : 6)
@@ -318,6 +333,8 @@ enum LiveTable {
         let w = t.columns.firstIndex(of: "W"), d = t.columns.firstIndex(of: "D") ?? t.columns.firstIndex(of: "T"),
             l = t.columns.firstIndex(of: "L"), gd = t.columns.firstIndex(of: "GD")
         var rows = t.rows
+        let before = Dictionary(t.rows.map { ($0.teamId, $0.rank) }, uniquingKeysWith: { a, _ in a })
+        let playing = Set(live.flatMap { $0.competitors.map(\.id) })
         func bump(_ id: String, _ i: Int?, _ by: Int) {
             guard let i, let r = rows.firstIndex(where: { $0.teamId == id }) else { return }
             let v = Int(rows[r].values[i].replacingOccurrences(of: "+", with: "")) ?? 0
@@ -340,6 +357,8 @@ enum LiveTable {
         }
         for i in rows.indices {
             rows[i].rank = i + 1
+            rows[i].liveMove = before[rows[i].teamId].map { $0 - (i + 1) }
+            rows[i].playingLive = playing.contains(rows[i].teamId)
             let z = t.zones.first { $0.ranks.contains(i + 1) }
             rows[i].zoneColorHex = z?.colorHex; rows[i].zoneName = z?.name
         }

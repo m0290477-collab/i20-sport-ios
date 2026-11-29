@@ -143,6 +143,10 @@ public struct StandingsRow: Codable, Hashable, Sendable, Identifiable {
     public var zoneColorHex: String?
     public var zoneName: String?
     public var clincher: String?       // "x", "y", "z", "e"
+    /// Build 13: provisional live table — places gained (+) or lost (−) since kick-off; nil when not live.
+    public var liveMove: Int? = nil
+    /// Build 13: the team is playing right now (live table).
+    public var playingLive: Bool? = nil
 }
 
 public struct StandingsZone: Codable, Hashable, Sendable {
