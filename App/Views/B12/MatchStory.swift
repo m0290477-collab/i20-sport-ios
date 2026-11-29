@@ -45,7 +45,8 @@ enum MatchStory {
                 }
             }
             #endif
-            await MainActor.run { modelOn = on; modelEnglish = en; modelArabic = ar }
+            let (o, e, a) = (on, en, ar)
+            await MainActor.run { modelOn = o; modelEnglish = e; modelArabic = a }
         }
     }
 
