@@ -1,5 +1,19 @@
 # i20 Sport — backlog (next release)
 
+## Build 7 (2026-11-28) — shipped in one release build
+Done: collapsing header + pinned tabs with per-tab scroll memory · page tint cross-fade while swiping · referee / venue / coach
+pages (coach photo when the free data has one, our monogram/stadium art otherwise, missing fields hidden) · lineup header
+(formation, coach, XI average age + value, referee, venue + weather) · tappable lineup players, bench, form rows, people rows ·
+minute badge on live rows · calendar jump-to-date on Home · live pitch (approximate, from momentum + events, labelled
+illustrative, redrawn only on new data) · Highlights tab after full time: our 2D goal replay from shot data + official
+league/club video (relay verifies the channel via oEmbed and that embedding is allowed; sandboxed web view, every
+navigation/new window blocked) · fan player ratings + "Who will win?" (relay, one per phone) · team comparison radar +
+last-10 stats + W/D/L · key angle (on-device model when available, template otherwise; Arabic = template) · Transfer
+Center (completed moves only) · Lineup Builder (7 formations, team pre-fill, share image) · Predict game with private
+leagues (nickname + 6-letter code, 3/1 points, no money) · team honours with our own trophy art (4 trophy images redrawn
+so none resembles an official design) · no Apple names in UI copy.
+Skipped: light theme (whole UI is hand-tuned for black; not safe to ship untested) · player honours (no free data source).
+
 Scope freeze agreed with the owner on 2026-11-28 for build 5. Everything below is **not started** in this
 release (or exists only behind a `FeatureFlags` switch that is off). Free data only, perf/heat rules apply.
 
