@@ -35,7 +35,12 @@ final class RelayClient {
     func connect(store: DataStore) {
         self.store = store
         guard task == nil else { return }
-        Task { if let h = await get("health") { AppGroup.defaults.set(h["apns"].bool ?? false, forKey: "i20.relay.apns") } }
+        Task {
+            if let h = await get("health") { AppGroup.defaults.set(h["apns"].bool ?? false, forKey: "i20.relay.apns") }
+            LiveActivityManager.shared.observePushToStart()
+            // Activities started by an earlier launch keep their push tokens registered.
+            LiveActivityManager.shared.reattachRunning()
+        }
         task = Task { [weak self] in
             var backoff: Double = 2
             while !Task.isCancelled {

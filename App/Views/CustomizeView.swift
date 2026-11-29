@@ -9,18 +9,15 @@ struct CustomizeView: View {
     /// Set when shown as step 2 of onboarding (called instead of dismiss).
     var onFinish: (() -> Void)? = nil
     @State private var query = ""
-    @State private var editMode: EditMode = .inactive
+    @State private var path: [LeagueDef] = []
     @FocusState private var searching: Bool
+    private var status: LeagueStatus { LeagueStatus.shared }
 
-    private var groups: [(String, [LeagueDef])] {
+    private var filtered: [LeagueDef] {
         let q = query.lowercased()
-        let list = LeagueCatalog.all.filter {
-            !store.prefs.followedLeagues.contains($0.key) &&
-            (q.isEmpty || $0.nameEn.lowercased().contains(q) || $0.nameAr.contains(query) || $0.shortEn.lowercased().contains(q))
+        return store.prefs.orderedLeagues.compactMap(LeagueCatalog.league).filter {
+            $0.nameEn.lowercased().contains(q) || $0.nameAr.contains(query) || $0.shortEn.lowercased().contains(q)
         }
-        var order: [String] = []
-        for l in list where !order.contains(l.group) { order.append(l.group) }
-        return order.map { g in (g, list.filter { $0.group == g }) }
     }
 
     private func finish() {
@@ -30,19 +27,21 @@ struct CustomizeView: View {
 
     var body: some View {
         @Bindable var store = store
-        NavigationStack {
+        NavigationStack(path: $path) {
             List {
-                if query.isEmpty, !store.prefs.followedLeagues.isEmpty {
-                    Section {
-                        ForEach(store.prefs.followedLeagues, id: \.self) { k in
-                            if let l = LeagueCatalog.league(k) {
-                                NavigationLink(value: l) { leagueRow(l) }.customRow()
-                            }
+                Section {
+                    if query.isEmpty {
+                        // Every league in one list. The drag handle on each row reorders directly (always in
+                        // edit mode); the order drives Home and the menu.
+                        ForEach(store.prefs.orderedLeagues, id: \.self) { k in
+                            if let l = LeagueCatalog.league(k) { leagueRow(l).customRow() }
                         }
-                        .onMove { store.prefs.followedLeagues.move(fromOffsets: $0, toOffset: $1); Haptics.select() }
-                        .onDelete { store.prefs.followedLeagues.remove(atOffsets: $0) }
-                    } header: { sectionTitle(L.s("My Leagues"), reorder: true) }
-                }
+                        .onMove { store.moveLeague(from: $0, to: $1); Haptics.select() }
+                        .deleteDisabled(true)
+                    } else {
+                        ForEach(filtered) { l in leagueRow(l).customRow() }
+                    }
+                } header: { sectionTitle(L.s("My Leagues")) }
                 if query.isEmpty, !store.prefs.followedTeams.isEmpty {
                     Section {
                         ForEach(store.prefs.followedTeams) { t in
@@ -52,32 +51,28 @@ struct CustomizeView: View {
                                 }
                                 TeamLogo(url: t.logoURL, size: 34, fallbackText: t.abbreviation)
                                 VStack(alignment: .leading, spacing: 1) {
-                                    Text(t.name).font(.rounded(19, .bold)).lineLimit(1)
-                                    Text(LeagueCatalog.league(t.leagueKey)?.name(L.language) ?? "").font(.rounded(14, .semibold)).foregroundStyle(Theme.tertiary)
+                                    Text(t.name).font(.rounded(18, .bold)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                                    Text(LeagueCatalog.league(t.leagueKey)?.name(L.language) ?? "").font(.rounded(13, .semibold)).foregroundStyle(Theme.tertiary)
                                 }
                                 Spacer(minLength: 0)
                             }
-                            .padding(.vertical, 6)
+                            .padding(.vertical, 4)
                             .customRow()
                         }
                         .onMove { store.prefs.followedTeams.move(fromOffsets: $0, toOffset: $1); Haptics.select() }
-                        .onDelete { store.prefs.followedTeams.remove(atOffsets: $0) }
-                    } header: { sectionTitle(L.s("My Teams"), reorder: false) }
+                        .deleteDisabled(true)
+                    } header: { sectionTitle(L.s("My Teams")) }
                 }
-                ForEach(groups, id: \.0) { g in
-                    Section {
-                        ForEach(g.1) { l in NavigationLink(value: l) { leagueRow(l) }.customRow() }
-                    } header: { sectionTitle(g.0 == "Soccer" ? L.s("More to Follow") : L.s(g.0), reorder: false) }
-                }
-                Color.clear.frame(height: 60).listRowBackground(Color.clear).listRowSeparator(.hidden)
+                Color.clear.frame(height: 60).listRowBackground(Color.clear).listRowSeparator(.hidden).moveDisabled(true)
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
-            .environment(\.editMode, $editMode)
+            .environment(\.editMode, .constant(query.isEmpty ? .active : .inactive))
+            .tint(Theme.tertiary)
             .background(alignment: .top) { ScreenBackground(tint: Theme.brand) }
             .safeAreaInset(edge: .top, spacing: 0) { header }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                SearchField(text: $query, prompt: L.s("Teams, Leagues, and More"), focused: $searching)
+                SearchField(text: $query, prompt: L.s("Teams, leagues and more"), focused: $searching)
                     .padding(.horizontal, 16).padding(.bottom, 8).padding(.top, 6)
                 .background(alignment: .bottom) {
                     LinearGradient(colors: [.clear, .black.opacity(0.92), .black], startPoint: .top, endPoint: .bottom)
@@ -88,6 +83,7 @@ struct CustomizeView: View {
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: LeagueDef.self) { TeamPicker(league: $0) }
         }
+        .task { await status.refresh() }
         .onDisappear { store.prefs.onboarded = true }
         .preferredColorScheme(.dark)
         .fontDesign(.rounded)
@@ -106,46 +102,41 @@ struct CustomizeView: View {
                 CircleIconButton(systemImage: "checkmark", filled: onFinish != nil, size: 44) { finish() }
             }
             Text(L.s("Customize Your Sports")).font(.rounded(28, .heavy)).multilineTextAlignment(.center)
-            Text(L.s("Star the leagues and teams you follow. Drag to set the order on Home. Tap any row to see its teams."))
-                .font(.rounded(16, .medium)).foregroundStyle(Theme.secondary).multilineTextAlignment(.center)
+            Text(L.s("Star what you follow. Drag ≡ to set the order on Home and in the menu."))
+                .font(.rounded(15, .medium)).foregroundStyle(Theme.secondary).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 12)
         }
         .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 8)
     }
 
-    private func sectionTitle(_ title: String, reorder: Bool) -> some View {
-        HStack {
-            Text(title).font(.rounded(24, .heavy)).foregroundStyle(.white).textCase(nil)
-            Spacer()
-            if reorder {
-                Button {
-                    withAnimation(Theme.spring) { editMode = editMode.isEditing ? .inactive : .active }
-                    Haptics.select()
-                } label: {
-                    Text(editMode.isEditing ? L.s("Done") : L.s("Reorder"))
-                        .font(.rounded(15, .bold)).textCase(nil)
-                        .padding(.horizontal, 14).padding(.vertical, 7)
-                        .background(Capsule().fill(Color.white.opacity(0.12)))
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .padding(.top, 14).padding(.bottom, 4)
+    private func sectionTitle(_ title: String) -> some View {
+        Text(title).font(.rounded(22, .heavy)).foregroundStyle(.white).textCase(nil)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, 12).padding(.bottom, 2)
     }
 
     private func leagueRow(_ l: LeagueDef) -> some View {
         let on = store.prefs.followedLeagues.contains(l.key)
-        return HStack(spacing: 14) {
+        let sub: String? = status.offseason(l.key, store: store) ? L.s("Offseason") : LeagueStatus.sportTag(l)
+        return HStack(spacing: 12) {
             StarBadge(on: on) { withAnimation(Theme.spring) { store.toggleLeague(l.key) } }
-            TeamLogo(url: l.logoURL, size: 34)
+            LeagueLogo(league: l, size: 32)
             VStack(alignment: .leading, spacing: 1) {
-                Text(l.name(L.language)).font(.rounded(19, .bold)).lineLimit(1)
-                if store.isOffseason(l.key) { Text(L.s("Offseason")).font(.rounded(14, .semibold)).foregroundStyle(Theme.tertiary) }
+                Text(l.name(L.language)).font(.rounded(18, .bold)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                if let sub { Text(sub).font(.rounded(13, .semibold)).foregroundStyle(Theme.tertiary) }
             }
-            Spacer(minLength: 0)
+            Spacer(minLength: 4)
+            if l.sport.isTeamSport {
+                Button { path.append(l) } label: {
+                    Image(systemName: "chevron.forward").font(.system(size: 14, weight: .heavy)).foregroundStyle(Theme.tertiary)
+                        .frame(width: 36, height: 40).contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(L.f("%@ teams", l.name(L.language)))
+            }
         }
-        .padding(.vertical, 6)
+        .padding(.vertical, 4)
     }
 }
 
@@ -275,7 +266,7 @@ struct TeamPicker: View {
                     Spacer()
                 }
                 HStack(spacing: 12) {
-                    TeamLogo(url: league.logoURL, size: 40)
+                    LeagueLogo(league: league, size: 40)
                     Text(league.name(L.language)).font(.rounded(28, .heavy)).lineLimit(1).minimumScaleFactor(0.6)
                 }
             }

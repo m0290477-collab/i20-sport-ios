@@ -473,7 +473,6 @@ struct LegendProfileView: View {
             }
             .toolbar(.hidden, for: .navigationBar)
             .fontDesign(.rounded)
-            .sheet(isPresented: $showCredits) { NavigationStack { CreditsView() } }
             .sheet(item: $matchup) { MatchupDetailView(matchup: $0) }
             .task(id: legendId) { try? await Task.sleep(for: .seconds(1.2)); if let l = store.legends[legendId] { shareImage = LegendShare.render(l) } }
         }
@@ -503,15 +502,6 @@ struct LegendProfileView: View {
                     Text([l.countryName, l.positionText, l.eraText].compactMap { $0 }.joined(separator: "  ·  "))
                         .font(.rounded(15, .semibold)).foregroundStyle(.white.opacity(0.82)).lineLimit(1).minimumScaleFactor(0.8)
                 }
-                // Photo credit (licence requirement): its own small line, the only tap target for credits.
-                Button { showCredits = true } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "camera").font(.system(size: 9, weight: .bold))
-                        Text(L.s("Photo credit") + " · " + l.photo.author).font(.rounded(10, .semibold)).lineLimit(1)
-                    }
-                    .foregroundStyle(.white.opacity(0.45)).padding(.vertical, 4).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
             }
             .padding(.horizontal, 18).padding(.bottom, 6)
         }

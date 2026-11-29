@@ -99,7 +99,7 @@ struct SettingsView: View {
                         RowDivider()
                         navRow("doc.text.fill", Color(red: 0.3, green: 0.55, blue: 1.0), L.s("Terms of Use"), nil) { PolicyView(kind: .terms) }
                         RowDivider()
-                        navRow("camera.fill", Theme.gold, L.s("Credits & Licenses"), nil) { CreditsView() }
+                        navRow("camera.fill", Theme.gold, L.s("Photo credits"), nil) { CreditsView() }
                     }
                     VStack(spacing: 4) {
                         Image("BrandMark").resizable().frame(width: 44, height: 44).clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))

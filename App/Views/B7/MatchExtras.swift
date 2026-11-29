@@ -338,14 +338,28 @@ struct FanRatingsCard: View {
                         Button { withAnimation(Theme.ease) { open = open == p.id ? nil : p.id } } label: {
                             HStack(spacing: 10) {
                                 PlayerFaceAsync(name: p.name, number: p.number, color: color, size: 32, photoId: p.id)
-                                Text(p.name).font(.rounded(15, .semibold)).lineLimit(1)
-                                Spacer(minLength: 4)
-                                if let r = p.rating { RatingBadge(rating: r) }
-                                VStack(alignment: .trailing, spacing: 0) {
-                                    Text(agg.map { String(format: "%.1f", $0.avg) } ?? "–").font(.rounded(17, .heavy)).monospacedDigit().foregroundStyle(Theme.gold)
-                                    Text(agg.map { L.f("%d fans", $0.n) } ?? L.s("fans")).font(.rounded(10, .semibold)).foregroundStyle(Theme.tertiary)
+                                Text(p.name).font(.rounded(15, .semibold)).lineLimit(1).truncationMode(.tail)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .layoutPriority(0)
+                                HStack(spacing: 6) {
+                                    if let r = p.rating { RatingBadge(rating: r).scaleEffect(1.25).padding(.horizontal, 3) }
+                                    if let a = agg, a.n >= 1 {
+                                        // Fans' average only once someone has rated.
+                                        HStack(spacing: 3) {
+                                            Text(L.s("Fans")).font(.rounded(11, .bold)).foregroundStyle(Theme.gold.opacity(0.85))
+                                            Text(String(format: "%.1f", a.avg)).font(.rounded(13, .heavy)).monospacedDigit().foregroundStyle(Theme.gold)
+                                        }
+                                        .padding(.horizontal, 8).frame(height: 24)
+                                        .background(Capsule().fill(Theme.gold.opacity(0.14)))
+                                        .accessibilityLabel(L.f("Fans %@, %d ratings", String(format: "%.1f", a.avg), a.n))
+                                    } else if my == nil {
+                                        Text(L.s("Rate")).font(.rounded(12, .heavy)).foregroundStyle(.white)
+                                            .padding(.horizontal, 10).frame(height: 24)
+                                            .overlay(Capsule().strokeBorder(Color.white.opacity(0.35), lineWidth: 1))
+                                    }
                                 }
-                                .frame(width: 52, alignment: .trailing)
+                                .fixedSize()
+                                .layoutPriority(1)
                             }
                             .frame(minHeight: 44).contentShape(Rectangle())
                         }

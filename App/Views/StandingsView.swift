@@ -45,7 +45,7 @@ struct StandingsCard: View {
         let zs = zones
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
-                TeamLogo(url: LeagueCatalog.league(leagueKey)?.logoURL, size: 24)
+                LeagueLogo(league: LeagueCatalog.league(leagueKey), size: 24)
                     .frame(width: 30, height: 30).background(Circle().fill(Color.white.opacity(0.08)))
                 Text(table.name).font(.rounded(18, .heavy)).lineLimit(1).minimumScaleFactor(0.8)
                 Spacer(minLength: 0)

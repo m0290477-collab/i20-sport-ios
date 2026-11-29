@@ -43,7 +43,7 @@ struct OnboardingView: View {
                             HStack(spacing: 12) {
                                 ForEach(Array(defs.enumerated()), id: \.element.id) { i, l in
                                     let big = row == 0 && i == 2
-                                    TeamLogo(url: l.logoURL, size: big ? 50 : 34)
+                                    LeagueLogo(league: l, size: big ? 50 : 34)
                                         .frame(width: big ? 78 : 52, height: big ? 78 : 52)
                                         .background(Circle().fill(Color.black.opacity(0.55)))
                                         .overlay(Circle().strokeBorder(big ? Theme.brand : Color.white.opacity(0.08), lineWidth: big ? 3 : 1))

@@ -41,6 +41,8 @@ struct I20SportApp: App {
                     }
                     #endif
                     if !store.prefs.onboarded { router.showOnboarding = true }   // first launch: welcome, then pick teams
+                    // Warm the image cache once a day: every league logo, then followed teams' crests.
+                    ImageCache.prefetch(LeagueCatalog.all.compactMap(\.logoURL) + store.prefs.followedTeams.compactMap(\.logoURL).flatMap { TeamLogo.candidates($0) })
                     MatchAlerts.refreshOnLaunch()
                     if let u = deepLink.url { deepLink.url = nil; handle(u) }
                 }

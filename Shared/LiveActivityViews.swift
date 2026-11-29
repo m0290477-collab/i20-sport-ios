@@ -21,12 +21,21 @@ func laSides(_ a: GameActivityAttributes, _ s: GameActivityAttributes.ContentSta
     return a.leagueKey.hasPrefix("soccer") ? (home, away) : (away, home)
 }
 
+/// Crest from the App Group (stored by the app when the activity starts); without one, a team-colour disc
+/// with the abbreviation, never an empty placeholder.
 @ViewBuilder
-func laLogo(_ file: String?, _ size: CGFloat) -> some View {
-    if let img = LogoStore.image(named: file) {
-        Image(uiImage: img).resizable().scaledToFit().frame(width: size, height: size)
+func laLogo(_ side: LASide, _ size: CGFloat) -> some View {
+    if let img = LogoStore.image(named: side.logoFile) {
+        Image(uiImage: img).resizable().interpolation(.high).scaledToFit().frame(width: size, height: size)
     } else {
-        Circle().fill(.white.opacity(0.2)).frame(width: size, height: size)
+        Circle().fill(Color(hex: side.colorHex))
+            .overlay(Circle().strokeBorder(.white.opacity(0.35), lineWidth: 1))
+            .overlay(
+                Text(String(side.abbr.prefix(3)))
+                    .font(.system(size: size * 0.34, weight: .heavy, design: .rounded))
+                    .foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.5).padding(1)
+            )
+            .frame(width: size, height: size)
     }
 }
 
@@ -40,6 +49,13 @@ struct LAClock: View {
         Group {
             if let anchor = state.clockAnchor, state.isLive, !state.hidden {
                 Text(timerInterval: anchor...anchor.addingTimeInterval(4 * 3600), countsDown: false, showsHours: false)
+            } else if let end = state.clockEnd, state.isLive, !state.hidden, end > Date() {
+                // Running game clock (basketball, football, hockey): the system counts it down between pushes;
+                // a push with no clockEnd (clock stopped) freezes it on the status text again.
+                HStack(spacing: 4) {
+                    Text(timerInterval: Date()...end, countsDown: true, showsHours: false)
+                    if let p = Self.periodPart(state.status) { Text("· " + p) }
+                }
             } else {
                 Text(state.status)
             }
@@ -48,6 +64,13 @@ struct LAClock: View {
         .foregroundStyle(.white)
         .multilineTextAlignment(.center)
         .lineLimit(1).minimumScaleFactor(0.6)
+    }
+
+    /// "16:57 - 2nd" → "2nd".
+    static func periodPart(_ status: String) -> String? {
+        let parts = status.components(separatedBy: " - ")
+        guard parts.count >= 2, let last = parts.last?.trimmingCharacters(in: .whitespaces), !last.isEmpty else { return nil }
+        return last
     }
 }
 
@@ -101,8 +124,9 @@ struct LAGameBody: View {
         VStack(spacing: 6) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(attrs.leagueName.uppercased()).font(.system(size: 12, weight: .heavy, design: .rounded)).tracking(1)
-                        .foregroundStyle(Color.white.opacity(0.75)).lineLimit(1)
+                    Text(attrs.leagueName.uppercased()).font(.system(size: 12, weight: .heavy, design: .rounded)).tracking(0.6)
+                        .foregroundStyle(Color.white.opacity(0.85)).lineLimit(1).minimumScaleFactor(0.75)
+                        .shadow(color: .black.opacity(0.35), radius: 2)
                     if pre, let sub = attrs.subtitle, !sub.isEmpty {
                         Text(sub).font(.system(size: 11, weight: .medium, design: .rounded))
                             .foregroundStyle(Color.white.opacity(0.55)).lineLimit(1)
@@ -114,9 +138,11 @@ struct LAGameBody: View {
                         if state.isLive { Circle().fill(Color(red: 1, green: 0.23, blue: 0.19)).frame(width: 6, height: 6) }
                         Text(state.isLive ? "LIVE" : "FINAL").font(.system(size: 11, weight: .heavy, design: .rounded))
                     }
-                    .foregroundStyle(state.isLive ? Color(red: 1, green: 0.35, blue: 0.3) : .white)
+                    .foregroundStyle(.white)
                     .padding(.horizontal, 8).padding(.vertical, 3)
-                    .background(Capsule().fill(Color.white.opacity(0.12)))
+                    .background(Capsule().fill(state.isLive ? Color(red: 0.85, green: 0.15, blue: 0.13) : Color.black.opacity(0.35)))
+                    .fixedSize()
+                    .layoutPriority(1)
                 }
             }
             HStack(alignment: .center, spacing: 10) {
@@ -151,7 +177,7 @@ struct LAGameBody: View {
 
     private func team(_ s: LASide, star: HorizontalEdge) -> some View {
         VStack(spacing: 3) {
-            laLogo(s.logoFile, crest)
+            laLogo(s, crest)
             Text(s.abbr).font(.system(size: 13, weight: .bold, design: .rounded))
                 .foregroundStyle(Color.white.opacity(0.8))
         }

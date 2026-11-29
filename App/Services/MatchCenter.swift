@@ -3,14 +3,15 @@ import Foundation
 /// Advanced soccer match data (ratings, xG, shot map, momentum, unavailable players, event list)
 /// fetched through our relay (cached + rate-limited centrally). The game page falls back to the
 /// basic data when this is unavailable. Never labelled with a provider name in the UI.
-struct MCPlayer: Hashable, Identifiable { let id: String; let name: String; let number: String; let rating: Double?; let x: Double?; let y: Double?; let events: [String]; let subIn: Int?; let subOut: Int? }
-struct MCUnavailable: Hashable, Identifiable { let id: String; let name: String; let number: String?; let type: String; let expectedReturn: String? }
+struct MCPlayer: Hashable, Identifiable { let id: String; let name: String; let number: String; let rating: Double?; let x: Double?; let y: Double?; let events: [String]; let subIn: Int?; let subOut: Int?
+    var age: Int? = nil; var flag: String? = nil; var country: String? = nil; var value: Double? = nil; var pos: String? = nil }
+struct MCUnavailable: Hashable, Identifiable { let id: String; let name: String; let number: String?; let type: String; let expectedReturn: String?; var flag: String? = nil }
 struct MCSide: Hashable { let id: String; let name: String; let formation: String?; let lineupType: String?; let starters: [MCPlayer]; let subs: [MCPlayer]; let unavailable: [MCUnavailable] }
 struct MCShot: Hashable, Identifiable { let id = UUID(); let teamId: String; let player: String; let x: Double; let y: Double; let minute: Int; let xg: Double; let type: String; let onTarget: Bool
     var added: Int? = nil; var situation: String? = nil; var shotType: String? = nil; var goalY: Double? = nil; var goalZ: Double? = nil; var ownGoal = false; var playerId: String? = nil
     var isGoal: Bool { type == "Goal" }
 }
-struct MCCoach: Hashable { let id: String?; let name: String; let age: Int?; let country: String? }
+struct MCCoach: Hashable { let id: String?; let name: String; let age: Int?; let country: String?; var flag: String? = nil }
 struct MCSquadInfo: Hashable { let avgAge: Double?; let value: Double? }
 struct MCStat: Hashable, Identifiable { var id: String { key }; let key: String; let title: String; let home: String; let away: String }
 struct MCEvent: Hashable, Identifiable {
@@ -87,7 +88,7 @@ final class MatchCenterStore {
 
     static func coach(_ c: J) -> MCCoach? {
         guard let n = c["name"].string else { return nil }
-        return MCCoach(id: c["id"].string, name: n, age: c["age"].int, country: c["country"].string)
+        return MCCoach(id: c["id"].string, name: n, age: c["age"].int, country: c["country"].string, flag: c["flag"].string)
     }
     static func squad(_ c: J) -> MCSquadInfo? {
         guard c.exists, c["avgAge"].double != nil || c["value"].double != nil else { return nil }
@@ -103,13 +104,15 @@ final class MatchCenterStore {
                                 rating: p["rating"].double, x: p["x"].double, y: p["y"].double,
                                 events: p["events"].array.compactMap(\.string),
                                 subIn: subs.first { $0["type"].string == "subIn" }?["time"].int,
-                                subOut: subs.first { $0["type"].string == "subOut" }?["time"].int)
+                                subOut: subs.first { $0["type"].string == "subOut" }?["time"].int,
+                                age: p["age"].int, flag: p["flag"].string, country: p["country"].string,
+                                value: p["value"].double.flatMap { $0 > 0 ? $0 : nil }, pos: p["pos"].string)
             }
             return MCSide(id: s["id"].string ?? "", name: s["name"].string ?? "", formation: s["formation"].string, lineupType: s["lineupType"].string,
                           starters: s["starters"].array.map(pl), subs: s["subs"].array.map(pl),
                           unavailable: s["unavailable"].array.map { u in
                               MCUnavailable(id: u["id"].string ?? UUID().uuidString, name: u["name"].string ?? "", number: u["number"].string,
-                                            type: u["type"].string ?? "injury", expectedReturn: u["expectedReturn"].string)
+                                            type: u["type"].string ?? "injury", expectedReturn: u["expectedReturn"].string, flag: u["flag"].string)
                           })
         }
         let statGroups: [MCStatGroup] = j["statGroups"].array.map { (g: J) -> MCStatGroup in

@@ -347,9 +347,17 @@ final class DataStore {
 
     // MARK: - Follow helpers
 
+    /// Drag in Customize: moves a league in the full order and keeps the followed list in that order.
+    func moveLeague(from: IndexSet, to: Int) {
+        var o = prefs.orderedLeagues
+        o.move(fromOffsets: from, toOffset: to)
+        prefs.leagueOrder = o
+        prefs.sortFollowed()
+    }
+
     func toggleLeague(_ key: String) {
         if let i = prefs.followedLeagues.firstIndex(of: key) { prefs.followedLeagues.remove(at: i) }
-        else { prefs.followedLeagues.append(key) }
+        else { prefs.followedLeagues.append(key); prefs.sortFollowed() }
         UISelectionFeedbackGenerator().selectionChanged()
     }
 

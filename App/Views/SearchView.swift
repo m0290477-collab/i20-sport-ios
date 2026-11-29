@@ -44,11 +44,12 @@ struct SearchView: View {
                         ForEach(LeagueCatalog.all) { l in
                             Button { open(l) } label: {
                                 VStack(spacing: 6) {
-                                    TeamLogo(url: l.logoURL, size: 54).padding(14).background(Circle().fill(Color.white.opacity(0.08)))
-                                    HStack(spacing: 3) {
-                                        if store.prefs.followedLeagues.contains(l.key) { Image(systemName: "star.fill").font(.system(size: 9)).foregroundStyle(Theme.gold) }
-                                        Text(l.name(L.language)).font(.rounded(12, .semibold)).lineLimit(2).multilineTextAlignment(.center)
-                                    }
+                                    LeagueLogo(league: l, size: 54).padding(14).background(Circle().fill(Color.white.opacity(0.08)))
+                                    // Star inline with the name, so a long name wraps onto two centred lines.
+                                    Self.label(l, starred: store.prefs.followedLeagues.contains(l.key))
+                                        .lineLimit(2).multilineTextAlignment(.center)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                        .frame(maxWidth: .infinity)
                                 }
                             }
                             .buttonStyle(.plain)
@@ -100,7 +101,7 @@ struct SearchView: View {
                             ForEach(leagueResults) { l in
                                 HStack(spacing: 12) {
                                     Button { open(l) } label: {
-                                        HStack(spacing: 12) { TeamLogo(url: l.logoURL, size: 28); Text(l.name(L.language)); Spacer() }.contentShape(Rectangle())
+                                        HStack(spacing: 12) { LeagueLogo(league: l, size: 28); Text(l.name(L.language)); Spacer() }.contentShape(Rectangle())
                                     }
                                     .buttonStyle(.plain)
                                     Button { store.toggleLeague(l.key) } label: {
@@ -126,10 +127,21 @@ struct SearchView: View {
         .scrollDismissesKeyboard(.immediately)
         .task {
             // Team index for search: every league's team list, cached for a week on disk.
-            await withTaskGroup(of: Void.self) { g in
-                for l in LeagueCatalog.all where l.sport.isTeamSport { g.addTask { await store.loadTeams(l.key) } }
+            // Four at a time, after the logos had a head start, so the grid never waits behind 20 team lists.
+            try? await Task.sleep(for: .milliseconds(600))
+            let keys = LeagueCatalog.all.filter(\.sport.isTeamSport).map(\.key)
+            for chunk in stride(from: 0, to: keys.count, by: 4) {
+                await withTaskGroup(of: Void.self) { g in
+                    for k in keys[chunk..<min(chunk + 4, keys.count)] { g.addTask { await store.loadTeams(k) } }
+                }
             }
         }
+    }
+
+    static func label(_ l: LeagueDef, starred: Bool) -> Text {
+        let name = Text(l.name(L.language)).font(.rounded(12, .semibold))
+        guard starred else { return name }
+        return Text(Image(systemName: "star.fill")).font(.system(size: 9)).foregroundColor(Theme.gold) + Text(" ") + name
     }
 
     /// Opening a league from Browse: switch to its page if followed, otherwise follow-preview it.

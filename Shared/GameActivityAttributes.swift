@@ -22,9 +22,13 @@ public struct GameActivityAttributes: ActivityAttributes {
         /// Soccer: the moment the match clock read 0:00, so the Lock Screen can tick the clock by itself
         /// between updates (`Text(timerInterval:)`). Nil when the clock is stopped or not a running clock.
         public var clockAnchor: Date?
+        /// Countdown clocks (basketball, football, hockey): the moment the running game clock reaches 0:00.
+        /// Nil while the clock is stopped (the status text then shows the frozen time).
+        public var clockEnd: Date?
 
         public init(awayScore: String, homeScore: String, status: String, isLive: Bool, isFinal: Bool,
-                    lastPlay: String?, lastPlayTeamIsHome: Bool?, hidden: Bool, updatedAt: Date, clockAnchor: Date? = nil) {
+                    lastPlay: String?, lastPlayTeamIsHome: Bool?, hidden: Bool, updatedAt: Date, clockAnchor: Date? = nil, clockEnd: Date? = nil) {
+            self.clockEnd = clockEnd
             self.awayScore = awayScore; self.homeScore = homeScore; self.status = status
             self.isLive = isLive; self.isFinal = isFinal; self.lastPlay = lastPlay
             self.lastPlayTeamIsHome = lastPlayTeamIsHome; self.hidden = hidden; self.updatedAt = updatedAt

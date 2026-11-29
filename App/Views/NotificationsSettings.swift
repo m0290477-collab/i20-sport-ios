@@ -92,6 +92,7 @@ struct NotificationsView: View {
         ScrollView {
             VStack(spacing: 12) {
                 MatchAlertsMasterCard()
+                TestPushRow()
                 GroupLabel(text: L.s("General"))
                 GroupCard {
                     HStack(spacing: 12) {
@@ -367,5 +368,48 @@ struct QuietHoursSheet: View {
             let c = Calendar.current.dateComponents([.hour, .minute], from: d)
             store.prefs[keyPath: kp] = (c.hour ?? 0) * 60 + (c.minute ?? 0)
         })
+    }
+}
+
+
+/// Asks the relay to push one alert to this phone right now, with the goal sound the user picked.
+struct TestPushRow: View {
+    @Environment(DataStore.self) private var store
+    @State private var sending = false
+    var body: some View {
+        Button {
+            guard !sending else { return }
+            sending = true
+            Haptics.select()
+            Task {
+                let msg = await Self.send(sound: store.prefs.alertSounds["soccer.goal"] ?? "i20_goal.caf")
+                sending = false
+                ToastCenter.shared.show(msg.0, symbol: msg.1)
+            }
+        } label: {
+            HStack(spacing: 8) {
+                if sending { ProgressView().controlSize(.small).tint(.white) } else { Image(systemName: "paperplane.fill").font(.system(size: 13, weight: .bold)) }
+                Text(L.s("Send test notification")).font(.rounded(14, .bold))
+            }
+            .foregroundStyle(Theme.secondary)
+            .padding(.horizontal, 14).frame(height: 36)
+            .background(Capsule().fill(Color.white.opacity(0.07)))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity, alignment: .trailing)
+    }
+
+    @MainActor static func send(sound: String) async -> (String, String) {
+        let ns = await UNUserNotificationCenter.current().notificationSettings()
+        if ns.authorizationStatus == .denied { return (L.s("Notifications are off for i20 Sport in the phone's Settings."), "bell.slash.fill") }
+        if ns.authorizationStatus == .notDetermined {
+            _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
+        }
+        UIApplication.shared.registerForRemoteNotifications()
+        guard let token = AppGroup.defaults.string(forKey: "i20.apnsToken") else { return (L.s("This phone isn't registered for alerts yet. Try again in a moment."), "exclamationmark.triangle.fill") }
+        let j = await RelayClient.shared.post("test/push", ["token": token, "sound": sound, "lang": L.isArabic ? "ar" : "en"])
+        if j?["ok"].bool == true { return (L.s("Test sent. It should arrive in a few seconds."), "checkmark.circle.fill") }
+        return (L.s("The test couldn't be sent. Try again later."), "exclamationmark.triangle.fill")
     }
 }

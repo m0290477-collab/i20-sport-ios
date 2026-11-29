@@ -10,6 +10,28 @@ actor ImageCache {
     private var inFlight: [URL: Task<UIImage?, Never>] = [:]
     private let dir: URL
 
+    /// Images get their own connection pool and a large persistent HTTP cache, so data requests (scoreboards,
+    /// team lists) never queue logos behind them.
+    nonisolated static let session: URLSession = {
+        let c = URLSessionConfiguration.default
+        c.httpMaximumConnectionsPerHost = 6
+        c.urlCache = URLCache(memoryCapacity: 24 * 1024 * 1024, diskCapacity: 300 * 1024 * 1024, directory: nil)
+        c.requestCachePolicy = .returnCacheDataElseLoad
+        c.timeoutIntervalForRequest = 12
+        return URLSession(configuration: c)
+    }()
+
+    /// Background warm-up (league logos + followed crests), at most once a day, low priority.
+    nonisolated static func prefetch(_ urls: [URL]) {
+        let key = "i20.img.prefetchDay"
+        let today = Calendar.current.startOfDay(for: Date()).timeIntervalSince1970
+        guard UserDefaults.standard.double(forKey: key) != today else { return }
+        UserDefaults.standard.set(today, forKey: key)
+        Task.detached(priority: .background) {
+            for u in urls { _ = await ImageCache.shared.image(u) }
+        }
+    }
+
     init() {
         memory.countLimit = 400
         memory.totalCostLimit = 48 * 1024 * 1024   // decoded bytes; crests/faces are ≤480 px
@@ -48,7 +70,7 @@ actor ImageCache {
             if let d = try? Data(contentsOf: path), let img = ImageCache.decode(d) { return img }
             var req = URLRequest(url: url)
             req.setValue("i20Sport/1.0 (https://i20i.com)", forHTTPHeaderField: "User-Agent") // Wikimedia asks for a UA
-            guard let (d, r) = try? await URLSession.shared.data(for: req),
+            guard let (d, r) = try? await ImageCache.session.data(for: req),
                   (r as? HTTPURLResponse)?.statusCode ?? 200 < 400,
                   let img = ImageCache.decode(d) else { return nil }
             try? d.write(to: path, options: .atomic)

@@ -1,0 +1,318 @@
+import SwiftUI
+
+/// What the badge on every player of the pitch shows. Only modes the data has are offered.
+enum LineupBadge: String, CaseIterable, Identifiable {
+    case rating, value, age, country
+    var id: String { rawValue }
+    var title: String {
+        switch self { case .rating: L.s("Rating"); case .value: L.s("Market value"); case .age: L.s("Age"); case .country: L.s("Country") }
+    }
+    func available(_ side: MCSide) -> Bool {
+        let all = side.starters
+        switch self {
+        case .rating: return all.contains { $0.rating != nil }
+        case .value: return all.contains { $0.value != nil }
+        case .age: return all.contains { $0.age != nil }
+        case .country: return all.contains { $0.flag != nil }
+        }
+    }
+}
+
+enum MoneyShort {
+    /// 73_400_000 → "€73M", 1_250_000_000 → "€1.25B", 800_000 → "€800K" (values are in euros).
+    static func s(_ v: Double) -> String {
+        if v >= 1e9 { return "€" + String(format: "%.2fB", v / 1e9) }
+        if v >= 1e6 { return "€" + String(format: v >= 1e7 ? "%.0fM" : "%.1fM", v / 1e6) }
+        if v >= 1e3 { return "€" + String(format: "%.0fK", v / 1e3) }
+        return "€" + String(Int(v))
+    }
+}
+
+/// Lineup tab: team switch, a chip row that sets the badge on every player (rating / market value / age /
+/// country), a team strip with the matching aggregate, the pitch; then coaches side by side, substitutes with
+/// minute + rating, the bench as a two-column grid, and injured / suspended players. Anything the data lacks
+/// is left out (never a dash).
+struct LineupTabV3: View {
+    let game: Game
+    let home: MCSide
+    let away: MCSide
+    let potm: String?
+    let homeColor: Color
+    let awayColor: Color
+    var mc: MatchCenterData? = nil
+    var espnLineups: [Lineup] = []
+    @State private var showHome = true
+    @State private var badge: LineupBadge? = {
+        #if DEBUG
+        return UserDefaults.standard.string(forKey: "lineupmode").flatMap(LineupBadge.init(rawValue:))
+        #else
+        return nil
+        #endif
+    }()
+    @State private var openPlayer: PlayerRef?
+
+    var body: some View {
+        let side = showHome ? home : away
+        let color = showHome ? homeColor : awayColor
+        let teamId = showHome ? game.home?.id : game.away?.id
+        let modes = LineupBadge.allCases.filter { $0.available(side) }
+        let defaultMode: LineupBadge? = (game.state != .pre && modes.contains(.rating)) ? .rating : modes.first
+        let mode = badge.flatMap { modes.contains($0) ? $0 : nil } ?? defaultMode
+        VStack(spacing: 12) {
+            Segmented(items: game.homeFirst ? [true, false] : [false, true], selection: $showHome) { isHome in
+                isHome ? "\(game.home?.abbreviation ?? "") \(home.formation ?? "")" : "\(game.away?.abbreviation ?? "") \(away.formation ?? "")"
+            }
+            if side.lineupType == "predicted" {
+                Label(L.s("Predicted lineup"), systemImage: "sparkles").font(.rounded(13, .heavy)).foregroundStyle(Theme.gold)
+            }
+            VStack(spacing: 10) {
+                if modes.count > 1 {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            ForEach(modes) { m in
+                                Button { withAnimation(Theme.ease) { badge = m }; Haptics.select() } label: {
+                                    Text(m.title).font(.rounded(13, .heavy)).padding(.horizontal, 12).frame(height: 32)
+                                        .foregroundStyle(mode == m ? Color.black : .white)
+                                        .background(Capsule().fill(mode == m ? Color.white : Color.white.opacity(0.10)))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                }
+                teamStrip(side, mode: mode, color: color)
+                BadgePitch(side: side, color: color, potm: potm, mode: mode) { p in open(p, teamId: teamId) }
+            }
+            .card(padding: 10)
+
+            coachCard
+            substitutes(side, color: color, teamId: teamId)
+            bench(side, color: color, teamId: teamId)
+            if !side.unavailable.isEmpty { UnavailableGrid(title: L.s("Injured and suspended"), players: side.unavailable, color: color) }
+            if mode == .rating { EventLegend() }
+        }
+        .navigationDestination(item: $openPlayer) { PlayerPageView(ref: $0) }
+    }
+
+    // MARK: team strip
+
+    private func teamStrip(_ side: MCSide, mode: LineupBadge?, color: Color) -> some View {
+        let team = showHome ? game.home : game.away
+        let squad = showHome ? mc?.homeSquad : mc?.awaySquad
+        let rated = side.starters.compactMap(\.rating)
+        let values = side.starters.compactMap(\.value)
+        let ages = side.starters.compactMap(\.age)
+        let agg: (String, String)? = {
+            switch mode {
+            case .rating: return rated.isEmpty ? nil : (L.s("Avg rating"), String(format: "%.1f", rated.reduce(0, +) / Double(rated.count)))
+            case .value:
+                let v = values.isEmpty ? squad?.value : values.reduce(0, +)
+                return v.map { (L.s("Squad value"), MoneyShort.s($0)) }
+            case .age:
+                let a = ages.isEmpty ? squad?.avgAge : Double(ages.reduce(0, +)) / Double(ages.count)
+                return a.map { (L.s("Avg age"), String(format: "%.1f", $0)) }
+            case .country:
+                let n = Set(side.starters.compactMap(\.flag)).count
+                return n > 0 ? (L.s("Nations"), "\(n)") : nil
+            case nil: return nil
+            }
+        }()
+        return HStack(spacing: 10) {
+            TeamLogo(url: team?.logoURL, size: 26, fallbackText: team?.abbreviation ?? "")
+            Text(team?.shortName ?? side.name).font(.rounded(16, .heavy)).lineLimit(1).minimumScaleFactor(0.8)
+            Spacer(minLength: 6)
+            if let a = agg {
+                VStack(alignment: .trailing, spacing: 0) {
+                    Text(a.1).font(.rounded(16, .heavy)).monospacedDigit().contentTransition(.numericText())
+                    Text(a.0).font(.rounded(10, .bold)).foregroundStyle(Theme.tertiary)
+                }
+            }
+            if let f = side.formation {
+                Text(f).font(.rounded(13, .heavy)).monospacedDigit().padding(.horizontal, 9).frame(height: 26)
+                    .background(Capsule().fill(color.opacity(0.35)))
+            }
+        }
+        .padding(.horizontal, 6)
+    }
+
+    // MARK: coaches
+
+    @ViewBuilder private var coachCard: some View {
+        let hc = mc?.homeCoachInfo ?? mc?.homeCoach.map { MCCoach(id: nil, name: $0, age: nil, country: nil) }
+        let ac = mc?.awayCoachInfo ?? mc?.awayCoach.map { MCCoach(id: nil, name: $0, age: nil, country: nil) }
+        if hc != nil || ac != nil {
+            let left = game.homeFirst ? (hc, game.home, homeColor) : (ac, game.away, awayColor)
+            let right = game.homeFirst ? (ac, game.away, awayColor) : (hc, game.home, homeColor)
+            VStack(alignment: .leading, spacing: 10) {
+                Text(L.s("Coach")).font(.rounded(18, .heavy))
+                HStack(spacing: 10) {
+                    coach(left.0, team: left.1, color: left.2)
+                    coach(right.0, team: right.1, color: right.2)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .card()
+        }
+    }
+
+    @ViewBuilder private func coach(_ c: MCCoach?, team: Competitor?, color: Color) -> some View {
+        if let c {
+            NavigationLink(value: InfoRef.coach(c, team: team?.name ?? "", teamLogo: team?.logoURL, colorHex: team?.colorHex)) {
+                VStack(spacing: 6) {
+                    PlayerDot(urls: c.id.flatMap { URL(string: "https://images.fotmob.com/image_resources/playerimages/\($0).png") }.map { [$0] } ?? [],
+                              number: "", color: color, size: 52, name: c.name)
+                        .background(Circle().fill(Color.white.opacity(0.9)))
+                        .overlay(alignment: .bottomTrailing) { TeamLogo(url: team?.logoURL, size: 18).offset(x: 4, y: 2) }
+                    HStack(spacing: 4) {
+                        if let f = c.flag { Text(f).font(.system(size: 12)) }
+                        Text(c.name).font(.rounded(14, .bold)).lineLimit(2).multilineTextAlignment(.center)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity).padding(.vertical, 6).contentShape(Rectangle())
+            }
+            .buttonStyle(PressableRowStyle())
+        } else {
+            Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
+        }
+    }
+
+    // MARK: substitutes (came on) and bench (did not)
+
+    @ViewBuilder private func substitutes(_ side: MCSide, color: Color, teamId: String?) -> some View {
+        let came = side.subs.filter { $0.subIn != nil }.sorted { ($0.subIn ?? 0) < ($1.subIn ?? 0) }
+        if !came.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(L.s("Substitutes")).font(.rounded(18, .heavy)).padding(.bottom, 4)
+                ForEach(came) { p in
+                    let off = side.starters.first { $0.subOut == p.subIn }
+                    Button { open(p, teamId: teamId) } label: {
+                        HStack(spacing: 10) {
+                            PlayerFaceAsync(name: p.name, number: p.number, color: color, size: 36, photoId: p.id)
+                            VStack(alignment: .leading, spacing: 2) {
+                                HStack(spacing: 5) {
+                                    Image(systemName: "arrow.up").font(.system(size: 10, weight: .black)).foregroundStyle(Theme.brand)
+                                    Text(p.name).font(.rounded(15, .semibold)).lineLimit(1)
+                                }
+                                if let o = off {
+                                    HStack(spacing: 5) {
+                                        Image(systemName: "arrow.down").font(.system(size: 10, weight: .black)).foregroundStyle(Theme.live)
+                                        Text(o.name).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary).lineLimit(1)
+                                    }
+                                }
+                            }
+                            Spacer(minLength: 4)
+                            if let m = p.subIn { Text("\(m)'").font(.rounded(14, .heavy)).monospacedDigit().foregroundStyle(Theme.secondary) }
+                            if let r = p.rating { RatingBadge(rating: r).scaleEffect(1.2).padding(.horizontal, 3) }
+                        }
+                        .frame(minHeight: 50).contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressableRowStyle())
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .card()
+        }
+    }
+
+    @ViewBuilder private func bench(_ side: MCSide, color: Color, teamId: String?) -> some View {
+        let unused = side.subs.filter { $0.subIn == nil }
+        if !unused.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(L.s("Bench")).font(.rounded(18, .heavy))
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10, alignment: .leading), GridItem(.flexible(), spacing: 10, alignment: .leading)], spacing: 12) {
+                    ForEach(unused) { p in
+                        Button { open(p, teamId: teamId) } label: {
+                            HStack(spacing: 8) {
+                                PlayerFaceAsync(name: p.name, number: p.number, color: color, size: 36, photoId: p.id)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text((p.number.isEmpty ? "" : p.number + " ") + Self.short(p.name)).font(.rounded(14, .bold)).lineLimit(1).minimumScaleFactor(0.85)
+                                    if let pos = p.pos { Text(SlotPicker.position(pos)).font(.rounded(11, .semibold)).foregroundStyle(Theme.tertiary) }
+                                }
+                                Spacer(minLength: 0)
+                            }
+                            .frame(minHeight: 44).contentShape(Rectangle())
+                        }
+                        .buttonStyle(PressableRowStyle())
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .card()
+        }
+    }
+
+    static func short(_ n: String) -> String {
+        let parts = n.split(separator: " ")
+        guard parts.count > 1, let f = parts.first?.first else { return n }
+        return "\(f). " + parts.dropFirst().joined(separator: " ")
+    }
+
+    private func open(_ p: MCPlayer, teamId: String?) {
+        guard let e = PlayerMatch.espn(p, in: espnLineups, teamId: teamId) else { return }
+        Haptics.select()
+        openPlayer = PlayerRef(leagueKey: game.leagueKey, athleteId: e.id, name: e.name)
+    }
+}
+
+/// The pitch with one badge per player for the chosen mode.
+struct BadgePitch: View {
+    let side: MCSide
+    let color: Color
+    let potm: String?
+    let mode: LineupBadge?
+    var onPlayer: (MCPlayer) -> Void = { _ in }
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack {
+                RoundedRectangle(cornerRadius: 16).fill(LinearGradient(colors: [Color(red: 0.10, green: 0.36, blue: 0.20), Color(red: 0.07, green: 0.28, blue: 0.16)], startPoint: .top, endPoint: .bottom))
+                PitchMarkings().stroke(Color.white.opacity(0.22), lineWidth: 1.2)
+                ForEach(side.starters) { p in
+                    face(p)
+                        .position(x: (p.x ?? 0.5) * geo.size.width, y: (1 - (p.y ?? 0.5)) * (geo.size.height - 56) + 28)
+                        .onTapGesture { onPlayer(p) }
+                }
+            }
+        }
+        .frame(height: 490)
+        .environment(\.layoutDirection, .leftToRight)
+    }
+
+    private func face(_ p: MCPlayer) -> some View {
+        VStack(spacing: 2) {
+            PlayerFaceAsync(name: p.name, number: p.number, color: color, size: 40, photoId: p.id)
+                .overlay(alignment: .topTrailing) { badge(p).offset(x: 14, y: -6) }
+                .overlay(alignment: .bottomLeading) {
+                    let icons = p.events.compactMap(EventIcon.from).prefix(3)
+                    if !icons.isEmpty || p.subOut != nil {
+                        HStack(spacing: 1) {
+                            ForEach(Array(icons.enumerated()), id: \.offset) { _, e in
+                                Image(systemName: e.symbol).font(.system(size: 8, weight: .bold)).foregroundStyle(e.color)
+                            }
+                            if p.subOut != nil { Image(systemName: "arrow.down").font(.system(size: 8, weight: .heavy)).foregroundStyle(.red) }
+                        }
+                        .padding(2).background(Capsule().fill(.black.opacity(0.55))).offset(x: -12, y: 6)
+                    }
+                }
+            Text("\(p.number) \(p.name.split(separator: " ").last.map(String.init) ?? p.name)")
+                .font(.system(size: 10, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8).frame(width: 76)
+        }
+    }
+
+    @ViewBuilder private func badge(_ p: MCPlayer) -> some View {
+        switch mode {
+        case .rating: if let r = p.rating { RatingBadge(rating: r, star: p.name == potm).scaleEffect(1.15) }
+        case .value: if let v = p.value { pill(MoneyShort.s(v), Color(red: 0.2, green: 0.45, blue: 0.95)) }
+        case .age: if let a = p.age { pill("\(a)", Color(white: 0.25)) }
+        case .country: if let f = p.flag { Text(f).font(.system(size: 15)).shadow(color: .black.opacity(0.4), radius: 1) }
+        case nil: EmptyView()
+        }
+    }
+
+    private func pill(_ t: String, _ c: Color) -> some View {
+        Text(t).font(.system(size: 9, weight: .heavy)).monospacedDigit().foregroundStyle(.white)
+            .padding(.horizontal, 4).padding(.vertical, 1).background(Capsule().fill(c))
+            .fixedSize()
+    }
+}

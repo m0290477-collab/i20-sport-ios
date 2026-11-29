@@ -19,9 +19,9 @@ struct GameLiveActivity: Widget {
                         .padding(.horizontal, 4).padding(.bottom, 4)
                 }
             } compactLeading: {
-                HStack(spacing: 4) { laLogo(sides.left.logoFile, 18); laScore(sides.left.score, s.hidden).font(.system(size: 15, weight: .heavy, design: .rounded)).monospacedDigit() }
+                HStack(spacing: 4) { laLogo(sides.left, 18); laScore(sides.left.score, s.hidden).font(.system(size: 15, weight: .heavy, design: .rounded)).monospacedDigit() }
             } compactTrailing: {
-                HStack(spacing: 4) { laScore(sides.right.score, s.hidden).font(.system(size: 15, weight: .heavy, design: .rounded)).monospacedDigit(); laLogo(sides.right.logoFile, 18) }
+                HStack(spacing: 4) { laScore(sides.right.score, s.hidden).font(.system(size: 15, weight: .heavy, design: .rounded)).monospacedDigit(); laLogo(sides.right, 18) }
             } minimal: {
                 Text(s.hidden ? "–" : "\(sides.left.score)-\(sides.right.score)").font(.caption2.weight(.heavy)).monospacedDigit()
             }

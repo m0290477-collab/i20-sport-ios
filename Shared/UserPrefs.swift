@@ -71,13 +71,33 @@ public struct UserPrefs: Codable, Equatable, Sendable {
     public var alertSubs: [AlertSub] = []
     /// Followed teams whose bell the user turned off (still followed, no alerts).
     public var mutedTeams: Set<String> = []
+    /// Order of every league (followed or not), set by dragging in Customize; drives Home and the menu.
+    /// Leagues missing from it (new in a later version) follow in catalogue order.
+    public var leagueOrder: [String] = []
+    /// Leagues the user hid from the menu (Edit in the menu).
+    public var menuHidden: Set<String> = []
+
+    /// Every catalogue league in the user's order: followed leagues first (in their order) for a new install.
+    public var orderedLeagues: [String] {
+        let all = LeagueCatalog.all.map(\.key)
+        var out = leagueOrder.filter { all.contains($0) }
+        if out.isEmpty { out = followedLeagues.filter { all.contains($0) } }
+        for k in all where !out.contains(k) { out.append(k) }
+        return out
+    }
+    /// Keeps followedLeagues in the user's league order.
+    public mutating func sortFollowed() {
+        let o = orderedLeagues
+        followedLeagues.sort { (o.firstIndex(of: $0) ?? 999) < (o.firstIndex(of: $1) ?? 999) }
+    }
 
     public init() {}
 
     enum CodingKeys: String, CodingKey {
         case followedLeagues, followedTeams, showOdds, oddsFormat, language, spoilerTeams, spoilerAll,
              liveActivityTeams, liveActivityLeagues, goalHaptics, onboarded, dismissedTips, goalAlertTeams,
-             matchAlerts, alertKinds, inAppSounds, morningRecap, alertSounds, quietHours, quietStart, quietEnd, onlyTeams, alertSubs, mutedTeams
+             matchAlerts, alertKinds, inAppSounds, morningRecap, alertSounds, quietHours, quietStart, quietEnd, onlyTeams, alertSubs, mutedTeams,
+             leagueOrder, menuHidden
     }
 
     /// Tolerant decoding: a field added in a later version never wipes the user's follows.
@@ -110,6 +130,8 @@ public struct UserPrefs: Codable, Equatable, Sendable {
         morningRecap = try c.decodeIfPresent(Bool.self, forKey: .morningRecap) ?? d.morningRecap
         alertSubs = (try? c.decodeIfPresent([AlertSub].self, forKey: .alertSubs)) ?? d.alertSubs
         mutedTeams = (try? c.decodeIfPresent(Set<String>.self, forKey: .mutedTeams)) ?? d.mutedTeams
+        leagueOrder = (try? c.decodeIfPresent([String].self, forKey: .leagueOrder)) ?? d.leagueOrder
+        menuHidden = (try? c.decodeIfPresent(Set<String>.self, forKey: .menuHidden)) ?? d.menuHidden
     }
 
     public func sub(_ scope: AlertSub.Scope, _ leagueKey: String, _ target: String) -> AlertSub? {

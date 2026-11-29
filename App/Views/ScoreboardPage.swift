@@ -12,6 +12,13 @@ struct ScoreboardPage: View {
     @State private var day: DayTab = .today
     @State private var showWhatIf = false
     @State private var liveOnly = false
+    private var debugLiveOnly: Bool {
+        #if DEBUG
+        UserDefaults.standard.bool(forKey: "liveonlyforce")
+        #else
+        false
+        #endif
+    }
 
     private var leagues: [String] {
         switch kind {
@@ -151,22 +158,28 @@ struct ScoreboardPage: View {
         HStack(spacing: 8) {
             TextSegments(items: DayTab.allCases, selection: Binding(get: { day }, set: { day = $0; if $0 != .today { liveOnly = false } })) { $0.title }
                 .background(CardBackground(tint: Theme.brand, radius: 24))
+            // Live counts come from the relay-driven scoreboard (no polling of its own). With nothing live the
+            // pill is a muted grey control; selecting it then only explains that nothing is on.
+            let anyLive = liveCount > 0
             Button {
+                guard anyLive else { Haptics.select(); return }
                 withAnimation(Theme.ease) { liveOnly.toggle(); if liveOnly { day = .today } }
                 Haptics.select()
             } label: {
                 HStack(spacing: 5) {
-                    Circle().fill(liveOnly ? Color.white : Theme.live).frame(width: 7, height: 7)
+                    if anyLive { Circle().fill(liveOnly ? Color.white : Theme.live).frame(width: 7, height: 7) }
                     Text(L.s("Live")).font(.rounded(15, .heavy))
-                    if liveCount > 0 { Text("\(liveCount)").font(.rounded(13, .black)).monospacedDigit() }
+                    if anyLive { Text("\(liveCount)").font(.rounded(13, .black)).monospacedDigit().contentTransition(.numericText()) }
                 }
-                .foregroundStyle(liveOnly ? Color.white : Theme.live)
+                .foregroundStyle(!anyLive ? Theme.tertiary : liveOnly ? Color.white : Theme.live)
                 .padding(.horizontal, 12).frame(height: 44)
-                .background(Capsule().fill(liveOnly ? Theme.live : Theme.live.opacity(0.14)))
-                .overlay(Capsule().strokeBorder(Theme.live.opacity(liveOnly ? 0 : 0.4)))
+                .background(Capsule().fill(!anyLive ? Color.white.opacity(0.06) : liveOnly ? Theme.live : Theme.live.opacity(0.14)))
+                .overlay(Capsule().strokeBorder(!anyLive ? Color.white.opacity(0.10) : Theme.live.opacity(liveOnly ? 0 : 0.4)))
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(L.s("Show only live games"))
+            .accessibilityLabel(anyLive ? L.f("Show only live games, %d live", liveCount) : L.s("No live games right now"))
+            .onChange(of: liveCount) { _, n in if n == 0, liveOnly { withAnimation(Theme.ease) { liveOnly = false; day = .today } } }
+            .onAppear { if liveCount == 0, liveOnly, !debugLiveOnly { liveOnly = false } }
             CalendarJumpButton()
         }
         .animation(Theme.spring, value: day)
@@ -338,7 +351,7 @@ struct ScoreboardPage: View {
             Image("BrandMark").resizable().frame(width: 84, height: 84).clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
             HStack(spacing: -10) {
                 ForEach(LeagueCatalog.all.prefix(7)) { l in
-                    TeamLogo(url: l.logoURL, size: 46).padding(6).background(Circle().fill(Color.white.opacity(0.1)))
+                    LeagueLogo(league: l, size: 46).padding(6).background(Circle().fill(Color.white.opacity(0.1)))
                 }
             }
             Text(L.s("Choose the teams and leagues you want to follow.")).font(.rounded(20, .bold)).multilineTextAlignment(.center)

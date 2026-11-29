@@ -15,7 +15,20 @@ public struct LeagueDef: Codable, Hashable, Sendable, Identifiable {
     public let hasBracket: Bool
 
     public var sport: Sport { Sport(rawValue: String(key.split(separator: "/").first ?? "")) ?? .soccer }
-    public var logoURL: URL? { URL(string: logo) }
+    /// Small (120 px) dark-background variant from the image resizer: 2–19 KB instead of 12–130 KB, so the
+    /// whole catalogue loads at once. Dark variants exist for most leagues (verified 200, 2026-11-28).
+    public var logoURL: URL? {
+        guard let r = logo.range(of: "espncdn.com") else { return URL(string: logo) }
+        var path = String(logo[r.upperBound...]).replacingOccurrences(of: "/combiner/i?img=", with: "")
+        if !LeagueCatalog.noDark.contains(key) { path = path.replacingOccurrences(of: "/500/", with: "/500-dark/") }
+        return URL(string: "https://a.espncdn.com/combiner/i?img=\(path)&w=120&h=120")
+    }
+    /// Initials for the placeholder disc ("Premier League" → "PL", "NBA" → "NBA").
+    public var initials: String {
+        if shortEn.count <= 4, shortEn == shortEn.uppercased() { return shortEn }
+        let words = nameEn.split(separator: " ").filter { $0.first?.isUppercase == true || $0.first?.isNumber == true }
+        return String(words.prefix(3).compactMap(\.first)).uppercased()
+    }
     public func name(_ lang: AppLanguage) -> String { lang == .arabic ? nameAr : nameEn }
 }
 
@@ -42,6 +55,8 @@ public enum LeagueCatalog {
               logo: "https://a.espncdn.com/i/leaguelogos/soccer/500/2200.png", group: "Soccer", hasStandings: true, hasBracket: true),
         .init(key: "soccer/usa.1", nameEn: "MLS", nameAr: "الدوري الأمريكي", shortEn: "MLS", colorHex: "B3122E",
               logo: "https://a.espncdn.com/i/leaguelogos/soccer/500/19.png", group: "Soccer", hasStandings: true, hasBracket: true),
+        .init(key: "soccer/mex.1", nameEn: "Liga MX", nameAr: "الدوري المكسيكي", shortEn: "LMX", colorHex: "1A3C34",
+              logo: "https://a.espncdn.com/i/leaguelogos/soccer/500/22.png", group: "Soccer", hasStandings: true, hasBracket: true),
         .init(key: "soccer/conmebol.libertadores", nameEn: "Copa Libertadores", nameAr: "كأس ليبرتادوريس", shortEn: "LIB", colorHex: "1C1C1C",
               logo: "https://a.espncdn.com/i/leaguelogos/soccer/500/58.png", group: "Soccer", hasStandings: true, hasBracket: true),
         .init(key: "soccer/fifa.world", nameEn: "FIFA World Cup", nameAr: "كأس العالم", shortEn: "WC", colorHex: "1F4FA8",
@@ -68,6 +83,8 @@ public enum LeagueCatalog {
               logo: "https://a.espncdn.com/i/teamlogos/leagues/500/ufc.png", group: "Combat", hasStandings: false, hasBracket: false),
         .init(key: "racing/f1", nameEn: "Formula 1", nameAr: "الفورمولا 1", shortEn: "F1", colorHex: "15151E",
               logo: "https://a.espncdn.com/combiner/i?img=/i/teamlogos/leagues/500/f1.png", group: "Racing", hasStandings: false, hasBracket: false),
+        .init(key: "racing/nascar-premier", nameEn: "NASCAR Cup Series", nameAr: "ناسكار", shortEn: "NASCAR", colorHex: "1E1E5A",
+              logo: "https://a.espncdn.com/combiner/i?img=/redesign/assets/img/icons/ESPN-icon-NASCAR.png", group: "Racing", hasStandings: false, hasBracket: false),
         .init(key: "tennis/atp", nameEn: "ATP Tennis", nameAr: "تنس الرجال", shortEn: "ATP", colorHex: "1F5F3A",
               logo: "https://a.espncdn.com/combiner/i?img=/redesign/assets/img/icons/ESPN-icon-tennis.png", group: "Tennis", hasStandings: false, hasBracket: true),
         .init(key: "tennis/wta", nameEn: "WTA Tennis", nameAr: "تنس السيدات", shortEn: "WTA", colorHex: "5B2A86",
@@ -77,5 +94,7 @@ public enum LeagueCatalog {
     ]
 
     public static func league(_ key: String) -> LeagueDef? { all.first { $0.key == key } }
+    /// Logos without a dark variant on the image host (404 or not a league-logo path).
+    static let noDark: Set<String> = ["mma/ufc", "racing/nascar-premier", "basketball/mens-college-basketball", "football/college-football", "tennis/atp", "tennis/wta"]
     public static let defaultFollowed = ["soccer/eng.1", "soccer/esp.1", "soccer/uefa.champions", "basketball/nba"]
 }

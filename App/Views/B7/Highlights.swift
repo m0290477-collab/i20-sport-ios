@@ -10,9 +10,16 @@ struct HighlightsTab: View {
     let mc: MatchCenterData?
     let homeColor: Color
     let awayColor: Color
+    private var videos: OfficialVideos { OfficialVideos.shared }
     var body: some View {
+        let mid = mc?.matchId
+        let wantsVideo = FeatureFlags.officialVideo && game.state == .post && (mc?.hasVideo ?? false) && mid != nil
+        let status: OfficialVideos.Status = mid.map { videos.status($0) } ?? .noVideo
         VStack(spacing: 14) {
-            if FeatureFlags.officialVideo, let m = mc, m.hasVideo, let id = m.matchId, game.state == .post { OfficialVideoCard(matchId: id, game: game) }
+            if wantsVideo, let id = mid, status != .failed, status != .noVideo {
+                // Probes the player invisibly; the card only appears once the video is cued and playable.
+                OfficialVideoCard(matchId: id, game: game)
+            }
             if let m = mc, let hid = m.home?.id {
                 let goals = m.shots.filter { $0.isGoal }.sorted { ($0.minute, $0.added ?? 0) < ($1.minute, $1.added ?? 0) }
                 if goals.isEmpty {
@@ -20,10 +27,17 @@ struct HighlightsTab: View {
                 } else {
                     GoalReplayCard(game: game, goals: goals, homeId: hid, events: m.events, homeColor: homeColor, awayColor: awayColor)
                 }
+                if game.state == .post, !wantsVideo || status == .failed || status == .noVideo {
+                    Label(L.s("Video highlights aren't available for this match"), systemImage: "film")
+                        .font(.rounded(13, .semibold)).foregroundStyle(Theme.tertiary)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                        .padding(.top, 2)
+                }
             } else {
                 SkeletonCard(lines: 4)
             }
         }
+        .task(id: mid ?? "") { if wantsVideo, let id = mid { await videos.load(id) } }
     }
 }
 
@@ -219,77 +233,106 @@ struct ReplayPitch: View {
     private func easeOut(_ x: Double) -> Double { 1 - pow(1 - x, 2.4) }
 }
 
-// MARK: - Official highlight video (sandboxed)
+// MARK: - Official highlight video (sandboxed, revealed only when playable)
 
 @MainActor
 @Observable
 final class OfficialVideos {
     static let shared = OfficialVideos()
+    enum Status: Equatable { case unknown, noVideo, probing, ready, failed }
     private(set) var ids: [String: String] = [:]      // match id -> video id ("" = none)
+    private(set) var states: [String: Status] = [:]   // match id -> player state
+    func status(_ matchId: String) -> Status {
+        if let s = states[matchId] { return s }
+        guard let v = ids[matchId] else { return .unknown }
+        return v.isEmpty ? .noVideo : .probing
+    }
     func load(_ matchId: String) async {
         guard ids[matchId] == nil else { return }
         let j = await RelayClient.shared.get("mc/video", ["id": matchId])
         ids[matchId] = j?["videoId"].string ?? ""
+    }
+    func set(_ matchId: String, _ s: Status) {
+        // A failure is final for this session (embedding blocked, removed, region-locked…).
+        if states[matchId] == .failed { return }
+        states[matchId] = s
     }
 }
 
 struct OfficialVideoCard: View {
     let matchId: String
     let game: Game
+    @State private var playRequest = 0
     @State private var playing = false
-    private var videoId: String? { OfficialVideos.shared.ids[matchId].flatMap { $0.isEmpty ? nil : $0 } }
+    private var videos: OfficialVideos { OfficialVideos.shared }
+
     var body: some View {
-        Group {
-            if let v = videoId {
-                VStack(alignment: .leading, spacing: 12) {
-                    V2CardHeader(symbol: "film.fill", tint: Theme.live, title: L.s("Official highlights"))
-                    ZStack {
-                        if playing {
-                            SandboxedVideo(videoId: v)
-                        } else {
-                            Button { Haptics.select(); playing = true } label: {
-                                ZStack {
-                                    LinearGradient(colors: [Color(hex: TeamColor.usable(game.home?.colorHex, game.home?.altColorHex)),
-                                                            Color(hex: TeamColor.usable(game.away?.colorHex, game.away?.altColorHex))],
-                                                   startPoint: .leading, endPoint: .trailing).opacity(0.8)
-                                    Color.black.opacity(0.25)
-                                    HStack(spacing: 22) {
-                                        TeamLogo(url: game.home?.logoURL, size: 52)
-                                        Circle().fill(.white).frame(width: 62, height: 62)
-                                            .overlay(Image(systemName: "play.fill").font(.system(size: 24, weight: .heavy)).foregroundStyle(.black).offset(x: 2))
-                                        TeamLogo(url: game.away?.logoURL, size: 52)
-                                    }
-                                }
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(L.s("Play highlights"))
+        let ready = videos.status(matchId) == .ready
+        if let v = videos.ids[matchId], !v.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                if ready { V2CardHeader(symbol: "film.fill", tint: Theme.live, title: L.s("Official highlights")) }
+                ZStack {
+                    SafeVideoPlayer(videoId: v, playRequest: playRequest) { ev in
+                        switch ev {
+                        case .cued: videos.set(matchId, .ready)
+                        case .playing: playing = true; videos.set(matchId, .ready)
+                        case .ended: playing = false
+                        case .failed: withAnimation(Theme.ease) { videos.set(matchId, .failed) }
                         }
                     }
-                    .aspectRatio(16 / 9, contentMode: .fit)
-                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .opacity(ready && playing ? 1 : 0.001)
+                    .allowsHitTesting(ready && playing)
+                    if ready && !playing {
+                        Button { Haptics.select(); playRequest += 1 } label: { poster }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(L.s("Play highlights"))
+                    }
                 }
-                .card()
-            } else {
-                // Keeps the Group non-empty so .task below actually runs before a video id is known.
-                Color.clear.frame(height: 1).accessibilityHidden(true)
+                .aspectRatio(16 / 9, contentMode: .fit)
+                .fixedSize(horizontal: false, vertical: true)   // full player size even while the card is collapsed
+                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
             }
-        }
-        .task {
-            await OfficialVideos.shared.load(matchId)
+            .padding(ready ? 16 : 0)
+            .background { if ready { CardBackground(radius: 26) } }
+            // Until the player says the video is cued, the card takes (almost) no space and shows nothing.
+            .frame(height: ready ? nil : 1, alignment: .top)
+            .clipped()
+            .opacity(ready ? 1 : 0.001)
+            .accessibilityHidden(!ready)
             #if DEBUG
-            if UserDefaults.standard.bool(forKey: "autoplayvideo") { playing = true }
+            .onChange(of: ready) { _, r in if r, UserDefaults.standard.bool(forKey: "autoplayvideo") { playRequest += 1 } }
             #endif
         }
     }
+
+    private var poster: some View {
+        ZStack {
+            LinearGradient(colors: [Color(hex: TeamColor.usable(game.home?.colorHex, game.home?.altColorHex)),
+                                    Color(hex: TeamColor.usable(game.away?.colorHex, game.away?.altColorHex))],
+                           startPoint: .leading, endPoint: .trailing).opacity(0.8)
+            Color.black.opacity(0.25)
+            HStack(spacing: 22) {
+                TeamLogo(url: game.home?.logoURL, size: 52)
+                Circle().fill(.white).frame(width: 62, height: 62)
+                    .overlay(Image(systemName: "play.fill").font(.system(size: 24, weight: .heavy)).foregroundStyle(.black).offset(x: 2))
+                TeamLogo(url: game.away?.logoURL, size: 52)
+            }
+        }
+        .contentShape(Rectangle())
+    }
 }
 
-/// The official embedded player only. Inline playback; links, logos and "watch elsewhere" buttons inside the
-/// player cannot leave the app (new windows and every navigation that is not the player itself are cancelled).
-struct SandboxedVideo: UIViewRepresentable {
+/// The official player through the IFrame Player API, inline. `onReady` cues the video; the card is shown
+/// only after the cued/playing state arrives. Any `onError` (101/150/153 = embedding not allowed, 100 = gone,
+/// 2/5 = bad request / HTML5 error) removes the card, so a player error page or a "watch elsewhere" link
+/// never shows. Every navigation that is not the player itself, and every new window, is cancelled.
+struct SafeVideoPlayer: UIViewRepresentable {
+    enum Event { case cued, playing, ended, failed }
     let videoId: String
+    var playRequest: Int
+    let onEvent: (Event) -> Void
 
-    func makeCoordinator() -> Guard { Guard() }
+    func makeCoordinator() -> Guard { Guard(onEvent: onEvent) }
 
     func makeUIView(context: Context) -> WKWebView {
         let cfg = WKWebViewConfiguration()
@@ -297,7 +340,8 @@ struct SandboxedVideo: UIViewRepresentable {
         cfg.mediaTypesRequiringUserActionForPlayback = []
         cfg.allowsPictureInPictureMediaPlayback = true
         cfg.websiteDataStore = .nonPersistent()
-        let wv = WKWebView(frame: .zero, configuration: cfg)
+        cfg.userContentController.add(context.coordinator, name: "i20")
+        let wv = WKWebView(frame: CGRect(x: 0, y: 0, width: 320, height: 180), configuration: cfg)
         wv.navigationDelegate = context.coordinator
         wv.uiDelegate = context.coordinator
         wv.isOpaque = false
@@ -308,27 +352,64 @@ struct SandboxedVideo: UIViewRepresentable {
         let safe = videoId.filter { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }
         let html = """
         <!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-        <style>html,body{margin:0;height:100%;background:#000;overflow:hidden}iframe{position:absolute;inset:0;width:100%;height:100%;border:0}</style></head>
-        <body><iframe src="https://www.youtube-nocookie.com/embed/\(safe)?playsinline=1&autoplay=1&rel=0&modestbranding=1&fs=1&iv_load_policy=3&origin=https://i20i.com"
-        allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></body></html>
+        <style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#p{position:absolute;inset:0;width:100%;height:100%}</style></head>
+        <body><div id="p"></div><script>
+        function post(m){try{window.webkit.messageHandlers.i20.postMessage(m)}catch(e){}}
+        var player, cued=false;
+        function onYouTubeIframeAPIReady(){
+          player=new YT.Player('p',{host:'https://www.youtube-nocookie.com',width:'100%',height:'100%',
+            playerVars:{playsinline:1,rel:0,modestbranding:1,iv_load_policy:3,fs:1,controls:1,disablekb:1,origin:'https://i20i.com'},
+            events:{
+              onReady:function(e){ e.target.cueVideoById('\(safe)'); },
+              onStateChange:function(e){ if(e.data===5){cued=true;post('cued')} else if(e.data===1){post('playing')} else if(e.data===0){post('ended')} },
+              onError:function(e){ post('error:'+e.data) }
+            }});
+        }
+        setTimeout(function(){ if(!cued) post('error:timeout') }, 15000);
+        function i20play(){ if(player&&player.playVideo){player.playVideo()} }
+        </script><script src="https://www.youtube.com/iframe_api" onerror="post('error:api')"></script></body></html>
         """
         context.coordinator.base = URL(string: "https://i20i.com/")
         wv.loadHTMLString(html, baseURL: context.coordinator.base)
+        context.coordinator.webView = wv
         return wv
     }
 
-    func updateUIView(_ uiView: WKWebView, context: Context) {}
+    func updateUIView(_ uiView: WKWebView, context: Context) {
+        if playRequest != context.coordinator.lastPlay {
+            context.coordinator.lastPlay = playRequest
+            uiView.evaluateJavaScript("i20play()")
+        }
+    }
 
     static func dismantleUIView(_ uiView: WKWebView, coordinator: Guard) {
+        uiView.configuration.userContentController.removeScriptMessageHandler(forName: "i20")
         uiView.stopLoading()
         uiView.loadHTMLString("", baseURL: nil)
     }
 
     @MainActor
-    final class Guard: NSObject, WKNavigationDelegate, WKUIDelegate {
+    final class Guard: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
         var base: URL?
+        var lastPlay = 0
+        weak var webView: WKWebView?
+        let onEvent: (Event) -> Void
         private var mainLoaded = false
-        private static let playerHosts = ["youtube-nocookie.com", "youtube.com", "google.com", "googlevideo.com", "gstatic.com", "ytimg.com", "doubleclick.net"]
+        private var failed = false
+        init(onEvent: @escaping (Event) -> Void) { self.onEvent = onEvent }
+        private static let playerHosts = ["youtube-nocookie.com", "youtube.com", "google.com", "googlevideo.com", "gstatic.com", "ytimg.com",
+                                          "doubleclick.net", "googleapis.com", "ggpht.com"]
+
+        func userContentController(_ uc: WKUserContentController, didReceive message: WKScriptMessage) {
+            guard !failed, let m = message.body as? String else { return }
+            switch m {
+            case "cued": onEvent(.cued)
+            case "playing": onEvent(.playing)
+            case "ended": onEvent(.ended)
+            default:
+                if m.hasPrefix("error") { failed = true; webView?.stopLoading(); onEvent(.failed) }
+            }
+        }
 
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
             guard let frame = action.targetFrame else { return .cancel }      // new windows: never
@@ -343,6 +424,11 @@ struct SandboxedVideo: UIViewRepresentable {
             if url?.scheme == "about" || Self.playerHosts.contains(where: { host == $0 || host.hasSuffix("." + $0) }) { return .allow }
             return .cancel
         }
+
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { fail() }
+        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { fail() }
+        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { fail() }
+        private func fail() { guard !failed else { return }; failed = true; onEvent(.failed) }
 
         func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? { nil }
     }

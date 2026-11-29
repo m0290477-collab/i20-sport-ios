@@ -7,7 +7,6 @@ struct NotifyBellButton: View {
     var size: CGFloat = 44
     var disabled: Bool = false
     @State private var showSheet = false
-    @State private var toast = false
     static var debugShown = false
     private var tipText: String {
         switch target { case .game: L.s("Get alerts for this game"); case .league: L.s("Get alerts for this league"); case .team: L.s("Get alerts for this team") }
@@ -34,13 +33,7 @@ struct NotifyBellButton: View {
         .accessibilityLabel(on ? L.s("Alerts on for this game") : L.s("Get alerts for this game"))
         .onChange(of: on) { old, new in
             guard new, !old else { return }
-            withAnimation(Theme.ease) { toast = true }
-            Task { try? await Task.sleep(for: .seconds(2)); withAnimation(Theme.ease) { toast = false } }
-        }
-        .overlay(alignment: .bottom) {
-            if toast {
-                HeaderToast(text: L.s("Alerts on"), symbol: "bell.fill").fixedSize().offset(y: size - 4).transition(.opacity)
-            }
+            ToastCenter.shared.show(L.s("Alerts on"), symbol: "bell.fill")
         }
         .firstTimeTip(key: "tip.bell", text: tipText, symbol: "bell.fill", enabled: !disabled)
         .sheet(isPresented: $showSheet) {
@@ -169,7 +162,7 @@ struct NotifySheet: View {
             case .team(let t):
                 TeamLogo(url: t.logoURL, size: 40, fallbackText: t.abbreviation)
             case .league(let k):
-                TeamLogo(url: LeagueCatalog.league(k)?.logoURL, size: 40)
+                LeagueLogo(league: LeagueCatalog.league(k), size: 40)
             default:
                 Image(systemName: "bell.fill").font(.system(size: 22, weight: .bold)).foregroundStyle(Theme.brand)
             }

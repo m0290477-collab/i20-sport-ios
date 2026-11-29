@@ -133,16 +133,18 @@ struct TeamLogo: View {
     var fallbackText: String = ""
     var body: some View {
         CachedImage(urls: TeamLogo.candidates(url)) {
-            Circle().fill(Color.white.opacity(0.12))
-                .overlay(Text(fallbackText.prefix(3)).font(.system(size: size * 0.3, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(0.8)))
+            Circle().fill(fallbackColor.map { AnyShapeStyle(LinearGradient(colors: [$0, $0.opacity(0.7)], startPoint: .top, endPoint: .bottom)) } ?? AnyShapeStyle(Color.white.opacity(0.12)))
+                .overlay(Text(fallbackText.prefix(3)).font(.system(size: size * 0.3, weight: .heavy, design: .rounded)).foregroundStyle(.white.opacity(0.9)).minimumScaleFactor(0.5).padding(2))
         }
         .frame(width: size, height: size)
     }
+    var fallbackColor: Color? = nil
 
     /// ESPN publishes a "-dark" variant of most crests (light ink for dark backgrounds). Try it first.
     static func candidates(_ url: URL?) -> [URL] {
         guard let url else { return [] }
         let s = url.absoluteString
+        if s.contains("combiner/i?img=") { return [url] }     // already the sized (and dark) variant
         if s.contains("espncdn.com/i/"), s.contains("/500/"),
            let dark = URL(string: s.replacingOccurrences(of: "/500/", with: "/500-dark/")) {
             return [dark, url]
@@ -512,4 +514,17 @@ struct PageChrome: ViewModifier {
 
 extension View {
     func pageChrome(icon: String = "chevron.backward") -> some View { modifier(PageChrome(icon: icon)) }
+}
+
+
+/// A league's logo: the small dark variant, and while it loads (or if it never does) the league's initials on
+/// its own colour, never an empty grey disc.
+struct LeagueLogo: View {
+    let league: LeagueDef?
+    var size: CGFloat = 28
+    var body: some View {
+        var logo = TeamLogo(url: league?.logoURL, size: size, fallbackText: league?.initials ?? "")
+        logo.fallbackColor = league.map { Color(hex: $0.colorHex) }
+        return logo
+    }
 }

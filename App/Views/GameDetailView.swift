@@ -443,7 +443,9 @@ struct GameDetailView: View {
                         .frame(height: 66)
                     TeamLogo(url: c.logoURL, size: 46, fallbackText: c.abbreviation)
                 }
-                Text((c.seed.map { $0 + " " } ?? "") + c.shortName).font(.rounded(17, .bold)).lineLimit(1).minimumScaleFactor(0.7)
+                Text((c.seed.map { $0 + " " } ?? "") + c.shortName).font(.rounded(17, .bold))
+                    .lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.85)
+                    .fixedSize(horizontal: false, vertical: true)
                 if let r = c.record, !r.isEmpty {
                     Text(r).font(.rounded(13, .semibold)).foregroundStyle(.white.opacity(0.65)).monospacedDigit()
                 }
@@ -569,7 +571,7 @@ struct GameDetailView: View {
         case .plays: PlaysTab(game: g, plays: detail?.plays ?? [], awayColor: awayColor, homeColor: homeColor, hidden: hidden)
         case .lineup:
             if let m = mc, let h = m.home, let a = m.away, h.starters.contains(where: { $0.x != nil }) {
-                RatedLineupTab(game: g, home: h, away: a, potm: m.potmName, homeColor: homeColor, awayColor: awayColor, mc: m, espnLineups: detail?.lineups ?? [])
+                LineupTabV3(game: g, home: h, away: a, potm: m.potmName, homeColor: homeColor, awayColor: awayColor, mc: m, espnLineups: detail?.lineups ?? [])
             } else {
                 LineupTab(game: g, lineups: detail?.lineups ?? [], awayColor: awayColor, homeColor: homeColor)
             }
@@ -686,7 +688,6 @@ struct LiveActivityButton: View {
     @Environment(DataStore.self) private var store
     let game: Game
     @State private var running = false
-    @State private var toast = false
     var body: some View {
         if game.sport.isTeamSport {
             let over = game.state == .post || game.state == .postponed
@@ -713,14 +714,7 @@ struct LiveActivityButton: View {
             .onAppear { running = LiveActivityManager.shared.isRunning(game.id) }
             .onChange(of: running) { _, on in
                 guard on else { return }
-                withAnimation(Theme.ease) { toast = true }
-                Task { try? await Task.sleep(for: .seconds(2)); withAnimation(Theme.ease) { toast = false } }
-            }
-            .overlay(alignment: .bottom) {
-                if toast {
-                    HeaderToast(text: L.s("Pinned to Lock Screen"), symbol: "checkmark.circle.fill")
-                        .fixedSize().offset(y: 40).transition(.opacity)
-                }
+                ToastCenter.shared.show(L.s("Pinned to Lock Screen"), symbol: "checkmark.circle.fill")
             }
             .firstTimeTip(key: "tip.la", text: L.s("Pin score to Lock Screen"), symbol: "platter.filled.top.iphone", enabled: !over)
         }
@@ -758,20 +752,29 @@ struct StatsTab: View {
         }
     }
 
+    /// "1 2 3 4", overtime as "OT" (then "2OT"…) for basketball, football and hockey.
+    private func periodLabel(_ i: Int, of n: Int) -> String {
+        let reg: Int? = switch game.sport { case .basketball: (game.leagueKey.contains("college") && !game.leagueKey.contains("women")) ? 2 : 4; case .football: 4; case .hockey: 3; default: nil }
+        guard let r = reg, i >= r else { return "\(i + 1)" }
+        return i == r ? "OT" : "\(i - r + 1)OT"
+    }
+
     private var linescore: some View {
         let n = game.competitors.map(\.linescores.count).max() ?? 0
         return VStack(spacing: 6) {
-            HStack {
-                Text("").frame(width: 50, alignment: .leading)
-                ForEach(0..<n, id: \.self) { i in Text("\(i + 1)").frame(maxWidth: .infinity) }
-                Text("T").frame(width: 34)
+            // Fixed, equal-width period columns, right-aligned, after a flexible team column.
+            let col: CGFloat = n > 9 ? 26 : n > 5 ? 32 : 40
+            HStack(spacing: 0) {
+                Text("").frame(maxWidth: .infinity, alignment: .leading)
+                ForEach(0..<n, id: \.self) { i in Text(periodLabel(i, of: n)).frame(width: col, alignment: .trailing) }
+                Text("T").frame(width: col + 6, alignment: .trailing)
             }
             .font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary)
             ForEach([game.away, game.home].compactMap { $0 }) { c in
-                HStack {
-                    Text(c.abbreviation).font(.rounded(15, .semibold)).frame(width: 50, alignment: .leading)
-                    ForEach(0..<n, id: \.self) { i in Text(c.linescores[safe: i] ?? "").frame(maxWidth: .infinity) }
-                    Text(c.score ?? "").fontWeight(.bold).frame(width: 34)
+                HStack(spacing: 0) {
+                    Text(c.abbreviation).font(.rounded(15, .semibold)).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                    ForEach(0..<n, id: \.self) { i in Text(c.linescores[safe: i] ?? "").frame(width: col, alignment: .trailing) }
+                    Text(c.score ?? "").fontWeight(.bold).frame(width: col + 6, alignment: .trailing)
                 }
                 .font(.rounded(15, .regular)).monospacedDigit()
             }

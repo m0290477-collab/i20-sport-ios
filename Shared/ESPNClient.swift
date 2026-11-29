@@ -205,7 +205,7 @@ public struct ESPNClient: Sendable {
             var comp = Competitor(
                 id: x["id"].string ?? t["id"].string ?? UUID().uuidString,
                 name: t["displayName"].string ?? t["fullName"].string ?? t["name"].string ?? "",
-                shortName: t["shortDisplayName"].string ?? t["shortName"].string ?? t["displayName"].string ?? "",
+                shortName: Self.shortTeamName(t),
                 abbreviation: t["abbreviation"].string ?? Self.athleteAbbrev(t["displayName"].string ?? t["shortName"].string ?? ""),
                 logoURL: logo, headshotURL: headshot,
                 colorHex: t["color"].string, altColorHex: t["alternateColor"].string,
@@ -268,6 +268,14 @@ public struct ESPNClient: Sendable {
     }
 
     /// "Kimi Antonelli" -> "ANT" (F1 / tennis style three-letter code).
+    /// Short team name for headers: college names ("Loyola Marymount Lions") use the school ("Loyola Marymount")
+    /// when the short name is long; pro names ("Lakers", "Man United") stay as they are.
+    static func shortTeamName(_ t: J) -> String {
+        let short = t["shortDisplayName"].string ?? t["shortName"].string ?? t["displayName"].string ?? ""
+        if short.count > 15, let loc = t["location"].string, !loc.isEmpty, loc.count < short.count, short.hasPrefix(loc) { return loc }
+        return short
+    }
+
     static func athleteAbbrev(_ name: String) -> String {
         let last = name.split(separator: " ").last.map(String.init) ?? name
         return String(last.folding(options: .diacriticInsensitive, locale: nil).prefix(3)).uppercased()

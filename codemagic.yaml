@@ -97,23 +97,63 @@ workflows:
               xcrun simctl spawn "$UDID" launchctl list | grep -q "com.i20i.sport" || echo "NOT RUNNING after $P$NAME (crash?)" >> "$OUT/errors.txt"
             }
             if [ -n "$SHOTS" ]; then
-              # Build-6 verification: only the shots touched by the fixes.
+              # Build-7 verification: the full build-7 list (restored) + round-2 owner fixes (f_).
               shoot 00_warmup 20 -screen home
-              shoot e_01_facts_post 26 -screen game -league soccer/esp.1 -tab facts
-              shoot e_02_highlights 28 -screen game -league soccer/esp.1 -tab highlights
-              shoot e_03_highlights_scrolled 30 -screen game -league soccer/esp.1 -tab highlights -scrolly 700
-              shoot e_04_highlights_video 34 -screen game -league soccer/esp.1 -tab highlights -autoplayvideo YES
-              shoot e_05_h2h_pre_compare 32 -screen game -league soccer/eng.1 -tab h2h -prefer pre -scrolly 700
-              shoot e_06_h2h_pre_compare2 32 -screen game -league soccer/eng.1 -tab h2h -prefer pre -scrolly 1400
-              shoot e_07_referee 28 -screen game -league soccer/esp.1 -info referee
-              shoot e_08_tracker 28 -screen game -follow soccer/mex.1,soccer/usa.1,soccer/arg.1,soccer/bra.1 -tab tracker
-              shoot e_09_home 18 -screen home
-              shoot e_10_calendar 22 -screen home -calendar YES -calday -1
-              shoot e_11_menu 12 -screen menu
-              shoot e_12_live_home 18 -screen home -liveonly YES
-              shoot e_13_league 18 -screen league
-              shoot e_14_highlights_ar 28 -screen game -lang ar -league soccer/esp.1 -tab highlights
-              shoot e_15_facts_ar 26 -screen game -lang ar -league soccer/esp.1 -tab facts
+              shoot f_01_lineup_rating 30 -screen game -league soccer/ita.1 -event 401875081 -tab lineup
+              shoot f_02_lineup_value 30 -screen game -league soccer/ita.1 -event 401875081 -tab lineup -lineupmode value
+              shoot f_03_lineup_country 30 -screen game -league soccer/ita.1 -event 401875081 -tab lineup -lineupmode country
+              shoot f_04_lineup_coach_subs 32 -screen game -league soccer/ita.1 -event 401875081 -tab lineup -scrolly 760
+              shoot f_05_lineup_bench 32 -screen game -league soccer/ita.1 -event 401875081 -tab lineup -scrolly 1350
+              shoot f_06_hl_seriea 40 -screen game -league soccer/ita.1 -event 401875081 -tab highlights
+              shoot f_07_hl_seriea_play 48 -screen game -league soccer/ita.1 -event 401875081 -tab highlights -autoplayvideo YES
+              shoot f_08_hl_mls 40 -screen game -league soccer/usa.1 -event 401933737 -tab highlights
+              shoot f_09_hl_bundesliga 40 -screen game -league soccer/ger.1 -event 401884726 -tab highlights
+              shoot f_10_hl_leeds 40 -screen game -league soccer/eng.1 -event 401879227 -tab highlights
+              shoot f_11_hl_laliga 40 -screen game -league soccer/esp.1 -event 401882796 -tab highlights
+              shoot f_12_hl_none 34 -screen game -league soccer/eng.1 -event 401879226 -tab highlights
+              shoot f_13_fan_ratings 32 -screen game -league soccer/ita.1 -event 401875081 -tab facts -scrolly 1500
+              shoot f_14_fan_ratings2 32 -screen game -league soccer/ita.1 -event 401875081 -tab facts -scrolly 2100
+              shoot f_15_home_toast 12 -screen home -toast "Alerts on"
+              shoot f_16_game_toast 30 -screen game -league basketball/mens-college-basketball -tab stats -toast "Alerts on"
+              shoot f_17_ncaa_header 30 -screen game -league basketball/mens-college-basketball -tab stats
+              shoot f_18_home_livepill 18 -screen home
+              shoot f_19_menu 16 -screen menu
+              shoot f_20_menu_edit 16 -screen menu -menuedit YES
+              shoot f_21_customize 16 -screen customize
+              shoot f_22_search_grid 20 -screen search
+              shoot f_23_builder_search 22 -screen builder -builderq Salah
+              shoot f_24_builder_team 24 -screen builder -builderteamname "Real Madrid"
+              shoot f_25_builder_pitch 24 -screen builder -builderdemo "Real Madrid"
+              shoot f_26_builder_share 30 -screen builder -builderdemo "Real Madrid" -buildershare YES
+              shoot f_27_legend_profile 14 -screen legend
+              shoot f_28_la_ncaa 26 -screen liveactivity -league basketball/mens-college-basketball -laclock YES
+              shoot f_29_la_soccer 26 -screen liveactivity
+              shoot f_30_notifications 12 -screen settings -push notifications
+              shoot f_31_home_ar 16 -screen home -lang ar
+              shoot f_32_lineup_ar 30 -screen game -lang ar -league soccer/ita.1 -event 401875081 -tab lineup
+              shoot d_01_facts_post 26 -screen game -league soccer/esp.1 -tab facts
+              shoot d_02_facts_post_scrolled 28 -screen game -league soccer/esp.1 -tab facts -scrolly 900
+              shoot d_05_stats_people 28 -screen game -league soccer/esp.1 -tab stats -scrolly 2600
+              shoot d_07_h2h_pre 28 -screen game -league soccer/eng.1 -tab h2h -prefer pre
+              shoot d_08_h2h_pre_compare 30 -screen game -league soccer/eng.1 -tab h2h -prefer pre -scrolly 700
+              shoot d_09_h2h_pre_compare2 30 -screen game -league soccer/eng.1 -tab h2h -prefer pre -scrolly 1400
+              shoot d_10_referee 28 -screen game -league soccer/esp.1 -info referee
+              shoot d_11_venue 28 -screen game -league soccer/esp.1 -info venue
+              shoot d_12_coach 28 -screen game -league soccer/esp.1 -info coach
+              shoot d_13_tracker 26 -screen game -follow soccer/mex.1,soccer/usa.1,soccer/arg.1,soccer/bra.1 -tab tracker
+              shoot d_14_home 18 -screen home
+              shoot d_15_calendar 22 -screen home -calendar YES -calday -1
+              shoot d_17_transfers 18 -screen transfers
+              shoot d_18_predict 20 -screen predict -nick Molier
+              shoot d_20_team_honours 26 -screen team -teamscrolly 900
+              shoot d_21_quiz_more 18 -screen legends -quiz YES -quizmode more -quizreveal YES
+              shoot d_22_privacy 12 -screen settings -push privacy
+              shoot d_23_highlights_ar 26 -screen game -lang ar -league soccer/esp.1 -tab highlights
+              shoot d_24_predict_ar 20 -screen predict -nick Molier -lang ar
+              shoot d_25_h2h_post 28 -screen game -league soccer/eng.1 -tab h2h -scrolly 600
+              shoot d_26_live_home 18 -screen home -liveonly YES
+              shoot d_27_nba_game 26 -screen game -league basketball/nba
+              shoot d_28_league_table 18 -screen league -tab table
             elif [ "$P" = "pm_" ]; then
               shoot 00_offline_firstlaunch 10 -screen home -offline YES
               shoot 01_onboarding 8 -screen onboarding

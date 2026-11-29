@@ -66,7 +66,10 @@ struct RootView: View {
 
     private var pages: [Page] {
         // Only leagues the app knows (name, logo, colour); an unknown key would show as raw text in the menu.
-        [.search, .home, .myTeams, .legends] + store.prefs.followedLeagues.filter { LeagueCatalog.league($0) != nil }.map { .league($0) }
+        var out: [Page] = [.search, .home, .myTeams, .legends] + store.prefs.followedLeagues.filter { LeagueCatalog.league($0) != nil }.map { .league($0) }
+        // A league opened from the menu without following it gets a page too (at the end).
+        if case .league(let k) = router.page, !out.contains(router.page), LeagueCatalog.league(k) != nil { out.append(router.page) }
+        return out
     }
 
     var body: some View {
@@ -101,9 +104,9 @@ struct RootView: View {
             if router.showMenu {
                 Color.black.opacity(0.6).ignoresSafeArea()
                     .onTapGesture { withAnimation(Theme.ease) { router.showMenu = false } }
-                MenuPanel(pages: pages, ns: menuNS)
-                    .padding(.top, 6).padding(.horizontal, 12)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
+                MenuPanel(ns: menuNS)
+                    .padding(.top, 6).padding(.horizontal, 12).padding(.bottom, 10)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                     .transition(.opacity)
             }
         }
@@ -176,7 +179,7 @@ struct RootView: View {
         case .home: Image(systemName: "house.fill")
         case .myTeams: Image(systemName: "star.fill").foregroundStyle(Theme.gold)
         case .legends: Image(systemName: "crown.fill").foregroundStyle(Theme.gold)
-        case .league(let k): TeamLogo(url: LeagueCatalog.league(k)?.logoURL, size: size)
+        case .league(let k): LeagueLogo(league: LeagueCatalog.league(k), size: size)
         }
     }
 
@@ -264,84 +267,188 @@ struct I20Logotype: View {
     }
 }
 
-/// The capsule morphs into this glass panel: settings · edit on top, then every page.
+/// The capsule morphs into this panel: a tall single list. Settings · Edit on top, then Search, Home, My Teams,
+/// Legends, every league in the user's order (with Offseason / Live under it), and Tools at the bottom.
+/// Edit reorders and hides league rows (saved; the same order drives Customize and Home).
 struct MenuPanel: View {
     @Environment(DataStore.self) private var store
     @Environment(Router.self) private var router
-    let pages: [Page]
     let ns: Namespace.ID
+    @State private var editing: Bool = {
+        #if DEBUG
+        return UserDefaults.standard.bool(forKey: "menuedit")
+        #else
+        return false
+        #endif
+    }()
+    private var status: LeagueStatus { LeagueStatus.shared }
+
+    private var leagues: [LeagueDef] {
+        store.prefs.orderedLeagues.compactMap(LeagueCatalog.league).filter { editing || !store.prefs.menuHidden.contains($0.key) }
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             HStack {
                 Button { close(); router.showSettings = true } label: {
-                    Image(systemName: "gearshape.fill").font(.rounded(20, .regular)).frame(width: 40, height: 40)
+                    Image(systemName: "gearshape.fill").font(.rounded(19, .regular)).frame(width: 40, height: 40)
                         .background(Circle().fill(Color.white.opacity(0.12)))
                 }
                 .accessibilityLabel(L.s("Settings"))
                 Spacer()
-                Button(L.s("Edit")) { close(); router.showCustomize = true }
-                    .font(.rounded(17, .bold))
+                Button(editing ? L.s("Done") : L.s("Edit")) { withAnimation(Theme.ease) { editing.toggle() }; Haptics.select() }
+                    .font(.rounded(16, .bold))
+                    .foregroundStyle(editing ? Color.black : .white)
                     .padding(.horizontal, 16).padding(.vertical, 8)
-                    .background(Capsule().fill(Color.white.opacity(0.12)))
+                    .background(Capsule().fill(editing ? AnyShapeStyle(Theme.brand) : AnyShapeStyle(Color.white.opacity(0.12))))
             }
             .buttonStyle(.plain)
-            .padding(12)
+            .padding(.horizontal, 12).padding(.top, 12).padding(.bottom, 4)
 
-            HStack(spacing: 6) {
-                tool(.predict, "target", L.s("Predict"), Theme.gold)
-                tool(.transfers, "arrow.left.arrow.right", L.s("Transfers"), Theme.brand)
-                tool(.builder, "square.grid.3x3.square", L.s("Builder"), Color(red: 0.45, green: 0.65, blue: 1))
-            }
-            .padding(.horizontal, 12).padding(.bottom, 8)
-            ScrollView {
-                VStack(spacing: 2) {
-                    ForEach(pages) { p in
-                        Button {
-                            router.page = p
-                            close()
-                        } label: {
-                            HStack(spacing: 12) {
-                                RootViewIcon(page: p).frame(width: 26, height: 26)
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(p.title).font(.rounded(17, .bold))
-                                    if case .league(let k) = p, store.isOffseason(k) {
-                                        Text(L.s("Offseason")).font(.rounded(12, .regular)).foregroundStyle(Theme.tertiary)
-                                    }
-                                }
-                                Spacer()
-                            }
-                            .padding(.horizontal, 12).padding(.vertical, 10)
-                            .background(RoundedRectangle(cornerRadius: 14).fill(router.page == p ? Color.white.opacity(0.14) : .clear))
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
+            List {
+                if !editing {
+                    ForEach([Page.search, .home, .myTeams, .legends]) { p in pageRow(p) }
                 }
-                .padding(.horizontal, 8).padding(.bottom, 10)
+                ForEach(leagues) { l in leagueRow(l) }
+                    .onMove { from, to in
+                        var keys = leagues.map(\.key)
+                        keys.move(fromOffsets: from, toOffset: to)
+                        // Hidden rows keep their place relative to the visible ones.
+                        let rest = store.prefs.orderedLeagues.filter { !keys.contains($0) }
+                        store.prefs.leagueOrder = keys + rest
+                        store.prefs.sortFollowed()
+                        Haptics.select()
+                    }
+                    .deleteDisabled(true)
+                if !editing {
+                    Text(L.s("Tools")).font(.rounded(13, .heavy)).foregroundStyle(Theme.tertiary).textCase(nil)
+                        .padding(.top, 10).menuRow()
+                    toolRow(.predict, "target", L.s("Predict"), Theme.gold)
+                    toolRow(.transfers, "arrow.left.arrow.right", L.s("Transfers"), Theme.brand)
+                    toolRow(.builder, "square.grid.3x3.square", L.s("Lineup Builder"), Color(red: 0.45, green: 0.65, blue: 1))
+                }
             }
-            .frame(maxHeight: 460)
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .environment(\.editMode, .constant(editing ? .active : .inactive))
+            .scrollIndicators(.hidden)
         }
-        .frame(width: 290)
-        .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Color(white: 0.10)))
-        .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).stroke(Color.white.opacity(0.15)))
+        .frame(width: 300)
+        .frame(maxHeight: .infinity)
+        .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Color(white: 0.09)))
+        .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).stroke(Color.white.opacity(0.14)))
+        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
         .matchedGeometryEffect(id: "menu", in: ns)
         .shadow(color: .black.opacity(0.4), radius: 30, y: 10)
+        .task { await status.refresh() }
     }
 
     private func close() { withAnimation(Theme.ease) { router.showMenu = false } }
 
-    private func tool(_ t: ToolSheet, _ symbol: String, _ title: String, _ tint: Color) -> some View {
-        Button { close(); router.tool = t; Haptics.select() } label: {
-            VStack(spacing: 5) {
-                Image(systemName: symbol).font(.system(size: 17, weight: .bold)).foregroundStyle(tint)
-                Text(title).font(.rounded(12, .heavy)).lineLimit(1).minimumScaleFactor(0.7)
+    private func pageRow(_ p: Page) -> some View {
+        Button { router.page = p; close() } label: {
+            HStack(spacing: 12) {
+                RootViewIcon(page: p).font(.system(size: 17, weight: .semibold)).frame(width: 26, height: 26)
+                Text(p.title).font(.rounded(17, .bold)).lineLimit(1)
+                Spacer(minLength: 0)
             }
-            .frame(maxWidth: .infinity).frame(height: 60)
-            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(tint.opacity(0.14)))
-            .contentShape(Rectangle())
+            .rowChrome(selected: router.page == p)
         }
         .buttonStyle(.plain)
+        .menuRow()
+    }
+
+    @ViewBuilder private func leagueRow(_ l: LeagueDef) -> some View {
+        let hidden = store.prefs.menuHidden.contains(l.key)
+        if editing {
+            HStack(spacing: 0) {
+                leagueContent(l, hidden: hidden)
+                Button {
+                    if hidden { store.prefs.menuHidden.remove(l.key) } else { store.prefs.menuHidden.insert(l.key) }
+                    Haptics.select()
+                } label: {
+                    Image(systemName: hidden ? "eye.slash" : "eye").font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(hidden ? Theme.tertiary : .white).frame(width: 36, height: 36).contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(hidden ? L.s("Show in menu") : L.s("Hide from menu"))
+            }
+            .menuRow()
+        } else {
+            Button { router.page = .league(l.key); close() } label: {
+                leagueContent(l, hidden: false).rowChrome(selected: router.page == .league(l.key))
+            }
+            .buttonStyle(.plain)
+            .menuRow()
+        }
+    }
+
+    private func leagueContent(_ l: LeagueDef, hidden: Bool) -> some View {
+        let live = status.live(l.key, store: store)
+        let off = live == 0 && status.offseason(l.key, store: store)
+        return HStack(spacing: 12) {
+            LeagueLogo(league: l, size: 26).frame(width: 26, height: 26)
+            VStack(alignment: .leading, spacing: 1) {
+                FadingText(text: l.name(L.language), font: .rounded(17, .bold))
+                if live > 0 {
+                    HStack(spacing: 4) {
+                        Circle().fill(Theme.live).frame(width: 6, height: 6)
+                        Text(live > 1 ? L.f("Live %d", live) : L.s("Live")).font(.rounded(12, .heavy)).monospacedDigit()
+                    }
+                    .foregroundStyle(Theme.live)
+                } else if off {
+                    Text(L.s("Offseason")).font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary)
+                } else if let tag = LeagueStatus.sportTag(l) {
+                    Text(tag).font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .opacity(hidden ? 0.4 : 1)
+        .padding(.horizontal, editing ? 4 : 0)
+        .frame(minHeight: 44)
+    }
+
+    private func toolRow(_ t: ToolSheet, _ symbol: String, _ title: String, _ tint: Color) -> some View {
+        Button { close(); router.tool = t; Haptics.select() } label: {
+            HStack(spacing: 12) {
+                Image(systemName: symbol).font(.system(size: 16, weight: .bold)).foregroundStyle(tint).frame(width: 26, height: 26)
+                Text(title).font(.rounded(17, .bold)).lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .rowChrome(selected: false)
+        }
+        .buttonStyle(.plain)
+        .menuRow()
+    }
+}
+
+private extension View {
+    func menuRow() -> some View {
+        listRowBackground(Color.clear).listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets(top: 1, leading: 8, bottom: 1, trailing: 8))
+    }
+    func rowChrome(selected: Bool) -> some View {
+        padding(.horizontal, 10).frame(minHeight: 44)
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(selected ? Color.white.opacity(0.14) : .clear))
+            .contentShape(Rectangle())
+    }
+}
+
+/// One line; a name too long for the row fades out at the trailing edge instead of being cut mid-letter.
+struct FadingText: View {
+    let text: String
+    let font: Font
+    var body: some View {
+        Text(text).font(font).lineLimit(1).fixedSize()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .mask(
+                GeometryReader { g in
+                    LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: max(0, 1 - 28 / max(g.size.width, 1))),
+                                           .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing)
+                }
+            )
+            .clipped()
     }
 }
 
@@ -353,7 +460,7 @@ struct RootViewIcon: View {
         case .home: Image(systemName: "house.fill")
         case .myTeams: Image(systemName: "star.fill").foregroundStyle(Theme.gold)
         case .legends: Image(systemName: "crown.fill").foregroundStyle(Theme.gold)
-        case .league(let k): TeamLogo(url: LeagueCatalog.league(k)?.logoURL, size: 24)
+        case .league(let k): LeagueLogo(league: LeagueCatalog.league(k), size: 24)
         }
     }
 }

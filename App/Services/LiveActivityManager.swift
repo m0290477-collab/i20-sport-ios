@@ -17,7 +17,9 @@ final class LiveActivityManager {
     enum PushRelay {
         /// Push-to-update tokens are only requested once the relay reports APNs is configured
         /// (otherwise `pushType: .token` would fail without the push entitlement).
-        static var enabled: Bool { AppGroup.defaults.bool(forKey: "i20.relay.apns") }
+        /// Until the relay has answered once, assume push is on (it is in production); a request without the
+        /// capability falls back to local updates in `start`.
+        static var enabled: Bool { AppGroup.defaults.object(forKey: "i20.relay.apns") == nil ? true : AppGroup.defaults.bool(forKey: "i20.relay.apns") }
         static var endpoint: URL? { enabled ? RelayClient.shared.base.appendingPathComponent("register/activity") : nil }
     }
 
@@ -46,7 +48,17 @@ final class LiveActivityManager {
               isLive: g.isLive, isFinal: g.state == .post,
               lastPlay: hidden ? nil : (lastPlay.flatMap { $0.text.isEmpty ? nil : $0.text } ?? g.situation?.lastPlay),
               lastPlayTeamIsHome: lastPlay?.teamId.map { $0 == g.home?.id },
-              hidden: hidden, updatedAt: Date(), clockAnchor: Self.clockAnchor(g))
+              hidden: hidden, updatedAt: Date(), clockAnchor: Self.clockAnchor(g), clockEnd: clockEnd(g))
+    }
+
+    /// Countdown sports: when the clock moved since the last scoreboard, it is running; the widget then
+    /// counts down to the moment it reaches 0:00. A clock that did not move is treated as stopped.
+    private var lastClock: [String: Double] = [:]
+    private func clockEnd(_ g: Game) -> Date? {
+        guard g.isLive, [.basketball, .football, .hockey].contains(g.sport), let secs = g.clockSeconds else { return nil }
+        defer { lastClock[g.id] = secs }
+        guard let prev = lastClock[g.id], prev != secs, secs > 0 else { return nil }
+        return (g.fetchedAt ?? Date()).addingTimeInterval(secs)
     }
 
     /// When a soccer clock is running, the date at which it read 0:00 (so the widget can tick it).
@@ -95,6 +107,9 @@ final class LiveActivityManager {
 
     func end(_ gameId: String) async {
         guard let a = activity(for: gameId) else { return }
+        // The relay stops pushing to this activity's token at once.
+        _ = await RelayClient.shared.post("la/end", ["league": a.attributes.leagueKey, "eventId": a.attributes.eventId,
+                                                     "device": RelayClient.shared.deviceId])
         await a.end(nil, dismissalPolicy: .immediate)
         lastState[gameId] = nil
     }
@@ -108,7 +123,8 @@ final class LiveActivityManager {
                 let st = state(for: g, hidden: store.scoreHidden(g), lastPlay: store.details[g.id]?.plays.first(where: { !$0.text.isEmpty }))
                 guard st.awayScore != lastState[g.id]?.awayScore || st.homeScore != lastState[g.id]?.homeScore
                         || st.status != lastState[g.id]?.status || st.hidden != lastState[g.id]?.hidden
-                        || (st.clockAnchor == nil) != (lastState[g.id]?.clockAnchor == nil) else { continue }
+                        || (st.clockAnchor == nil) != (lastState[g.id]?.clockAnchor == nil)
+                        || (st.clockEnd == nil) != (lastState[g.id]?.clockEnd == nil) else { continue }
                 lastState[g.id] = st
                 Task {
                     if g.state == .post {
@@ -128,7 +144,28 @@ final class LiveActivityManager {
         }
     }
 
+    /// iOS 17.2+: the push-to-start token lets the relay start an activity for an auto-start team while the app is closed.
+    private var observingStart = false
+    func observePushToStart() {
+        guard !observingStart, PushRelay.enabled else { return }
+        observingStart = true
+        Task {
+            for await token in Activity<GameActivityAttributes>.pushToStartTokenUpdates {
+                let hex = token.map { String(format: "%02x", $0) }.joined()
+                _ = await RelayClient.shared.post("la/start-token", ["token": hex, "device": RelayClient.shared.deviceId])
+            }
+        }
+    }
+
+    private var observed: Set<String> = []
+    /// After a relaunch the running activities' token streams must be observed again (tokens can rotate).
+    func reattachRunning() {
+        guard PushRelay.enabled else { return }
+        for a in Activity<GameActivityAttributes>.activities where !observed.contains(a.id) { observePushToken(a) }
+    }
+
     private func observePushToken(_ activity: Activity<GameActivityAttributes>) {
+        observed.insert(activity.id)
         guard let endpoint = PushRelay.endpoint else { return }
         Task {
             _ = endpoint

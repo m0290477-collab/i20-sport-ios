@@ -49,6 +49,9 @@ enum ScreenRouter {
             p.alertSubs = subs
         }
         store.prefs = p
+        if let t = UserDefaults.standard.string(forKey: "toast") {
+            Task { try? await Task.sleep(for: .seconds(6)); ToastCenter.shared.show(t, symbol: "bell.fill") }
+        }
         switch screen {
         case "empty": router.page = .league("baseball/mlb")
         case "myteams": router.page = .myTeams
@@ -59,6 +62,7 @@ enum ScreenRouter {
         case "settings": router.showSettings = true
         case "credits": router.showCredits = true
         case "menu": router.showMenu = true
+        case "search": router.page = .search
         case "customize": router.showCustomize = true
         case "transfers": router.tool = .transfers
         case "predict":
@@ -89,6 +93,10 @@ enum ScreenRouter {
                     for k in leagues { group.addTask { await store.loadScoreboard(k, day) } }
                 }
                 for k in leagues { pool += store.games(k, day).filter { $0.sport.isTeamSport && $0.competitors.count == 2 } }
+                if let ev = UserDefaults.standard.string(forKey: "event") {
+                    if pool.contains(where: { $0.eventId == ev }) { pool = pool.filter { $0.eventId == ev }; break }
+                    continue
+                }
                 if pool.contains(where: { $0.state != .pre }) { break }
             }
             let preferPre = UserDefaults.standard.string(forKey: "prefer") == "pre"
@@ -128,7 +136,16 @@ struct LAPreviewScreen: View {
                     LockScreenGame(attrs: attrs, state: state)
                         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                         .padding(.horizontal, 12)
-                    Text("Dynamic Island (expanded)").font(.rounded(12, .regular)).foregroundStyle(.white.opacity(0.5)).padding(.top, 24)
+                    Text("Dynamic Island (compact)").font(.rounded(12, .regular)).foregroundStyle(.white.opacity(0.5)).padding(.top, 18)
+                    let sides = laSides(attrs, state)
+                    HStack {
+                        HStack(spacing: 4) { laLogo(sides.left, 18); laScore(sides.left.score, state.hidden).font(.system(size: 15, weight: .heavy, design: .rounded)) }
+                        Spacer()
+                        HStack(spacing: 4) { laScore(sides.right.score, state.hidden).font(.system(size: 15, weight: .heavy, design: .rounded)); laLogo(sides.right, 18) }
+                    }
+                    .foregroundStyle(.white).padding(.horizontal, 14).frame(width: 250, height: 37)
+                    .background(Capsule().fill(.black))
+                    Text("Dynamic Island (expanded)").font(.rounded(12, .regular)).foregroundStyle(.white.opacity(0.5)).padding(.top, 18)
                     LAGameBody(attrs: attrs, state: state, crest: 34, scoreSize: 34)
                         .padding(18)
                         .background(RoundedRectangle(cornerRadius: 44, style: .continuous).fill(.black))
@@ -149,8 +166,9 @@ struct LAPreviewScreen: View {
         p.onboarded = true
         store.prefs = p
         var pool: [Game] = []
+        let only = UserDefaults.standard.string(forKey: "league")
         for day in [DayTab.today, .yesterday] {
-            for k in p.followedLeagues {
+            for k in only.map({ [$0] }) ?? p.followedLeagues {
                 await store.loadScoreboard(k, day)
                 pool += store.games(k, day).filter { $0.sport.isTeamSport && $0.competitors.count == 2 }
             }
@@ -169,7 +187,12 @@ struct LAPreviewScreen: View {
                                        awayFollowed: p.isFollowing(teamId: away.id, leagueKey: g.leagueKey),
                                        homeFollowed: p.isFollowing(teamId: home.id, leagueKey: g.leagueKey))
         let last = store.details[g.id]?.plays.first(where: { !$0.text.isEmpty })
-        state = LiveActivityManager.shared.state(for: g, hidden: false, lastPlay: last)
+        var st = LiveActivityManager.shared.state(for: g, hidden: false, lastPlay: last)
+        if UserDefaults.standard.bool(forKey: "laclock"), g.sport != .soccer {
+            st.isLive = true; st.clockEnd = Date().addingTimeInterval(g.clockSeconds ?? 754)
+            if !st.status.contains(" - ") { st.status = "12:34 - 2nd" }
+        }
+        state = st
         attrs = a
     }
 }
