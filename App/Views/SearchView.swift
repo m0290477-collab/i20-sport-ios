@@ -31,30 +31,31 @@ struct SearchView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                HStack {
-                    Image(systemName: "magnifyingglass").foregroundStyle(Theme.secondary)
-                    TextField(L.s("Teams, Leagues, and More"), text: $query).focused($focused).autocorrectionDisabled()
-                    if !query.isEmpty { Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.tertiary) } }
+                // Build 10 (i20-menu 37): glass field, then round glass league buttons; results appear per keystroke
+                // from the on-device index first (teams, players), then the relay.
+                HStack(spacing: 10) {
+                    Glyph(name: "search", size: 19).foregroundStyle(DS.mist)
+                    TextField(L.s("Teams, players, leagues"), text: $query).focused($focused).autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
+                        .font(.system(size: 16.5))
+                    if !query.isEmpty {
+                        Button { query = "" } label: { Glyph(name: "close", size: 16).foregroundStyle(DS.mist) }.buttonStyle(.plain)
+                            .accessibilityLabel(L.s("Clear"))
+                    }
                 }
-                .padding(12)
-                .background(Capsule().fill(Color.white.opacity(0.1)))
+                .padding(.horizontal, 16).frame(height: 50)
+                .i20Glass(Capsule(), tint: DS.sky.opacity(0.18))
 
                 if q.isEmpty {
-                    Text(L.s("Browse Sports")).font(.rounded(18, .heavy))
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: 3), spacing: 18) {
-                        ForEach(LeagueCatalog.all) { l in
-                            Button { open(l) } label: {
-                                VStack(spacing: 6) {
-                                    LeagueLogo(league: l, size: 54).padding(14).background(Circle().fill(Color.white.opacity(0.08)))
-                                    // Star inline with the name, so a long name wraps onto two centred lines.
-                                    Self.label(l, starred: store.prefs.followedLeagues.contains(l.key))
-                                        .lineLimit(2).multilineTextAlignment(.center)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                        .frame(maxWidth: .infinity)
-                                }
-                            }
-                            .buttonStyle(.plain)
-                        }
+                    let followed = store.prefs.homeLeagues.compactMap(LeagueCatalog.league)
+                    if !followed.isEmpty {
+                        Text(L.s("Your leagues")).overlineStyle()
+                        leagueGrid(followed)
+                    }
+                    let groups = Self.groups(LeagueCatalog.all.filter { !store.prefs.homeLeagues.contains($0.key) })
+                    ForEach(groups, id: \.0) { g in
+                        Text(g.0).overlineStyle().padding(.top, 4)
+                        leagueGrid(g.1)
                     }
                 } else {
                     if !gameResults.isEmpty {
@@ -62,6 +63,27 @@ struct SearchView: View {
                         VStack(spacing: 0) {
                             ForEach(gameResults) { g in
                                 Button { router.open(gameResults, at: g) } label: { GameRow(game: g, showLeagueLabel: true) }.buttonStyle(.plain)
+                                Divider().overlay(Theme.hairline)
+                            }
+                        }
+                        .card()
+                    }
+                    if teamResults.isEmpty, !indexTeams.isEmpty {
+                        Text(L.s("Teams")).font(.rounded(18, .heavy))
+                        VStack(spacing: 0) {
+                            ForEach(indexTeams) { t in
+                                Button { openIndexTeam(t) } label: {
+                                    HStack(spacing: 12) {
+                                        Glyph(name: "soccer", size: 20).foregroundStyle(DS.mist).frame(width: 28, height: 28)
+                                        VStack(alignment: .leading, spacing: 1) {
+                                            Text(t.name).font(.system(size: 16, weight: .semibold))
+                                            if let l = t.league { Text(l).font(.system(size: 12.5, weight: .medium)).foregroundStyle(DS.slate) }
+                                        }
+                                        Spacer()
+                                    }
+                                    .padding(.vertical, 8).contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
                                 Divider().overlay(Theme.hairline)
                             }
                         }
@@ -132,8 +154,10 @@ struct SearchView: View {
                         }
                         .card()
                     }
-                    if gameResults.isEmpty && teamResults.isEmpty && leagueResults.isEmpty && players.hits.isEmpty && !players.pending {
-                        Text(L.s("No results")).foregroundStyle(Theme.secondary).frame(maxWidth: .infinity).padding(30)
+                    if gameResults.isEmpty && teamResults.isEmpty && indexTeams.isEmpty && leagueResults.isEmpty && players.hits.isEmpty && !players.pending {
+                        // Never an empty screen: say so, then the leagues to browse.
+                        Text(L.s("No results")).foregroundStyle(Theme.secondary).frame(maxWidth: .infinity).padding(.vertical, 18)
+                        leagueGrid(Array(store.prefs.homeLeagues.compactMap(LeagueCatalog.league).prefix(8)))
                     }
                 }
             }
@@ -159,6 +183,62 @@ struct SearchView: View {
         }
     }
 
+    /// Teams from the on-device index (instant, before any team list has loaded).
+    private var indexTeams: [IndexTeam] {
+        guard q.count >= 2 else { return [] }
+        return SearchIndex.shared.searchTeams(q, limit: 8)
+    }
+
+    /// An index team: open its page when its league is known to the app, otherwise search its games.
+    private func openIndexTeam(_ t: IndexTeam) {
+        Haptics.select()
+        if let hit = store.teams.values.flatMap({ $0 }).first(where: { SearchIndex.fold($0.name) == SearchIndex.fold(t.name) }) {
+            router.push(TeamRef(leagueKey: hit.leagueKey, teamId: hit.id))
+        } else {
+            query = t.name
+        }
+    }
+
+    /// Leagues by sport group, in catalogue order.
+    static func groups(_ ls: [LeagueDef]) -> [(String, [LeagueDef])] {
+        var order: [String] = []
+        var map: [String: [LeagueDef]] = [:]
+        for l in ls {
+            if map[l.group] == nil { order.append(l.group) }
+            map[l.group, default: []].append(l)
+        }
+        return order.map { (L.s($0), map[$0] ?? []) }
+    }
+
+    /// Round glass league buttons, 4 per row: logo, name, a live dot.
+    private func leagueGrid(_ ls: [LeagueDef]) -> some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 16) {
+            ForEach(ls) { l in
+                let live = LeagueStatus.shared.live(l.key, store: store)
+                Button { open(l) } label: {
+                    VStack(spacing: 7) {
+                        LeagueLogo(league: l, size: 34)
+                            .frame(width: 64, height: 64)
+                            .i20Glass(Circle(), tint: Palette.league(l.key).glowColor.opacity(0.30))
+                            .overlay(alignment: .topTrailing) {
+                                if live > 0 {
+                                    Circle().fill(DS.coral).frame(width: 12, height: 12)
+                                        .overlay(Circle().stroke(DS.night, lineWidth: 2)).offset(x: -2, y: 2)
+                                }
+                            }
+                        Self.label(l, starred: store.prefs.followedLeagues.contains(l.key))
+                            .lineLimit(2).multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(PressableRowStyle())
+                .accessibilityLabel(l.name(L.language))
+            }
+        }
+    }
+
     static func label(_ l: LeagueDef, starred: Bool) -> Text {
         let name = Text(l.name(L.language)).font(.rounded(12, .semibold))
         guard starred else { return name }
@@ -173,9 +253,9 @@ struct SearchView: View {
         }
     }
 
-    /// Opening a league from Browse: switch to its page if followed, otherwise follow-preview it.
+    /// Opening a league: its page in place (following stays the user's choice: the star in Customize / the list).
     private func open(_ l: LeagueDef) {
-        if !store.prefs.followedLeagues.contains(l.key) { store.toggleLeague(l.key) }
-        router.page = .league(l.key)
+        Haptics.select()
+        router.go(.league(l.key))
     }
 }

@@ -15,8 +15,9 @@ final class LaunchGate {
     static let shared = LaunchGate()
     private(set) var visible = false
     /// Minimum on-screen time so the gate never flickers (the logo/score needs a beat to read).
-    static let minShow: Double = 0.7
-    static let maxShow: Double = 2.0
+    /// Build 10: the G3 "Ball drop" gate plays for 3 s (owner's choice); data loads underneath meanwhile.
+    static let minShow: Double = 3.0
+    static let maxShow: Double = 3.0
     @ObservationIgnored private var backgroundAt: Date?
     @ObservationIgnored private var started = false
     @ObservationIgnored private(set) var shownAt = Date()
@@ -142,79 +143,90 @@ enum AppUpdate {
     }
 }
 
+/// G3 "Ball drop" (approved 2026-11-29, i20-gate/G3): a ball falls onto the dotless ı20, bounces once on the stem
+/// with an emerald ripple, then shrinks into the coral dot of the i; SPORT and the user's game fade in. 3 s in all
+/// (the gate holds the last frame while Home's data arrives). Reduce Motion: the final frame with a fade.
 struct LaunchGateView: View {
     @Environment(DataStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduce
-    @State private var appeared = false
-    @State private var lineIn = false
-    @State private var breathe = false
+    @State private var dropY: CGFloat = -460
+    @State private var spin: Double = -200
+    @State private var ripple = false
+    @State private var lit = false
+    @State private var dot = false
+    @State private var sportIn = false
+    private let size: CGFloat = 112
 
     var body: some View {
         let pick = LaunchGate.pick(store: store)
         ZStack {
             DS.night.ignoresSafeArea()
-            if let p = pick {
-                teamGate(p)
-            } else {
-                haloGate
+            RadialGradient(colors: [DS.emerald.opacity(0.26), DS.emerald.opacity(0.05), .clear], center: .center, startRadius: 0, endRadius: 260)
+                .frame(width: 520, height: 520)
+                .opacity(lit ? 1 : 0)
+            VStack(spacing: 20) {
+                ZStack {
+                    ForEach(0..<2, id: \.self) { i in
+                        Ellipse().stroke(DS.emerald.opacity(0.7), lineWidth: 1.4)
+                            .frame(width: 300, height: 96)
+                            .scaleEffect(ripple ? 1.5 + Double(i) * 0.5 : 0.15)
+                            .opacity(ripple ? 0 : (lit ? 0.8 : 0))
+                            .offset(y: -size * 0.12)
+                    }
+                    Text("\u{0131}20")
+                        .font(.system(size: size, weight: .heavy, design: .rounded))
+                        .foregroundStyle(DS.pearl.opacity(lit ? 1 : 0.5))
+                        .overlay(alignment: .topLeading) {
+                            ZStack {
+                                Image(systemName: "soccerball.inverse").resizable().scaledToFit().foregroundStyle(.white)
+                                    .rotationEffect(.degrees(spin))
+                                    .opacity(dot ? 0 : 1)
+                                Circle().fill(DS.coral)
+                                    .shadow(color: DS.coral.opacity(0.8), radius: dot ? 12 : 0)
+                                    .opacity(dot ? 1 : 0)
+                            }
+                            .frame(width: size * 0.2, height: size * 0.2)
+                            .scaleEffect(dot ? 1 : 2.1)
+                            .offset(x: size * 0.035, y: size * 0.1 + dropY)
+                        }
+                        .environment(\.layoutDirection, .leftToRight)
+                }
+                Text("SPORT").font(.system(size: 17, weight: .semibold)).tracking(7).foregroundStyle(DS.mist)
+                    .opacity(sportIn ? 1 : 0)
+                Group {
+                    if let p = pick, let g = p.game { GateLine(team: p.team, game: g, breathe: false) }
+                }
+                .frame(height: 48)
+                .opacity(sportIn ? 1 : 0)
+                .offset(y: sportIn || reduce ? 0 : 12)
             }
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("i20 Sport")
-        .onAppear {
-            if reduce { appeared = true; lineIn = true; return }
-            withAnimation(.easeOut(duration: 0.45)) { appeared = true }
-            // The live dot breathes once (in, out), never loops.
-            withAnimation(.easeInOut(duration: 0.55).delay(0.35)) { breathe = true }
-            Task { try? await Task.sleep(for: .milliseconds(900)); withAnimation(.easeInOut(duration: 0.5)) { breathe = false } }
-        }
+        .onAppear { play() }
     }
 
-    // Nothing followed: the Halo logo with a soft emerald glow.
-    private var haloGate: some View {
-        ZStack {
-            RadialGradient(colors: [DS.emerald.opacity(0.32), DS.emerald.opacity(0.06), .clear], center: .center, startRadius: 0, endRadius: 220)
-                .frame(width: 440, height: 440)
-                .opacity(appeared ? 1 : 0)
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                HaloMark(size: 74, breathe: breathe)
-                Text("Sport").font(.system(size: 60, weight: .medium)).foregroundStyle(DS.mist)
-            }
-            .environment(\.layoutDirection, .leftToRight)
-            .scaleEffect(reduce ? 1 : (appeared ? 1 : 0.94))
-            .opacity(appeared ? 1 : 0)
+    private func play() {
+        if reduce {
+            dropY = 0; spin = 0; lit = true; dot = true
+            withAnimation(.easeOut(duration: 0.3)) { sportIn = true }
+            return
         }
-    }
-
-    // A followed team: its crest glowing in its colour, and its most relevant game sliding in under it.
-    private func teamGate(_ p: LaunchGate.Pick) -> some View {
-        let tint = Color(hex: TeamColor.usable(p.team.colorHex, nil))
-        return VStack(spacing: 26) {
-            ZStack {
-                RadialGradient(colors: [tint.opacity(0.42), tint.opacity(0.10), .clear], center: .center, startRadius: 0, endRadius: 190)
-                    .frame(width: 380, height: 380)
-                    .opacity(appeared ? 1 : 0)
-                TeamLogo(url: p.team.logoURL, size: 128, fallbackText: p.team.abbreviation)
-                    .shadow(color: tint.opacity(0.55), radius: 22)
-                    .scaleEffect(reduce ? 1 : (appeared ? 1 : 0.9))
-                    .opacity(appeared ? 1 : 0)
-            }
-            .frame(height: 220)
-            Group {
-                if let g = p.game { GateLine(team: p.team, game: g, breathe: breathe) }
-                else { Text(p.team.name).font(.rounded(22, .heavy)).foregroundStyle(DS.pearl) }
-            }
-            .frame(height: 48)
-            .offset(y: reduce ? 0 : (lineIn ? 0 : 18))
-            .opacity(lineIn ? 1 : 0)
-            .onChange(of: p.game?.id, initial: true) { _, id in
-                guard id != nil || p.game == nil, !lineIn else { return }
-                if reduce { lineIn = true; return }
-                withAnimation(.spring(response: 0.5, dampingFraction: 0.85).delay(0.25)) { lineIn = true }
-            }
-            HaloMark(size: 22, breathe: false).opacity(appeared ? 0.7 : 0)
+        Task { @MainActor in
+            // 0.0–0.4 s: the ball falls onto the stem of the ı.
+            withAnimation(.easeIn(duration: 0.4)) { dropY = 0; spin = 0 }
+            try? await Task.sleep(for: .milliseconds(400))
+            // 0.4–0.9 s: one bounce, the emerald ripple spreads, the wordmark lights up.
+            Haptics.tap()
+            withAnimation(.easeOut(duration: 0.22)) { dropY = -size * 0.42; lit = true; spin = 40 }
+            withAnimation(.easeOut(duration: 0.9)) { ripple = true }
+            try? await Task.sleep(for: .milliseconds(220))
+            withAnimation(.easeIn(duration: 0.26)) { dropY = 0; spin = 70 }
+            try? await Task.sleep(for: .milliseconds(280))
+            // 0.9–1.6 s: the ball becomes the coral dot; SPORT and the game fade in.
+            withAnimation(.spring(response: 0.5, dampingFraction: 0.78)) { dot = true }
+            withAnimation(.easeOut(duration: 0.5).delay(0.2)) { sportIn = true }
         }
-        .padding(.bottom, 40)
     }
 }
 

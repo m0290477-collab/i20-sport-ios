@@ -7,31 +7,56 @@ import UIKit
 struct GameSheet: View {
     let context: GameSheetContext
     @State private var current: String
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(context: GameSheetContext) {
         self.context = context
         _current = State(initialValue: context.games[safe: context.index]?.id ?? context.games.first?.id ?? "")
     }
 
+    private var index: Int { context.games.firstIndex { $0.id == current } ?? 0 }
+
+    /// "Today", "Yesterday", "Tomorrow" or the date of the game on show.
+    private var dayTitle: String {
+        guard let g = context.games[safe: index] else { return L.s("Today") }
+        let cal = Calendar.current
+        if cal.isDateInToday(g.date) { return L.s("Today") }
+        if cal.isDateInYesterday(g.date) { return L.s("Yesterday") }
+        if cal.isDateInTomorrow(g.date) { return L.s("Tomorrow") }
+        return GameText.shortDate(g.date)
+    }
+
     var body: some View {
         GeometryReader { geo in
-            let top = geo.safeAreaInsets.top
             let bottom = geo.safeAreaInsets.bottom
-            SheetNav {
-                TabView(selection: $current) {
-                    ForEach(context.games) { g in
-                        GameDetailView(game: g, isCurrent: current == g.id, topInset: top, bottomInset: bottom)
-                            .tag(g.id)
-                    }
+            // Build 10 game card (i20-menu 06–11): the day on top with page dots, then one card per game with the two
+            // teams' colours; swipe sideways between the day's games, pull the card down to close. No X.
+            VStack(spacing: 10) {
+                VStack(spacing: 8) {
+                    Text(dayTitle).font(.system(size: 17, weight: .semibold)).foregroundStyle(DS.mist)
+                        .contentTransition(.opacity)
+                    GamePageDots(count: context.games.count, index: index)
                 }
-                .tabViewStyle(.page(indexDisplayMode: .never))
-                .ignoresSafeArea()
-                .background(Theme.base.ignoresSafeArea())
-                .toolbar(.hidden, for: .navigationBar)
+                .padding(.top, 2)
+                SheetNav {
+                    TabView(selection: $current) {
+                        ForEach(context.games) { g in
+                            GameDetailView(game: g, isCurrent: current == g.id, topInset: 0, bottomInset: bottom, card: true)
+                                .background(GameCardBackground(game: g))
+                                .clipShape(UnevenRoundedRectangle(topLeadingRadius: 34, bottomLeadingRadius: 0, bottomTrailingRadius: 0, topTrailingRadius: 34, style: .continuous))
+                                .padding(.horizontal, 8)
+                                .tag(g.id)
+                        }
+                    }
+                    .tabViewStyle(.page(indexDisplayMode: .never))
+                    .background(DS.ink)
+                    .toolbar(.hidden, for: .navigationBar)
+                }
+                .ignoresSafeArea(edges: .bottom)
             }
-            .ignoresSafeArea()
+            .background(DS.ink.ignoresSafeArea())
         }
-        .background(Theme.base.ignoresSafeArea())
+        .background(DS.ink.ignoresSafeArea())
         .onChange(of: current) { _, _ in Haptics.select() }
         .task(id: current) {
             // Warm the neighbouring pages so a swipe lands on data, not skeletons.
@@ -43,6 +68,48 @@ struct GameSheet: View {
             }
         }
         .preferredColorScheme(.dark)
+    }
+}
+
+/// Page dots under the day title (a counter instead when there are many games).
+struct GamePageDots: View {
+    let count: Int
+    let index: Int
+    var body: some View {
+        if count > 1 {
+            if count <= 9 {
+                HStack(spacing: 6) {
+                    ForEach(0..<count, id: \.self) { i in
+                        Capsule().fill(i == index ? DS.pearl.opacity(0.9) : Color.white.opacity(0.25))
+                            .frame(width: i == index ? 22 : 7, height: 7)
+                    }
+                }
+                .animation(DS.Motion.move, value: index)
+                .environment(\.layoutDirection, .leftToRight)
+                .accessibilityLabel(L.f("Game %d of %d", index + 1, count))
+            } else {
+                Text("\(index + 1) / \(count)").font(.num(13, .bold)).foregroundStyle(DS.mist).monospacedDigit()
+            }
+        }
+    }
+}
+
+/// The game card's colour: the two teams' colours side by side across the top, fading into night.
+struct GameCardBackground: View {
+    let game: Game
+    var body: some View {
+        let left = Color(hex: TeamColor.usable(game.leftSide?.colorHex, game.leftSide?.altColorHex))
+        let right = Color(hex: TeamColor.usable(game.rightSide?.colorHex, game.rightSide?.altColorHex))
+        ZStack {
+            DS.night
+            LinearGradient(colors: [left, right], startPoint: .topLeading, endPoint: .topTrailing)
+                .opacity(0.85)
+                .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black.opacity(0.55), location: 0.35),
+                                             .init(color: .black.opacity(0.18), location: 0.75), .init(color: .black.opacity(0.10), location: 1)],
+                                     startPoint: .top, endPoint: .bottom))
+            LinearGradient(colors: [Color.black.opacity(0.0), Color.black.opacity(0.35)], startPoint: .top, endPoint: .bottom)
+        }
+        .drawingGroup()
     }
 }
 
@@ -85,7 +152,10 @@ struct GameDetailView: View {
     /// status bar. Nil when pushed inside another page.
     var topInset: CGFloat? = nil
     var bottomInset: CGFloat = 0
+    /// Build 10: drawn as the game card (colours come from the card behind; league chip + grabber, no X).
+    var card: Bool = false
     @Environment(\.dismiss) private var dismiss
+    @Environment(Router.self) private var router
     @State private var tab: DetailTab
     /// 0 = full header, 1 = compact bar fully shown (continuous, from the scroll offset).
     @State private var collapse: CGFloat = 0
@@ -114,11 +184,12 @@ struct GameDetailView: View {
     @State private var debugInfo: InfoRef?
     final class ScrollMemory { var y: CGFloat = 0; var saved: [DetailTab: CGFloat] = [:] }
 
-    init(game: Game, isCurrent: Bool, topInset: CGFloat? = nil, bottomInset: CGFloat = 0) {
+    init(game: Game, isCurrent: Bool, topInset: CGFloat? = nil, bottomInset: CGFloat = 0, card: Bool = false) {
         self.game = game
         self.isCurrent = isCurrent
         self.topInset = topInset
         self.bottomInset = bottomInset
+        self.card = card
         _tab = State(initialValue: GameTabMemory.tabs[game.id] ?? (game.sport == .soccer && game.state != .pre ? .facts : .stats))
     }
 
@@ -196,7 +267,7 @@ struct GameDetailView: View {
                 } header: {
                     PillTabs(items: tabs, selection: $tab) { $0.title }
                         .padding(.bottom, 4)
-                        .background(Theme.base.opacity(collapse > 0.02 ? 1 : 0))
+                        .background((card ? DS.night.opacity(0.92) : Theme.base).opacity(collapse > 0.02 ? 1 : 0))
                 }
                 #if DEBUG
                 Color.clear.frame(height: 1).id("dbg-bottom")
@@ -288,7 +359,7 @@ struct GameDetailView: View {
                 .ignoresSafeArea(edges: topInset == nil ? [] : .top)
                 .accessibilityHidden(collapse < 0.6)
         }
-        .background(Theme.base.ignoresSafeArea())
+        .background(card ? Color.clear : Theme.base, ignoresSafeAreaEdges: .all)
         .offset(y: pull)
         .scaleEffect(1 - min(pull, 300) / 3000, anchor: .top)
         .toolbar(.hidden, for: .navigationBar)
@@ -386,9 +457,34 @@ struct GameDetailView: View {
 
     private var header: some View {
         VStack(spacing: 12) {
+            if card {
+                // Grabber: pull the card down to close.
+                Capsule().fill(Color.white.opacity(0.35)).frame(width: 40, height: 5).padding(.top, 2)
+                    .accessibilityHidden(true)
+            }
             HStack(spacing: 10) {
-                CircleIconButton(systemImage: topInset == nil ? "chevron.backward" : "chevron.down", size: 44) { dismiss() }
-                    .accessibilityLabel(L.s("Close"))
+                if card {
+                    Button {
+                        Haptics.select()
+                        let k = g.leagueKey
+                        dismiss()
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { router.go(.league(k)) }
+                    } label: {
+                        HStack(spacing: 8) {
+                            LeagueLogo(league: LeagueCatalog.league(g.leagueKey), size: 22)
+                            Text(LeagueCatalog.league(g.leagueKey)?.name(L.language) ?? "").font(.system(size: 15, weight: .bold)).foregroundStyle(DS.pearl)
+                                .lineLimit(1).minimumScaleFactor(0.75)
+                        }
+                        .padding(.leading, 8).padding(.trailing, 14).frame(height: 40)
+                        .contentShape(Capsule())
+                        .i20Glass(Capsule(), tint: Color.black.opacity(0.2), interactive: true)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint(L.s("Opens the league"))
+                } else {
+                    CircleIconButton(systemImage: "chevron.backward", size: 44) { dismiss() }
+                        .accessibilityLabel(L.s("Back"))
+                }
                 Spacer()
                 if AlertSubs.supports(g.leagueKey) {
                     NotifyBellButton(target: .game(g), disabled: g.state == .post || g.state == .postponed)
@@ -406,7 +502,7 @@ struct GameDetailView: View {
                 .opacity(hidden ? 0.4 : 1)
                 .accessibilityLabel(L.s("Share score"))
             }
-            Text(([LeagueCatalog.league(g.leagueKey)?.name(L.language), GameText.note(g), g.venue].compactMap { $0 }.filter { !$0.isEmpty }).joined(separator: " · "))
+            Text(([card ? nil : LeagueCatalog.league(g.leagueKey)?.name(L.language), GameText.note(g), g.venue].compactMap { $0 }.filter { !$0.isEmpty }).joined(separator: " · "))
                 .font(.system(size: 14, weight: .medium)).foregroundStyle(DS.mist).lineLimit(1).minimumScaleFactor(0.8)
                 .padding(.horizontal, 8)
             if g.sport.isTeamSport, g.competitors.count == 2 {
@@ -468,7 +564,7 @@ struct GameDetailView: View {
         .padding(.horizontal, 14)
         .padding(.top, headerTopPad).padding(.bottom, 8)
         .background(alignment: .top) {
-            headerBackground.padding(.top, -240)
+            headerBackground.opacity(card ? 0 : 1).padding(.top, -240)
                 // Build 9: parallax: the team-colour wash moves at ~60% of the scroll speed.
                 .visualEffect { c, p in c.offset(y: max(0, -p.frame(in: .scrollView(axis: .vertical)).minY) * 0.4) }
                 .overlay(GameFXOverlay(fx: fx).padding(.top, -240))
