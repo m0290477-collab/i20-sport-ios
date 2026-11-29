@@ -10,6 +10,9 @@ struct GameSheet: View {
     /// Build 11 (owner: paging froze): only the settled page builds the full game page; while a swipe is under way and
     /// for its neighbours, a light header-only card stands in. The full page appears once the page has settled.
     @State private var settled: String
+    /// Pages whose full game page is alive: the settled one and, until the next rest, its neighbours that were built
+    /// before (swiping back lands on a built page). Pages further away are dropped one frame after the build.
+    @State private var built: Set<String>
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(context: GameSheetContext) {
@@ -17,6 +20,7 @@ struct GameSheet: View {
         let first = context.games[safe: context.index]?.id ?? context.games.first?.id ?? ""
         _current = State(initialValue: first)
         _settled = State(initialValue: first)
+        _built = State(initialValue: [first])
     }
 
     private var index: Int { context.games.firstIndex { $0.id == current } ?? 0 }
@@ -49,9 +53,10 @@ struct GameSheet: View {
                             Group {
                                 if B11Legacy.on {
                                     GameDetailView(game: g, isCurrent: current == g.id, topInset: 0, bottomInset: bottom, card: true)
-                                } else if g.id == settled {
-                                    // The settled page stays built while it slides out; the new one builds after it rests.
-                                    GameDetailView(game: g, isCurrent: g.id == current, topInset: 0, bottomInset: bottom, card: true)
+                                } else if built.contains(g.id) {
+                                    // A built page stays built while it slides (its state only changes once the new page has
+                                    // settled, never mid-swipe); the new one builds after it rests.
+                                    GameDetailView(game: g, isCurrent: g.id == settled, topInset: 0, bottomInset: bottom, card: true)
                                 } else if abs(i - index) <= 1 {
                                     GameCardPeek(game: g)
                                 } else {
@@ -88,7 +93,12 @@ struct GameSheet: View {
                 try? await Task.sleep(for: .milliseconds(420))
                 guard !Task.isCancelled else { return }
                 var t = Transaction(); t.disablesAnimations = true
-                withTransaction(t) { settled = current }
+                withTransaction(t) { settled = current; built.insert(current) }
+                // Tear down far pages in a later frame than the build, so the two never land in one frame.
+                try? await Task.sleep(for: .milliseconds(60))
+                guard !Task.isCancelled, let ci = context.games.firstIndex(where: { $0.id == current }) else { return }
+                let keep = Set([ci - 1, ci, ci + 1].compactMap { context.games[safe: $0]?.id })
+                if !built.isSubset(of: keep) { withTransaction(t) { built.formIntersection(keep) } }
             }
             // Then warm the neighbours' data (no views) so the next swipe lands on data, not skeletons.
             guard let i = context.games.firstIndex(where: { $0.id == current }) else { return }

@@ -207,7 +207,7 @@ extension Legend {
     }
     var mainTeams: [String] {
         var seen = Set<String>(); var out: [String] = []
-        for c in clubPath where !c.team.contains(" B") && !c.team.hasSuffix(" C") && seen.insert(c.team).inserted { out.append(c.team) }
+        for c in clubPath where !c.team.hasSuffix(" B") && !c.team.hasSuffix(" C") && seen.insert(c.team).inserted { out.append(c.team) }
         return Array(out.prefix(3))
     }
 }
