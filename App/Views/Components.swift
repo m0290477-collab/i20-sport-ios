@@ -149,7 +149,7 @@ struct TeamLogo: View {
     var fallbackColor: Color? = nil
 
     /// ESPN publishes a "-dark" variant of most crests (light ink for dark backgrounds). Try it first.
-    static func candidates(_ url: URL?) -> [URL] {
+    nonisolated static func candidates(_ url: URL?) -> [URL] {
         guard let url else { return [] }
         let s = url.absoluteString
         if s.contains("combiner/i?img=") { return [url] }     // already the sized (and dark) variant

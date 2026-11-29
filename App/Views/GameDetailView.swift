@@ -586,7 +586,7 @@ struct GameDetailView: View {
         case .h2h:
             VStack(spacing: 14) {
                 if g.state == .pre { KeyAngleCard(game: g, mc: mc, detail: detail) }
-                if mc != nil || detail != nil { H2HV2(game: g, mc: mc, detail: detail, homeColor: homeColor, awayColor: awayColor) }
+                if mc != nil || detail != nil { H2HV2(game: g, mc: mc, detail: detail, homeColor: DS.pearl.opacity(0.85), awayColor: DS.sky) }
                 else if store.isOffline { OfflineCard { Task { await store.loadDetail(game, force: true) } }.card() }
                 else if gaveUp { FirstMeetingCard(game: g) }
                 else { SkeletonCard(lines: 4) }
@@ -600,7 +600,7 @@ struct GameDetailView: View {
         case .stats:
             VStack(spacing: 14) {
                 if let m = mc, !hidden, !m.topStats.isEmpty {
-                    MatchStatsCard(game: g, mc: m, homeColor: homeColor, awayColor: awayColor)
+                    MatchStatsCard(game: g, mc: m, homeColor: DS.pearl.opacity(0.85), awayColor: DS.sky)   // v3: pearl vs sky, team colour stays in the header halo
                     if !m.momentum.isEmpty { MomentumCanvasCard(points: m.momentum, homeColor: homeColor, awayColor: awayColor) }
                     if !m.shots.isEmpty, let hid = m.home?.id {
                         XGRaceCard(shots: m.shots, homeId: hid, homeName: g.home?.shortName ?? "", awayName: g.away?.shortName ?? "", homeColor: homeColor, awayColor: awayColor)
@@ -858,10 +858,12 @@ struct StatBar: View {
             }
             GeometryReader { geo in
                 if sum > 0, sum.isFinite {
-                    let w = geo.size.width - 4
+                    let w = max(12, geo.size.width - 4)
+                    // Both parts always add up to the row width (a 0 no longer pushes the other bar past the card).
+                    let lw = min(w - 6, max(6, w * min(1, max(0, lv / total))))
                     HStack(spacing: 4) {
-                        Capsule().fill(lc.opacity(lv >= rv ? 1 : 0.55)).frame(width: max(6, w * min(1, max(0, lv / total))))
-                        Capsule().fill(rc.opacity(rv >= lv ? 1 : 0.55)).frame(width: max(6, w * min(1, max(0, rv / total))))
+                        Capsule().fill(lc.opacity(lv >= rv ? 1 : 0.55)).frame(width: lw)
+                        Capsule().fill(rc.opacity(rv >= lv ? 1 : 0.55)).frame(width: w - lw)
                     }
                     .animation(Theme.spring, value: lv)
                 } else {

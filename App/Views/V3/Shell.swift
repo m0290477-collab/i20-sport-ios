@@ -10,7 +10,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .scores: L.s("Scores")
         case .moments: L.s("Moments")
         case .legends: L.s("Legends")
-        case .play: L.s("Play")
+        case .play: (L.isArabic ? "العب" : "Play")
         }
     }
     var glyph: String { rawValue }
@@ -80,12 +80,19 @@ struct LeaguesSheet: View {
     @Environment(Router.self) private var router
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
-    @State private var reordering = false
+    @State private var reordering: Bool = {
+        #if DEBUG
+        return UserDefaults.standard.bool(forKey: "menuedit")
+        #else
+        return false
+        #endif
+    }()
     private var status: LeagueStatus { LeagueStatus.shared }
 
-    private var following: [LeagueDef] { store.prefs.followedLeagues.compactMap(LeagueCatalog.league) }
+    /// Starred = followed and not hidden (the older eye toggle); exactly what Home shows.
+    private var following: [LeagueDef] { store.prefs.homeLeagues.compactMap(LeagueCatalog.league) }
     private var others: [LeagueDef] {
-        let f = Set(store.prefs.followedLeagues)
+        let f = Set(store.prefs.homeLeagues)
         return store.prefs.orderedLeagues.filter { !f.contains($0) }.compactMap(LeagueCatalog.league)
     }
     private func matches(_ l: LeagueDef) -> Bool {
@@ -129,10 +136,11 @@ struct LeaguesSheet: View {
                         ForEach(f) { l in row(l, followed: true) }
                             .onMove { from, to in
                                 guard query.isEmpty else { return }
-                                var keys = store.prefs.followedLeagues
+                                var keys = store.prefs.homeLeagues
                                 keys.move(fromOffsets: from, toOffset: to)
                                 var p = store.prefs
-                                p.followedLeagues = keys
+                                // Hidden-but-followed leagues keep their place after the visible ones.
+                                p.followedLeagues = keys + p.followedLeagues.filter { !keys.contains($0) }
                                 let rest = p.orderedLeagues.filter { !keys.contains($0) }
                                 p.leagueOrder = keys + rest
                                 store.prefs = p
@@ -255,10 +263,10 @@ struct LeaguesSheet: View {
 
     private func toggleFollow(_ key: String) {
         var p = store.prefs
-        if let i = p.followedLeagues.firstIndex(of: key) {
-            p.followedLeagues.remove(at: i)
+        if p.homeLeagues.contains(key) {
+            p.followedLeagues.removeAll { $0 == key }
         } else {
-            p.followedLeagues.append(key)
+            if !p.followedLeagues.contains(key) { p.followedLeagues.append(key) }
             p.menuHidden.remove(key)
         }
         withAnimation(DS.Motion.move) { store.prefs = p }

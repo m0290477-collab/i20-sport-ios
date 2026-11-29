@@ -14,7 +14,7 @@ struct PlayGamesRow: View {
     @Binding var showQuiz: Bool
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            SectionTitle(overline: L.s("Just for fun · no money"), title: L.s("Play"))
+            SectionTitle(overline: L.s("Just for fun · no money"), title: (L.isArabic ? "العب" : "Play"))
             HStack(spacing: 10) {
                 tile("quiz", L.s("Legends Quiz"), L.s("4 game modes"), DS.champagne) { showQuiz = true }
                 tile("builder", L.s("My XI"), L.s("Build & share"), DS.mint) { router.tool = .builder }

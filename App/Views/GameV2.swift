@@ -50,7 +50,7 @@ struct MatchStatsCard: View {
                     GeometryReader { g in
                         HStack(spacing: 3) {
                             Capsule().fill(LinearGradient(colors: [homeColor, homeColor.opacity(0.8)], startPoint: .leading, endPoint: .trailing))
-                                .frame(width: max(8, (g.size.width - 3) * h / t))
+                                .frame(width: min(g.size.width - 11, max(8, (g.size.width - 3) * h / t)))
                             Capsule().fill(awayColor)
                         }
                     }

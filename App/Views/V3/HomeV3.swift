@@ -23,7 +23,10 @@ struct HomeGreeting: View {
     private var summary: String? {
         var parts: [String] = []
         if live > 0 { parts.append(live == 1 ? L.s("1 game live now") : L.f("%d games live now", live)) }
-        if later > 0 { parts.append(later == 1 ? L.s("1 more today") : L.f("%d more today", later)) }
+        if later > 0 {
+            if live > 0 { parts.append(later == 1 ? L.s("1 more today") : L.f("%d more today", later)) }
+            else { parts.append(later == 1 ? L.s("1 game later today") : L.f("%d games later today", later)) }
+        }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
     var body: some View {

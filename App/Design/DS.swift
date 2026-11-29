@@ -310,9 +310,14 @@ struct UnderlineTabs<T: Hashable>: View {
                 }
                 .padding(.horizontal, DS.S.margin)
             }
+            // Soft fade at both edges so a row that scrolls never shows a word cut by the screen edge.
+            .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.025),
+                                         .init(color: .black, location: 0.95), .init(color: .clear, location: 1)],
+                                 startPoint: .leading, endPoint: .trailing))
             .overlay(alignment: .bottom) { Rectangle().fill(DS.separator).frame(height: 1) }
-            .onChange(of: selection) { _, new in withAnimation(DS.Motion.move) { proxy.scrollTo(new, anchor: .center) } }
-            .onAppear { proxy.scrollTo(selection, anchor: .center) }
+            // Minimal scroll (no centring): the first tabs stay in view whenever the selected one fits.
+            .onChange(of: selection) { _, new in withAnimation(DS.Motion.move) { proxy.scrollTo(new) } }
+            .onAppear { proxy.scrollTo(selection) }
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
