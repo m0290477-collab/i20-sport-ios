@@ -1,0 +1,70 @@
+# Fallback CI on GitHub-hosted macOS (free minutes of the account) that runs the same steps as codemagic.yaml.
+# Manual only (workflow_dispatch). Release secrets are passed per run as one masked input and the run is
+# deleted afterwards; nothing secret lives in the repo.
+name: ios
+on:
+  workflow_dispatch:
+    inputs:
+      workflow:
+        description: "codemagic.yaml workflow id (ios-simulator | ios-screens | ios-release)"
+        required: true
+        default: ios-simulator
+      shots:
+        description: "SHOTS for ios-screens (1 = build-7 list, empty = full list)"
+        required: false
+        default: "1"
+      blob:
+        description: "release only: base64 JSON of signing secrets"
+        required: false
+        default: ""
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@v4
+      - name: Secrets (release)
+        if: inputs.workflow == 'ios-release'
+        env:
+          BLOB: ${{ inputs.blob }}
+        run: |
+          python3 - <<'PY'
+          import base64, json, os
+          d = json.loads(base64.b64decode(os.environ["BLOB"]))
+          with open(os.environ["GITHUB_ENV"], "a") as f:
+              for k, v in d.items():
+                  for line in v.splitlines():
+                      if line.strip() and "BEGIN" not in line and "END" not in line: print(f"::add-mask::{line.strip()}")
+                  f.write(f"{k}<<__EOF__\n{v}\n__EOF__\n")
+          PY
+      - name: Xcode
+        run: |
+          X=$(ls -d /Applications/Xcode_2*.app | grep -vi beta | sort -V | tail -1)
+          sudo xcode-select -s "$X"; xcodebuild -version
+          command -v xcpretty >/dev/null || sudo gem install xcpretty --no-document
+          command -v xcodegen >/dev/null || brew install xcodegen
+          python3 -m pip install --quiet --break-system-packages pyyaml codemagic-cli-tools || python3 -m pip install --quiet pyyaml codemagic-cli-tools
+      - name: Run ${{ inputs.workflow }}
+        env:
+          SHOTS: ${{ inputs.workflow == 'ios-screens' && inputs.shots || '' }}
+          CM_BUILD_DIR: ${{ github.workspace }}
+        run: python3 Scripts/run_cm_workflow.py "${{ inputs.workflow }}"
+      - name: Publish to TestFlight
+        if: inputs.workflow == 'ios-release'
+        run: app-store-connect publish --path "$(ls build/ios/ipa/*.ipa | head -1)" --testflight
+      - name: Bundle check (sounds)
+        if: always()
+        run: |
+          for A in build/Build/Products/*/I20Sport.app; do [ -d "$A" ] && { echo "$A"; ls "$A" | grep -c '\.caf$'; ls "$A" | grep '\.caf$'; }; done || true
+          for I in build/ios/ipa/*.ipa; do [ -f "$I" ] && unzip -l "$I" | grep '\.caf$'; done || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: out-${{ inputs.workflow }}
+          path: |
+            screens.zip
+            I20Sport-simulator.zip
+            I20Sport-dSYMs.zip
+            build/ios/ipa/*.ipa
+          if-no-files-found: ignore
+          retention-days: 5

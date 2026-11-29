@@ -67,6 +67,7 @@ workflows:
             build 2>&1 | tee /tmp/xcodebuild.log | xcpretty || { grep -E "error:" /tmp/xcodebuild.log | head -80; exit 1; }
           mkdir -p "$CM_BUILD_DIR/screens"
           grep -E "warning:" /tmp/xcodebuild.log | sort -u | head -200 > "$CM_BUILD_DIR/screens/build_warnings.txt" || true
+          ls build/Build/Products/Debug-iphonesimulator/I20Sport.app | grep '\.caf$' > "$CM_BUILD_DIR/screens/bundled_sounds.txt" || true
       - name: Boot simulators, launch screens, capture
         script: |
           set -x
