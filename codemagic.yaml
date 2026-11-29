@@ -195,6 +195,11 @@ workflows:
               shoot s_05_add_mahomes 24 -screen section -section myPlayers -onbq mahomes
               shoot s_06_search_salah 24 -screen search -searchq salah
               shoot w_10_home_ar 22 -screen home -lang ar
+              shoot a_01_goalglow 22 -screen home -rowgoal YES
+              shoot a_02_potm 32 -screen game -league soccer/eng.1 -prefer post -scrolly 600
+              shoot a_03_team_position 30 -screen team -teamtab results
+              shoot a_04_search_recent 16 -screen search
+              shoot a_05_leaguepage_table 26 -screen leaguepage -league soccer/eng.1 -scrolly 1400
               B12APP=/tmp/b12/build/Build/Products/Debug-iphonesimulator/I20Sport.app
               if [ ! -d "$B12APP" ]; then
                 git -C "$CM_BUILD_DIR" fetch --depth 1 origin 7a09ce9d
