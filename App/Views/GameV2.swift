@@ -193,7 +193,7 @@ struct MatchFlowCard: View {
         for home in [true, false] {
             var last: (x: CGFloat, w: CGFloat)?
             for e in events.filter({ $0.isHome == home && (lanes[$0.id] ?? 0) == 0 }).sorted(by: { $0.minute < $1.minute }) {
-                let x = min(max(width * min(1, Double(e.minute) / end), 12), width - 12)
+                let x: CGFloat = min(max(width * CGFloat(min(1, Double(e.minute) / end)), 12), width - 12)
                 let w = labelW(e)
                 if let l = last, x - l.x < (l.w + w) / 2 + 3 { continue }
                 out.insert(e.id); last = (x, w)
