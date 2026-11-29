@@ -7,7 +7,11 @@ struct NotifyBellButton: View {
     var size: CGFloat = 44
     var disabled: Bool = false
     @State private var showSheet = false
+    @State private var toast = false
     static var debugShown = false
+    private var tipText: String {
+        switch target { case .game: L.s("Get alerts for this game"); case .league: L.s("Get alerts for this league"); case .team: L.s("Get alerts for this team") }
+    }
 
     var body: some View {
         let on = AlertSubs.isOn(target, prefs: store.prefs)
@@ -19,7 +23,7 @@ struct NotifyBellButton: View {
                 .font(.system(size: size * 0.39, weight: .bold))
                 .foregroundStyle(on ? Color.black : Color.white)
                 .frame(width: size, height: size)
-                .background(Circle().fill(on ? AnyShapeStyle(Color.white) : AnyShapeStyle(.ultraThinMaterial)))
+                .background(Circle().fill(on ? AnyShapeStyle(Theme.brand) : AnyShapeStyle(.ultraThinMaterial)))
                 .overlay(Circle().strokeBorder(Color.white.opacity(on ? 0 : 0.14)))
                 .contentTransition(.symbolEffect(.replace))
                 .contentShape(Circle())
@@ -27,7 +31,18 @@ struct NotifyBellButton: View {
         .buttonStyle(.plain)
         .disabled(disabled)
         .opacity(disabled ? 0.4 : 1)
-        .accessibilityLabel(on ? L.s("Notifications on") : L.s("Notify me"))
+        .accessibilityLabel(on ? L.s("Alerts on for this game") : L.s("Get alerts for this game"))
+        .onChange(of: on) { old, new in
+            guard new, !old else { return }
+            withAnimation(Theme.ease) { toast = true }
+            Task { try? await Task.sleep(for: .seconds(2)); withAnimation(Theme.ease) { toast = false } }
+        }
+        .overlay(alignment: .bottom) {
+            if toast {
+                HeaderToast(text: L.s("Alerts on"), symbol: "bell.fill").fixedSize().offset(y: size - 4).transition(.opacity)
+            }
+        }
+        .firstTimeTip(key: "tip.bell", text: tipText, symbol: "bell.fill", enabled: !disabled)
         .sheet(isPresented: $showSheet) {
             NotifySheet(target: target)
                 .presentationDetents([.medium, .large])

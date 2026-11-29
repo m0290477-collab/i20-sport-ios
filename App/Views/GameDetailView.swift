@@ -532,6 +532,7 @@ struct LiveActivityButton: View {
     @Environment(DataStore.self) private var store
     let game: Game
     @State private var running = false
+    @State private var toast = false
     var body: some View {
         if game.sport.isTeamSport {
             let over = game.state == .post || game.state == .postponed
@@ -543,19 +544,31 @@ struct LiveActivityButton: View {
                     Haptics.select()
                 }
             } label: {
-                Image(systemName: "rectangle.inset.filled")
-                    .font(.system(size: 17, weight: .bold))
+                Image(systemName: "platter.filled.top.iphone")
+                    .font(.system(size: 18, weight: .bold))
                     .foregroundStyle(running ? Color.black : Color.white)
                     .frame(width: 44, height: 44)
-                    .background(Circle().fill(running ? AnyShapeStyle(Color.white) : AnyShapeStyle(.ultraThinMaterial)))
+                    .background(Circle().fill(running ? AnyShapeStyle(Theme.brand) : AnyShapeStyle(.ultraThinMaterial)))
                     .overlay(Circle().strokeBorder(Color.white.opacity(running ? 0 : 0.14)))
                     .contentTransition(.symbolEffect(.replace))
             }
             .buttonStyle(.plain)
             .disabled(over)
             .opacity(over ? 0.4 : 1)
-            .accessibilityLabel(running ? L.s("Stop Live Activity") : L.s("Live Activity"))
+            .accessibilityLabel(running ? L.s("Unpin score from Lock Screen") : L.s("Pin score to Lock Screen"))
             .onAppear { running = LiveActivityManager.shared.isRunning(game.id) }
+            .onChange(of: running) { _, on in
+                guard on else { return }
+                withAnimation(Theme.ease) { toast = true }
+                Task { try? await Task.sleep(for: .seconds(2)); withAnimation(Theme.ease) { toast = false } }
+            }
+            .overlay(alignment: .bottom) {
+                if toast {
+                    HeaderToast(text: L.s("Pinned to Lock Screen"), symbol: "checkmark.circle.fill")
+                        .fixedSize().offset(y: 40).transition(.opacity)
+                }
+            }
+            .firstTimeTip(key: "tip.la", text: L.s("Pin score to Lock Screen"), symbol: "platter.filled.top.iphone", enabled: !over)
         }
     }
 }
@@ -834,8 +847,12 @@ struct BoxScoreGrid: View {
     let game: Game
     let table: BoxScoreTable
     @State private var moreRight = true
-    private let rowH: CGFloat = 30
+    private let rowH: CGFloat = 38
     private let headH: CGFloat = 22
+    private var teamColor: Color {
+        let c = game.competitors.first { $0.id == table.teamId }
+        return Color(hex: TeamColor.usable(c?.colorHex, c?.altColorHex))
+    }
 
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
@@ -843,13 +860,18 @@ struct BoxScoreGrid: View {
                 Color.clear.frame(height: headH)
                 ForEach(table.rows) { r in
                     NavigationLink(value: PlayerRef(leagueKey: game.leagueKey, athleteId: r.id, name: r.name)) {
-                        Text(r.name).font(.rounded(15, .medium)).lineLimit(1).minimumScaleFactor(0.8)
-                            .frame(height: rowH, alignment: .leading)
+                        HStack(spacing: 8) {
+                            BoxHeadshot(url: r.headshotURL, jersey: r.jersey, color: teamColor)
+                            Text(r.name).font(.rounded(15, .medium)).lineLimit(1).fixedSize()
+                        }
+                        .frame(height: rowH, alignment: .leading)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
             }
-            .frame(width: 118, alignment: .leading)
+            .fixedSize(horizontal: true, vertical: false)
+            .padding(.trailing, 6)
             ScrollView(.horizontal, showsIndicators: false) {
                 Grid(alignment: .trailing, horizontalSpacing: 14, verticalSpacing: 0) {
                     GridRow {
@@ -881,6 +903,25 @@ struct BoxScoreGrid: View {
             }
         }
         .environment(\.layoutDirection, .leftToRight)
+    }
+}
+
+/// 28 pt round headshot; falls back to the jersey number on a team-colour dot.
+struct BoxHeadshot: View {
+    let url: URL?
+    let jersey: String?
+    let color: Color
+    var body: some View {
+        let dot = Circle().fill(color.opacity(0.85))
+            .overlay(Text(jersey ?? "").font(.system(size: 11, weight: .heavy, design: .rounded)).foregroundStyle(.white).minimumScaleFactor(0.6).padding(2))
+        Group {
+            if let url {
+                CachedImage(urls: [url], contentMode: .fill, fillAlignment: .top) { dot }
+                    .background(Circle().fill(Color.white.opacity(0.08)))
+            } else { dot }
+        }
+        .frame(width: 28, height: 28)
+        .clipShape(Circle())
     }
 }
 

@@ -210,6 +210,8 @@ public struct BoxScoreRow: Codable, Hashable, Sendable, Identifiable {
     public var id: String
     public var name: String
     public var values: [String]
+    public var headshotURL: URL? = nil
+    public var jersey: String? = nil
 }
 
 public struct GameDetail: Codable, Hashable, Sendable {

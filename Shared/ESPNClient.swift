@@ -423,7 +423,9 @@ public struct ESPNClient: Sendable {
                     list.map { a in
                         BoxScoreRow(id: a["athlete"]["id"].string ?? UUID().uuidString,
                                     name: a["athlete"]["shortName"].string ?? a["athlete"]["displayName"].string ?? "",
-                                    values: a["stats"].array.compactMap(\.string))
+                                    values: a["stats"].array.compactMap(\.string),
+                                    headshotURL: a["athlete"]["headshot"]["href"].url,
+                                    jersey: a["athlete"]["jersey"].string ?? a["jersey"].string)
                     }.filter { !$0.values.isEmpty }
                 }
                 let title = group["name"].string?.capitalized ?? ""

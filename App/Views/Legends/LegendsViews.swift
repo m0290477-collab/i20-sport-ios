@@ -227,14 +227,21 @@ struct LegendProfileView: View {
                         VStack(spacing: 8) {
                             LegendFace(legend: l, size: 132, ring: nil)
                                 .padding(.top, 8)
-                            Text(l.name).font(.rounded(28, .bold)).multilineTextAlignment(.center)
-                            // Photo credit lives in Settings → Credits & Licenses (licence requirement); tapping the
-                            // country line opens it, so there is no stray icon under the name.
+                            // Photo credit (licence requirement): its own small line, the only tap target for credits here.
                             Button { showCredits = true } label: {
-                                Text(L.isArabic ? l.countryAr : l.country).font(.rounded(15, .medium)).foregroundStyle(Theme.secondary)
+                                HStack(spacing: 4) {
+                                    Image(systemName: "camera").font(.system(size: 10, weight: .bold))
+                                    Text(L.s("Photo credit")).font(.rounded(11, .semibold))
+                                }
+                                .foregroundStyle(Theme.tertiary)
+                                .padding(.horizontal, 10).padding(.vertical, 6)
+                                .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                            .accessibilityHint(L.s("Credits & Licenses"))
+                            .accessibilityLabel(L.s("Photo credit"))
+                            Text(l.name).font(.rounded(28, .bold)).multilineTextAlignment(.center)
+                            // Country: plain text (no national-team pages yet), never a hidden credits button.
+                            Text(L.isArabic ? l.countryAr : l.country).font(.rounded(15, .medium)).foregroundStyle(Theme.secondary)
                         }
                         .frame(maxWidth: .infinity)
 

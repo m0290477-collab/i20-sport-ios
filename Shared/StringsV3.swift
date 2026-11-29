@@ -31,5 +31,14 @@ extension L {
         "tournaments": "بطولات",
         "%d matches": "%d مباراة",
         "%d live": "%d مباشر",
+        "Pin score to Lock Screen": "ثبّت النتيجة على شاشة القفل",
+        "Unpin score from Lock Screen": "أزل النتيجة من شاشة القفل",
+        "Pinned to Lock Screen": "تم التثبيت على شاشة القفل",
+        "Get alerts for this game": "استلم تنبيهات هذه المباراة",
+        "Get alerts for this league": "استلم تنبيهات هذا الدوري",
+        "Get alerts for this team": "استلم تنبيهات هذا الفريق",
+        "Alerts on for this game": "التنبيهات مفعّلة لهذه المباراة",
+        "Alerts on": "التنبيهات مفعّلة",
+        "Photo credit": "حقوق الصورة",
     ]
 }

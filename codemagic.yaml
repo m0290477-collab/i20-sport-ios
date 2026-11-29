@@ -113,6 +113,9 @@ workflows:
               shoot b_13_home_ar 18 -screen home -lang ar
               shoot b_14_tennis_atp 18 -screen tennis -league tennis/atp
               shoot b_15_game_soccer 22 -screen game -league soccer/eng.1
+              shoot b_16_nba_box 26 -screen game -league basketball/nba -tab box
+              shoot b_17_tip_la 24 -screen game -league hockey/nhl -tips tip.la
+              shoot b_18_legend 14 -screen legend
             elif [ "$P" = "pm_" ]; then
               shoot 00_offline_firstlaunch 10 -screen home -offline YES
               shoot 01_onboarding 8 -screen onboarding
