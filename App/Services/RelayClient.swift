@@ -20,6 +20,9 @@ final class RelayClient {
     private weak var store: DataStore?
     /// Watch-party reactions arrive here (emoji, party code).
     var onReaction: ((String, String) -> Void)?
+    var onPresence: ((String, Int) -> Void)?
+    /// Leagues of a game page opened outside the user's follows (so its events still stream).
+    var extraLeagues: Set<String> = []
 
     /// Anonymous per-install id (no account, no tracking; used for one-vote-per-device and party presence).
     var deviceId: String {
@@ -48,14 +51,15 @@ final class RelayClient {
 
     private var subscribedLeagues: [String] {
         guard let p = store?.prefs else { return [] }
-        return Array(Set(p.followedLeagues + p.followedTeams.map(\.leagueKey)))
+        return Array(Set(p.followedLeagues + p.followedTeams.map(\.leagueKey)).union(extraLeagues))
     }
 
     /// Server-Sent Events: lines "data: {json}". Event kinds: changed (league, eventIds), goal, reaction, votes.
     private func listen() async {
         var c = URLComponents(url: base.appendingPathComponent("events"), resolvingAgainstBaseURL: false)!
         c.queryItems = [URLQueryItem(name: "leagues", value: subscribedLeagues.joined(separator: ",")),
-                        URLQueryItem(name: "party", value: WatchParty.shared.code ?? "")]
+                        URLQueryItem(name: "party", value: WatchParty.shared.code ?? ""),
+                        URLQueryItem(name: "device", value: deviceId)]
         guard let url = c.url else { return }
         var req = URLRequest(url: url)
         req.timeoutInterval = 3600
@@ -72,21 +76,51 @@ final class RelayClient {
         } catch {}
     }
 
+    private var lastRefresh: [String: Date] = [:]
+    private var trailing: Set<String> = []
+
     private func handle(_ j: J) async {
         guard let store else { return }
         switch j["type"].string {
         case "changed":
-            if let league = j["league"].string {
-                await store.loadScoreboard(league, .today, force: true)
-                for id in j["eventIds"].array.compactMap(\.string) {
-                    if let g = store.games(league, .today).first(where: { $0.eventId == id }), store.details[g.id] != nil {
-                        await store.loadDetail(g, force: true)
-                    }
+            guard let league = j["league"].string else { return }
+            let ids = Set(j["eventIds"].array.compactMap(\.string))
+            // The open game refreshes at once (at most every 2 s); lists at most every 5 s, coalesced.
+            if let open = LiveEventBus.shared.openEventId, ids.contains(open),
+               let g = DayTab.allCases.lazy.flatMap({ store.games(league, $0) }).first(where: { $0.eventId == open }) {
+                if Date().timeIntervalSince(lastRefresh["g|" + open] ?? .distantPast) > 2 {
+                    lastRefresh["g|" + open] = Date()
+                    await store.loadDetail(g, force: true)
                 }
             }
+            await refreshLeague(league)
+        case "event":
+            guard let eid = j["eventId"].string, let league = j["league"].string else { return }
+            let sport = String(league.split(separator: "/").first ?? "")
+            let key = j["key"].string ?? (sport + "." + (j["kind"].string ?? ""))
+            let g = DayTab.allCases.lazy.flatMap({ store.games(league, $0) }).first(where: { $0.eventId == eid })
+            LiveEventBus.shared.post(LiveEventBus.effect(for: key), eventId: eid, gameId: g?.id ?? eid, key: key)
         case "reaction":
             if let e = j["emoji"].string, let code = j["party"].string { onReaction?(e, code) }
+        case "presence":
+            if let code = j["party"].string, let n = j["count"].int { onPresence?(code, n) }
         default: break
+        }
+    }
+
+    private func refreshLeague(_ league: String) async {
+        guard let store else { return }
+        let key = "l|" + league
+        let since = Date().timeIntervalSince(lastRefresh[key] ?? .distantPast)
+        if since > 5 {
+            lastRefresh[key] = Date()
+            await store.loadScoreboard(league, .today, force: true)
+        } else if !trailing.contains(key) {
+            trailing.insert(key)
+            try? await Task.sleep(for: .seconds(5 - since))
+            trailing.remove(key)
+            lastRefresh[key] = Date()
+            await store.loadScoreboard(league, .today, force: true)
         }
     }
 

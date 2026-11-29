@@ -41,9 +41,9 @@ struct CardBackground: View {
     var radius: CGFloat = 26
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        // Opaque fill, no blur: dozens of cards on a page would otherwise each run a live blur pass (GPU heat).
         ZStack {
-            shape.fill(.ultraThinMaterial).environment(\.colorScheme, .dark)
-            shape.fill(Theme.card)
+            shape.fill(Color(white: 0.105))
             if let tint {
                 shape.fill(LinearGradient(colors: [tint.opacity(0.30), tint.opacity(0.08), .clear],
                                           startPoint: .top, endPoint: .bottom))

@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Game page, full screen and edge to edge: the team-colour header runs under the status bar.
 /// Swipe sideways for the previous / next game in the same list; pull the header down (or tap the
@@ -41,7 +42,7 @@ extension Array {
 }
 
 enum DetailTab: String, Hashable {
-    case facts, stats, plays, lineup, box, table, series, results, h2h
+    case facts, stats, plays, lineup, box, table, series, results, h2h, winprob
     var title: String {
         switch self {
         case .facts: L.s("Timeline")
@@ -53,6 +54,7 @@ enum DetailTab: String, Hashable {
         case .table: L.s("Table")
         case .series: L.s("Series")
         case .results: L.s("Results")
+        case .winprob: L.s("Win %")
         }
     }
 }
@@ -85,7 +87,7 @@ struct GameDetailView: View {
         self.isCurrent = isCurrent
         self.topInset = topInset
         self.bottomInset = bottomInset
-        _tab = State(initialValue: GameTabMemory.tabs[game.id] ?? .stats)
+        _tab = State(initialValue: GameTabMemory.tabs[game.id] ?? (game.sport == .soccer && game.state != .pre ? .facts : .stats))
     }
 
     /// Top padding of the header: lands the button row 6 pt under the status bar.
@@ -96,6 +98,9 @@ struct GameDetailView: View {
     }
 
     @State private var showTimeMachine = false
+    @State private var fx: GameFX?
+    @State private var toast: LiveEvent?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var mc: MatchCenterData? { MatchCenterStore.shared.data[game.id] }
     private var rawDetail: GameDetail? { store.details[game.id] }
     /// Freshest copy: summary header > latest scoreboard > the row we were opened from.
@@ -118,9 +123,13 @@ struct GameDetailView: View {
         guard g.sport.isTeamSport else { return [.results] }
         switch g.sport {
         // Head-to-head lives at the bottom of Stats once the game has started (keeps the row to five pills).
-        case .soccer: return g.state == .pre ? [.h2h, .lineup, .table] : [.stats, .lineup, .plays, .table, .facts]
-        case .basketball: return (detail?.previousMeetings.isEmpty == false ? [.stats, .box, .plays, .series, .table] : [.stats, .box, .plays, .table])
-        default: return [.stats, .box, .plays, .table]
+        case .soccer: return g.state == .pre ? [.h2h, .lineup, .table] : [.facts, .stats, .lineup, .plays, .h2h, .table]
+        default:
+            let wp = (detail?.winProbability?.count ?? 0) > 2
+            var t: [DetailTab] = [.stats, .box, .plays]
+            if wp { t.append(.winprob) }
+            t.append(.table)
+            return t
         }
     }
 
@@ -152,6 +161,15 @@ struct GameDetailView: View {
             if !ts.contains(tab) { tab = GameTabMemory.tabs[game.id].flatMap { ts.contains($0) ? $0 : nil } ?? ts.first ?? .stats }
         }
 
+        .overlay(alignment: .top) {
+            if let t = toast {
+                EventToast(event: t, game: g)
+                    .padding(.top, (topInset ?? 0) + 4)
+                    .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
+                    .zIndex(2)
+                    .onTapGesture { withAnimation(Theme.ease) { toast = nil } }
+            }
+        }
         .overlay(alignment: .top) {
             if collapsed {
                 compactHeader
@@ -195,6 +213,26 @@ struct GameDetailView: View {
         .onChange(of: store.scoreTick[game.id] ?? 0) { _, _ in
             if isCurrent && store.prefs.goalHaptics && !hidden { Haptics.goal() }
         }
+        .onChange(of: LiveEventBus.shared.last) { _, ev in
+            guard let ev, isCurrent, ev.eventId == game.eventId, !hidden else { return }
+            let color: Color = ev.isHome.map { $0 ? homeColor : awayColor } ?? Theme.brand
+            fx = GameFX(kind: ev.kind, color: color, seq: (fx?.seq ?? 0) + 1)
+            SoundFX.play(key: ev.key, prefs: store.prefs)
+            if ev.kind == .red || ev.kind == .goal, store.prefs.goalHaptics { Haptics.goal() }
+            UIAccessibility.post(notification: .announcement, argument: "\(NotifCatalog.event(ev.key)?.title ?? ev.kind.title). \(g.leftSide?.shortName ?? "") \(g.leftSide?.score ?? "") \(g.rightSide?.shortName ?? "") \(g.rightSide?.score ?? "")")
+            withAnimation(Theme.ease) { toast = ev }
+            Task {
+                try? await Task.sleep(for: .seconds(3.5))
+                if toast?.id == ev.id { withAnimation(Theme.ease) { toast = nil } }
+            }
+        }
+        .onChange(of: isCurrent, initial: true) { _, cur in
+            if cur {
+                LiveEventBus.shared.openEventId = game.eventId
+                if !RelayClient.shared.extraLeagues.contains(game.leagueKey) { RelayClient.shared.extraLeagues.insert(game.leagueKey) }
+            } else if LiveEventBus.shared.openEventId == game.eventId { LiveEventBus.shared.openEventId = nil }
+        }
+        .onDisappear { if LiveEventBus.shared.openEventId == game.eventId { LiveEventBus.shared.openEventId = nil } }
     }
 
     // MARK: header
@@ -206,7 +244,7 @@ struct GameDetailView: View {
                     .accessibilityLabel(L.s("Close"))
                 Spacer()
                 LiveActivityButton(game: g)
-                ShareLink(item: ScoreCardImage(game: g), preview: SharePreview("i20 Sport", image: Image("BrandMark"))) {
+                ShareLink(item: ScoreCardImage(game: g), message: Text(ShareCard.text(g, hidden: hidden)), preview: SharePreview(ShareCard.text(g, hidden: hidden), image: Image("BrandMark"))) {
                     Image(systemName: "square.and.arrow.up").font(.system(size: 17, weight: .bold))
                         .frame(width: 44, height: 44)
                         .background(Circle().fill(.ultraThinMaterial))
@@ -253,7 +291,7 @@ struct GameDetailView: View {
         }
         .padding(.horizontal, 14)
         .padding(.top, headerTopPad).padding(.bottom, 8)
-        .background(alignment: .top) { headerBackground.padding(.top, -240) }
+        .background(alignment: .top) { headerBackground.padding(.top, -240).overlay(GameFXOverlay(fx: fx).padding(.top, -240)) }
         .contentShape(Rectangle())
         .simultaneousGesture(
             DragGesture(minimumDistance: 14)
@@ -372,26 +410,30 @@ struct GameDetailView: View {
         case .facts: factsTab
         case .h2h:
             VStack(spacing: 14) {
-                if g.state == .pre, store.prefs.showOdds, let o = g.odds { OddsCard(game: g, odds: o) }
-                if let d = detail { HeadToHeadCard(game: g, detail: d) }
+                if mc != nil || detail != nil { H2HV2(game: g, mc: mc, detail: detail, homeColor: homeColor, awayColor: awayColor) }
                 else if store.isOffline { OfflineCard { Task { await store.loadDetail(game, force: true) } }.card() }
                 else { SkeletonCard(lines: 4) }
-                if let h = mc?.h2h, h.count == 3 {
-                    HStack {
-                        Text("\(g.home?.abbreviation ?? "") \(h[0])"); Spacer(); Text("\(L.s("Draw")) \(h[1])"); Spacer(); Text("\(g.away?.abbreviation ?? "") \(h[2])")
-                    }
-                    .font(.headline.monospacedDigit()).card()
-                }
+                if g.state == .pre, store.prefs.showOdds, let o = g.odds { OddsCard(game: g, odds: o) }
             }
+        case .winprob:
+            if let wp = detail?.winProbability, wp.count > 2, !hidden { WinProbCanvasCard(game: g, values: wp, awayColor: awayColor, homeColor: homeColor) }
+            else { EmptyCard(title: L.s("No data yet")).card() }
         case .stats:
             VStack(spacing: 14) {
-                if let m = mc, !store.scoreHidden(g) {
-                    if !m.topStats.isEmpty { TopStatsCard(stats: m.topStats, homeColor: homeColor, awayColor: awayColor, flip: g.homeFirst) }
-                    if !m.shots.isEmpty, let hid = m.home?.id { ShotMapView(shots: m.shots, homeId: hid, homeColor: homeColor, awayColor: awayColor) }
+                if let m = mc, !hidden, !m.topStats.isEmpty {
+                    MatchStatsCard(game: g, mc: m, homeColor: homeColor, awayColor: awayColor)
+                    if !m.momentum.isEmpty { MomentumCanvasCard(points: m.momentum, homeColor: homeColor, awayColor: awayColor) }
+                    if !m.shots.isEmpty, let hid = m.home?.id {
+                        XGRaceCard(shots: m.shots, homeId: hid, homeName: g.home?.shortName ?? "", awayName: g.away?.shortName ?? "", homeColor: homeColor, awayColor: awayColor)
+                        ShotMapCanvasCard(shots: m.shots, homeId: hid, homeName: g.home?.shortName ?? "", awayName: g.away?.shortName ?? "", homeColor: homeColor, awayColor: awayColor)
+                    }
+                    if !m.statGroups.isEmpty { StatGroupsCard(groups: m.statGroups, homeColor: homeColor, awayColor: awayColor) }
+                } else {
+                    StatsTab(game: g, detail: detail, awayColor: awayColor, homeColor: homeColor, offline: store.isOffline)
                 }
-                StatsTab(game: g, detail: detail, awayColor: awayColor, homeColor: homeColor, offline: store.isOffline)
-                if g.sport == .soccer, g.state != .pre, let d = detail, !d.previousMeetings.isEmpty || d.form != nil {
-                    HeadToHeadCard(game: g, detail: d)
+                if let i = mc?.info {
+                    MatchInfoCard(info: i, weather: mc?.weather)
+                    if let r = i.referee { RefereeCard(ref: r) }
                 }
             }
         case .plays: PlaysTab(game: g, plays: detail?.plays ?? [], awayColor: awayColor, homeColor: homeColor, hidden: hidden)
@@ -418,10 +460,12 @@ extension GameDetailView {
             let hiddenNow = store.scoreHidden(g)
             if FeatureFlags.moments, !hiddenNow, let m = MomentFactory.latest(game: g, detail: detail) { MomentPlayer(game: g, moment: m).id(m.id) }
             if g.state == .post, let d = detail, !hiddenNow { CatchUpCard(game: g, detail: d) }
-            if let m = mc, !m.momentum.isEmpty, !hiddenNow { MomentumChart(points: m.momentum, homeColor: homeColor, awayColor: awayColor) }
-            if let m = mc, !hiddenNow, !m.events.isEmpty { FactsTimeline(events: m.events, homeColor: homeColor, awayColor: awayColor) }
-            else if !hiddenNow, let d = detail { KeyMomentsCard(game: g, plays: d.plays, homeColor: homeColor, awayColor: awayColor) }
-            if let wp = detail?.winProbability, wp.count > 2, !hiddenNow { WinProbabilityCard(game: g, values: wp, awayColor: awayColor, homeColor: homeColor) }
+            if let m = mc, !hiddenNow, !m.events.isEmpty {
+                MatchFlowCard(game: g, events: m.events, homeColor: homeColor, awayColor: awayColor,
+                              currentMinute: g.isLive ? g.clockSeconds.map { Int($0 / 60) } : (g.state == .post ? 90 : nil))
+                EventsListCard(game: g, events: m.events, homeColor: homeColor, awayColor: awayColor)
+            } else if !hiddenNow, let d = detail { KeyMomentsCard(game: g, plays: d.plays, homeColor: homeColor, awayColor: awayColor) }
+            else if detail == nil { SkeletonCard(lines: 5) }
             if FeatureFlags.votes { VoteCard(game: g) }
             if let m = mc {
                 UnavailableGrid(title: (m.home?.name ?? "") + " · " + L.s("Injured and suspended"), players: m.home?.unavailable ?? [], color: homeColor)
@@ -488,7 +532,7 @@ struct LiveActivityButton: View {
             Button {
                 Task {
                     if running { await LiveActivityManager.shared.end(game.id) }
-                    else { await LiveActivityManager.shared.start(game, store: store) }
+                    else { LiveActivityManager.userStartedOnce = true; await LiveActivityManager.shared.start(game, store: store) }
                     running = LiveActivityManager.shared.isRunning(game.id)
                     Haptics.select()
                 }
@@ -642,7 +686,7 @@ struct OddsCard: View {
     var body: some View {
         let f = store.prefs.oddsFormat
         VStack(alignment: .leading, spacing: 10) {
-            Text(L.s("Betting Odds")).font(.rounded(18, .heavy))
+            Text(L.s("Odds")).font(.rounded(14, .semibold)).foregroundStyle(Theme.tertiary)
             HStack {
                 Text("").frame(maxWidth: .infinity, alignment: .leading)
                 if game.sport != .soccer { Text(L.s("Spread")).frame(width: 70) }
@@ -659,7 +703,8 @@ struct OddsCard: View {
                 HStack { Text(L.s("Total")); Spacer(); Text("O/U \(ou.formatted())").monospacedDigit() }.font(.subheadline)
             }
         }
-        .card()
+        .foregroundStyle(Theme.secondary)
+        .card(padding: 12)
     }
 
     private func row(_ c: Competitor?, ml: Int?, spread: String?, f: OddsFormat) -> some View {

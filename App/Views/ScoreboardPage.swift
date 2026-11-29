@@ -7,6 +7,7 @@ enum BoardKind: Hashable { case home, myTeams, league(String) }
 struct ScoreboardPage: View {
     @Environment(DataStore.self) private var store
     @Environment(Router.self) private var router
+    @Environment(\.gameTransitionNS) private var gameNS
     let kind: BoardKind
     @State private var day: DayTab = .today
     @State private var showWhatIf = false
@@ -194,6 +195,7 @@ struct ScoreboardPage: View {
                 if i > 0 { Rectangle().fill(Theme.hairline).frame(height: 1) }
                 Button { Haptics.select(); router.open(games, at: g) } label: { GameRow(game: g, showLeagueLabel: label) }
                     .buttonStyle(PressableRowStyle())
+                    .gameTransitionSource(g.id, ns: gameNS)
                     .sensoryFeedback(.impact(weight: .heavy), trigger: store.scoreTick[g.id] ?? 0) { _, _ in store.prefs.goalHaptics }
             }
         }

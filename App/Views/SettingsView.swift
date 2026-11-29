@@ -5,12 +5,27 @@ struct SettingsView: View {
     @Environment(DataStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @AppStorage("i20.wys.on") private var wysOn = false
+    @State private var pushNotifications: Bool = {
+        #if DEBUG
+        return UserDefaults.standard.string(forKey: "push") == "notifications"
+        #else
+        return false
+        #endif
+    }()
     @State private var wysTime = Calendar.current.date(bySettingHour: 7, minute: 30, second: 0, of: Date()) ?? Date()
 
     var body: some View {
         @Bindable var store = store
         NavigationStack {
             Form {
+                Section {
+                    MatchAlertsMasterCard(title: L.s("Match alerts for my teams"), subtitle: L.s("Arrives even when the app is closed"))
+                        .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+                    NavigationLink { NotificationsView() } label: {
+                        Label(L.s("Notifications"), systemImage: "bell.badge.fill").font(.rounded(17, .semibold))
+                    }
+                } footer: { Text(L.s("Each alert has its own short i20 sound, so you know what happened before you look.")) }
+
                 Section(L.s("Language")) {
                     Picker(L.s("Language"), selection: $store.prefs.language) {
                         Text(L.s("System")).tag(AppLanguage.system)
@@ -59,7 +74,7 @@ struct SettingsView: View {
                 } header: { Text(L.s("Live Activities")) } footer: { Text(L.s("Start automatically for these teams and leagues.")) }
 
                 Section {
-                    Toggle(L.s("Show Betting Odds"), isOn: $store.prefs.showOdds)
+                    Toggle(L.s("Show Odds"), isOn: $store.prefs.showOdds)
                     Picker(L.s("Odds Type"), selection: $store.prefs.oddsFormat) {
                         Text(L.s("American")).tag(OddsFormat.american)
                         Text(L.s("Decimal")).tag(OddsFormat.decimal)
@@ -85,6 +100,7 @@ struct SettingsView: View {
                     .background(Theme.base)
             }
             .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(isPresented: $pushNotifications) { NotificationsView() }
         }
         .preferredColorScheme(.dark)
         .fontDesign(.rounded)

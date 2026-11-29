@@ -8,7 +8,19 @@ struct MCUnavailable: Hashable, Identifiable { let id: String; let name: String;
 struct MCSide: Hashable { let id: String; let name: String; let formation: String?; let lineupType: String?; let starters: [MCPlayer]; let subs: [MCPlayer]; let unavailable: [MCUnavailable] }
 struct MCShot: Hashable, Identifiable { let id = UUID(); let teamId: String; let player: String; let x: Double; let y: Double; let minute: Int; let xg: Double; let type: String; let onTarget: Bool }
 struct MCStat: Hashable, Identifiable { var id: String { key }; let key: String; let title: String; let home: String; let away: String }
-struct MCEvent: Hashable, Identifiable { let id = UUID(); let type: String; let minute: Int; let isHome: Bool; let player: String?; let card: String?; let assist: String?; let homeScore: Int?; let awayScore: Int? }
+struct MCEvent: Hashable, Identifiable {
+    let id: String; let type: String; let minute: Int; let isHome: Bool; let player: String?; let card: String?; let assist: String?; let homeScore: Int?; let awayScore: Int?
+    var added: Int? = nil; var subIn: String? = nil; var subOut: String? = nil; var varText: String? = nil; var half: String? = nil
+    var injured: Bool = false; var ownGoal: Bool = false; var penalty: Bool = false; var addedMinutes: Int? = nil
+    var clock: String { added.map { "\(minute)+\($0)'" } ?? "\(minute)'" }
+    var isRed: Bool { card == "Red" || card == "YellowRed" }
+}
+struct MCStatGroup: Hashable, Identifiable { var id: String { key }; let key: String; let title: String; let rows: [MCStat] }
+struct MCMeeting: Hashable, Identifiable { var id: String { (date?.description ?? "") + home + away }; let date: Date?; let home: String; let away: String; let score: String; let league: String? }
+struct MCReferee: Hashable { let name: String; let country: String?; let matches: Int?; let yellows: Double?; let yellowsAvg: Double?; let yellowsFill: Double?
+    let fouls: Double?; let foulsAvg: Double?; let foulsFill: Double?; let reds: Int?; let penalties: Int? }
+struct MCInfo: Hashable { let venue: String?; let city: String?; let capacity: Int?; let attendance: Int?; let kickoff: Date?; let referee: MCReferee? }
+struct MCWeather: Hashable { let temp: Double; let desc: String?; let humidity: Int?; let wind: Double? }
 
 struct MatchCenterData: Hashable {
     var potmName: String?; var potmRating: String?
@@ -18,7 +30,14 @@ struct MatchCenterData: Hashable {
     var events: [MCEvent]
     var home: MCSide?; var away: MCSide?
     var h2h: [Int]?
-    static func == (a: Self, b: Self) -> Bool { a.potmName == b.potmName && a.shots == b.shots && a.topStats == b.topStats && a.events == b.events }
+    var statGroups: [MCStatGroup] = []
+    var h2hMatches: [MCMeeting] = []
+    var form: [[String]] = []          // [home last 5, away last 5]
+    var info: MCInfo? = nil
+    var weather: MCWeather? = nil
+    var homeCoach: String? = nil
+    var awayCoach: String? = nil
+    static func == (a: Self, b: Self) -> Bool { a.potmName == b.potmName && a.shots == b.shots && a.topStats == b.topStats && a.events == b.events && a.statGroups == b.statGroups && a.momentum.count == b.momentum.count }
     func hash(into h: inout Hasher) { h.combine(potmName); h.combine(shots.count); h.combine(events.count) }
 
     func xg(isHome: Bool) -> Double {
@@ -37,7 +56,7 @@ final class MatchCenterStore {
 
     func load(_ g: Game) async {
         guard g.sport == .soccer, let home = g.home, let away = g.away else { return }
-        let maxAge: TimeInterval = g.isLive ? 15 : 600
+        let maxAge: TimeInterval = g.isLive ? 20 : 600
         if let at = fetchedAt[g.id], Date().timeIntervalSince(at) < maxAge { return }
         fetchedAt[g.id] = Date()
         if ids[g.id] == nil {
@@ -49,7 +68,8 @@ final class MatchCenterStore {
         }
         guard let mid = ids[g.id], !mid.isEmpty,
               let j = await RelayClient.shared.get("mc/match", ["id": mid, "live": g.isLive ? "1" : "0"]) else { return }
-        data[g.id] = Self.parse(j)
+        let parsed = Self.parse(j)
+        if data[g.id] != parsed { data[g.id] = parsed }   // unchanged data never re-renders the page
     }
 
     static func parse(_ j: J) -> MatchCenterData {
@@ -70,6 +90,44 @@ final class MatchCenterStore {
                                             type: u["type"].string ?? "injury", expectedReturn: u["expectedReturn"].string)
                           })
         }
+        let statGroups: [MCStatGroup] = j["statGroups"].array.map { (g: J) -> MCStatGroup in
+            let rows: [MCStat] = g["rows"].array.map { (r: J) -> MCStat in
+                MCStat(key: r["key"].string ?? "", title: r["title"].string ?? "", home: r["home"].string ?? "", away: r["away"].string ?? "")
+            }
+            return MCStatGroup(key: g["key"].string ?? "", title: g["title"].string ?? "", rows: rows)
+        }
+        let meetings: [MCMeeting] = j["h2hMatches"].array.map { (m: J) -> MCMeeting in
+            let d: Date? = m["utc"].string.flatMap { MCDate.parse($0) }
+            return MCMeeting(date: d, home: m["home"].string ?? "", away: m["away"].string ?? "", score: m["score"].string ?? "", league: m["league"].string)
+        }
+        let form: [[String]] = j["form"].array.map { (f: J) -> [String] in f.array.compactMap { $0.string } }
+        let ri = j["info"]["referee"]
+        var referee: MCReferee? = nil
+        if let n = ri["name"].string {
+            referee = MCReferee(name: n, country: ri["country"].string, matches: ri["matches"].int, yellows: ri["yellows"].double,
+                                yellowsAvg: ri["yellowsAvg"].double, yellowsFill: ri["yellowsFill"].double, fouls: ri["fouls"].double,
+                                foulsAvg: ri["foulsAvg"].double, foulsFill: ri["foulsFill"].double, reds: ri["reds"].int, penalties: ri["penalties"].int)
+        }
+        let ji = j["info"]
+        var info: MCInfo? = nil
+        if ji.exists {
+            let ko: Date? = ji["kickoff"].string.flatMap { MCDate.parse($0) }
+            info = MCInfo(venue: ji["venue"].string, city: ji["city"].string, capacity: ji["capacity"].int, attendance: ji["attendance"].int, kickoff: ko, referee: referee)
+        }
+        var weather: MCWeather? = nil
+        if let t = j["weather"]["temp"].double {
+            weather = MCWeather(temp: t, desc: j["weather"]["desc"].string, humidity: j["weather"]["humidity"].int, wind: j["weather"]["wind"].double)
+        }
+        let events: [MCEvent] = j["events"].array.enumerated().map { (pair: (offset: Int, element: J)) -> MCEvent in
+            let i = pair.offset, e = pair.element
+            let added: Int? = e["added"].int.flatMap { $0 > 0 ? $0 : nil }
+            return MCEvent(id: "\(i)-\(e["type"].string ?? "")-\(e["time"].int ?? 0)", type: e["type"].string ?? "", minute: e["time"].int ?? 0,
+                           isHome: e["isHome"].bool ?? false, player: e["player"].string,
+                           card: e["card"].string, assist: e["assist"].string, homeScore: e["homeScore"].int, awayScore: e["awayScore"].int,
+                           added: added, subIn: e["subIn"].string, subOut: e["subOut"].string, varText: e["var"].string,
+                           half: e["half"].string, injured: e["injured"].bool ?? false, ownGoal: e["ownGoal"].bool ?? false, penalty: e["penalty"].bool ?? false,
+                           addedMinutes: e["addedMin"].int)
+        }
         return MatchCenterData(
             potmName: j["potm"]["name"].string, potmRating: j["potm"]["rating"].string,
             momentum: j["momentum"].array.compactMap { p in p[0].int.flatMap { m in p[1].double.map { (m, $0) } } },
@@ -79,10 +137,17 @@ final class MatchCenterStore {
                               xg: s["xg"].double ?? 0, type: s["type"].string ?? "", onTarget: s["onTarget"].bool ?? false)
             },
             topStats: j["topStats"].array.map { MCStat(key: $0["key"].string ?? "", title: $0["title"].string ?? "", home: $0["home"].string ?? "", away: $0["away"].string ?? "") },
-            events: j["events"].array.map { e in
-                MCEvent(type: e["type"].string ?? "", minute: e["time"].int ?? 0, isHome: e["isHome"].bool ?? false, player: e["player"].string,
-                        card: e["card"].string, assist: e["assist"].string, homeScore: e["homeScore"].int, awayScore: e["awayScore"].int)
-            },
-            home: side(j["home"]), away: side(j["away"]), h2h: j["h2h"].array.compactMap(\.int))
+            events: events,
+            home: side(j["home"]), away: side(j["away"]), h2h: j["h2h"].array.compactMap(\.int),
+            statGroups: statGroups, h2hMatches: meetings, form: form, info: info, weather: weather,
+            homeCoach: j["coaches"]["home"].string, awayCoach: j["coaches"]["away"].string)
     }
+}
+
+enum MCDate {
+    nonisolated(unsafe) private static let iso: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f
+    }()
+    nonisolated(unsafe) private static let isoPlain = ISO8601DateFormatter()
+    static func parse(_ s: String) -> Date? { iso.date(from: s) ?? isoPlain.date(from: s) }
 }

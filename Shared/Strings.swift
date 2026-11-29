@@ -10,7 +10,7 @@ public enum L {
 
     public static func s(_ key: String) -> String {
         guard isArabic else { return key }
-        return ar[key] ?? key
+        return ar[key] ?? ar2[key] ?? key
     }
 
     /// Format with arguments: L.f("%d games", 3)
@@ -60,7 +60,7 @@ public enum L {
         "Series": "السلسلة", "Box Score": "اللاعبون", "Results": "النتائج", "Schedule": "الجدول",
         "Standings": "الترتيب", "Bracket": "شجرة البطولة",
         "All Plays": "كل اللقطات", "Key Plays": "أبرز اللقطات",
-        "Team Stats": "إحصائيات الفريقين", "Betting Odds": "احتمالات المراهنات",
+        "Team Stats": "إحصائيات الفريقين", "Odds": "الاحتمالات",
         "Moneyline": "الفوز المباشر", "Spread": "الفارق", "Total": "المجموع", "Draw": "تعادل",
         "Odds provided by %@ via ESPN": "الاحتمالات مقدّمة من %@ عبر ESPN",
         "Starting Lineup": "التشكيلة الأساسية", "Bench": "الاحتياط", "Subs": "التبديلات",
@@ -75,7 +75,7 @@ public enum L {
         "Roster": "قائمة اللاعبين", "Position": "المركز", "Age": "العمر",
         "Spoiler Mode": "وضع منع الحرق", "Hide scores for this team": "أخفِ نتائج هذا الفريق",
         // Settings
-        "Show Betting Odds": "إظهار احتمالات المراهنات", "Odds Type": "نوع الاحتمالات",
+        "Show Odds": "إظهار الاحتمالات", "Odds Type": "نوع الاحتمالات",
         "American": "أمريكي", "Decimal": "عشري", "Fractional": "كسري",
         "Language": "اللغة", "System": "النظام", "English": "English", "Arabic": "العربية",
         "Hide All Scores": "إخفاء كل النتائج",

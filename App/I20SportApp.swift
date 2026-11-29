@@ -3,7 +3,9 @@ import UIKit
 
 @main
 struct I20SportApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var store = DataStore.shared
+    @State private var deepLink = DeepLink.shared
     @State private var router = Router()
     @State private var legends = LegendsStore.shared
     @Environment(\.scenePhase) private var phase
@@ -30,6 +32,7 @@ struct I20SportApp: App {
                 .environment(\.layoutDirection, store.prefs.language.layoutDirection)
                 .id(store.prefs.language)      // rebuild every string when the language changes
                 .onOpenURL(perform: handle)
+                .onChange(of: deepLink.url) { _, u in if let u { deepLink.url = nil; handle(u) } }
                 .task {
                     #if DEBUG
                     if let screen = ScreenRouter.requested, screen != "liveactivity" {
@@ -38,6 +41,8 @@ struct I20SportApp: App {
                     }
                     #endif
                     if !store.prefs.onboarded { router.showOnboarding = true }   // first launch: welcome, then pick teams
+                    MatchAlerts.refreshOnLaunch()
+                    if let u = deepLink.url { deepLink.url = nil; handle(u) }
                 }
         }
         .onChange(of: phase) { _, p in

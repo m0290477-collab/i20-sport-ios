@@ -8,41 +8,100 @@ import UserNotifications
 
 struct ShareCardView: View {
     let game: Game
+    let leftLogo: UIImage?
+    let rightLogo: UIImage?
+    let scorersLeft: [String]
+    let scorersRight: [String]
+    let stats: [(String, String, String)]      // label, left, right
+
     var body: some View {
-        let ac = Color(hex: TeamColor.usable(game.leftSide?.colorHex, game.leftSide?.altColorHex))
-        let hc = Color(hex: TeamColor.usable(game.rightSide?.colorHex, game.rightSide?.altColorHex))
-        VStack(spacing: 22) {
-            Text(LeagueCatalog.league(game.leagueKey)?.name(L.language) ?? "").font(.system(size: 30, weight: .semibold)).opacity(0.8)
-            HStack(spacing: 30) {
-                side(game.leftSide)
-                Text(game.state == .pre ? "vs" : "\(game.leftSide?.score ?? "0")  –  \(game.rightSide?.score ?? "0")")
-                    .font(.system(size: 110, weight: .heavy)).fontWidth(.condensed).monospacedDigit()
-                side(game.rightSide)
+        let lc = Color(hex: TeamColor.usable(game.leftSide?.colorHex, game.leftSide?.altColorHex))
+        let rc = Color(hex: TeamColor.usable(game.rightSide?.colorHex, game.rightSide?.altColorHex))
+        let pre = game.state == .pre || game.state == .postponed
+        VStack(spacing: 0) {
+            VStack(spacing: 4) {
+                Text(LeagueCatalog.league(game.leagueKey)?.name(L.language) ?? "").font(.system(size: 17, weight: .bold, design: .rounded))
+                if let sub = [GameText.note(game), game.venue].compactMap({ $0 }).filter({ !$0.isEmpty }).first {
+                    Text(sub).font(.system(size: 12, weight: .semibold, design: .rounded)).opacity(0.7).lineLimit(1)
+                }
             }
-            Text(game.state == .pre ? GameText.dayTime(game.date) : GameText.status(game)).font(.system(size: 36, weight: .bold))
-            HStack(spacing: 6) {
-                I20Logotype(size: 34)
-                Text("Sport").font(.system(size: 34, weight: .semibold, design: .rounded))
+            .padding(.top, 34)
+            Spacer(minLength: 18)
+            HStack(alignment: .center, spacing: 0) {
+                side(game.leftSide, leftLogo)
+                VStack(spacing: 6) {
+                    if pre {
+                        Text(GameText.time(game.date)).font(.system(size: 34, weight: .heavy, design: .rounded)).lineLimit(1).minimumScaleFactor(0.6)
+                        Text(GameText.shortDate(game.date)).font(.system(size: 14, weight: .semibold, design: .rounded)).opacity(0.75)
+                    } else {
+                        Text("\(game.leftSide?.score ?? "0")–\(game.rightSide?.score ?? "0")")
+                            .font(.system(size: 64, weight: .heavy, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
+                        Text(GameText.status(game)).font(.system(size: 15, weight: .bold, design: .rounded))
+                            .padding(.horizontal, 10).padding(.vertical, 4)
+                            .background(Capsule().fill(game.isLive ? Theme.live : Color.white.opacity(0.18)))
+                    }
+                }
+                .frame(width: 130)
+                side(game.rightSide, rightLogo)
             }
-            .padding(.top, 30)
+            if !pre, !(scorersLeft.isEmpty && scorersRight.isEmpty) {
+                HStack(alignment: .top, spacing: 0) {
+                    Text(scorersLeft.prefix(4).joined(separator: "\n")).frame(maxWidth: .infinity)
+                    Image(systemName: game.sport == .soccer ? "soccerball" : "star.fill").font(.system(size: 10, weight: .bold)).opacity(0.6).frame(width: 30)
+                    Text(scorersRight.prefix(4).joined(separator: "\n")).frame(maxWidth: .infinity)
+                }
+                .font(.system(size: 12, weight: .semibold, design: .rounded)).multilineTextAlignment(.center).opacity(0.9)
+                .padding(.top, 16).padding(.horizontal, 10)
+            }
+            if !pre, !stats.isEmpty {
+                VStack(spacing: 9) {
+                    ForEach(Array(stats.prefix(3).enumerated()), id: \.offset) { _, st in
+                        HStack {
+                            Text(st.1).frame(width: 60, alignment: .leading)
+                            Text(st.0).font(.system(size: 12, weight: .semibold, design: .rounded)).opacity(0.7).frame(maxWidth: .infinity)
+                            Text(st.2).frame(width: 60, alignment: .trailing)
+                        }
+                        .font(.system(size: 15, weight: .heavy, design: .rounded)).monospacedDigit()
+                    }
+                }
+                .padding(14)
+                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.black.opacity(0.28)))
+                .padding(.horizontal, 22).padding(.top, 18)
+            }
+            Spacer(minLength: 18)
+            HStack(spacing: 5) {
+                I20Logotype(size: 22)
+                Text("Sport").font(.system(size: 22, weight: .heavy, design: .rounded))
+            }
+            .padding(.bottom, 30)
         }
         .foregroundStyle(.white)
-        .padding(60)
-        .frame(width: 1080, height: 1920)
-        .background(LinearGradient(colors: [ac, ac.opacity(0.5), hc.opacity(0.5), hc], startPoint: .topLeading, endPoint: .bottomTrailing)
-            .overlay(Color.black.opacity(0.25)))
+        .frame(width: 360, height: 600)
+        .background {
+            ZStack {
+                LinearGradient(colors: [lc, lc.opacity(0.75), rc.opacity(0.75), rc], startPoint: .topLeading, endPoint: .bottomTrailing)
+                LinearGradient(colors: [Color.black.opacity(0.05), Color.black.opacity(0.55)], startPoint: .top, endPoint: .bottom)
+                RadialGradient(colors: [Color.white.opacity(0.16), .clear], center: .init(x: 0.5, y: 0.35), startRadius: 4, endRadius: 260)
+            }
+        }
         .environment(\.layoutDirection, .leftToRight)
     }
-    private func side(_ c: Competitor?) -> some View {
-        VStack(spacing: 14) {
-            if let u = c?.logoURL, let img = ImageCache.shared.cached(u) {
-                Image(uiImage: img).resizable().scaledToFit().frame(width: 180, height: 180)
-            } else {
-                Circle().fill(.white.opacity(0.2)).frame(width: 180, height: 180)
+
+    private func side(_ c: Competitor?, _ img: UIImage?) -> some View {
+        VStack(spacing: 10) {
+            ZStack {
+                Circle().fill(Color.white.opacity(0.10)).frame(width: 104, height: 104)
+                if let img {
+                    Image(uiImage: img).resizable().scaledToFit().frame(width: 82, height: 82)
+                        .shadow(color: .black.opacity(0.35), radius: 8, y: 3)
+                } else {
+                    Text(c?.abbreviation ?? "").font(.system(size: 26, weight: .heavy, design: .rounded))
+                }
             }
-            Text(c?.shortName ?? "").font(.system(size: 34, weight: .bold)).lineLimit(1)
+            Text(c?.shortName ?? "").font(.system(size: 17, weight: .heavy, design: .rounded)).lineLimit(1).minimumScaleFactor(0.6)
+            if let r = c?.record, !r.isEmpty { Text(r).font(.system(size: 12, weight: .semibold, design: .rounded)).opacity(0.65) }
         }
-        .frame(width: 260)
+        .frame(maxWidth: .infinity)
     }
 }
 
@@ -51,33 +110,46 @@ struct ScoreCardImage: Transferable {
     let game: Game
     static var transferRepresentation: some TransferRepresentation {
         DataRepresentation(exportedContentType: .png) { item in
-            let data: Data? = await MainActor.run { ShareCard.render(item.game)?.pngData() }
-            return data ?? Data()
+            let img = await ShareCard.render(item.game)
+            return img?.pngData() ?? Data()
         }
     }
 }
 
 enum ShareCard {
-    /// Renders the 1080×1920 (Stories-sized) card. Logos come from the in-memory image cache,
-    /// so they are already loaded when the user is looking at the game.
-    @MainActor static func render(_ g: Game) -> UIImage? {
-        let r = ImageRenderer(content: ShareCardView(game: g))
-        r.scale = 1
-        return r.uiImage
-    }
-}
-
-struct ShareCardButton: View {
-    let game: Game
-    let hidden: Bool
-    var body: some View {
-        if !hidden, let img = ShareCard.render(game) {
-            let image = Image(uiImage: img)
-            ShareLink(item: image, preview: SharePreview("i20 Sport", image: image)) {
-                Image(systemName: "photo.on.rectangle.angled").font(.subheadline.weight(.semibold))
-                    .frame(width: 34, height: 34).background(Circle().fill(.white.opacity(0.15)))
-            }
+    /// Loads both crests first (memory/disk cache, network if needed), then renders the 360×600 pt card at 3× (1080×1800).
+    @MainActor static func render(_ g: Game) async -> UIImage? {
+        async let l = logo(g.leftSide?.logoURL)
+        async let r = logo(g.rightSide?.logoURL)
+        let (li, ri) = await (l, r)
+        let d = DataStore.shared.details[g.id]
+        let sl = d?.scorers[g.leftSide?.id ?? ""] ?? []
+        let sr = d?.scorers[g.rightSide?.id ?? ""] ?? []
+        var stats: [(String, String, String)] = []
+        for st in (d?.teamStats ?? []).prefix(4) where stats.count < 3 {
+            let left = StatFormat.value(g.homeFirst ? st.home : st.away, stat: st)
+            let right = StatFormat.value(g.homeFirst ? st.away : st.home, stat: st)
+            stats.append((StatFormat.label(st), left, right))
         }
+        let view = ShareCardView(game: g, leftLogo: li, rightLogo: ri, scorersLeft: sl, scorersRight: sr, stats: stats)
+        let renderer = ImageRenderer(content: view)
+        renderer.scale = 3
+        return renderer.uiImage
+    }
+
+    private static func logo(_ url: URL?) async -> UIImage? {
+        for u in TeamLogo.candidates(url) {
+            if let m = ImageCache.shared.cached(u) { return m }
+            if let m = await ImageCache.shared.image(u) { return m }
+        }
+        return nil
+    }
+
+    /// Short share text, no link.
+    @MainActor static func text(_ g: Game, hidden: Bool) -> String {
+        let a = g.leftSide?.shortName ?? "", h = g.rightSide?.shortName ?? ""
+        if g.state == .pre || hidden { return "\(a) vs \(h) · \(GameText.dayTime(g.date))" }
+        return "\(a) \(g.leftSide?.score ?? "") – \(g.rightSide?.score ?? "") \(h) · \(GameText.status(g))"
     }
 }
 

@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 enum Page: Hashable, Identifiable {
     case search, home, myTeams, legends, league(String)
@@ -59,6 +60,7 @@ struct RootView: View {
     @Environment(DataStore.self) private var store
     @Environment(Router.self) private var router
     @Namespace private var menuNS
+    @Namespace private var gameNS
 
     private var pages: [Page] {
         [.search, .home, .myTeams, .legends] + store.prefs.followedLeagues.map { .league($0) }
@@ -99,7 +101,9 @@ struct RootView: View {
         .onChange(of: router.page) { _, _ in Haptics.select() }
         .fullScreenCover(item: $router.gameSheet) { ctx in
             GameSheet(context: ctx)
+                .navigationTransition(.zoom(sourceID: ctx.games[safe: ctx.index]?.id ?? "", in: gameNS))
         }
+        .environment(\.gameTransitionNS, gameNS)
         .sheet(item: $router.teamSheet) { t in SheetNav { TeamPageView(ref: t) } }
         .sheet(isPresented: $router.showCustomize) { CustomizeView() }
         .sheet(isPresented: $router.showSettings) { SettingsView() }
@@ -278,5 +282,21 @@ struct RootViewIcon: View {
         case .legends: Image(systemName: "crown.fill").foregroundStyle(Theme.gold)
         case .league(let k): TeamLogo(url: LeagueCatalog.league(k)?.logoURL, size: 24)
         }
+    }
+}
+
+private struct GameTransitionNSKey: EnvironmentKey { static let defaultValue: Namespace.ID? = nil }
+extension EnvironmentValues {
+    /// Namespace for the row → game page zoom transition.
+    var gameTransitionNS: Namespace.ID? {
+        get { self[GameTransitionNSKey.self] }
+        set { self[GameTransitionNSKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// Marks a game row as the source of the zoom into its game page (no-op without the namespace or with Reduce Motion).
+    @ViewBuilder func gameTransitionSource(_ id: String, ns: Namespace.ID?) -> some View {
+        if let ns, !UIAccessibility.isReduceMotionEnabled { self.matchedTransitionSource(id: id, in: ns) } else { self }
     }
 }

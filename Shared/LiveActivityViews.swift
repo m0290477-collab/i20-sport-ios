@@ -51,6 +51,39 @@ struct LAClock: View {
     }
 }
 
+/// Before kick-off: "Tomorrow · 5:00 AM" (device time zone) and, inside the last 24 h, a ticking countdown
+/// drawn by the system (`Text(timerInterval:)`, no updates needed). At kick-off the relay's push switches
+/// the activity to the live layout.
+struct LAPreGame: View {
+    let kickoff: Date
+    var body: some View {
+        VStack(spacing: 2) {
+            Text(Self.dayTime(kickoff))
+                .font(.system(size: 17, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                .lineLimit(1).minimumScaleFactor(0.7)
+            if kickoff > Date(), kickoff.timeIntervalSinceNow < 24 * 3600 {
+                Text(timerInterval: Date()...kickoff, countsDown: true, showsHours: true)
+                    .font(.system(size: 22, weight: .heavy, design: .rounded)).monospacedDigit()
+                    .foregroundStyle(.white).multilineTextAlignment(.center)
+                    .lineLimit(1).minimumScaleFactor(0.6)
+            } else if kickoff > Date() {
+                Text(kickoff, format: .dateTime.month(.abbreviated).day())
+                    .font(.system(size: 13, weight: .semibold, design: .rounded)).foregroundStyle(.white.opacity(0.7))
+            }
+        }
+    }
+
+    static func dayTime(_ d: Date) -> String {
+        let cal = Calendar.current
+        let time = d.formatted(date: .omitted, time: .shortened)
+        let day: String
+        if cal.isDateInToday(d) { day = L.s("Today") }
+        else if cal.isDateInTomorrow(d) { day = L.s("Tomorrow") }
+        else { day = d.formatted(.dateTime.weekday(.abbreviated)) }
+        return day + " · " + time
+    }
+}
+
 /// The game body shared by the Lock Screen and the expanded Dynamic Island:
 ///            League
 ///  ★ [crest]  0      50:18      1  [crest]
@@ -64,17 +97,24 @@ struct LAGameBody: View {
 
     var body: some View {
         let sides = laSides(attrs, state)
+        let pre = !state.isLive && !state.isFinal && attrs.kickoff != nil
         VStack(spacing: 6) {
-            Text(attrs.leagueName).font(.system(size: 13, weight: .semibold, design: .rounded))
-                .foregroundStyle(Color.white.opacity(0.7)).lineLimit(1)
+            VStack(spacing: 1) {
+                Text(attrs.leagueName).font(.system(size: 13, weight: .semibold, design: .rounded))
+                    .foregroundStyle(Color.white.opacity(0.7)).lineLimit(1)
+                if pre, let sub = attrs.subtitle, !sub.isEmpty {
+                    Text(sub).font(.system(size: 11, weight: .medium, design: .rounded))
+                        .foregroundStyle(Color.white.opacity(0.55)).lineLimit(1)
+                }
+            }
             HStack(alignment: .center, spacing: 10) {
                 team(sides.left, star: .leading)
-                score(sides.left.score)
+                if !pre { score(sides.left.score) }
                 Spacer(minLength: 4)
-                LAClock(state: state)
-                    .frame(minWidth: 70)
+                if pre, let ko = attrs.kickoff { LAPreGame(kickoff: ko).frame(minWidth: 120) }
+                else { LAClock(state: state).frame(minWidth: 70) }
                 Spacer(minLength: 4)
-                score(sides.right.score)
+                if !pre { score(sides.right.score) }
                 team(sides.right, star: .trailing)
             }
             if let p = state.lastPlay, !state.hidden, !p.isEmpty {

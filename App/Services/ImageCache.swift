@@ -11,7 +11,8 @@ actor ImageCache {
     private let dir: URL
 
     init() {
-        memory.countLimit = 600
+        memory.countLimit = 400
+        memory.totalCostLimit = 48 * 1024 * 1024   // decoded bytes; crests/faces are ≤480 px
         dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("img", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     }
@@ -56,7 +57,7 @@ actor ImageCache {
         inFlight[url] = t
         let img = await t.value
         inFlight[url] = nil
-        if let img { memory.setObject(img, forKey: url as NSURL) }
+        if let img { memory.setObject(img, forKey: url as NSURL, cost: Int(img.size.width * img.size.height * img.scale * img.scale * 4)) }
         return img
     }
 }

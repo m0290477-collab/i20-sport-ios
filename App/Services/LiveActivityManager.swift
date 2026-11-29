@@ -27,6 +27,12 @@ final class LiveActivityManager {
 
     var enabled: Bool { ActivityAuthorizationInfo().areActivitiesEnabled }
 
+    /// Set at the first tap on a Live Activity button.
+    static var userStartedOnce: Bool {
+        get { AppGroup.defaults.bool(forKey: "i20.la.userStarted") }
+        set { AppGroup.defaults.set(newValue, forKey: "i20.la.userStarted") }
+    }
+
     func activity(for gameId: String) -> Activity<GameActivityAttributes>? {
         Activity<GameActivityAttributes>.activities.first { $0.attributes.gameId == gameId }
     }
@@ -66,7 +72,9 @@ final class LiveActivityManager {
             homeColorHex: TeamColor.usable(home.colorHex, home.altColorHex),
             awayLogoFile: await al, homeLogoFile: await hl,
             awayFollowed: store.prefs.isFollowing(teamId: away.id, leagueKey: g.leagueKey),
-            homeFollowed: store.prefs.isFollowing(teamId: home.id, leagueKey: g.leagueKey))
+            homeFollowed: store.prefs.isFollowing(teamId: home.id, leagueKey: g.leagueKey),
+            kickoff: g.date,
+            subtitle: [GameText.note(g), g.venue].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
         let st = state(for: g, hidden: store.scoreHidden(g))
         do {
             let content = ActivityContent(state: st, staleDate: Date().addingTimeInterval(15 * 60))
@@ -112,8 +120,10 @@ final class LiveActivityManager {
             } else {
                 let auto = prefs.liveActivityLeagues.contains(g.leagueKey)
                     || g.competitors.contains { prefs.liveActivityTeams.contains(g.leagueKey + "#" + $0.id) }
-                let soon = g.state == .live || (g.state == .pre && g.date.timeIntervalSinceNow < 30 * 60)
-                if auto, soon, g.sport.isTeamSport { Task { await start(g, store: store) } }
+                // Never start on our own before the user has tapped a Live Activity button once (that tap is where
+                // iOS asks for permission), and never for a game more than an hour away.
+                let soon = g.state == .live || (g.state == .pre && g.date.timeIntervalSinceNow < 60 * 60)
+                if auto, soon, g.sport.isTeamSport, Self.userStartedOnce { Task { await start(g, store: store) } }
             }
         }
     }

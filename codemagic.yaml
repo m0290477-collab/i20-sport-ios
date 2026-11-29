@@ -129,6 +129,30 @@ workflows:
               shoot 13_empty_offseason 12 -screen empty
               shoot 14_myteams 12 -screen myteams
               shoot 15_liveactivity 16 -screen liveactivity
+              shoot 16_notifications 10 -screen settings -push notifications
+              shoot 16b_notif_soccer 10 -screen settings -push notifications -push2 soccer
+              shoot 16c_notif_nba 10 -screen settings -push notifications -push2 basketball
+              shoot 17_settings 8 -screen settings
+              shoot 18_game_stats_laliga 22 -screen game -tab stats -league soccer/esp.1
+              shoot 18b_game_h2h_laliga 22 -screen game -tab h2h -league soccer/esp.1
+              shoot 18c_game_stats_epl 22 -screen game -tab stats -league soccer/eng.1
+              shoot 18d_game_winprob_nba 24 -screen game -tab winprob -league basketball/nba
+              # CPU sampling: 12 samples over ~36 s on Home (idle) and on a game page.
+              cpu_sample() {
+                local NAME="$1"; shift
+                xcrun simctl terminate "$UDID" com.i20i.sport || true
+                xcrun simctl launch "$UDID" com.i20i.sport "$@" > /dev/null
+                sleep 25
+                local PID=$(pgrep -f "I20Sport.app/I20Sport" | head -1)
+                echo "== $NAME pid=$PID" >> "$OUT/perf_cpu.txt"
+                for i in $(seq 1 12); do
+                  ( xcrun simctl spawn "$UDID" ps -o %cpu= -p "$PID" 2>/dev/null || ps -o %cpu= -o rss= -p "$PID" ) >> "$OUT/perf_cpu.txt"
+                  sleep 3
+                done
+              }
+              cpu_sample home_idle -screen home
+              cpu_sample game_live -screen game -tab facts
+              cpu_sample game_stats -screen game -tab stats -league soccer/esp.1
             else
               # A freshly booted second simulator takes ~10 s per TLS trust check at first; warm it up.
               shoot 00_warmup 25 -screen home

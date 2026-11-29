@@ -46,10 +46,16 @@ public struct GameActivityAttributes: ActivityAttributes {
     /// A star next to the team the user follows.
     public var awayFollowed: Bool?
     public var homeFollowed: Bool?
+    /// Kick-off time (pre-game layout: day + time and a countdown in the last 24 h).
+    public var kickoff: Date?
+    /// Small line under the league: stage / matchday · venue.
+    public var subtitle: String?
 
     public init(gameId: String, eventId: String, leagueKey: String, leagueName: String,
                 awayAbbr: String, homeAbbr: String, awayColorHex: String, homeColorHex: String,
-                awayLogoFile: String?, homeLogoFile: String?, awayFollowed: Bool? = nil, homeFollowed: Bool? = nil) {
+                awayLogoFile: String?, homeLogoFile: String?, awayFollowed: Bool? = nil, homeFollowed: Bool? = nil,
+                kickoff: Date? = nil, subtitle: String? = nil) {
+        self.kickoff = kickoff; self.subtitle = subtitle
         self.gameId = gameId; self.eventId = eventId; self.leagueKey = leagueKey; self.leagueName = leagueName
         self.awayAbbr = awayAbbr; self.homeAbbr = homeAbbr; self.awayColorHex = awayColorHex
         self.homeColorHex = homeColorHex; self.awayLogoFile = awayLogoFile; self.homeLogoFile = homeLogoFile

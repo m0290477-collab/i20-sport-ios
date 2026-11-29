@@ -210,7 +210,7 @@ final class DataStore {
         if details[game.id] == nil, let disk = await cache.read(GameDetail.self, key: key) {
             details[game.id] = disk.value; fetchedAt[key] = disk.savedAt
         }
-        let maxAge: TimeInterval = game.isLive ? 1.5 : (game.state == .post ? 3600 : 300)
+        let maxAge: TimeInterval = game.isLive ? 3 : (game.state == .post ? 3600 : 300)
         guard force || Date().timeIntervalSince(fetchedAt[key] ?? .distantPast) > maxAge else { return }
         let polling = details[game.id] != nil
         await coalesce(key) { [api, cache] in
@@ -220,11 +220,15 @@ final class DataStore {
             catch { await MainActor.run { self.failures += 1 }; return }
             await MainActor.run { self.failures = 0 }
             await MainActor.run {
-                if let old = self.details[game.id],
-                   old.game.competitors.map({ $0.score ?? "" }) != d.game.competitors.map({ $0.score ?? "" }) {
-                    self.scoreTick[game.id, default: 0] += 1
+                if let old = self.details[game.id] {
+                    if old.game.competitors.map({ $0.score ?? "" }) != d.game.competitors.map({ $0.score ?? "" }) {
+                        self.scoreTick[game.id, default: 0] += 1
+                    }
+                    Self.detectEvents(old: old, new: d)
                 }
-                self.details[game.id] = d; self.fetchedAt[key] = Date()
+                // Diffed publish: an identical answer never touches the observed dictionary (no re-render).
+                if let old = self.details[game.id], Self.sameContent(old, d) {} else { self.details[game.id] = d }
+                self.fetchedAt[key] = Date()
             }
             await cache.write(d, key: key)
         }
@@ -274,7 +278,7 @@ final class DataStore {
     /// With the relay connected, list polling relaxes to 15 s because the relay pings us on every change.
     func pollDelay(base: Double) -> Duration {
         var b = base
-        if RelayClient.shared.isConnected && base < 15 { b = 15 }
+        if RelayClient.shared.isConnected && base < 30 { b = 30 }   // the relay pings us on every real change
         b = min(60, b * pow(2, Double(min(failures, 5))))
         return .milliseconds(Int(b * Double.random(in: 0.85...1.15) * 1000))
     }
@@ -284,8 +288,9 @@ final class DataStore {
     func pollLive(leagues: [String]) async {
         while !Task.isCancelled {
             let anyLive = leagues.contains { games($0, .today).contains(where: \.isLive) }
-            try? await Task.sleep(for: pollDelay(base: anyLive ? 5 : 60))
-            guard isForeground, !Task.isCancelled else { continue }
+            try? await Task.sleep(for: pollDelay(base: anyLive ? 6 : 60))
+            guard !Task.isCancelled else { return }
+            await waitForForeground()
             let targets = anyLive ? leagues.filter { games($0, .today).contains(where: \.isLive) } : leagues
             await loadViews(leagues: targets, day: .today, force: true)
         }
@@ -296,10 +301,47 @@ final class DataStore {
         while !Task.isCancelled {
             let live = (details[game.id]?.game ?? game).isLive
             guard live else { return }
-            try? await Task.sleep(for: pollDelay(base: RelayClient.shared.isConnected ? 2 : 2))
-            guard isForeground, !Task.isCancelled else { continue }
+            // With the relay connected this is only a safety net (changes arrive over the one shared stream).
+            let base: Double = RelayClient.shared.isConnected ? 20 : 4
+            try? await Task.sleep(for: .milliseconds(Int(min(60, base * pow(2, Double(min(failures, 4)))) * Double.random(in: 0.9...1.1) * 1000)))
+            guard !Task.isCancelled else { return }
+            await waitForForeground()
             await loadDetail(game, force: true)
         }
+    }
+
+    /// Equal apart from read time / raw clock seconds (the soccer minute ticks locally from the older anchor).
+    static func sameContent(_ a: GameDetail, _ b: GameDetail) -> Bool {
+        var x = a, y = b
+        x.game.fetchedAt = nil; y.game.fetchedAt = nil
+        if x.game.sport == .soccer { x.game.clockSeconds = nil; y.game.clockSeconds = nil }
+        return x == y
+    }
+
+    /// Parks a poll loop while the app is in the background (no timers, no network, no CPU).
+    func waitForForeground() async {
+        while !isForeground, !Task.isCancelled { try? await Task.sleep(for: .seconds(2)) }
+    }
+
+    /// Local event detection for the game page (used when the relay stream is down; the bus drops duplicates).
+    static func detectEvents(old: GameDetail, new: GameDetail) {
+        let o = old.game, n = new.game
+        let bus = LiveEventBus.shared
+        let sp = n.sport.rawValue
+        let soccer = n.sport == .soccer
+        if o.state == .pre && n.state == .live { bus.post(.kickoff, eventId: n.eventId, gameId: n.id, key: soccer ? "soccer.kickoff" : sp + ".start") }
+        if o.state == .live && n.state == .post { bus.post(.fulltime, eventId: n.eventId, gameId: n.id, key: soccer ? "soccer.fulltime" : sp + ".final") }
+        guard soccer || n.sport == .hockey else { return }
+        let half = { (g: Game) -> Bool in let d = g.shortDetail.lowercased(); return g.isLive && (d == "ht" || d.contains("halftime") || d.contains("half time")) }
+        if soccer, !half(o) && half(n) { bus.post(.halftime, eventId: n.eventId, gameId: n.id) }
+        let os = o.competitors.map { Int($0.score ?? "") ?? 0 }, ns = n.competitors.map { Int($0.score ?? "") ?? 0 }
+        if os.count == ns.count, let i = ns.indices.first(where: { ns[$0] > os[$0] }) {
+            bus.post(.goal, eventId: n.eventId, gameId: n.id, isHome: n.competitors[i].id == n.home?.id, key: sp + ".goal")
+        }
+        let reds = { (d: GameDetail) -> Int in d.plays.filter { ($0.kind ?? "").lowercased().contains("red card") }.count }
+        if soccer, reds(new) > reds(old) { bus.post(.red, eventId: n.eventId, gameId: n.id) }
+        let vars = { (d: GameDetail) -> Int in d.plays.filter { let k = ($0.kind ?? "").lowercased(); return k.contains("var") || k.contains("offside") }.count }
+        if vars(new) > vars(old), n.sport == .soccer { bus.post(.varCheck, eventId: n.eventId, gameId: n.id) }
     }
 
     // MARK: - Follow helpers

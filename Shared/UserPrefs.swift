@@ -20,12 +20,34 @@ public struct UserPrefs: Codable, Equatable, Sendable {
     public var dismissedTips: Set<String> = []
     /// Local goal notifications for these teams ("{leagueKey}#{teamId}").
     public var goalAlertTeams: Set<String> = []
+    /// Match alerts (push from the relay) for followed teams, and which events alert (each with its own sound).
+    public var matchAlerts: Bool = false
+    /// "sport.kind" keys, e.g. "soccer.goal", "basketball.close" (see NotifCatalog).
+    public var alertKinds: Set<String> = UserPrefs.defaultAlertKinds
+    /// Sound per event key: an i20 file name ("i20_goal.caf"), "default" or "none". Missing = the event's default.
+    public var alertSounds: [String: String] = [:]
+    public var quietHours: Bool = false
+    public var quietStart: Int = 23 * 60
+    public var quietEnd: Int = 7 * 60
+    /// On: alerts only for followed teams. Off: every game in followed leagues.
+    public var onlyTeams: Bool = true
+    public static let defaultAlertKinds: Set<String> = [
+        "soccer.goal", "soccer.red", "soccer.var", "soccer.kickoff", "soccer.fulltime",
+        "basketball.start", "basketball.close", "basketball.final",
+        "football.td", "football.fg", "football.turnover", "football.final",
+        "hockey.goal", "hockey.final", "baseball.hr", "baseball.close", "baseball.final",
+        "tennis.match", "racing.start", "racing.finish", "mma.start", "mma.result", "boxing.start", "boxing.result"]
+    /// Short effect sounds inside the app (goal, red card, …) while a game page is open.
+    public var inAppSounds: Bool = true
+    /// Morning recap notification (one quiet summary at 7:30).
+    public var morningRecap: Bool = false
 
     public init() {}
 
     enum CodingKeys: String, CodingKey {
         case followedLeagues, followedTeams, showOdds, oddsFormat, language, spoilerTeams, spoilerAll,
-             liveActivityTeams, liveActivityLeagues, goalHaptics, onboarded, dismissedTips, goalAlertTeams
+             liveActivityTeams, liveActivityLeagues, goalHaptics, onboarded, dismissedTips, goalAlertTeams,
+             matchAlerts, alertKinds, inAppSounds, morningRecap, alertSounds, quietHours, quietStart, quietEnd, onlyTeams
     }
 
     /// Tolerant decoding: a field added in a later version never wipes the user's follows.
@@ -45,6 +67,17 @@ public struct UserPrefs: Codable, Equatable, Sendable {
         onboarded = try c.decodeIfPresent(Bool.self, forKey: .onboarded) ?? d.onboarded
         dismissedTips = try c.decodeIfPresent(Set<String>.self, forKey: .dismissedTips) ?? d.dismissedTips
         goalAlertTeams = try c.decodeIfPresent(Set<String>.self, forKey: .goalAlertTeams) ?? d.goalAlertTeams
+        matchAlerts = try c.decodeIfPresent(Bool.self, forKey: .matchAlerts) ?? d.matchAlerts
+        let kinds = try c.decodeIfPresent(Set<String>.self, forKey: .alertKinds) ?? d.alertKinds
+        // Build-5 dev builds stored soccer kinds without a sport prefix.
+        alertKinds = Set(kinds.map { $0.contains(".") ? $0 : "soccer." + $0 })
+        alertSounds = try c.decodeIfPresent([String: String].self, forKey: .alertSounds) ?? d.alertSounds
+        quietHours = try c.decodeIfPresent(Bool.self, forKey: .quietHours) ?? d.quietHours
+        quietStart = try c.decodeIfPresent(Int.self, forKey: .quietStart) ?? d.quietStart
+        quietEnd = try c.decodeIfPresent(Int.self, forKey: .quietEnd) ?? d.quietEnd
+        onlyTeams = try c.decodeIfPresent(Bool.self, forKey: .onlyTeams) ?? d.onlyTeams
+        inAppSounds = try c.decodeIfPresent(Bool.self, forKey: .inAppSounds) ?? d.inAppSounds
+        morningRecap = try c.decodeIfPresent(Bool.self, forKey: .morningRecap) ?? d.morningRecap
     }
 
     public func isFollowing(teamId: String, leagueKey: String) -> Bool {
