@@ -335,6 +335,7 @@ struct RootView: View {
             .tint(DS.mint)
         }
         .ignoresSafeArea(.keyboard)
+        .drawerHost(level: 0)
         .overlay {
             // Launch gate G3 "Ball drop" (3 s; skipped on a warm resume within 10 min).
             if LaunchGate.shared.visible { LaunchGateView().transition(.opacity).zIndex(10) }
@@ -348,7 +349,7 @@ struct RootView: View {
         }
         .onChange(of: router.main) { _, _ in Haptics.select() }
         .fullScreenCover(item: $router.gameSheet) { ctx in Group {
-            GameSheet(context: ctx)
+            GameSheet(context: ctx).drawerHost(level: 1)
         }.appDirection().featureIntroHost() }
         .environment(\.gameTransitionNS, gameNS)
         .fullScreenCover(isPresented: $router.showOnboarding) { Group { OnboardingView(startStep: router.onboardingStart) }.appDirection().featureIntroHost() }

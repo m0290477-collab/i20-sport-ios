@@ -158,8 +158,9 @@ struct SettingsView: View {
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(isPresented: $pushNotifications) { NotificationsView().detailScreen() }
             .navigationDestination(isPresented: $pushPolicy) { PolicyView(kind: .privacy).detailScreen() }
-            .sheet(isPresented: $showLanguage) { Group { LanguageSheet().presentationDetents([.height(330)]).presentationBackground(DS.night) }.appDirection() }
-            .sheet(isPresented: $showIcons) { Group { IconPickerSheet().presentationDetents([.medium, .large]).presentationBackground(DS.night) }.appDirection() }
+            // Build 10: language and app icon open as inline bottom drawers (no sheets).
+            .onChange(of: showLanguage) { _, on in if on { showLanguage = false; DrawerCenter.shared.present(height: 0.45) { LanguageSheet() } } }
+            .onChange(of: showIcons) { _, on in if on { showIcons = false; DrawerCenter.shared.present(height: 0.72) { IconPickerSheet() } } }
             // De-dup (build 10): favourites (leagues, teams, players) are edited in ONE place, Customize.
             .pushOnTrue($showFavourites) { router.go(.customize) }
         }
@@ -242,10 +243,10 @@ struct SettingsView: View {
 /// Language picker sheet: applied instantly in the app (no trip to iOS Settings).
 struct LanguageSheet: View {
     @Environment(DataStore.self) private var store
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.i20DrawerClose) private var dismiss
     var body: some View {
         VStack(spacing: 14) {
-            Text(L.s("Language")).font(.rounded(20, .heavy)).padding(.top, 20)
+            DrawerTitle(title: L.s("Language"))
             GroupCard {
                 ForEach(Array([AppLanguage.system, .english, .arabic].enumerated()), id: \.offset) { i, lang in
                     if i > 0 { RowDivider() }
@@ -295,7 +296,7 @@ enum AppIcons {
 }
 
 struct IconPickerSheet: View {
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.i20DrawerClose) private var dismiss
     @State private var current: String? = UIApplication.shared.alternateIconName
     var body: some View {
         VStack(spacing: 14) {

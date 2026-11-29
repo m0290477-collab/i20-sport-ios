@@ -39,6 +39,10 @@ enum PlayerSearch {
     /// same club when the club is known). Cached per player for the session.
     private static var refCache: [String: PlayerRef] = [:]
     static func profileRef(for p: FollowedPlayer) async -> PlayerRef? {
+        // Build 10: free-data players open the P2 profile straight from their id (no directory lookup).
+        if p.source == "fm", !p.playerId.isEmpty {
+            return PlayerRef(leagueKey: p.leagueKey ?? "soccer/fm", athleteId: "fm" + p.playerId, name: p.name, fmId: p.playerId)
+        }
         if let r = refCache[p.id] { return r }
         var c = URLComponents(string: "https://site.web.api.espn.com/apis/search/v2")!
         c.queryItems = [URLQueryItem(name: "query", value: p.name), URLQueryItem(name: "limit", value: "10"), URLQueryItem(name: "type", value: "player")]

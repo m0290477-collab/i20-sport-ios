@@ -34,12 +34,13 @@ struct NotifyBellButton: View {
             ToastCenter.shared.show(L.s("Alerts on"), symbol: "bell.fill")
         }
         .firstTimeTip(key: "tip.bell", text: tipText, symbol: "bell.fill", enabled: !disabled)
-        .sheet(isPresented: $showSheet) { Group {
-            NotifySheet(target: target)
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
-                .presentationBackground(DS.night)
-        }.appDirection() }
+        // Build 10: an inline bottom drawer over the current screen (no sheet).
+        .onChange(of: showSheet) { _, on in
+            guard on else { return }
+            showSheet = false
+            let t = target
+            DrawerCenter.shared.present(height: 0.74) { NotifySheet(target: t) }
+        }
         #if DEBUG
         .task {
             if UserDefaults.standard.string(forKey: "bell") == target.scope.rawValue, !NotifyBellButton.debugShown {
@@ -56,7 +57,7 @@ struct NotifyBellButton: View {
 /// Live Activity switch for games.
 struct NotifySheet: View {
     @Environment(DataStore.self) private var store
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.i20DrawerClose) private var dismiss
     let target: NotifyTarget
     @State private var kinds: Set<String> = []
     @State private var liveActivity = false

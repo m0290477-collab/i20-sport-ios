@@ -116,10 +116,12 @@ struct CustomizeView: View {
             .navigationDestination(for: LeagueDef.self) { TeamPicker(league: $0).detailScreen() }
         }
         .task { await status.refresh() }
-        .sheet(isPresented: $showPlayers) { Group {
-            PlayerPickStep(onBack: nil, onNext: { showPlayers = false })
-                .preferredColorScheme(.dark)
-        }.appDirection() }
+        // Build 10: favourite players are picked in an inline bottom drawer (no sheet).
+        .onChange(of: showPlayers) { _, on in
+            guard on else { return }
+            showPlayers = false
+            DrawerCenter.shared.present(height: 0.86) { PlayerPickDrawer() }
+        }
         .onDisappear { store.prefs.onboarded = true }
         .preferredColorScheme(.dark)
     }
@@ -368,4 +370,11 @@ private struct CustomizeStack<C: View>: View {
             NavigationStack(path: $path) { content() }
         }
     }
+}
+
+
+/// The onboarding players step inside a drawer: "Next/Done" closes the drawer.
+struct PlayerPickDrawer: View {
+    @Environment(\.i20DrawerClose) private var close
+    var body: some View { PlayerPickStep(onBack: nil, onNext: { close() }) }
 }

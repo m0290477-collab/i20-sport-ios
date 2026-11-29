@@ -105,12 +105,13 @@ struct LineupBuilderView: View {
         .scrollIndicators(.hidden)
         .background(MainAwareBase())
         // Picking a player for a spot: a small bottom drawer (pull down to close, no X).
-        .sheet(item: $editing) { s in Group {
-            SlotPicker(slot: s, roster: roster, current: picks[s.id], color: color) { p in picks[s.id] = p }
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
-                .presentationBackground(DS.s1)
-        }.appDirection() }
+        // Picking a player for a spot: an inline bottom drawer (pull down to close, no X, no sheet).
+        .onChange(of: editing?.id) { _, id in
+            guard id != nil, let s = editing else { return }
+            editing = nil
+            let r = roster, cur = picks[s.id], c = color
+            DrawerCenter.shared.present(height: 0.8) { SlotPicker(slot: s, roster: r, current: cur, color: c) { p in picks[s.id] = p } }
+        }
         #if DEBUG
         .sheet(isPresented: $showExport) { Group {
             if let img = rendered { ScrollView { Image(uiImage: img).resizable().scaledToFit().padding() }.background(Color.black) }
@@ -282,7 +283,7 @@ struct SlotPicker: View {
     let current: LineupBuilderView.Pick?
     let color: Color
     let onPick: (LineupBuilderView.Pick?) -> Void
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.i20DrawerClose) private var dismiss
     @State private var typed = ""
     @State private var query = PlayerQuery()
     @State private var showTeams = false
@@ -294,10 +295,12 @@ struct SlotPicker: View {
     private var searched: String { query.settled }
 
     var body: some View {
-        NavigationStack {
+        if showTeams {
+            TeamSquadPicker(color: color, onBack: { showTeams = false }) { p in onPick(p); dismiss() }
+        } else {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
-                    SheetHeader(title: L.s("Choose a player"))
+                    DrawerTitle(title: L.s("Choose a player")).padding(.horizontal, -18)
                     HStack(spacing: 10) {
                         I20Icon("magnifyingglass", size: 16, weight: .semibold).foregroundStyle(Theme.secondary)
                         TextField(L.s("Search any player"), text: $typed)
@@ -369,11 +372,6 @@ struct SlotPicker: View {
                 .padding(.horizontal, 14).padding(.bottom, 30)
             }
             .scrollDismissesKeyboard(.interactively)
-            .background(DS.night.ignoresSafeArea())
-            .toolbar(.hidden, for: .navigationBar)
-            .navigationDestination(isPresented: $showTeams) {
-                TeamSquadPicker(color: color) { p in onPick(p); dismiss() }
-            }
             .task(id: typed) { await query.run(typed, timeout: 3) }   // local index at once, relay ≤3 s, never an endless spinner
             .onAppear {
                 #if DEBUG
@@ -382,7 +380,6 @@ struct SlotPicker: View {
                 focused = true
             }
         }
-        .preferredColorScheme(.dark)
     }
 
     private func hitRow(_ r: PlayerHit) -> some View {
@@ -422,9 +419,9 @@ struct SlotPicker: View {
 /// "From a team": search any club, then its squad grouped by position, with photos.
 struct TeamSquadPicker: View {
     let color: Color
+    var onBack: () -> Void = {}
     let onPick: (LineupBuilderView.Pick) -> Void
     @Environment(DataStore.self) private var store
-    @Environment(\.dismiss) private var dismiss
     @State private var q = ""
     struct TeamHit: Identifiable { let id: String; let name: String; let league: String? }
     struct SquadGroup { let key: String; let players: [J] }
@@ -437,7 +434,7 @@ struct TeamSquadPicker: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    CircleIconButton(systemImage: "chevron.backward", size: 36) { if squad != nil { squad = nil } else { dismiss() } }
+                    CircleIconButton(systemImage: "chevron.backward", size: 36) { if squad != nil { squad = nil } else { onBack() } }
                     Text(squad?.name ?? L.s("From a team")).font(.rounded(20, .heavy)).lineLimit(1)
                     Spacer()
                     if loading { ProgressView().tint(.white) }

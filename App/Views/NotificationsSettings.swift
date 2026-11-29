@@ -172,7 +172,7 @@ struct NotificationsView: View {
                 .padding(.horizontal, 12)
         }
         // Quiet hours: a small bottom drawer (pull down to close).
-        .sheet(isPresented: $showQuiet) { Group { QuietHoursSheet().presentationDetents([.medium]).presentationDragIndicator(.visible) }.appDirection() }
+        .onChange(of: showQuiet) { _, on in if on { showQuiet = false; DrawerCenter.shared.present(height: 0.5, onClose: { MatchAlerts.scheduleSync() }) { QuietHoursSheet() } } }
         .navigationDestination(item: $debugSport) { SportNotifView(sport: $0) }
         .onChange(of: store.prefs) { o, n in
             if o.alertKinds != n.alertKinds || o.onlyTeams != n.onlyTeams || o.quietHours != n.quietHours
@@ -263,24 +263,25 @@ struct SportNotifView: View {
 
 struct QuietHoursSheet: View {
     @Environment(DataStore.self) private var store
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.i20DrawerClose) private var dismiss
     var body: some View {
         @Bindable var store = store
-        NavigationStack {
-            Form {
-                Toggle(L.s("Quiet hours"), isOn: $store.prefs.quietHours)
-                DatePicker(L.s("From"), selection: binding(\.quietStart), displayedComponents: .hourAndMinute)
-                DatePicker(L.s("To"), selection: binding(\.quietEnd), displayedComponents: .hourAndMinute)
-                Text(L.s("No alerts in these hours. Pinned scores keep updating silently.")).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary)
+        VStack(alignment: .leading, spacing: 12) {
+            DrawerTitle(title: L.s("Quiet hours"), trailing: AnyView(Button(L.s("Done")) { dismiss() }.font(.rounded(17, .heavy)).foregroundStyle(DS.mint)))
+            VStack(spacing: 0) {
+                Toggle(L.s("Quiet hours"), isOn: $store.prefs.quietHours).font(.rounded(17, .semibold)).padding(14)
+                RowDivider()
+                DatePicker(L.s("From"), selection: binding(\.quietStart), displayedComponents: .hourAndMinute).font(.rounded(17, .semibold)).padding(14)
+                RowDivider()
+                DatePicker(L.s("To"), selection: binding(\.quietEnd), displayedComponents: .hourAndMinute).font(.rounded(17, .semibold)).padding(14)
             }
-            .scrollContentBackground(.hidden)
-            .background(Theme.base)
-            .navigationTitle(L.s("Quiet hours"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L.s("Done")) { MatchAlerts.scheduleSync(); dismiss() } } }
+            .glassCard(radius: 22)
+            .padding(.horizontal, 14)
+            Text(L.s("No alerts in these hours. Pinned scores keep updating silently.")).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary)
+                .padding(.horizontal, 20)
+            Spacer(minLength: 0)
         }
         .tint(Theme.brand)
-        .preferredColorScheme(.dark)
     }
 
     private func binding(_ kp: WritableKeyPath<UserPrefs, Int>) -> Binding<Date> {

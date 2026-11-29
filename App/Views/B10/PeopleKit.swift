@@ -1,0 +1,299 @@
+import SwiftUI
+
+// MARK: - Build 10 people pages: shared kit (data loading, links, hero, chips, rows)
+//
+// Data comes from the relay's /pp routes (one call per page, cached there). Nothing names a source.
+// Dates of birth and contract ends arrive as date-only strings ("1990-11-07") and are shown as written:
+// parsed and formatted in UTC, never shifted into the phone's zone (the old one-day-early bug).
+
+enum PP {
+    static func get(_ path: String, _ q: [String: String]) async -> J? {
+        for attempt in 0..<3 {
+            if let j = await RelayClient.shared.get(path, q, timeout: 10), j.exists, j["error"].string == nil { return j }
+            try? await Task.sleep(for: .milliseconds(attempt == 0 ? 500 : 1200))
+        }
+        return nil
+    }
+
+    private static let dayIn: DateFormatter = {
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = TimeZone(identifier: "UTC"); f.dateFormat = "yyyy-MM-dd"; return f
+    }()
+    /// "1990-11-07" → Date at UTC midnight (format it with `dayText`, which is also UTC).
+    static func day(_ s: String?) -> Date? { s.flatMap { dayIn.date(from: String($0.prefix(10))) } }
+    static func dayText(_ d: Date, year: Bool = true) -> String {
+        let f = DateFormatter(); f.locale = L.language.locale; f.timeZone = TimeZone(identifier: "UTC")
+        f.setLocalizedDateFormatFromTemplate(year ? "d MMM yyyy" : "d MMM")
+        return f.string(from: d)
+    }
+    static func age(_ born: Date?) -> Int? {
+        guard let born else { return nil }
+        var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "UTC")!
+        return c.dateComponents([.year], from: born, to: Date()).year
+    }
+    static func iso(_ s: String?) -> Date? {
+        guard let s else { return nil }
+        let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let d = f.date(from: s) { return d }
+        f.formatOptions = [.withInternetDateTime]
+        return f.date(from: s)
+    }
+    static func year(_ s: String?) -> String? { s.map { String($0.prefix(4)) } }
+
+    /// FotMob competition id → our league key (for links from people pages).
+    static let fmLeagues: [String: String] = ["47": "soccer/eng.1", "87": "soccer/esp.1", "55": "soccer/ita.1", "54": "soccer/ger.1", "53": "soccer/fra.1",
+        "42": "soccer/uefa.champions", "73": "soccer/uefa.europa", "130": "soccer/usa.1", "536": "soccer/ksa.1", "57": "soccer/ned.1", "61": "soccer/por.1",
+        "48": "soccer/eng.2", "230": "soccer/mex.1", "132": "soccer/eng.fa", "133": "soccer/eng.league_cup"]
+    static func leagueKey(named name: String?) -> String? {
+        guard let n = name.map(SearchIndex.fold), !n.isEmpty else { return nil }
+        return LeagueCatalog.all.first { SearchIndex.fold($0.name(.english)) == n }?.key
+    }
+}
+
+/// Opens a team or a game from a name/date (people pages carry free-data ids, the app's pages use the scoreboard's).
+@MainActor
+enum Links {
+    static func team(_ name: String?, leagueKey: String?, store: DataStore, router: Router) {
+        guard let name, !name.isEmpty else { return }
+        Haptics.tap()
+        Task {
+            if let k = leagueKey, store.teams[k] == nil { await store.loadTeams(k) }
+            let f = SearchIndex.fold(name)
+            let pools = (leagueKey.flatMap { store.teams[$0] } ?? []) + store.teams.values.flatMap { $0 }
+            let hit = pools.first { SearchIndex.fold($0.name) == f || SearchIndex.fold($0.shortName) == f }
+                ?? pools.first { let a = SearchIndex.fold($0.name); return a.contains(f) || f.contains(a) }
+            if let hit { router.push(TeamRef(leagueKey: hit.leagueKey, teamId: hit.id)) }
+            else { ToastCenter.shared.show(L.s("Team page not available yet"), symbol: "shield.lefthalf.filled", anchor: .center) }
+        }
+    }
+
+    /// The game of `team` vs `opponent` on `date` (±1 day): pushed as a game page.
+    static func game(date: Date?, team: String?, opponent: String?, leagueKey: String?, store: DataStore, router: Router) {
+        guard let date, let opponent else { return }
+        Haptics.tap()
+        Task {
+            let keys = [leagueKey].compactMap { $0 } + store.prefs.homeLeagues.filter { $0.hasPrefix("soccer/") && $0 != leagueKey }.prefix(6)
+            let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = TimeZone(identifier: "UTC"); f.dateFormat = "yyyyMMdd"
+            let o = SearchIndex.fold(opponent), t = team.map(SearchIndex.fold)
+            func ok(_ c: Competitor) -> Bool { let n = SearchIndex.fold(c.name), s = SearchIndex.fold(c.shortName); return n.contains(o) || o.contains(n) || s == o }
+            for k in keys {
+                for off in [0, -1, 1] {
+                    let d = f.string(from: date.addingTimeInterval(Double(off) * 86400))
+                    guard let sb = try? await ESPNClient.shared.scoreboardOne(k, dates: d) else { continue }
+                    if let g = sb.games.first(where: { g in g.competitors.contains(where: ok) && (t == nil || g.competitors.contains { c in let n = SearchIndex.fold(c.name); return n.contains(t!) || t!.contains(n) || SearchIndex.fold(c.shortName) == t! }) }) {
+                        router.push(g); return
+                    }
+                }
+            }
+            ToastCenter.shared.show(L.s("Game page not available"), symbol: "sportscourt.fill", anchor: .center)
+        }
+    }
+}
+
+/// Round face photo with a soft ring (face-aware framing comes from CachedImage .fill/.top).
+struct PPFace: View {
+    let urls: [URL]
+    let name: String
+    var size: CGFloat = 44
+    var ring: Color = Color.white.opacity(0.25)
+    var body: some View {
+        CachedImage(urls: urls, contentMode: .fill, fillAlignment: .top) {
+            Circle().fill(LinearGradient(colors: [ring.opacity(0.6), DS.s3], startPoint: .top, endPoint: .bottom))
+                .overlay(Text(PlayerAvatar.initials(name)).font(.rounded(size * 0.34, .heavy)).foregroundStyle(.white.opacity(0.9)))
+        }
+        .frame(width: size, height: size)
+        .background(Circle().fill(DS.s2))
+        .clipShape(Circle())
+        .overlay(Circle().strokeBorder(ring, lineWidth: max(1.5, size / 40)))
+        .accessibilityHidden(true)
+    }
+}
+
+/// Glass chip used in heroes ("🇪🇸 Spain", "36 · born 7 Nov 1990").
+struct PPChip: View {
+    let text: String
+    var flag: URL? = nil
+    var body: some View {
+        HStack(spacing: 6) {
+            if let flag { CachedImage(flag, contentMode: .fill) { Color.white.opacity(0.2) }.frame(width: 18, height: 18).clipShape(Circle()) }
+            Text(text).font(.rounded(14, .bold)).lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .padding(.horizontal, 11).frame(height: 30)
+        .i20Glass(Capsule())
+    }
+}
+
+/// Simple wrapping layout for chips.
+struct FlowRow: Layout {
+    var spacing: CGFloat = 8
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let w = proposal.width ?? 360
+        var x: CGFloat = 0, y: CGFloat = 0, row: CGFloat = 0
+        for s in subviews {
+            let z = s.sizeThatFits(.unspecified)
+            if x > 0, x + z.width > w { x = 0; y += row + spacing; row = 0 }
+            x += z.width + spacing; row = max(row, z.height)
+        }
+        return CGSize(width: w, height: y + row)
+    }
+    func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x: CGFloat = 0, y: CGFloat = 0, row: CGFloat = 0
+        let rtl = L.isArabic
+        for s in subviews {
+            let z = s.sizeThatFits(.unspecified)
+            if x > 0, x + z.width > b.width { x = 0; y += row + spacing; row = 0 }
+            let px = rtl ? b.maxX - x - z.width : b.minX + x
+            s.place(at: CGPoint(x: px, y: b.minY + y), proposal: ProposedViewSize(z))
+            x += z.width + spacing; row = max(row, z.height)
+        }
+    }
+}
+
+/// Card shell for every people-page section: glass card, icon + title + quiet trailing line.
+struct PPCard<Content: View>: View {
+    let symbol: String
+    let title: String
+    var trailing: String? = nil
+    var tint: Color = DS.mint
+    @ViewBuilder var content: () -> Content
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                I20Icon(symbol, size: 17, weight: .bold).foregroundStyle(tint)
+                Text(title).font(.rounded(19, .heavy)).lineLimit(1).minimumScaleFactor(0.8)
+                Spacer(minLength: 6)
+                if let trailing { Text(trailing).font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary).lineLimit(1).minimumScaleFactor(0.75) }
+            }
+            content()
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassCard(radius: 26)
+    }
+}
+
+/// One "last games" row: date · crest + opponent (H/A, extra) · score · trailing pill. Taps open the game.
+struct PPGameRow: View {
+    let date: Date?
+    let crest: URL?
+    let opponent: String
+    var home: Bool? = nil
+    var extra: String? = nil
+    let score: String
+    var pill: (String, Color)? = nil
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Text(date.map { $0.formatted(.dateTime.day().month(.abbreviated)) } ?? "").font(.rounded(13, .semibold)).foregroundStyle(Theme.tertiary)
+                    .frame(width: 52, alignment: .leading).lineLimit(1).minimumScaleFactor(0.7)
+                TeamLogo(url: crest, size: 26, fallbackText: String(opponent.prefix(3)))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(opponent).font(.rounded(16, .bold)).lineLimit(1).minimumScaleFactor(0.8)
+                    let sub = [home.map { $0 ? L.s("Home") : L.s("Away") }, extra].compactMap { $0 }.joined(separator: " · ")
+                    if !sub.isEmpty { Text(sub).font(.rounded(12, .semibold)).foregroundStyle(Theme.secondary).lineLimit(1) }
+                }
+                Spacer(minLength: 6)
+                Text(score).font(.num(17, .heavy)).monospacedDigit().environment(\.layoutDirection, .leftToRight)
+                if let pill {
+                    Text(pill.0).font(.num(14, .heavy)).foregroundStyle(.black).frame(minWidth: 38).padding(.vertical, 4)
+                        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(pill.1))
+                }
+            }
+            .frame(minHeight: 46).contentShape(Rectangle())
+        }
+        .buttonStyle(PressableRowStyle())
+    }
+
+    static func ratingColor(_ r: Double) -> Color {
+        switch r {
+        case 8...: Color(red: 0.25, green: 0.55, blue: 1.0)
+        case 7..<8: Color(red: 0.30, green: 0.85, blue: 0.45)
+        case 6..<7: Color(red: 0.98, green: 0.78, blue: 0.25)
+        default: Color(red: 1.0, green: 0.42, blue: 0.35)
+        }
+    }
+}
+
+/// A number tile with a plain label.
+struct PPTile: View {
+    let value: String
+    let label: String
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(label).font(.rounded(12, .semibold)).foregroundStyle(Theme.secondary).lineLimit(2).minimumScaleFactor(0.8)
+            Text(value).font(.num(24, .heavy)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+        }
+        .frame(maxWidth: .infinity, minHeight: 64, alignment: .topLeading)
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.white.opacity(0.06)))
+    }
+}
+
+/// Our own trophy tile (illustrated cup, never an official trophy design).
+struct PPTrophy: View {
+    let name: String
+    let years: String
+    var count: Int = 1
+    var body: some View {
+        VStack(spacing: 5) {
+            ZStack(alignment: .topTrailing) {
+                I20Icon("trophy.fill", size: 26, weight: .bold).foregroundStyle(LinearGradient(colors: [Theme.gold, Color(red: 0.8, green: 0.6, blue: 0.2)], startPoint: .top, endPoint: .bottom))
+                    .frame(width: 44, height: 36)
+                if count > 1 { Text("×\(count)").font(.num(11, .heavy)).padding(.horizontal, 4).background(Capsule().fill(Color.black.opacity(0.6))).offset(x: 10, y: -4) }
+            }
+            Text(L.s(name)).font(.rounded(12, .bold)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8)
+            Text(years).font(.num(11, .semibold)).foregroundStyle(Theme.gold).lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .frame(maxWidth: .infinity, minHeight: 104)
+        .padding(.vertical, 8).padding(.horizontal, 4)
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.white.opacity(0.05)))
+    }
+    /// "2015/2016" → "16"; several seasons → "11 · 13 · 16" (at most 4, then "+n").
+    static func years(_ seasons: [String]) -> String {
+        let ys = seasons.map { s -> String in
+            let parts = s.split(separator: "/")
+            if let last = parts.last, parts.count == 2 { return String(last.suffix(2)) }
+            return String(s.suffix(4))
+        }.sorted()
+        if ys.count == 1, let s = seasons.first, s.count == 4 { return s }
+        if ys.count == 1, let s = seasons.first { let p = s.split(separator: "/"); return p.count == 2 ? String(p[1]) : s }
+        return ys.prefix(4).joined(separator: " · ") + (ys.count > 4 ? " +\(ys.count - 4)" : "")
+    }
+}
+
+/// Career line: crest, team, years, apps.
+struct PPCareerRow: View {
+    let crest: URL?
+    let team: String
+    let years: String
+    let value: String?
+    let unit: String
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                TeamLogo(url: crest, size: 30, fallbackText: String(team.prefix(3)))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(team).font(.rounded(16, .bold)).lineLimit(1)
+                    Text(years).font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary).lineLimit(1)
+                }
+                Spacer()
+                if let value {
+                    VStack(alignment: .trailing, spacing: 0) {
+                        Text(value).font(.num(18, .heavy)).monospacedDigit()
+                        Text(unit).font(.rounded(11, .semibold)).foregroundStyle(Theme.tertiary)
+                    }
+                }
+            }
+            .frame(minHeight: 48).contentShape(Rectangle())
+        }
+        .buttonStyle(PressableRowStyle())
+    }
+}
+
+/// Skeletons for a people page while it loads (capped: the page shows what it has after a few seconds).
+struct PPSkeleton: View {
+    var body: some View {
+        VStack(spacing: 12) { SkeletonCard(lines: 3); SkeletonCard(lines: 4); SkeletonCard(lines: 3) }
+    }
+}
