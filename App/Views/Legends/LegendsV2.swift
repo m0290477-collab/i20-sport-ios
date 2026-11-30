@@ -457,7 +457,9 @@ struct EraTimeline: View {
                 Text(L.s("Eras")).font(.serif(20))
             }
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: 0) {
+                // Build 17 (device: Legends opens with a ~140 ms hang): decades build as they scroll in (was every
+                // decade's portraits at once).
+                LazyHStack(alignment: .top, spacing: 0) {
                     ForEach(decades, id: \.self) { d in
                         let group = legends.filter { $0.debutDecade == d }
                         VStack(spacing: 8) {
