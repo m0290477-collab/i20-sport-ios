@@ -25,6 +25,13 @@
 // Google News links are resolved to the publisher's own URL when Google answers (cached), else left as is.
 // Nothing is downloaded or re-hosted: the app plays YouTube's own player; news opens the publisher's page.
 // Every list is empty (never guessed) when nothing matches.
+// Thumbs (2026-11-30, owner: no photo-less cards): every RSS image shape is read (media:content / media:thumbnail /
+// media:group, enclosure image/*, itunes:image, first real <img> in description / content:encoded), the largest wins,
+// known small CDN sizes are upgraded (BBC ichef 240 → 976, WordPress ?w= → 1200, NY Post's encoded paths). An item
+// still without one gets its article page read once (og:image / twitter:image / JSON-LD image; ≤512 KB, 5 s,
+// 4 at a time), remembered per URL (LRU + /data/thumbs.json). Only https absolute URLs. An item with no image is not
+// listed in /x/news, /x/news/latest nor pushed on /events. /x/news and /x/videos with no team/home/away/player = the
+// league's latest (same as /latest).
 
 const https = require('https');
 const crypto = require('crypto'); const zlib = require('zlib'); const fs = require('fs'); const path = require('path');
@@ -52,7 +59,9 @@ const LEAGUE_WORD = {
 // (checked 2026-11-30); ESPN (403), NBA.com/NHL.com/MLB.com/Guardian (403/404) do not.
 const NEWS = {
   soccer: [['BBC Sport', 'https://feeds.bbci.co.uk/sport/football/rss.xml'], ['Sky Sports', 'https://www.skysports.com/rss/12040'],
-    ['CBS Sports', 'https://www.cbssports.com/rss/headlines/soccer/']],
+    ['CBS Sports', 'https://www.cbssports.com/rss/headlines/soccer/'],
+    // 2026-11-30: league-specific publishers so LaLiga / Serie A screens don't depend on Google News (429s the VPS)
+    ['Football España', 'https://www.football-espana.net/feed', ['soccer/esp.1']], ['Football Italia', 'https://football-italia.net/feed/', ['soccer/ita.1']]],
   basketball: [['CBS Sports', 'https://www.cbssports.com/rss/headlines/nba/'], ['Yahoo Sports', 'https://sports.yahoo.com/nba/rss/'],
     ['RealGM', 'https://www.realgm.com/rss/wiretap/0/0.xml']],
   football: [['CBS Sports', 'https://www.cbssports.com/rss/headlines/nfl/'], ['Yahoo Sports', 'https://sports.yahoo.com/nfl/rss/'],
@@ -120,6 +129,99 @@ function mentionsPlayer(text, name, teams) {
 const unx = (s) => String(s || '').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&apos;|&#x27;/g, "'")
   .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16))).trim();
 
+/// ISO-8601 UTC exactly as before (Date#toISOString, e.g. 2026-11-30T17:48:13.000Z), or null.
+const isoZ = (v) => { if (v == null || v === '') return null; const d = typeof v === 'number' ? new Date(v) : new Date(String(v)); return isNaN(d) ? null : d.toISOString(); };
+
+// ── thumbnails ──────────────────────────────────────────────────────────────────────────────────────────────────
+const attr = (tag, name) => { const m = tag.match(new RegExp('\\b' + name + '\\s*=\\s*("([^"]*)"|\'([^\']*)\')', 'i')); return m ? unx(m[2] != null ? m[2] : m[3]) : null; };
+const BAD_IMG = /(\b|_)(1x1|pixel|spacer|blank|favicon|sprite|placeholder|default[-_]?(image|thumb|og)|logo)(\b|_|\.)|\.svg(\?|$)|\.gif(\?|$)|gravatar\.com|\/avatars?\//i;
+const AD_HOST = /doubleclick|googlesyndication|actionnetwork\.com|switchboard\.|adsrvr|amazon-adsystem/i;
+/// https + absolute (relative resolved against `base`), else null.
+function httpsAbs(u, base) {
+  if (!u) return null;
+  try { const x = new URL(String(u).trim(), base || undefined); return x.protocol === 'https:' && x.hostname.includes('.') ? x.href : null; } catch { return null; }
+}
+/// Known small CDN sizes → ~1200 px where the URL format allows it.
+function upgradeImg(u) {
+  if (!u) return u;
+  let x = u;
+  // NY Post / WordPress VIP sometimes percent-encode the whole path + query in feeds.
+  if (/^https:\/\/[^/]*nypost\.com\/wp-content%2F/i.test(x)) { try { const i = x.indexOf('/wp-content'); x = x.slice(0, i) + decodeURIComponent(x.slice(i)); } catch {} }
+  x = x.replace(/[?&]$/, '');
+  // BBC ichef: /ace/standard/240/ → 976 (largest standard rendition)
+  x = x.replace(/^(https:\/\/ichef\.bbci\.co\.uk\/(?:ace\/(?:standard|ws)|news))\/(\d{2,3})\//, (m, a, w) => (+w < 976 ? `${a}/976/` : m));
+  // Sky (365dm): /768x432/ etc. → /1600x900/
+  x = x.replace(/^(https:\/\/e\d\.365dm\.com\/\d\d\/\d\d)\/(\d{3})x(\d{3})\//, (m, a) => `${a}/1600x900/`);
+  // WordPress / Jetpack / VIP (?w= / ?resize=) incl. NY Post, NBC Sports (PFT)
+  try {
+    const p = new URL(x);
+    if (/(^|\.)(nypost\.com|wp\.com|wordpress\.com|nbcsports\.com|profootballtalk\.nbcsports\.com)$/i.test(p.hostname) || /\/wp-content\/uploads\//.test(p.pathname)) {
+      const w = +p.searchParams.get('w');
+      if (p.searchParams.has('resize') || p.searchParams.has('fit')) { p.searchParams.delete('resize'); p.searchParams.delete('fit'); p.searchParams.delete('h'); p.searchParams.set('w', '1200'); }
+      else if (/nypost\.com$/i.test(p.hostname) || (w && w < 1200)) { p.searchParams.delete('h'); p.searchParams.set('w', '1200'); }
+      x = p.href;
+    }
+  } catch {}
+  return x;
+}
+/// Every image an RSS <item> carries, largest first. Returns the best https URL or null.
+function feedThumb(i, base) {
+  const c = [];
+  const add = (u, w, h, pri) => {
+    const a = httpsAbs(u, base); if (!a || BAD_IMG.test(a) || AD_HOST.test(a)) return;
+    w = +w || 0; h = +h || 0;
+    if ((w && w < 120) || (h && h < 90)) return;            // icons, avatars, tracking pixels
+    if (w && h && (w / h > 3.2 || h / w > 2.5)) return;      // banners / skyscrapers (ads)
+    c.push({ u: a, w: w || pri, pri });
+  };
+  for (const m of i.matchAll(/<media:(content|thumbnail)\b[^>]*>/gi)) {
+    const t = m[0]; const type = attr(t, 'type') || ''; const med = attr(t, 'medium') || '';
+    if (/^(video|audio)/i.test(type) || /^(video|audio)$/i.test(med)) continue;
+    add(attr(t, 'url'), attr(t, 'width'), attr(t, 'height'), m[1].toLowerCase() === 'content' ? 700 : 400);
+  }
+  for (const m of i.matchAll(/<enclosure\b[^>]*>/gi)) { const t = m[0]; if (/^image\//i.test(attr(t, 'type') || '') || /\.(jpe?g|png|webp)(\?|$)/i.test(attr(t, 'url') || '')) add(attr(t, 'url'), 0, 0, 650); }
+  for (const m of i.matchAll(/<itunes:image\b[^>]*>/gi)) add(attr(m[0], 'href'), 0, 0, 300);
+  // first real <img> inside description / content:encoded (CDATA or entity-escaped)
+  for (const tag of ['content:encoded', 'description']) {
+    const body = unx((i.match(new RegExp('<' + tag + '>([\\s\\S]*?)<\\/' + tag + '>')) || [])[1] || '');
+    for (const m of body.matchAll(/<img\b[^>]*>/gi)) {
+      const t = m[0]; const st = attr(t, 'style') || '';
+      const w = attr(t, 'width') || (st.match(/width:\s*(\d+)px/) || [])[1]; const h = attr(t, 'height') || (st.match(/height:\s*(\d+)px/) || [])[1];
+      const n = c.length; add(attr(t, 'data-crop-orig-src') || attr(t, 'src') || attr(t, 'data-src'), w, h, 350);
+      if (c.length > n) break;
+    }
+  }
+  if (!c.length) return null;
+  c.sort((a, b) => (b.w - a.w) || (b.pri - a.pri));
+  return upgradeImg(c[0].u);
+}
+/// Original-size Yahoo (zenfs) files are multi-MB; the article page's og:image is a 1200 px rendition — prefer it.
+const wantsPage = (thumb) => !thumb || /^https:\/\/media\.zenfs\.com\//.test(thumb);
+/// og:image / twitter:image / JSON-LD image from an article page.
+function pageImage(html, base) {
+  const head = html.slice(0, 600000);
+  const meta = {};
+  for (const m of head.matchAll(/<meta\b[^>]*>/gi)) {
+    const t = m[0]; const k = (attr(t, 'property') || attr(t, 'name') || attr(t, 'itemprop') || '').toLowerCase(); const v = attr(t, 'content');
+    if (k && v && !meta[k]) meta[k] = v;
+  }
+  const order = ['og:image:secure_url', 'og:image', 'og:image:url', 'twitter:image', 'twitter:image:src', 'image', 'thumbnailurl'];
+  for (const k of order) { const u = httpsAbs(meta[k], base); if (u && !BAD_IMG.test(u)) return upgradeImg(u); }
+  for (const m of head.matchAll(/<script[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
+    let j; try { j = JSON.parse(m[1].trim()); } catch { continue; }
+    const pick = (o, d = 0) => {
+      if (!o || d > 6) return null;
+      if (typeof o === 'string') return null;
+      if (Array.isArray(o)) { for (const x of o) { const r = pick(x, d + 1); if (r) return r; } return null; }
+      if (o.image) { const im = o.image; const u = typeof im === 'string' ? im : Array.isArray(im) ? (typeof im[0] === 'string' ? im[0] : im[0] && (im[0].url || im[0].contentUrl)) : (im.url || im.contentUrl); if (u) return u; }
+      if (o['@graph']) return pick(o['@graph'], d + 1);
+      return null;
+    };
+    const u = httpsAbs(pick(j), base); if (u && !BAD_IMG.test(u)) return upgradeImg(u);
+  }
+  return null;
+}
+
 function make({ log = () => {}, broadcast = () => {}, dataDir = null } = {}) {
   const cache = new Map(); const inflight = new Map();
   /// Cached with in-flight sharing; a failure is remembered for `negTtl` (no hammering a 403) and an old value is served instead.
@@ -127,13 +229,17 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null } = {}) {
   async function cached(key, ttl, fn, negTtl = 5 * 60000, gen) {
     const c = cache.get(key);
     if (c && (gen === undefined || c.gen === gen) && Date.now() - c.at < (c.err ? negTtl : ttl)) { if (c.err) throw c.err; return c.v; }
-    if (inflight.has(key)) return inflight.get(key);
+    // Stale-while-revalidate: a value under 6 h old is answered at once and refreshed in the background.
+    const swr = c && !c.err && Date.now() - c.at < 6 * 3600000;
+    if (inflight.has(key)) return swr ? c.v : inflight.get(key);
     const p = (async () => {
       try { const v = await fn(); cache.set(key, { at: Date.now(), v, gen }); if (cache.size > 1500) cache.delete(cache.keys().next().value); return v; }
       catch (e) { if (c && !c.err) { cache.set(key, { at: Date.now() - ttl + negTtl, v: c.v, gen }); return c.v; } cache.set(key, { at: Date.now(), err: e }); throw e; }
       finally { inflight.delete(key); }
     })();
-    inflight.set(key, p); return p;
+    inflight.set(key, p);
+    if (swr) { p.catch(() => {}); return c.v; }
+    return p;
   }
   /// GET with a big header budget (YouTube's headers overflow fetch's 16 KB limit).
   function get(url, ms = 9000, headers = {}) {
@@ -182,9 +288,77 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null } = {}) {
   }
   const sha = (x) => crypto.createHash('sha1').update(x).digest('base64url');
 
+  // ── article-page images (og:image …), fetched once per URL ─────────────────────────────────────────────────
+  const THUMBS_FILE = dataDir && path.join(dataDir, 'thumbs.json');
+  const pimg = new Map();   // link → { u: url|null, at }
+  try { if (THUMBS_FILE && fs.existsSync(THUMBS_FILE)) for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(THUMBS_FILE, 'utf8')))) pimg.set(k, v); } catch {}
+  let pimgDirty = false;
+  const pimgSave = () => { if (!pimgDirty || !THUMBS_FILE) return; pimgDirty = false;
+    try { const tmp = THUMBS_FILE + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(Object.fromEntries([...pimg].slice(-6000)))); fs.renameSync(tmp, THUMBS_FILE); } catch (e) { log('b22 thumbs save', e.message); } };
+  setInterval(pimgSave, 60000).unref?.();
+  const tstats = { fetched: 0, found: 0, none: 0, errors: 0, queued: 0 };
+  const pimgGet = (link) => { const e = pimg.get(link); if (!e) return undefined;
+    if (e.u) return e.u; return Date.now() - e.at < 6 * 3600000 ? null : undefined; };   // a miss is retried after 6 h
+  const pimgPut = (link, u) => { pimg.delete(link); pimg.set(link, { u: u || null, at: Date.now() }); while (pimg.size > 6000) pimg.delete(pimg.keys().next().value); pimgDirty = true; gen.thumb++; };
+  let active = 0; const queue = [];
+  const slot = () => new Promise((r) => { if (active < 4) { active++; r(); } else queue.push(r); });
+  const release = () => { const n = queue.shift(); if (n) n(); else active--; };
+  const pending = new Map();
+  /// The article page's image for `link` (cached; one fetch per URL ever, misses retried after 6 h).
+  function pageThumb(link) {
+    const c = pimgGet(link); if (c !== undefined) return Promise.resolve(c);
+    if (pending.has(link)) return pending.get(link);
+    if (!/^https:\/\//.test(link) || /^https:\/\/news\.google\.com\//.test(link)) return Promise.resolve(null);
+    if (blockedUntil(link)) return Promise.resolve(null);
+    tstats.queued++;
+    const p = (async () => {
+      await slot();
+      try {
+        const html = await new Promise((resolve, reject) => {
+          const go = (u, hops) => {
+            const req = https.get(u, { maxHeaderSize: 262144, headers: { 'User-Agent': UA, Accept: 'text/html,application/xhtml+xml', 'Accept-Language': 'en-US,en;q=0.9', 'Accept-Encoding': 'gzip' } }, (r) => {
+              if (r.statusCode >= 300 && r.statusCode < 400 && r.headers.location && hops < 3) { r.resume(); return go(new URL(r.headers.location, u).href, hops + 1); }
+              if (r.statusCode !== 200) { r.resume(); return reject(Object.assign(new Error('HTTP ' + r.statusCode), { status: r.statusCode })); }
+              const z = /gzip/i.test(r.headers['content-encoding'] || '') ? r.pipe(zlib.createGunzip()) : r;
+              let b = ''; z.setEncoding('utf8');
+              z.on('data', (d) => { b += d; if (b.length > 512 * 1024 || /<\/head>/i.test(d)) { req.destroy(); resolve(b); } });
+              z.on('end', () => resolve(b)); z.on('error', () => resolve(b));
+            });
+            req.setTimeout(5000, () => req.destroy(new Error('timeout'))); req.on('error', (e) => reject(e));
+          };
+          go(link, 0);
+        });
+        tstats.fetched++;
+        const u = pageImage(html, link); pimgPut(link, u); u ? tstats.found++ : tstats.none++; return u;
+      } catch (e) {
+        tstats.errors++;
+        if (e.status === 429 || e.status >= 500) hostFail(link, e.status);
+        pimgPut(link, null); return null;
+      } finally { release(); pending.delete(link); }
+    })();
+    pending.set(link, p); return p;
+  }
+  /// Give a news item its best image (feed → page). Mutates `n.thumb`; resolves to it (or null).
+  async function enrich(n) {
+    if (n.thumb && !wantsPage(n.thumb)) return n.thumb;
+    let link = n.link;
+    if (/^https:\/\/news\.google\.com\//.test(link)) { link = await gnResolve(link); if (link !== n.link) n.link = link; }
+    const u = await pageThumb(link);
+    if (u) n.thumb = u;
+    return n.thumb || null;
+  }
+  /// Enrich a list, waiting at most `ms` (the rest finish in the background and land on the next read).
+  async function enrichAll(items, ms) {
+    const all = Promise.all(items.map((n) => enrich(n).catch(() => null)));
+    await Promise.race([all, new Promise((r) => setTimeout(r, ms))]);
+    return items;
+  }
+  /// Cached page image applied synchronously (no fetch).
+  const applyCached = (n) => { if (wantsPage(n.thumb)) { const c = pimgGet(n.link); if (c) n.thumb = c; } return n; };
+
   // Polled feeds. A feed's first good read only primes it (nothing is "new" at boot); later reads push what is new.
   const polled = new Map();   // url → feed state
-  const gen = { news: 0, yt: 0 };
+  const gen = { news: 0, yt: 0, thumb: 0 };
   const stats = { delays: [], pushed: { news: 0, video: 0 }, websub: { notes: 0, bad: 0, verified: {}, last: [] }, started: null };
   const seenNews = new Map();  // fold(title)|link → first-seen ms (across feeds: one story, one push)
   const seenVid = new Map();   // videoId → { at, via }
@@ -195,7 +369,7 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null } = {}) {
   function recordDelay(kind, src, it, via) {
     const pub = Date.parse(it.published || ''); if (!Number.isFinite(pub)) return;
     const d = Math.round((Date.now() - pub) / 1000); if (d > 6 * 3600 || d < -600) return;   // older = a re-dated story, not a new one
-    stats.delays.push({ kind, src, title: String(it.title).slice(0, 90), published: it.published, seen: new Date().toISOString(), delaySec: d, via });
+    stats.delays.push({ kind, src, title: String(it.title).slice(0, 90), published: it.published, seen: isoZ(Date.now()), delaySec: d, via });
     if (stats.delays.length > 200) stats.delays.shift();
   }
   const toClients = (leagues) => (c) => !c.leagues || c.leagues.size === 0 || leagues.some((l) => c.leagues.has(l));
@@ -208,10 +382,10 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null } = {}) {
       let title = unx((i.match(/<title>([\s\S]*?)<\/title>/) || [])[1]).replace(/\s+/g, ' ');
       if (source !== src && title.endsWith(' - ' + source)) title = title.slice(0, -(source.length + 3));
       return { title, desc: unx((i.match(/<description>([\s\S]*?)<\/description>/) || [])[1]).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 300),
-        link, source, published: (() => { const d = new Date(unx((i.match(/<pubDate>([\s\S]*?)<\/pubDate>/) || [])[1])); return isNaN(d) ? null : d.toISOString(); })(),
-        thumb: (i.match(/<media:thumbnail[^>]*url="([^"]+)"/) || i.match(/<media:content[^>]*url="([^"]+)"/) || i.match(/<enclosure[^>]*url="([^"]+)"/) || [])[1] || null };
+        link, source, published: isoZ(unx((i.match(/<pubDate>([\s\S]*?)<\/pubDate>/) || i.match(/<dc:date>([\s\S]*?)<\/dc:date>/) || [])[1])),
+        thumb: feedThumb(i, link) };
     }).filter((n) => n.title && /^https:\/\//.test(n.link) && !/\/(sounds|iplayer|programmes|betting)\//.test(n.link)
-      && !/latest .*news from|wiretap$|^(live|watch live)\b/i.test(n.title));
+      && !/latest .*news from|wiretap$|^(live|watch live)\b/i.test(n.title)).map(applyCached);
   }
   function parseYT(cid, x) {
     const channel = unx((x.match(/<author>\s*<name>([\s\S]*?)<\/name>/) || [])[1]);
@@ -223,11 +397,11 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null } = {}) {
     }).filter((v) => v.videoId && v.title);
   }
   const newsKey = (n) => fold(n.title).slice(0, 60);
-  const pubNews = (n, f) => ({ id: sha(n.link).slice(0, 12), title: n.title, link: n.link, source: n.source, published: n.published, thumb: n.thumb,
-    sport: f.sport, seen: n.seen ? new Date(n.seen).toISOString() : null });
+  const pubNews = (n, f) => ({ id: sha(n.link).slice(0, 12), title: n.title, link: n.link, source: n.source, published: isoZ(n.published), thumb: n.thumb,
+    sport: f.sport, seen: n.seen ? isoZ(n.seen) : null });
   const LIVEISH = /🔴|\blive\b|livestream|watchalong|premiere/i;
   const pubVid = (v) => ({ videoId: v.videoId, title: v.title, published: v.published, channel: v.channel, channelId: v.channelId, leagues: chLeagues(v.channelId),
-    thumb: v.thumb || `https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg`, seen: seenVid.get(v.videoId) ? new Date(seenVid.get(v.videoId).at).toISOString() : null });
+    thumb: v.thumb || `https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg`, seen: seenVid.get(v.videoId) ? isoZ(seenVid.get(v.videoId).at) : null });
   const videoOk = (v) => !SHORTISH.test(v.title + ' ' + (v.desc || '')) && !LIVEISH.test(v.title);
 
   function ingestNews(f, items) {
@@ -239,14 +413,19 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null } = {}) {
     }
     trim(seenNews, 4000);
     f.items = items; f.primed = true;
+    // every item gets its image looked up once (cached per URL), so the lists fill without waiting on a request
+    for (const n of items) if (wantsPage(n.thumb)) enrich(n).catch(() => {});
     if (!fresh.length) return;
     gen.news++;
-    for (const n of fresh) {
-      recordDelay('news', f.src, n, 'poll');
-      if (Date.now() - Date.parse(n.published || 0) > 36 * 3600000) continue;   // an old story re-surfacing is not news
-      stats.pushed.news++;
-      broadcast({ type: 'news', sport: f.sport, leagues: sportLeagues(f.sport), item: pubNews(n, f) }, toClients(sportLeagues(f.sport)));
-    }
+    for (const n of fresh) recordDelay('news', f.src, n, 'poll');
+    (async () => {
+      for (const n of fresh) {
+        if (Date.now() - Date.parse(n.published || 0) > 36 * 3600000) continue;   // an old story re-surfacing is not news
+        if (!(await Promise.race([enrich(n).catch(() => null), new Promise((r) => setTimeout(() => r(n.thumb || null), 8000))]))) { stats.pushed.noThumb = (stats.pushed.noThumb || 0) + 1; continue; }
+        stats.pushed.news++;
+        broadcast({ type: 'news', sport: f.sport, leagues: sportLeagues(f.sport), item: pubNews(n, f) }, toClients(sportLeagues(f.sport)));
+      }
+    })().catch((e) => log('b22 push', e.message));
     log('b21 news +' + fresh.length, f.src, f.sport);
   }
   async function ingestVideos(cid, items, via, primed) {
@@ -299,7 +478,7 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null } = {}) {
     const f = { items: [], primed: false, polls: 0, n200: 0, n304: 0, same: 0, errors: 0, etag: null, lm: null, hash: null, at: 0, ok: 0, slowUntil: 0, ...o };
     polled.set(f.url, f); return f;
   }
-  for (const [sport, list] of Object.entries(NEWS)) for (const [src, url] of list) addFeed({ url, kind: 'news', src, sport, every: [30000, 60000] });
+  for (const [sport, list] of Object.entries(NEWS)) for (const [src, url, leagues] of list) addFeed({ url, kind: 'news', src, sport, leagues: leagues || null, every: [30000, 60000] });
   const ytUrl = (cid) => `https://www.youtube.com/feeds/videos.xml?playlist_id=UULF${cid.slice(2)}`;
   for (const cid of new Set(Object.values(CH))) addFeed({ url: ytUrl(cid), kind: 'yt', cid, src: cid, every: [45000, 60000] });
   const kick = (cid, ms) => { const f = polled.get(ytUrl(cid)); if (f && running) schedule(f, ms); };
@@ -389,7 +568,7 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null } = {}) {
     }, 6 * 3600000).catch(() => link);
   };
   /// Resolve up to `n` Google News links, waiting at most `ms` (the rest stay Google links and resolve in the background).
-  async function resolveLinks(items, n = 8, ms = 3500) {
+  async function resolveLinks(items, n = 8, ms = 1500) {
     const todo = items.slice(0, n).filter((x) => /^https:\/\/news\.google\.com\//.test(x.link));
     if (!todo.length) return items;
     const all = Promise.all(todo.map(async (x) => { const u = await gnResolve(x.link); if (u !== x.link) x.link = u; }));
@@ -558,6 +737,8 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null } = {}) {
       return items;
     });
   };
+  /// A list promise, or [] after `ms` (the fetch keeps going and is cached for the next read).
+  const within = (p, ms) => Promise.race([p.catch(() => []), new Promise((r) => setTimeout(() => r([]), ms))]);
   const SPORT_WORD = { soccer: 'football', basketball: 'NBA', football: 'NFL', hockey: 'NHL', baseball: 'MLB' };
   async function newsFor(league, teams, player) {
     const sport = String(league || '').split('/')[0];
@@ -570,14 +751,15 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null } = {}) {
       items = items.filter(match);
       if (GNEWS_FALLBACK && items.length < 3) {
         const q = player ? `"${player}"` : `"${teams[0]}" ${SPORT_WORD[sport] || ''}`;
-        const g = await newsFeed('Google News', `https://news.google.com/rss/search?q=${encodeURIComponent(q.trim() + ' when:10d')}&hl=en-US&gl=US&ceid=US:en`).catch(() => []);
+        const g = await within(newsFeed('Google News', `https://news.google.com/rss/search?q=${encodeURIComponent(q.trim() + ' when:10d')}&hl=en-US&gl=US&ceid=US:en`), 2000);
         items = items.concat(g.filter(fresh).filter((n) => GNEWS_OK.test(n.source) && match({ title: n.title, desc: '' })));
       }
     } else if (LEAGUE_KW[league]) {
-      const kw = LEAGUE_KW[league]; const hit = (n) => kw.some((k) => (' ' + fold(n.title + ' ' + n.desc) + ' ').includes(' ' + k + ' '));
-      items = items.filter(hit).concat(league === 'soccer/eng.1' ? items.filter((n) => !hit(n) && n.source !== 'CBS Sports') : []);
+      const kw = LEAGUE_KW[league]; const own = (NEWS[sport] || []).filter((x) => x[2] && x[2].includes(league)).map((x) => x[0]);
+      const hit = (n) => own.includes(n.source) || kw.some((k) => (' ' + fold(n.title + ' ' + n.desc) + ' ').includes(' ' + k + ' '));
+      items = items.filter(hit).concat(league === 'soccer/eng.1' ? items.filter((n) => !hit(n) && !['CBS Sports', 'Football España', 'Football Italia'].includes(n.source)) : []);
       if (GNEWS_FALLBACK && items.length < 5) {
-        const g = await newsFeed('Google News', `https://news.google.com/rss/search?q=${encodeURIComponent('"' + LEAGUE_WORD[league] + '" when:3d')}&hl=en-US&gl=US&ceid=US:en`).catch(() => []);
+        const g = await within(newsFeed('Google News', `https://news.google.com/rss/search?q=${encodeURIComponent('"' + LEAGUE_WORD[league] + '" when:3d')}&hl=en-US&gl=US&ceid=US:en`), 2000);
         items = items.concat(g.filter(fresh).filter((n) => GNEWS_OK.test(n.source) && hit(n)));
       }
     }
@@ -588,8 +770,10 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null } = {}) {
       items.sort((a, b) => Date.parse(b.published || 0) - Date.parse(a.published || 0));
       const per = new Map(); items = items.filter((n) => { const c = (per.get(n.source) || 0) + 1; per.set(n.source, c); return c <= 4; });
     }
-    items = items.slice(0, 8).map(({ desc, seen, ...n }) => ({ ...n }));
-    return resolveLinks(items);
+    items = items.slice(0, 16).map(({ desc, seen, ...n }) => ({ ...n, published: isoZ(n.published) }));
+    await resolveLinks(items, 16);
+    await enrichAll(items, 1500);
+    return items.filter((n) => n.thumb).slice(0, 8);   // owner: no photo-less cards
   }
 
   // ── newest-first lists (no team needed) ────────────────────────────────────────────────────────────────────
@@ -598,7 +782,7 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null } = {}) {
     const fs_ = [...polled.values()].filter((f) => f.kind === 'news' && (!sport || f.sport === sport));
     let items = fs_.flatMap((f) => f.items.map((n) => ({ n, f })));
     if (LEAGUE_KW[league]) {
-      const kw = LEAGUE_KW[league]; const hit = items.filter(({ n }) => kw.some((k) => (' ' + fold(n.title + ' ' + n.desc) + ' ').includes(' ' + k + ' ')));
+      const kw = LEAGUE_KW[league]; const hit = items.filter(({ n, f }) => (f.leagues && f.leagues.includes(league)) || kw.some((k) => (' ' + fold(n.title + ' ' + n.desc) + ' ').includes(' ' + k + ' ')));
       if (hit.length >= 3) items = hit;
     }
     const t = (x) => Date.parse(x.n.published || '') || x.n.seen || 0;
@@ -606,6 +790,7 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null } = {}) {
     const seen = new Set(); const sinceT = Date.parse(since || '');
     return items.filter(({ n }) => { const k = newsKey(n); if (seen.has(k)) return false; seen.add(k); return true; })
       .filter((x) => !Number.isFinite(sinceT) || t(x) > sinceT).filter((x) => Date.now() - t(x) < 10 * 864e5)
+      .filter(({ n }) => applyCached(n).thumb && /^https:\/\//.test(n.thumb))
       .slice(0, limit).map(({ n, f }) => pubNews(n, f));
   }
   async function latestVideos(league, limit, since) {
@@ -623,7 +808,7 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null } = {}) {
   const json = (res, code, obj, cache = 'public, max-age=600') => {
     res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': cache }); res.end(JSON.stringify(obj));
   };
-  const lastUpdate = (kind) => { const t = Math.max(0, ...[...polled.values()].filter((f) => f.kind === kind).map((f) => f.at)); return t ? new Date(t).toISOString() : null; };
+  const lastUpdate = (kind) => { const t = Math.max(0, ...[...polled.values()].filter((f) => f.kind === kind).map((f) => f.at)); return t ? isoZ(t) : null; };
   function etagJson(req, res, obj) {
     const body = JSON.stringify(obj); const tag = '"' + sha(body).slice(0, 22) + '"';
     const h = { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=5, must-revalidate', ETag: tag, 'Access-Control-Allow-Origin': '*', 'Access-Control-Expose-Headers': 'ETag' };
@@ -647,15 +832,29 @@ setTimeout(function(){if(!window.YT||!YT.Player)post('error:load')},8000);
   const routes = {
     'GET /x/videos': async (req, res, url) => {
       try {
-        const v = await videosCached(q(url, 'league', 40), q(url, 'home'), q(url, 'away'), q(url, 'kickoff', 30), q(url, 'team'));
+        const lg = q(url, 'league', 40), home = q(url, 'home'), away = q(url, 'away'), team = q(url, 'team');
+        // no game / team: the league's latest official uploads (same as /x/videos/latest?league=)
+        const v = (home && away) || team ? await videosCached(lg, home, away, q(url, 'kickoff', 30), team)
+          : (await cached('vl:' + lg, 60000, () => latestVideos(lg, 20), 30000, gen.yt)).map(({ videoId, title, published, channel, thumb }) => ({ videoId, title, published, channel, thumb }));
         json(res, 200, { videos: v }, 'public, max-age=15');
       } catch (e) { log('b20m videos', e.message); json(res, 200, { videos: [] }, 'no-store'); }
     },
     'GET /x/news': async (req, res, url) => {
       try {
         const teams = ['team', 'team2'].map((k) => q(url, k)).filter(Boolean);
+        if (!teams.length && !q(url, 'player')) {
+          // no team / player: the league's latest (same as /x/news/latest?league=), topped up with league headlines
+          const lg = q(url, 'league', 40);
+          let n = latestNews(lg, 20).map(({ title, link, source, published, thumb }) => ({ title, link, source, published, thumb }));
+          if (n.length < 8) {
+            const extra = await cached(`nw:${lg}||`, 10 * 60000, () => newsFor(lg, [], ''), 5 * 60000, gen.news + ':' + gen.thumb).catch(() => []);
+            const have = new Set(n.map((x) => fold(x.title).slice(0, 60)));
+            n = n.concat(extra.filter((x) => !have.has(fold(x.title).slice(0, 60)))).slice(0, 20);
+          }
+          return json(res, 200, { news: n }, 'public, max-age=15');
+        }
         const n = await cached(`nw:${q(url, 'league', 40)}|${teams.map(fold).join(',')}|${fold(q(url, 'player'))}`, 10 * 60000,
-          () => newsFor(q(url, 'league', 40), teams, q(url, 'player')), 5 * 60000, gen.news);
+          () => newsFor(q(url, 'league', 40), teams, q(url, 'player')), 5 * 60000, gen.news + ':' + gen.thumb);
         json(res, 200, { news: n }, 'public, max-age=15');
       } catch (e) { log('b20m news', e.message); json(res, 200, { news: [] }, 'no-store'); }
     },
@@ -675,7 +874,7 @@ setTimeout(function(){if(!window.YT||!YT.Player)post('error:load')},8000);
       const d = stats.delays.map((x) => x.delaySec).sort((a, b) => a - b);
       const med = (arr) => (arr.length ? arr[Math.floor(arr.length / 2)] : null);
       const by = (k) => stats.delays.filter((x) => x.kind === k).map((x) => x.delaySec).sort((a, b) => a - b);
-      json(res, 200, { started: stats.started, pushed: stats.pushed,
+      json(res, 200, { started: stats.started, pushed: stats.pushed, thumbs: { ...tstats, cached: pimg.size, active, waiting: queue.length },
         delay: { all: { n: d.length, medianSec: med(d) }, news: { n: by('news').length, medianSec: med(by('news')) }, video: { n: by('video').length, medianSec: med(by('video')) } },
         recent: stats.delays.slice(-25).reverse(),
         websub: { notes: stats.websub.notes, bad: stats.websub.bad, last: stats.websub.last.slice(-10), verified: Object.keys(stats.websub.verified).length, channels: new Set(Object.values(CH)).size },
@@ -721,4 +920,4 @@ setTimeout(function(){if(!window.YT||!YT.Player)post('error:load')},8000);
   return { routes, videosFor, newsFor, candidates, clubChannel, start, latestNews, latestVideos, stats };
 }
 
-module.exports = { make, aliases, mentions };
+module.exports = { make, aliases, mentions, feedThumb, pageImage, upgradeImg, isoZ };
