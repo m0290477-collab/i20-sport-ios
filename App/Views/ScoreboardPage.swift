@@ -61,8 +61,7 @@ struct ScoreboardPage: View {
                         // segment's animation (an animated removal re-laid the whole list out over several frames).
                         Group {
                             if let md = MatchDayPick.pick(store: store) { MatchDayCard(game: md.0, teamId: md.1).id("matchday-" + md.0.id).padding(.bottom, 12) }
-                            if !store.prefs.followedPlayers.isEmpty { YourPlayersCard().padding(.bottom, 12) }
-                            if !store.prefs.followedTeams.isEmpty { MyTeamsSummaryCard().padding(.bottom, 12) }
+                            // Build 18 (owner): no Your Players / My Teams cards on Home (both are in the ☰ menu).
                         }
                         .transaction { $0.animation = nil }
                     }
@@ -330,7 +329,7 @@ struct ScoreboardPage: View {
                 VStack(spacing: 6) {
                     Text(day.emptyText).font(.rounded(14, .semibold)).foregroundStyle(Theme.secondary)
                         .frame(maxWidth: .infinity).padding(.top, 14)
-                    MyTeamsSummaryCard(embedded: true)
+                    MyTeamsSummaryCard()
                 }
                 .h3Segment(.middle)
             } else if mine.isEmpty {

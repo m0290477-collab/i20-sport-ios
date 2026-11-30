@@ -1,122 +1,24 @@
 import SwiftUI
 
-// MARK: - Home X1 (approved 2026-11-29, i20-play X1): Your Players + My Teams on top of the day card
-
-/// Followed players: photo, club and today's game, a tap opens the profile; "+ Add" leads to My Players.
-struct YourPlayersCard: View {
-    @Environment(DataStore.self) private var store
-    @Environment(Router.self) private var router
-
-    var body: some View {
-        let players = store.prefs.followedPlayers
-        VStack(alignment: .leading, spacing: 12) {
-            Button { router.go(.myPlayers) } label: {
-                HStack(spacing: 8) {
-                    Glyph(name: "follow", size: 18).foregroundStyle(DS.champagne)
-                    Text(L.s("Your Players")).font(.system(size: 18, weight: .bold)).foregroundStyle(DS.pearl)
-                    Text("\(players.count)").font(.num(12, .bold)).foregroundStyle(DS.champagne)
-                        .padding(.horizontal, 6).frame(minWidth: 20, minHeight: 20)
-                        .background(Capsule().fill(DS.champagne.opacity(0.16)))
-                    Spacer()
-                    Glyph(name: "chev", size: 15).foregroundStyle(DS.slate)
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 10) {
-                    ForEach(players) { p in card(p) }
-                    Button { router.go(.myPlayers) } label: {
-                        VStack(spacing: 8) {
-                            Glyph(name: "plus", size: 22).foregroundStyle(DS.mint)
-                                .frame(width: 58, height: 58)
-                                .background(Circle().fill(DS.mint.opacity(0.12)))
-                                .overlay(Circle().stroke(DS.mint.opacity(0.35), style: StrokeStyle(lineWidth: 1.2, dash: [4, 4])))
-                            Text(L.s("Add")).font(.system(size: 13, weight: .semibold)).foregroundStyle(DS.mint)
-                        }
-                        .frame(width: 84)
-                    }
-                    .buttonStyle(PressableRowStyle())
-                }
-                .padding(.horizontal, 2)
-            }
-        }
-        .padding(16)
-        .background(CardBackground(tint: DS.champagne, radius: 26))
-    }
-
-    private func card(_ p: FollowedPlayer) -> some View {
-        let g = store.todayGame(for: p)
-        return Button { PlayerOpener.open(p, store: store, router: router) } label: {
-            VStack(spacing: 6) {
-                PlayerAvatar(player: p, size: 62, ring: g?.isLive == true ? DS.coral : DS.champagne.opacity(0.6))
-                    .overlay(alignment: .bottomTrailing) {
-                        if g?.isLive == true {
-                            Circle().fill(DS.coral).frame(width: 13, height: 13).overlay(Circle().stroke(DS.night, lineWidth: 2))
-                        }
-                    }
-                Text(p.name).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(DS.pearl)
-                    .lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.8)
-                    .frame(height: 34, alignment: .top)
-                Text(line(p, g)).font(.system(size: 11.5, weight: .semibold))
-                    .foregroundStyle(g?.isLive == true ? DS.coralText : DS.slate)
-                    .lineLimit(1).minimumScaleFactor(0.75).monospacedDigit()
-            }
-            .frame(width: 104)
-            .padding(.vertical, 10)
-            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.white.opacity(0.04)))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(PressableRowStyle())
-    }
-
-    private func line(_ p: FollowedPlayer, _ g: Game?) -> String {
-        guard let g else { return p.team.map(TeamNames.display) ?? "" }
-        if store.scoreHidden(g) { return g.isLive ? L.s("Live") : GameText.time(g.date) }
-        if g.isLive || g.state == .post {
-            return "\(g.leftSide?.score ?? "0")–\(g.rightSide?.score ?? "0") · " + (g.isLive ? (LiveClock.text(g, at: Date()) ?? GameText.status(g)) : L.s("FT"))
-        }
-        return L.s("Today") + " " + GameText.time(g.date)
-    }
-}
+// MARK: - My Teams page: followed teams' next and last games (Home cards removed in build 18)
 
 /// Followed teams: place in the table, the next game with a countdown, and the last five results.
 struct MyTeamsSummaryCard: View {
     @Environment(DataStore.self) private var store
     @Environment(Router.self) private var router
-    /// Build 10: inside the My Teams page on a day without games — no card chrome and no header, every followed team,
-    /// each with its next game + countdown and its last result.
-    var embedded = false
-
+    /// Inside the My Teams page on a day without games: every followed team, each with its next game + countdown
+    /// and its last results. Build 18: no longer a Home card (owner), so this is its only form.
     var body: some View {
-        let teams = Array(store.prefs.followedTeams.prefix(embedded ? 12 : 4))
+        let teams = Array(store.prefs.followedTeams.prefix(12))
         VStack(alignment: .leading, spacing: 4) {
-            if embedded {
-                Text(L.s("Next and last games")).font(.rounded(13, .bold)).foregroundStyle(Theme.tertiary)
-                    .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 4)
-            } else {
-            Button { router.go(.myTeams) } label: {
-                HStack(spacing: 8) {
-                    Glyph(name: "star_on", size: 18).foregroundStyle(DS.champagne)
-                    Text(L.s("My Teams")).font(.system(size: 18, weight: .bold)).foregroundStyle(DS.pearl)
-                    Text("\(store.prefs.followedTeams.count)").font(.num(12, .bold)).foregroundStyle(DS.champagne)
-                        .padding(.horizontal, 6).frame(minWidth: 20, minHeight: 20)
-                        .background(Capsule().fill(DS.champagne.opacity(0.16)))
-                    Spacer()
-                    Glyph(name: "chev", size: 15).foregroundStyle(DS.slate)
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .padding(.bottom, 6)
-            }
+            Text(L.s("Next and last games")).font(.rounded(13, .bold)).foregroundStyle(Theme.tertiary)
+                .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 4)
             ForEach(Array(teams.enumerated()), id: \.element.id) { i, t in
                 if i > 0 { Rectangle().fill(DS.separator).frame(height: 1) }
                 row(t)
             }
         }
-        .padding(embedded ? EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16) : EdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 16))
-        .background { if !embedded { CardBackground(tint: DS.champagne, radius: 26) } }
+        .padding(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
         .task(id: teams.map(\.id).joined()) {
             await withTaskGroup(of: Void.self) { group in
                 for t in teams {

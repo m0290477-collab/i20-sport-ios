@@ -1033,7 +1033,6 @@ extension L {
         "Team page not available yet": "صفحة الفريق غير متوفرة بعد",
         "%@ · %@ pts": "%@ · %@ نقطة",
         "%d LIVE": "%d مباشر",
-        "Add": "إضافة",
         "Last:": "الأخيرة:",
         "Race": "السباق",
         "Running order": "الترتيب الحالي",
