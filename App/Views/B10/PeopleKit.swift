@@ -331,7 +331,19 @@ struct PPCareerRow: View {
 
 /// Skeletons for a people page while it loads (capped: the page shows what it has after a few seconds).
 struct PPSkeleton: View {
+    /// Build 19 (P0: player pages stuck on placeholders): the skeleton never stays more than ~3 s. After that it
+    /// gives way to a plain note (and a retry when the page passes one), while loading carries on behind.
+    var retry: (() -> Void)? = nil
+    @State private var expired = false
     var body: some View {
-        VStack(spacing: 12) { SkeletonCard(lines: 3); SkeletonCard(lines: 4); SkeletonCard(lines: 3) }
+        Group {
+            if expired {
+                EmptyCard(title: L.s("Details aren't available right now"), subtitle: L.s("We'll show them as soon as they arrive."),
+                          buttonTitle: retry == nil ? nil : L.s("Try again"), action: retry).card()
+            } else {
+                VStack(spacing: 12) { SkeletonCard(lines: 3); SkeletonCard(lines: 4); SkeletonCard(lines: 3) }
+            }
+        }
+        .task { try? await Task.sleep(for: .seconds(3)); expired = true }
     }
 }

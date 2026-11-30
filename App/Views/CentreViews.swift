@@ -191,11 +191,21 @@ struct TeamOverviewCards: View {
                 Text(L.s("Full squad available")).font(.rounded(15, .medium)).foregroundStyle(Theme.secondary)
             }
             ForEach(c.injured) { p in
-                Button { router.push(PlayerRef(leagueKey: leagueKey, athleteId: "fm" + p.id, name: p.name, fmId: p.id)) } label: {
+                // Build 19 (P0): the injury list's id is the roster id; fall back to the squad by name or shirt when it is missing.
+                let rid = p.id.isEmpty ? (c.players.first(where: { $0.name == p.name || ($0.number != nil && $0.number == p.number) })?.id ?? "") : p.id
+                let photo = CentrePhoto.url(rid)
+                Button { router.push(PlayerRef(leagueKey: leagueKey, athleteId: "fm" + rid, name: p.name, fmId: rid.isEmpty ? nil : rid, photo: photo)) } label: {
                 HStack(spacing: 10) {
-                    Image(systemName: p.type == "suspension" ? "rectangle.portrait.fill" : "cross.fill")
-                        .font(.system(size: 12, weight: .bold)).foregroundStyle(p.type == "suspension" ? Theme.live : Color(red: 1, green: 0.45, blue: 0.4))
-                        .frame(width: 26, height: 26).background(Circle().fill(Color.white.opacity(0.08)))
+                    CachedImage(urls: photo.map { [$0] } ?? [], contentMode: .fill, fillAlignment: .top) { Circle().fill(Color.white.opacity(0.08)) }
+                        .frame(width: 36, height: 36).clipShape(Circle())
+                        .overlay(alignment: .bottomTrailing) {
+                            Image(systemName: p.type == "suspension" ? "rectangle.portrait.fill" : "cross.fill")
+                                .font(.system(size: 7, weight: .black)).foregroundStyle(.white)
+                                .frame(width: 15, height: 15)
+                                .background(Circle().fill(p.type == "suspension" ? Theme.live : Color(red: 0.86, green: 0.3, blue: 0.27)))
+                                .overlay(Circle().stroke(Color.black.opacity(0.6), lineWidth: 1.5))
+                                .offset(x: 3, y: 3)
+                        }
                     VStack(alignment: .leading, spacing: 1) {
                         Text((p.number.map { "\($0) " } ?? "") + p.name).font(.rounded(15, .bold)).lineLimit(1)
                         Text(p.expectedReturn.map { L.returnText($0) } ?? (p.type == "suspension" ? L.s("Suspended") : L.s("Injured")))

@@ -101,7 +101,7 @@ struct PlayerPageView: View {
                 } else if loaded {
                     EmptyCard(title: L.s("No stats yet")).card()
                 } else {
-                    PPSkeleton()
+                    PPSkeleton(retry: { Task { await load() } })
                 }
             }
             .padding(.horizontal, 12).padding(.top, 56).padding(.bottom, 40)
