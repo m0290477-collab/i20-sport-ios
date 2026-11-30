@@ -205,6 +205,14 @@ struct ScoreboardPage: View {
             guard case .league = kind, onScreen else { return }
             withAnimation(.linear(duration: 2)) { proxy.scrollTo((n.object as? String) == "up" ? "top" : "bottom", anchor: (n.object as? String) == "up" ? .top : .bottom) }
         }
+        .task {
+            // Build 18 tour: `-homescroll mid|bottom` scrolls Home down once it has drawn.
+            guard case .home = kind, let w = UserDefaults.standard.string(forKey: "homescroll"), w == "mid" || w == "bottom" else { return }
+            try? await Task.sleep(for: .seconds(7))
+            let all = leagues.flatMap { store.games($0, day) }
+            let pick = w == "bottom" ? all.last : (all.count > 1 ? all[all.count / 2] : all.last)
+            if let g = pick { withAnimation(nil) { proxy.scrollTo("row-" + g.id, anchor: w == "bottom" ? .bottom : .center) } }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .perfScroll)) { _ in
             guard case .home = kind else { return }
             let all = leagues.flatMap { store.games($0, day) }

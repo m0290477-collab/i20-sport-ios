@@ -169,32 +169,68 @@ workflows:
               v3_cpu game_live -screen game -tab facts
             fi
             if [ "$SHOTS" = "24" ]; then
-              # Build 18: removals + club signings (NEW badges). English first, then a few Arabic RTL checks.
+              # Build 18: full English tour of every section + screen, a few Arabic RTL checks, then a ~60 s
+              # walkthrough video (the perf probe drives real navigation: Home, game card paging, menu, leagues).
               shoot 00_warmup 22 -screen home
-              shoot s_01_home 26 -screen home
-              shoot s_02_header_league 24 -screen leaguepage -league soccer/eng.1
-              shoot s_03_soccer_summary 32 -screen game -league soccer/eng.1 -prefer post -tab facts
-              shoot s_04_soccer_summary_low 32 -screen game -league soccer/eng.1 -prefer post -tab facts -scrolly 1400
-              shoot s_05_soccer_stats 30 -screen game -league soccer/eng.1 -prefer post -tab stats
-              shoot s_06_soccer_lineup 30 -screen game -league soccer/eng.1 -prefer post -tab lineup
-              shoot s_07_soccer_pre 30 -screen game -league soccer/eng.1 -prefer pre
-              shoot s_08_nba_game 30 -screen game -league basketball/nba -prefer post
-              shoot s_09_nba_box 32 -screen game -league basketball/nba -prefer post -tab box
-              shoot s_10_nfl_game 30 -screen game -league football/nfl -prefer post
-              shoot s_11_nfl_plays 32 -screen game -league football/nfl -prefer post -tab plays
-              shoot s_12_predict 24 -screen predict -nick Molier
-              shoot s_13_team_transfers_nfl 32 -screen team -teamleague football/nfl -teamid 10 -teamtab transfers
-              shoot s_14_team_roster_nfl 32 -screen team -teamleague football/nfl -teamid 10 -teamtab roster
-              shoot s_15_team_transfers_mlb 32 -screen team -teamleague baseball/mlb -teamid 1 -teamtab transfers
-              shoot s_16_arsenal_transfers 32 -screen team -teamleague soccer/eng.1 -teamid 359 -teamtab transfers
-              shoot s_17_search_new 22 -screen search -searchq Johnsson
-              shoot s_18_legends 18 -screen legends
-              shoot s_19_rivalries 18 -screen legends -legendspane rivalries
-              shoot s_20_moments 30 -screen moments
-              shoot s_21_menu 16 -screen menu
-              shoot s_22_home_ar 26 -screen home -lang ar
-              shoot s_23_game_ar 32 -screen game -lang ar -league soccer/eng.1 -prefer post -tab facts
-              shoot s_24_transfers_ar 32 -screen team -lang ar -teamleague football/nfl -teamid 10 -teamtab transfers
+              shoot t_01_home 26 -screen home
+              shoot t_02_home_mid 30 -screen home -homescroll mid
+              shoot t_03_home_bottom 30 -screen home -homescroll bottom
+              shoot t_04_home_upcoming 24 -screen home -day upcoming
+              shoot t_05_menu 16 -screen menu
+              shoot t_06_calendar 18 -screen calendar
+              shoot t_07_myteams 24 -screen myteams
+              shoot t_08_league 24 -screen leaguepage -league soccer/eng.1
+              shoot t_09_league_table 28 -screen leaguepage -league soccer/eng.1 -tab table
+              shoot t_10_league_nba 24 -screen leaguepage -league basketball/nba
+              shoot t_11_team_overview 30 -screen team -teamleague soccer/eng.1 -teamid 359
+              shoot t_12_team_transfers_nfl 32 -screen team -teamleague football/nfl -teamid 10 -teamtab transfers
+              shoot t_13_team_roster_nfl 32 -screen team -teamleague football/nfl -teamid 10 -teamtab roster
+              shoot t_14_team_stats_nba 32 -screen team -teamleague basketball/nba -teamid 13 -teamtab stats
+              shoot t_15_team_transfers_mlb 32 -screen team -teamleague baseball/mlb -teamid 1 -teamtab transfers
+              shoot t_16_player 30 -screen player -pfm 1077894 -pname "Jude Bellingham"
+              shoot t_17_player_trophies 32 -screen player -pfm 1077894 -pname "Jude Bellingham" -pscroll trophies
+              shoot t_18_player_nba 28 -screen player
+              shoot t_19_soc_summary 32 -screen game -league soccer/eng.1 -prefer post -tab facts
+              shoot t_20_soc_summary_low 32 -screen game -league soccer/eng.1 -prefer post -tab facts -scrolly 1400
+              shoot t_21_soc_events 30 -screen game -league soccer/eng.1 -prefer post -tab plays
+              shoot t_22_soc_stats 30 -screen game -league soccer/eng.1 -prefer post -tab stats
+              shoot t_23_soc_lineups 30 -screen game -league soccer/eng.1 -prefer post -tab lineup
+              shoot t_24_soc_preview 30 -screen game -league soccer/eng.1 -prefer pre
+              shoot t_25_soc_h2h 30 -screen game -league soccer/eng.1 -prefer pre -tab h2h
+              shoot t_26_nba_summary 30 -screen game -league basketball/nba -prefer post -tab facts
+              shoot t_27_nba_box 32 -screen game -league basketball/nba -prefer post -tab box
+              shoot t_28_nba_plays 32 -screen game -league basketball/nba -prefer post -tab plays
+              shoot t_29_nfl_summary 30 -screen game -league football/nfl -prefer post -tab facts
+              shoot t_30_nfl_box 32 -screen game -league football/nfl -prefer post -tab box
+              shoot t_31_nfl_plays 32 -screen game -league football/nfl -prefer post -tab plays
+              shoot t_32_nhl_summary 30 -screen game -league hockey/nhl -prefer post -tab facts
+              shoot t_33_nhl_box 32 -screen game -league hockey/nhl -prefer post -tab box
+              shoot t_34_nhl_plays 32 -screen game -league hockey/nhl -prefer post -tab plays
+              shoot t_35_search_new 22 -screen search -searchq Johnsson
+              shoot t_36_legends 18 -screen legends
+              shoot t_37_rivalries 18 -screen legends -legendspane rivalries
+              shoot t_38_legend 20 -screen legend
+              shoot t_39_legend_trophies 24 -screen legend -scrolly 1
+              shoot t_40_moments 30 -screen moments
+              shoot t_41_play 22 -screen play -nick Molier
+              shoot t_42_predict 24 -screen predict -nick Molier
+              shoot t_43_quiz 18 -screen quiz
+              shoot t_44_myxi 22 -screen myxi
+              shoot t_45_settings 12 -screen settings
+              shoot t_46_settings_alerts 12 -screen settings -push notifications
+              shoot t_47_home_ar 26 -screen home -lang ar
+              shoot t_48_game_ar 32 -screen game -lang ar -league soccer/eng.1 -prefer post -tab facts
+              shoot t_49_transfers_ar 32 -screen team -lang ar -teamleague football/nfl -teamid 10 -teamtab transfers
+              # Walkthrough video (h264, ~65 s).
+              xcrun simctl terminate "$UDID" com.i20i.sport || true
+              xcrun simctl io "$UDID" recordVideo --codec=h264 --force "$OUT/tour.mp4" > "$OUT/video.log" 2>&1 &
+              local VPID=$!
+              sleep 2
+              xcrun simctl launch "$UDID" com.i20i.sport -screen perf -perf YES > /dev/null || echo "VIDEO LAUNCH FAILED" >> "$OUT/errors.txt"
+              sleep 65
+              kill -INT $VPID || true
+              wait $VPID || true
+              ls -l "$OUT/tour.mp4" >> "$OUT/video.log" 2>&1 || echo "NO VIDEO" >> "$OUT/errors.txt"
             fi
             if [ "$SHOTS" = "23" ]; then
               # Build 17: CPU profile on the simulator (optimised Debug build): `sample` call trees + %CPU while the
