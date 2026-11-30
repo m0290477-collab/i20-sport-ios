@@ -111,19 +111,16 @@ struct GameSheet: View {
                 return
             }
             // Build 14 (paging dropped frames): crests of the next two games each way decode now, and both neighbours'
-            // data is fetched together right after the page has rested — so it lands while the page is still at rest,
-            // not in the middle of the next swipe, and the next page builds once, with its data, instead of building
-            // with skeletons and then laying out again when the data arrives.
+            // data is fetched together right after the page has rested into an unobserved side cache: nothing on
+            // screen re-renders when it lands, and the next page builds once, with its data, instead of building with
+            // skeletons and laying out again when the data arrives.
             ImageCache.warmCrests([i - 2, i - 1, i + 1, i + 2].compactMap { context.games[safe: $0] }.flatMap { $0.competitors.map(\.logoURL) })
             try? await Task.sleep(for: .milliseconds(120))
             guard !Task.isCancelled else { return }
             let near = [i + 1, i - 1].compactMap { context.games[safe: $0] }
-            let ds = DataStore.shared, mcs = MatchCenterStore.shared
+            let ds = DataStore.shared
             await withTaskGroup(of: Void.self) { group in
-                for g in near {
-                    group.addTask { await ds.loadDetail(g) }
-                    if g.sport == .soccer { group.addTask { await mcs.load(g) } }
-                }
+                for g in near { group.addTask { await ds.prefetchDetail(g) } }
             }
         }
         .preferredColorScheme(.dark)

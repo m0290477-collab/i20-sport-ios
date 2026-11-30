@@ -209,8 +209,30 @@ final class DataStore {
         }
     }
 
+    /// Build 14 (game-card paging): neighbours' details fetched ahead land here, unobserved, and move into `details`
+    /// when their page is built. A write to the observed `details` re-renders every game page alive, so prefetches
+    /// that landed mid-swipe used to cost frames on the page being swiped.
+    @ObservationIgnored private var warmDetails: [String: (GameDetail, Date)] = [:]
+
+    func prefetchDetail(_ game: Game) async {
+        let key = "gd|" + game.id
+        guard details[game.id] == nil, warmDetails[game.id] == nil else { return }
+        if let disk = await cache.read(GameDetail.self, key: key) {
+            warmDetails[game.id] = (disk.value, disk.savedAt)
+            let maxAge: TimeInterval = game.isLive ? 3 : (game.state == .post ? 3600 : 300)
+            if Date().timeIntervalSince(disk.savedAt) < maxAge { return }
+        }
+        guard let d = try? await api.summary(game.leagueKey, eventId: game.eventId, base: game) else { return }
+        warmDetails[game.id] = (d, Date())
+        if warmDetails.count > 12 { warmDetails = warmDetails.filter { $0.key == game.id } }
+        await cache.write(d, key: key)
+    }
+
     func loadDetail(_ game: Game, force: Bool = false) async {
         let key = "gd|" + game.id
+        if details[game.id] == nil, let (d, at) = warmDetails.removeValue(forKey: game.id) {
+            details[game.id] = d; fetchedAt[key] = at
+        }
         if details[game.id] == nil, let disk = await cache.read(GameDetail.self, key: key) {
             details[game.id] = disk.value; fetchedAt[key] = disk.savedAt
         }
