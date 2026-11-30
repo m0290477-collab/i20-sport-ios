@@ -203,6 +203,10 @@ workflows:
               shoot p_12_afc_ar 22 -screen leaguepage -league soccer/afc.champions -menuleagues 15 -menuteams 10 -lang ar
               shoot p_13_news_ar 24 -screen section -section news -menuleagues 15 -menuteams 10 -lang ar
               shoot p_14_home_ar 24 -screen home -menuleagues 15 -menuteams 10 -lang ar
+              shoot n_01_alerts 22 -screen section -section alerts -alertson YES -menuleagues 5 -menuteams 10 -demoplayers YES
+              shoot n_03_media_targets 26 -screen section -section alerts -alertson YES -menuleagues 5 -menuteams 10 -demoplayers YES -mediatargets YES
+              shoot n_04_media_targets_ar 26 -screen section -section alerts -alertson YES -menuleagues 5 -menuteams 10 -demoplayers YES -mediatargets YES -lang ar
+              shoot n_05_alerts_ar 22 -screen section -section alerts -alertson YES -menuleagues 5 -menuteams 10 -lang ar
               shoot q_04_eng_game 30 -screen game -league soccer/eng.1 -prefer post -tab facts
               shoot q_06_eng_team 30 -screen team -teamleague soccer/eng.1 -teamid 359 -teamtab news
               shoot q_07_esp_game 30 -screen game -league soccer/esp.1 -prefer post -tab facts

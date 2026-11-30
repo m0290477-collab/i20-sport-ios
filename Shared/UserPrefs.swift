@@ -28,6 +28,9 @@ public struct AlertSub: Codable, Hashable, Sendable, Identifiable {
 
 /// Build 8: a favourite player. `source` "fm" = soccer (match-centre ids, photo from its image host),
 /// "espn" = every other sport (athlete id + league key, headshot from the scoreboard image host).
+/// Build 22: the two kinds of media push alerts.
+public enum MediaAlertType: String, Codable, Sendable { case news = "n", videos = "v" }
+
 public struct FollowedPlayer: Codable, Hashable, Sendable, Identifiable {
     public var id: String { source + ":" + playerId }
     public var playerId: String
@@ -106,6 +109,24 @@ public struct UserPrefs: Codable, Equatable, Sendable {
     /// and a reminder 10 minutes before kick-off (scheduled on this phone).
     public var lineupAlerts: Bool = false
     public var kickoffReminder: Bool = false
+    /// Build 22: push alerts for news and videos about what the user follows. Master switches, then per target
+    /// ("n|<id>" / "v|<id>" → on/off; id = "league#teamId", a league key, or "p:<playerId>"). Missing = default:
+    /// teams and players News + Videos on; leagues News off, Videos on.
+    public var newsAlerts: Bool = true
+    public var videoAlerts: Bool = true
+    public var mediaAlerts: [String: Bool] = [:]
+    /// Build 22: per-league and per-player Scores / Goals switches (followed teams keep `mutedTeams`).
+    public var mutedLeagues: Set<String> = []
+    public var mutedPlayers: Set<String> = []
+    public static func mediaDefault(_ type: MediaAlertType, id: String) -> Bool {
+        let isLeague = !id.contains("#") && !id.hasPrefix("p:")
+        return isLeague ? type == .videos : true
+    }
+    public func mediaOn(_ type: MediaAlertType, id: String) -> Bool { mediaAlerts[type.rawValue + "|" + id] ?? Self.mediaDefault(type, id: id) }
+    public mutating func setMedia(_ type: MediaAlertType, id: String, _ on: Bool) {
+        let k = type.rawValue + "|" + id
+        if on == Self.mediaDefault(type, id: id) { mediaAlerts.removeValue(forKey: k) } else { mediaAlerts[k] = on }
+    }
     /// Onboarding version the user finished (2 = build 8: leagues → teams → players).
     public var onboardingVersion: Int = 0
     /// Bump when onboarding changes enough that existing users should see it once more (2 = build 8 favourites).
@@ -136,7 +157,7 @@ public struct UserPrefs: Codable, Equatable, Sendable {
              liveActivityTeams, liveActivityLeagues, goalHaptics, onboarded, dismissedTips, goalAlertTeams,
              matchAlerts, alertKinds, inAppSounds, morningRecap, alertSounds, quietHours, quietStart, quietEnd, onlyTeams, alertSubs, mutedTeams,
              leagueOrder, menuHidden, followedPlayers, playerAlertKinds, matchDay, onboardingVersion, soundMode,
-             lineupAlerts, kickoffReminder
+             lineupAlerts, kickoffReminder, newsAlerts, videoAlerts, mediaAlerts, mutedLeagues, mutedPlayers
     }
 
     /// Tolerant decoding: a field added in a later version never wipes the user's follows.
@@ -176,6 +197,11 @@ public struct UserPrefs: Codable, Equatable, Sendable {
         soundMode = (try? c.decodeIfPresent(SoundMode.self, forKey: .soundMode)) ?? d.soundMode
         lineupAlerts = (try? c.decodeIfPresent(Bool.self, forKey: .lineupAlerts)) ?? d.lineupAlerts
         kickoffReminder = (try? c.decodeIfPresent(Bool.self, forKey: .kickoffReminder)) ?? d.kickoffReminder
+        newsAlerts = (try? c.decodeIfPresent(Bool.self, forKey: .newsAlerts)) ?? d.newsAlerts
+        videoAlerts = (try? c.decodeIfPresent(Bool.self, forKey: .videoAlerts)) ?? d.videoAlerts
+        mediaAlerts = (try? c.decodeIfPresent([String: Bool].self, forKey: .mediaAlerts)) ?? d.mediaAlerts
+        mutedLeagues = (try? c.decodeIfPresent(Set<String>.self, forKey: .mutedLeagues)) ?? d.mutedLeagues
+        mutedPlayers = (try? c.decodeIfPresent(Set<String>.self, forKey: .mutedPlayers)) ?? d.mutedPlayers
     }
 
     public func sub(_ scope: AlertSub.Scope, _ leagueKey: String, _ target: String) -> AlertSub? {

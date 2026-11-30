@@ -82,6 +82,14 @@ struct NotificationsView: View {
     @Environment(\.i20Main) private var isMain
     @State private var showQuiet = false
     @State private var showCustomize = false
+    /// Build 22: the per team / league / player screen (`-mediatargets YES` opens it for a QA shot).
+    @State private var showMediaTargets: Bool = {
+        #if DEBUG
+        return UserDefaults.standard.bool(forKey: "mediatargets")
+        #else
+        return false
+        #endif
+    }()
     @State private var debugSport: NotifSport? = {
         #if DEBUG
         if let id = UserDefaults.standard.string(forKey: "push2") { return NotifCatalog.sports.first { $0.id == id } }
@@ -129,6 +137,8 @@ struct NotificationsView: View {
                     }
                     .padding(12.5)
                 }
+
+                MediaAlertsGroup(showTargets: $showMediaTargets)
 
                 SmartAlertsGroup()
 
@@ -182,9 +192,13 @@ struct NotificationsView: View {
         // Quiet hours: a small bottom drawer (pull down to close).
         .onChange(of: showQuiet) { _, on in if on { showQuiet = false; DrawerCenter.shared.present(height: 0.5, onClose: { MatchAlerts.scheduleSync() }) { QuietHoursSheet() } } }
         .navigationDestination(item: $debugSport) { SportNotifView(sport: $0) }
+        .navigationDestination(isPresented: $showMediaTargets) { MediaTargetsView().detailScreen() }
         .onChange(of: store.prefs) { o, n in
             if o.alertKinds != n.alertKinds || o.onlyTeams != n.onlyTeams || o.quietHours != n.quietHours
-                || o.quietStart != n.quietStart || o.quietEnd != n.quietEnd || o.followedTeams != n.followedTeams { MatchAlerts.scheduleSync() }
+                || o.quietStart != n.quietStart || o.quietEnd != n.quietEnd || o.followedTeams != n.followedTeams
+                || o.newsAlerts != n.newsAlerts || o.videoAlerts != n.videoAlerts || o.mediaAlerts != n.mediaAlerts || o.mutedTeams != n.mutedTeams
+                || o.mutedLeagues != n.mutedLeagues || o.mutedPlayers != n.mutedPlayers || o.followedLeagues != n.followedLeagues
+                || o.followedPlayers != n.followedPlayers { MatchAlerts.scheduleSync() }
         }
         .tint(Theme.brand)
     }

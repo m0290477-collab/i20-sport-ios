@@ -150,6 +150,14 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     /// Tapping an alert opens its game.
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         let info = response.notification.request.content.userInfo
+        // Build 22: a news alert opens the publisher's page, a video alert the in-app player.
+        if let kind = info["kind"] as? String, kind == "news" || kind == "video" {
+            var c = URLComponents(); c.scheme = "i20sport"; c.host = kind
+            c.queryItems = [URLQueryItem(name: "url", value: info["url"] as? String), URLQueryItem(name: "id", value: info["videoId"] as? String),
+                            URLQueryItem(name: "title", value: info["title"] as? String)]
+            if let url = c.url { await MainActor.run { DeepLink.pending = url } }
+            return
+        }
         guard let league = info["league"] as? String, let event = info["eventId"] as? String,
               let url = URL(string: "i20sport://game?league=\(league)&event=\(event)") else { return }
         await MainActor.run { DeepLink.pending = url }
@@ -183,6 +191,7 @@ enum MatchAlerts {
         guard let token = AppGroup.defaults.string(forKey: "i20.apnsToken") else { return }
         var leagueNames: [String: String] = [:]
         for t in p.followedTeams { if let l = LeagueCatalog.league(t.leagueKey) { leagueNames[t.leagueKey] = l.name(L.language) } }
+        for k in p.followedLeagues { if let l = LeagueCatalog.league(k) { leagueNames[k] = l.name(L.language) } }   // build 22: league news / video titles
         let players: [[String: String]] = p.followedPlayers.map { ["id": $0.playerId, "name": $0.name, "team": $0.team ?? ""] }
         var body: [String: Any] = [
             "token": token, "master": p.matchAlerts,
@@ -199,6 +208,13 @@ enum MatchAlerts {
             // Build 10: "lineups are out" ~1 h before a followed team's game.
             "lineups": p.lineupAlerts,
             "leagueNames": leagueNames,
+            // Build 22: news / video alerts — team names for matching (English) and titles (the app's language),
+            // per-league / per-player Scores switches, News / Videos master switches + every target's choice.
+            "teamNames": Dictionary(p.followedTeams.map { ($0.leagueKey + "#" + $0.teamId, $0.name) }, uniquingKeysWith: { a, _ in a }),
+            "teamTitles": Dictionary(p.followedTeams.map { ($0.leagueKey + "#" + $0.teamId, $0.displayName) }, uniquingKeysWith: { a, _ in a }),
+            "mutedLeagues": Array(p.mutedLeagues),
+            "mutedPlayers": Array(p.mutedPlayers),
+            "media": MediaAlerts.body(p),
         ]
         if p.quietHours {
             body["quiet"] = ["start": p.quietStart, "end": p.quietEnd, "tz": TimeZone.current.secondsFromGMT() / 60]

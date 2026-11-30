@@ -454,7 +454,9 @@ function onMatchEvent(league, u, kind) {
       const inLeague = (d.leagues || []).includes(league);
       const muted = d.muted || [];
       const myTeams = (d.teams || []).filter((t) => !muted.includes(t));
-      const follows = INDIVIDUAL.test(league) ? inLeague : (myTeams.some((t) => teams.includes(t)) || (d.onlyTeams === false && inLeague));
+      // Build 22: a league's own Scores switch (Settings → Notifications → per league) mutes its league-wide alerts.
+      const leagueOn = inLeague && !(d.mutedLeagues || []).includes(league);
+      const follows = INDIVIDUAL.test(league) ? leagueOn : (myTeams.some((t) => teams.includes(t)) || (d.onlyTeams === false && leagueOn));
       if (!follows) continue;
       kinds = Array.isArray(d.events) ? d.events : DEFAULT_KINDS;
     }
@@ -862,7 +864,16 @@ const routes = {
       device: clean(b.device, 64), matchDay: b.matchDay === true, lineups: b.lineups === true,
       players: (Array.isArray(b.players) ? b.players : []).slice(0, 40).map((x) => ({ id: clean(x && x.id, 20), name: clean(x && x.name, 60), team: clean(x && x.team, 60) })).filter((x) => x.name),
       playerKinds: (Array.isArray(b.playerKinds) ? b.playerKinds : ['goal', 'card', 'rating']).filter((k) => ['goal', 'card', 'rating'].includes(k)),
-      leagueNames: Object.fromEntries(Object.entries(b.leagueNames && typeof b.leagueNames === 'object' ? b.leagueNames : {}).slice(0, 80).map(([k, v]) => [clean(k, 40), String(v || '').slice(0, 40)])) }; tokens.save();
+      leagueNames: Object.fromEntries(Object.entries(b.leagueNames && typeof b.leagueNames === 'object' ? b.leagueNames : {}).slice(0, 80).map(([k, v]) => [clean(k, 40), String(v || '').slice(0, 40)])),
+      // Build 22: names of the followed teams (news / video matching), per-league and per-player Scores switches, and
+      // the News / Videos prefs (master switches + per target {n, v}); only build-22+ apps send `media`.
+      teamNames: Object.fromEntries(Object.entries(b.teamNames && typeof b.teamNames === 'object' ? b.teamNames : {}).slice(0, 80).map(([k, v]) => [clean(k), String(v || '').slice(0, 60)])),
+      teamTitles: Object.fromEntries(Object.entries(b.teamTitles && typeof b.teamTitles === 'object' ? b.teamTitles : {}).slice(0, 80).map(([k, v]) => [clean(k), String(v || '').slice(0, 60)])),
+      mutedLeagues: (Array.isArray(b.mutedLeagues) ? b.mutedLeagues : []).map((t) => clean(t, 40)).slice(0, 40),
+      mutedPlayers: (Array.isArray(b.mutedPlayers) ? b.mutedPlayers : []).map((t) => clean(t, 20)).slice(0, 40),
+      media: b.media && typeof b.media === 'object' ? { news: b.media.news !== false, videos: b.media.videos !== false,
+        items: Object.fromEntries(Object.entries(b.media.items && typeof b.media.items === 'object' ? b.media.items : {}).slice(0, 200)
+          .map(([k, v]) => [clean(k, 80), { ...(typeof v?.n === 'boolean' ? { n: v.n } : {}), ...(typeof v?.v === 'boolean' ? { v: v.v } : {}) }])) } : undefined }; tokens.save();
     { const d = tokens.get().devices[tok]; log('register device …' + last4(tok), 'teams', d.teams.length, 'leagues', d.leagues.length, 'events', d.events.length, 'master', d.master); }
     send(res, 200, { ok: true, apns: apnsEnabled() });
   },
@@ -1334,6 +1345,7 @@ async function playerAlerts(league, u, kind) {
     const kinds = d.playerKinds || ['goal', 'card', 'rating'];
     for (const h of hits) {
       const p = d.players.find((x) => samePlayer(x.name, h.name)); if (!p || !kinds.includes(h.kind)) continue;
+      if ((d.mutedPlayers || []).includes(p.id)) continue;   // build 22: that player's Scores switch is off
       const dk = `${tok}|${u.id}|${h.kind}|${p.name}|${h.clock || ''}`; if (playerSent.has(dk)) continue; playerSent.set(dk, Date.now());
       const ar = d.lang === 'ar';
       const title = h.kind === 'goal' ? (ar ? `هدف · ${p.name}` : `GOAL · ${p.name}`) : h.kind === 'card' ? (ar ? `بطاقة حمراء · ${p.name}` : `RED CARD · ${p.name}`)
@@ -1455,7 +1467,10 @@ Object.assign(routes, b16perf.routes);
 // Build 18: new signings (soccer transfer feed + US league transactions, polled every 15 min, pushed on change).
 const b18sign = require('./b18sign').make({ fetchJSON, UA_MC, FM, fmDate, findTeamId, sim, broadcast, log, dataDir: DATA, UA, fmLeague, tableRows, cached });
 Object.assign(routes, b18sign.routes);
-const b19media = require('./b19media').make({ log, broadcast, dataDir: DATA });   // build 19: official highlight videos + headlines (fast poll + WebSub + /events push since 2026-11-30)
+// Build 22: news + video push alerts for what each device follows (b22push.js); every new b19media item passes by.
+const b22push = require('./b22push').make({ apnsPush, apnsEnabled, APNS, tokens, inQuiet, aliases: require('./teamalias'), send, readBody, log, dataDir: DATA });
+Object.assign(routes, b22push.routes);
+const b19media = require('./b19media').make({ log, broadcast: (m, f) => { broadcast(m, f); try { b22push.onMedia(m); } catch (e) { log('b22push', e.message); } }, dataDir: DATA });   // build 19: official highlight videos + headlines (fast poll + WebSub + /events push since 2026-11-30)
 Object.assign(routes, b19media.routes);
 
 const server = http.createServer(async (req, res) => {

@@ -37,6 +37,10 @@ struct I20SportApp: App {
                 .id(store.prefs.language)      // rebuild every string when the language changes
                 .onOpenURL(perform: handle)
                 .onChange(of: deepLink.url) { _, u in if let u { deepLink.url = nil; handle(u) } }
+                // Build 22: news / video alerts follow what the user follows (teams, leagues, players) — re-sync on change.
+                .onChange(of: store.prefs.followedTeams) { _, _ in MatchAlerts.scheduleSync() }
+                .onChange(of: store.prefs.followedLeagues) { _, _ in MatchAlerts.scheduleSync() }
+                .onChange(of: store.prefs.followedPlayers) { _, _ in MatchAlerts.scheduleSync() }
                 .task {
                     Task.detached(priority: .utility) { await TeamNamesLoader.refresh() }
                     AppIcons.resetRemoved()
@@ -120,6 +124,19 @@ struct I20SportApp: App {
         case "league":
             if let k = q["key"] { router.page = store.prefs.followedLeagues.contains(k) ? .league(k) : .home }
         case "myteams": router.page = .myTeams
+        // Build 22: news / video push alerts.
+        case "news":
+            if let u = q["url"].flatMap(URL.init(string:)) {
+                Task { @MainActor in try? await Task.sleep(for: .milliseconds(600)); InAppBrowser.open(u) }
+            }
+        case "video":
+            if let id = q["id"], !id.isEmpty {
+                let title = q["title"] ?? ""
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(600))
+                    DrawerCenter.shared.present(height: 0.5) { PushVideoSheet(videoId: id, title: title) }
+                }
+            }
         default: break
         }
     }

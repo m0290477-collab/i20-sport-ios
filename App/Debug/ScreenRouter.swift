@@ -83,6 +83,7 @@ enum ScreenRouter {
                          t("12", "football/nfl", "Kansas City Chiefs", "KC", "E31837"), t("817", "soccer/afc.champions", "Al Nassr", "NSR", "F7F316")]
             p.followedTeams = Array(teams.prefix(max(0, n)))
         }
+        if UserDefaults.standard.bool(forKey: "alertson") { p.matchAlerts = true }   // build 22: settings shots with alerts on
         if UserDefaults.standard.bool(forKey: "matchday") { p.matchDay = true }
         // Build 11: `-demoleague football/nfl` puts a league first on Home for the shot.
         if let k = UserDefaults.standard.string(forKey: "demoleague") {

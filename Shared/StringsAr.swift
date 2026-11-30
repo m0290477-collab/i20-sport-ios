@@ -1494,5 +1494,18 @@ extension L {
         "Latest": "الأحدث",
         "No news about this game yet": "لا توجد أخبار عن هذه المباراة بعد",
         // b19-end
+        // b22
+        "At most one news alert per team each hour; older stories never alert. Quiet hours apply.": "تنبيه أخبار واحد كحد أقصى لكل فريق كل ساعة، والأخبار القديمة لا تُنبّه. ساعات الهدوء مطبّقة.",
+        "Follow a team, league or player to choose its alerts.": "تابع فريقًا أو دوريًا أو لاعبًا لتختار تنبيهاته.",
+        "Headlines about your teams and players": "عناوين عن فرقك ولاعبيك",
+        "Highlights and official videos": "الملخصات والفيديوهات الرسمية",
+        "News & videos": "الأخبار والفيديوهات",
+        "News and Videos are off for everything.": "الأخبار والفيديوهات متوقفة للجميع.",
+        "News is off for everything.": "الأخبار متوقفة للجميع.",
+        "Notifications are off. Turn on Allow i24 notifications first.": "التنبيهات متوقفة. فعّل «السماح بتنبيهات i24» أولًا.",
+        "Scores, News and Videos for each one": "النتائج والأخبار والفيديوهات لكل واحد",
+        "Teams, leagues and players": "الفرق والدوريات واللاعبون",
+        "Videos are off for everything.": "الفيديوهات متوقفة للجميع.",
+        // b22-end
     ]
 }
