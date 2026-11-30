@@ -832,7 +832,6 @@ extension L {
         "Profile not available yet": "الملف الشخصي غير متاح بعد",
         "Players": "اللاعبون",
         "Updated just now": "تم التحديث الآن",
-        "vs %@": "ضد %@",
         "Results only": "النتائج فقط",
         "Results only · final scores, no live updates": "النتائج فقط · النتائج النهائية بلا تحديث مباشر",
         "How it works": "كيف يعمل",
