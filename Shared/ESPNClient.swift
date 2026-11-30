@@ -541,6 +541,11 @@ public struct ESPNClient: Sendable {
                 previous.append(g)
             }
         }
+        // Build 19 (owner): NFL / NHL / MLB head-to-head from earlier seasons when this season has no meeting yet.
+        // Not while live (no extra calls per poll); cached per pair for the session.
+        if previous.isEmpty, game.state != .live, Self.pastMeetingLeagues.contains(leagueKey), let h = homeId, let a = awayId {
+            previous = await pastMeetings(leagueKey, home: h, away: a, before: game.date, exclude: game.id)
+        }
         return GameDetail(game: game, teamStats: teamStats, plays: plays, lineups: lineups, boxScore: box,
                           standings: standings, previousMeetings: previous,
                           seriesSummary: j["seasonseries"][0]["summary"].string, scorers: scorers,
@@ -713,6 +718,37 @@ public struct ESPNClient: Sendable {
                  colorHex: t["color"].string, altColorHex: t["alternateColor"].string,
                  standingSummary: t["standingSummary"].string,
                  record: t["record"]["items"][0]["summary"].string)
+    }
+
+    static let pastMeetingLeagues: Set<String> = ["football/nfl", "hockey/nhl", "baseball/mlb"]
+    private final class MeetingCache: @unchecked Sendable {
+        let lock = NSLock(); var map: [String: [Game]] = [:]
+        func get(_ k: String) -> [Game]? { lock.lock(); defer { lock.unlock() }; return map[k] }
+        func set(_ k: String, _ v: [Game]) { lock.lock(); map[k] = v; lock.unlock() }
+    }
+    private static let meetingCache = MeetingCache()
+
+    /// The two teams' last meetings (up to 5, newest first) from the home side's schedules of this and the two
+    /// seasons before. Free public schedule data; empty when nothing is found.
+    func pastMeetings(_ leagueKey: String, home: String, away: String, before: Date, exclude: String) async -> [Game] {
+        let key = leagueKey + "|" + [home, away].sorted().joined(separator: "-")
+        if let hit = Self.meetingCache.get(key) { return hit }
+        let y = Calendar(identifier: .gregorian).component(.year, from: before)
+        var out: [Game] = []
+        await withTaskGroup(of: [Game].self) { group in
+            for season in [y, y - 1, y - 2] {
+                group.addTask {
+                    guard let j = try? await getFast(leagueKey, "teams/\(home)/schedule?season=\(season)") else { return [] }
+                    return j["events"].array.flatMap { Self.games(fromEvent: $0, leagueKey: leagueKey) }
+                        .filter { g in g.id != exclude && g.state == .post && g.competitors.contains { $0.id == away } && g.date < before }
+                }
+            }
+            for await list in group { out += list }
+        }
+        var seen = Set<String>()
+        let result = Array(out.filter { seen.insert($0.id).inserted }.sorted { $0.date > $1.date }.prefix(5))
+        Self.meetingCache.set(key, result)
+        return result
     }
 
     public func teamPage(_ leagueKey: String, teamId: String) async throws -> TeamPage {
