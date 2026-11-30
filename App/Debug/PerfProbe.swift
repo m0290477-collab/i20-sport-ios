@@ -28,6 +28,17 @@ enum B13Legacy {
 
 /// Build 14: `-legacy14 YES` (debug only) keeps build 13's neighbour warm-up on the game card (700 ms after rest, one
 /// after the other) for a before/after on paging in the same app.
+/// Build 14 (heat): `-legacyheat YES` (debug only) brings back the breathing live dot for a before/after.
+enum B14Heat {
+    @MainActor static var legacy: Bool {
+        #if DEBUG
+        UserDefaults.standard.bool(forKey: "legacyheat")
+        #else
+        false
+        #endif
+    }
+}
+
 enum B13PagingLegacy {
     @MainActor static var on: Bool {
         #if DEBUG
@@ -133,9 +144,46 @@ enum PerfProbe {
                 try? await Task.sleep(for: .milliseconds(600))
                 let (f, h) = mon.stop()
                 report("page_frames", Double(f)); report("page_hitches", Double(h))
+                // Build 14 (owner crash in the pager): rapid swipes across up to 10 games and back while the lists
+                // and the open game refresh underneath. A crash ends the run (the harness logs NOT RUNNING).
+                let n = min(10, pool.filter { $0.leagueKey == g.leagueKey }.count, pool.count)
+                if n > 2 {
+                    let mon2 = FrameMonitor(); mon2.start()
+                    let refresh = Task { @MainActor in
+                        for _ in 0..<6 {
+                            await store.loadViews(leagues: store.prefs.homeLeagues, day: .today, force: true)
+                            try? await Task.sleep(for: .milliseconds(250))
+                        }
+                    }
+                    for round in 0..<2 {
+                        for k in Array(0..<n) + Array((0..<n).reversed()) {
+                            NotificationCenter.default.post(name: .perfPageTo, object: [k, round == 0 ? "anim" : "fast"] as [Any])
+                            try? await Task.sleep(for: .milliseconds(round == 0 ? 140 : 60))
+                        }
+                    }
+                    refresh.cancel()
+                    try? await Task.sleep(for: .milliseconds(800))
+                    let (f2, h2) = mon2.stop()
+                    report("stress_frames", Double(f2)); report("stress_hitches", Double(h2)); report("stress_ok", 1)
+                }
             }
             router.gameSheet = nil
             try? await Task.sleep(for: .seconds(1.5))
+            // Build 14 (first-frame rule): tap → first frame of a team page and a player page.
+            if let t = g.leftSide, !t.isAthlete {
+                mark("team_first_ms")
+                router.push(TeamRef(leagueKey: g.leagueKey, teamId: t.id))
+                try? await Task.sleep(for: .seconds(2.5))
+                router.path = NavigationPath()
+                try? await Task.sleep(for: .seconds(1))
+            }
+            if let r = store.details[g.id]?.boxScore.first?.rows.first {
+                mark("player_first_ms")
+                router.push(PlayerRef(leagueKey: g.leagueKey, athleteId: r.id, name: r.name, photo: r.headshotURL))
+                try? await Task.sleep(for: .seconds(2.5))
+                router.path = NavigationPath()
+                try? await Task.sleep(for: .seconds(1))
+            }
         }
         // Build 11: Yesterday / Today / Upcoming switches on Home — first frame and dropped frames.
         do {
@@ -229,6 +277,7 @@ enum PerfProbe {
 extension Notification.Name {
     static let perfScroll = Notification.Name("i20.perfScroll")
     static let perfPage = Notification.Name("i20.perfPage")
+    static let perfPageTo = Notification.Name("i20.perfPageTo")
     static let perfDay = Notification.Name("i20.perfDay")
     static let perfScrollLeague = Notification.Name("i20.perfScrollLeague")
     static let perfLeagueDay = Notification.Name("i20.perfLeagueDay")

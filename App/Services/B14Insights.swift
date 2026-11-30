@@ -446,6 +446,7 @@ final class HotStore {
             players = disk.value; loaded = true
             if Date().timeIntervalSince(disk.savedAt) < 3 * 3600 { key = k; at = disk.savedAt; return }
         }
+        if Heat.constrained, !players.isEmpty { key = k; at = Date(); return }   // build 14 (heat): keep the cached board
         let list = await Task.detached(priority: .utility) { await HotStore.compute(ls) }.value
         if !list.isEmpty || players.isEmpty || k != key { if list != players { players = list } }
         key = k; at = Date(); loaded = true

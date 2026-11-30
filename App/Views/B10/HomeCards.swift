@@ -212,8 +212,8 @@ struct MyTeamsSummaryCard: View {
                 LiveCapsule(text: L.s("Live"), size: 12)
             } else if days <= 0 {
                 // Kick-off today: a ticking countdown ("2:14:05"), refreshed every second while on screen.
-                TimelineView(.periodic(from: .now, by: 1)) { ctx in
-                    let left = max(0, Int(g.date.timeIntervalSince(ctx.date)))
+                Ticking(every: 1) { tickDate in
+                    let left = max(0, Int(g.date.timeIntervalSince(tickDate)))
                     Text(left > 0 ? String(format: "%d:%02d:%02d", left / 3600, left % 3600 / 60, left % 60) : GameText.time(g.date))
                         .font(.num(15, .bold)).foregroundStyle(DS.pearl).monospacedDigit()
                 }

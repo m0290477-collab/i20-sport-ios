@@ -6,28 +6,39 @@ import UIKit
 /// chevron) to close.
 struct GameSheet: View {
     let context: GameSheetContext
-    @State private var current: String
-    /// Build 11 (owner: paging froze): only the settled page builds the full game page; while a swipe is under way and
-    /// for its neighbours, a light header-only card stands in. The full page appears once the page has settled.
+    /// Build 14 (owner crash on b13: SIGABRT exclusivity conflict inside SwiftUI's PagingCollectionView, plus pages
+    /// repeating / blank / counter jumping): the pager is a plain horizontal paging ScrollView over an immutable
+    /// snapshot of the games taken when the card opens (unique ids, never mutated). The counter and the page on show
+    /// come only from the scroll position. Pages swap from the light peek to the full page only while scrolling is
+    /// idle, never during a swipe, and the page list itself never changes.
+    private let games: [Game]
+    @State private var pos: String?
+    /// The page the scroll view last came to rest on (drives isCurrent: loads, timers, haptics).
     @State private var settled: String
-    /// Pages whose full game page is alive: the settled one and, until the next rest, its neighbours that were built
-    /// before (swiping back lands on a built page). Pages further away are dropped one frame after the build.
-    @State private var built: Set<String>
+    /// Pages whose full game page is alive (the settled page and its neighbours, filled in at rest).
+    @State private var live: Set<String>
+    @State private var idle = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(context: GameSheetContext) {
         self.context = context
-        let first = context.games[safe: context.index]?.id ?? context.games.first?.id ?? ""
-        _current = State(initialValue: first)
+        var seen = Set<String>()
+        let snap = context.games.filter { seen.insert($0.id).inserted }
+        let list = snap.isEmpty ? Array(context.games.prefix(1)) : snap
+        self.games = list
+        let first = context.games[safe: context.index]?.id ?? list.first?.id ?? ""
+        _pos = State(initialValue: first)
         _settled = State(initialValue: first)
-        _built = State(initialValue: [first])
+        _live = State(initialValue: [first])
     }
 
-    private var index: Int { context.games.firstIndex { $0.id == current } ?? 0 }
+    private var current: String { pos ?? settled }
+    private var index: Int { games.firstIndex { $0.id == current } ?? 0 }
+    private var settledIndex: Int { games.firstIndex { $0.id == settled } ?? 0 }
 
     /// "Today", "Yesterday", "Tomorrow" or the date of the game on show.
     private var dayTitle: String {
-        guard let g = context.games[safe: index] else { return L.s("Today") }
+        guard let g = games[safe: index] else { return L.s("Today") }
         let cal = Calendar.current
         if cal.isDateInToday(g.date) { return L.s("Today") }
         if cal.isDateInYesterday(g.date) { return L.s("Yesterday") }
@@ -35,41 +46,44 @@ struct GameSheet: View {
         return GameText.shortDate(g.date)
     }
 
+    private struct SettleKey: Equatable { let pos: String?; let idle: Bool }
+
     var body: some View {
         GeometryReader { geo in
             let bottom = geo.safeAreaInsets.bottom
-            // Build 10 game card (i20-menu 06–11): the day on top with page dots, then one card per game with the two
-            // teams' colours; swipe sideways between the day's games, pull the card down to close. No X.
             VStack(spacing: 10) {
                 VStack(spacing: 8) {
                     Text(dayTitle).font(.system(size: 17, weight: .semibold)).foregroundStyle(DS.mist)
-                        .contentTransition(.opacity)
-                    GamePageDots(count: context.games.count, index: index)
+                    GamePageDots(count: games.count, index: index)
                 }
                 .padding(.top, 2)
+                .transaction { $0.animation = nil }
                 SheetNav {
-                    TabView(selection: $current) {
-                        ForEach(Array(context.games.enumerated()), id: \.element.id) { i, g in
-                            Group {
-                                if B11Legacy.on {
-                                    GameDetailView(game: g, isCurrent: current == g.id, topInset: 0, bottomInset: bottom, card: true)
-                                } else if built.contains(g.id) {
-                                    // A built page stays built while it slides (its state only changes once the new page has
-                                    // settled, never mid-swipe); the new one builds after it rests.
-                                    GameDetailView(game: g, isCurrent: g.id == settled, topInset: 0, bottomInset: bottom, card: true)
-                                } else if abs(i - index) <= 1 {
-                                    GameCardPeek(game: g)
-                                } else {
-                                    Color.clear       // at most three pages are alive
+                    GeometryReader { pg in
+                        ScrollViewReader { proxy in
+                            ScrollView(.horizontal) {
+                                LazyHStack(spacing: 0) {
+                                    ForEach(games, id: \.id) { g in
+                                        page(g, bottom: bottom)
+                                            .frame(width: pg.size.width, height: pg.size.height)
+                                            .id(g.id)
+                                    }
                                 }
+                                .scrollTargetLayout()
                             }
-                                .background(GameCardBackground(game: g))
-                                .clipShape(UnevenRoundedRectangle(topLeadingRadius: 34, bottomLeadingRadius: 0, bottomTrailingRadius: 0, topTrailingRadius: 34, style: .continuous))
-                                .padding(.horizontal, 8)
-                                .tag(g.id)
+                            .scrollIndicators(.hidden)
+                            .scrollTargetBehavior(.paging)
+                            .scrollPosition(id: $pos)
+                            .onScrollPhaseChange { _, ph in
+                                let i = ph == .idle
+                                if idle != i { idle = i }
+                            }
+                            .onAppear {
+                                var t = Transaction(); t.disablesAnimations = true
+                                withTransaction(t) { proxy.scrollTo(settled, anchor: .leading) }
+                            }
                         }
                     }
-                    .tabViewStyle(.page(indexDisplayMode: .never))
                     .background(DS.ink)
                     .toolbar(.hidden, for: .navigationBar)
                 }
@@ -78,52 +92,83 @@ struct GameSheet: View {
             .background(DS.ink.ignoresSafeArea())
         }
         .background(DS.ink.ignoresSafeArea())
-        .onChange(of: current) { _, _ in Haptics.select() }
+        .onChange(of: pos) { o, n in if o != nil, n != nil, o != n { Haptics.select() } }
         .onAppear { TipsCenter.shared.inGameCard = true; if TipsCenter.shared.showing != nil { TipsCenter.shared.showing = nil } }
         #if DEBUG
         .onReceive(NotificationCenter.default.publisher(for: .perfPage)) { _ in
-            if let n = context.games[safe: index + 1] { withAnimation(.easeInOut(duration: 0.35)) { current = n.id } }
+            if let n = games[safe: index + 1] { withAnimation(.easeInOut(duration: 0.35)) { pos = n.id } }
+        }
+        .task {
+            // Screens harness: `-stressdemo YES` swipes back and forth across the games non-stop (mid-swipe frames).
+            guard UserDefaults.standard.bool(forKey: "stressdemo"), games.count > 2 else { return }
+            try? await Task.sleep(for: .seconds(6))
+            let n = min(10, games.count)
+            var k = 0, step = 1
+            while !Task.isCancelled {
+                k += step
+                if k >= n - 1 || k <= 0 { step = -step }
+                withAnimation(.easeInOut(duration: 0.45)) { pos = games[max(0, min(n - 1, k))].id }
+                try? await Task.sleep(for: .milliseconds(Int.random(in: 120...420)))
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .perfPageTo)) { n in
+            // Stress harness: jump to page k (no animation when the object says "fast").
+            guard let k = (n.object as? [Any])?.first as? Int, let g = games[safe: k] else { return }
+            let fast = ((n.object as? [Any])?.last as? String) == "fast"
+            if fast { pos = g.id } else { withAnimation(.easeInOut(duration: 0.22)) { pos = g.id } }
         }
         #endif
         .onDisappear { TipsCenter.shared.inGameCard = false }
-        .task(id: current) {
-            // The page has to rest for a moment before its full page is built (a fast swipe through several games
-            // builds none of them); cancelled automatically when the user swipes on.
-            if settled != current {
-                try? await Task.sleep(for: .milliseconds(420))
+        .task(id: SettleKey(pos: pos, idle: idle)) {
+            // Only at rest: the page on show becomes current, then (a frame later) its neighbours build. A swipe that
+            // starts cancels this before anything changes.
+            guard idle else { return }
+            let p = pos ?? settled
+            guard let ci = games.firstIndex(where: { $0.id == p }) else { return }
+            var t = Transaction(); t.disablesAnimations = true
+            if settled != p || !live.contains(p) {
+                try? await Task.sleep(for: .milliseconds(30))
                 guard !Task.isCancelled else { return }
-                var t = Transaction(); t.disablesAnimations = true
-                withTransaction(t) { settled = current; built.insert(current) }
-                // Tear down far pages in a later frame than the build, so the two never land in one frame.
-                try? await Task.sleep(for: .milliseconds(60))
-                guard !Task.isCancelled, let ci = context.games.firstIndex(where: { $0.id == current }) else { return }
-                let keep = Set([ci - 1, ci, ci + 1].compactMap { context.games[safe: $0]?.id })
-                if !built.isSubset(of: keep) { withTransaction(t) { built.formIntersection(keep) } }
+                withTransaction(t) { settled = p; live.insert(p) }
             }
-            // Then warm the neighbours' data (no views) so the next swipe lands on data, not skeletons.
-            guard let i = context.games.firstIndex(where: { $0.id == current }) else { return }
+            try? await Task.sleep(for: .milliseconds(140))
+            guard !Task.isCancelled else { return }
+            let keep = Set([ci - 1, ci, ci + 1].compactMap { games[safe: $0]?.id })
+            if live != keep { withTransaction(t) { live = keep } }
+            // Then warm the neighbours' data (no views).
             if B13PagingLegacy.on {
                 try? await Task.sleep(for: .milliseconds(700))
-                for n in [i + 1, i - 1] {
-                    guard !Task.isCancelled, let g = context.games[safe: n] else { continue }
+                for n in [ci + 1, ci - 1] {
+                    guard !Task.isCancelled, let g = games[safe: n] else { continue }
                     await DataStore.shared.loadDetail(g)
                 }
                 return
             }
-            // Build 14 (paging dropped frames): crests of the next two games each way decode now, and both neighbours'
-            // data is fetched together right after the page has rested into an unobserved side cache: nothing on
-            // screen re-renders when it lands, and the next page builds once, with its data, instead of building with
-            // skeletons and laying out again when the data arrives.
-            ImageCache.warmCrests([i - 2, i - 1, i + 1, i + 2].compactMap { context.games[safe: $0] }.flatMap { $0.competitors.map(\.logoURL) })
+            if Heat.constrained { return }   // build 14 (heat): no prefetch when Low Power / hot
+            ImageCache.warmCrests([ci - 2, ci - 1, ci + 1, ci + 2].compactMap { games[safe: $0] }.flatMap { $0.competitors.map(\.logoURL) })
             try? await Task.sleep(for: .milliseconds(120))
             guard !Task.isCancelled else { return }
-            let near = [i + 1, i - 1].compactMap { context.games[safe: $0] }
+            let near = [ci + 1, ci - 1].compactMap { games[safe: $0] }
             let ds = DataStore.shared
             await withTaskGroup(of: Void.self) { group in
                 for g in near { group.addTask { await ds.prefetchDetail(g) } }
             }
         }
         .preferredColorScheme(.dark)
+    }
+
+    @ViewBuilder
+    private func page(_ g: Game, bottom: CGFloat) -> some View {
+        Group {
+            if live.contains(g.id) {
+                GameDetailView(game: g, isCurrent: g.id == settled, topInset: 0, bottomInset: bottom, card: true)
+            } else {
+                GameCardPeek(game: g)
+            }
+        }
+        .background(GameCardBackground(game: g))
+        .clipShape(UnevenRoundedRectangle(topLeadingRadius: 34, bottomLeadingRadius: 0, bottomTrailingRadius: 0, topTrailingRadius: 34, style: .continuous))
+        .padding(.horizontal, 8)
     }
 }
 
@@ -1455,7 +1500,7 @@ struct BoxScoreGrid: View {
             VStack(alignment: .leading, spacing: 0) {
                 Color.clear.frame(height: headH)
                 ForEach(table.rows) { r in
-                    NavigationLink(value: PlayerRef(leagueKey: game.leagueKey, athleteId: r.id, name: r.name)) {
+                    NavigationLink(value: PlayerRef(leagueKey: game.leagueKey, athleteId: r.id, name: r.name, photo: r.headshotURL)) {
                         HStack(spacing: 8) {
                             BoxHeadshot(url: r.headshotURL, jersey: r.jersey, color: teamColor)
                             Text(r.name).font(.rounded(15, .medium)).lineLimit(1).fixedSize()

@@ -317,7 +317,8 @@ struct SkeletonBlock: View {
                 .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
             }
             .frame(width: width, height: height)
-            .onAppear { withAnimation(.linear(duration: 1.3).repeatForever(autoreverses: false)) { phase = 1.1 } }
+            // Build 14 (heat): no endless shimmer; the placeholder is a still block.
+            .onAppear { phase = -1 }
             .accessibilityHidden(true)
     }
 }

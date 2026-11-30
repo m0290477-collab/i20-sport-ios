@@ -124,8 +124,8 @@ struct MatchDayCard: View {
                 switch g.state {
                 case .pre:
                     Text(GameText.time(g.date)).font(.num(26, .heavy)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.6)
-                    TimelineView(.periodic(from: .now, by: g.date.timeIntervalSinceNow < 3600 ? 1 : 30)) { ctx in
-                        let p = KickoffCard.parts(to: g.date, now: ctx.date)
+                    Ticking(every: g.date.timeIntervalSinceNow < 3600 ? 1 : 30) { tickDate in
+                        let p = KickoffCard.parts(to: g.date, now: tickDate)
                         Text(p.days.map { $0 + " " + p.clock } ?? p.clock).font(.num(15, .bold)).monospacedDigit().foregroundStyle(DS.champagne)
                             .lineLimit(1).minimumScaleFactor(0.6)
                     }

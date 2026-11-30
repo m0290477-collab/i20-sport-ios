@@ -165,7 +165,7 @@ private struct GoalFlash: ViewModifier {
                 let oldLeftIdx = game.competitors.firstIndex { $0.id == game.leftSide?.id } ?? 0
                 let prevLeft = Int(old[safe: oldLeftIdx] ?? "") ?? 0
                 let scoredLeft = leftScore > prevLeft
-                guard new != old else { return }
+                guard new != old, !Heat.hot else { return }   // build 14 (heat): no glows when the phone is hot
                 withAnimation(reduce ? nil : .spring(response: 0.35, dampingFraction: 0.7)) { chipLeft = scoredLeft }
                 withAnimation(.easeOut(duration: 0.15)) { flash = 1 }
                 withAnimation(.easeIn(duration: 1.1).delay(0.25)) { flash = 0 }

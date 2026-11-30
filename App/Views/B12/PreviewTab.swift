@@ -66,8 +66,8 @@ struct KickoffCard: View {
             V2CardHeader(symbol: "clock", tint: DS.amber, title: game.sport == .soccer ? L.s("Kick-off") : L.s("Starts"), trailing: GameText.dayTime(game.date))
             // Seconds only in the last hour; otherwise the line changes once a minute (no idle redraws).
             let soon = game.date.timeIntervalSinceNow < 3600
-            TimelineView(.periodic(from: .now, by: soon ? 1 : 30)) { ctx in
-                let parts = KickoffCard.parts(to: game.date, now: ctx.date)
+            Ticking(every: soon ? 1 : 30) { tickDate in
+                let parts = KickoffCard.parts(to: game.date, now: tickDate)
                 // Days and the clock as two pieces: each reads in its own direction (Arabic puts the days first, on the right).
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     if let d = parts.days { Text(d).font(.num(26, .heavy)).foregroundStyle(DS.amber) }

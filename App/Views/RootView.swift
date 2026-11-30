@@ -405,8 +405,8 @@ struct MainShellScreen: View {
                 .id(contentID)
                 // Build 11 (owner): never a cross-fade of two screens on top of each other. The old screen leaves at
                 // once and the new one fades in over 120 ms; only the background palette animates (SectionBackdrop).
-                .transition(B11Legacy.on ? .opacity : .asymmetric(insertion: .opacity.animation(UIAccessibility.isReduceMotionEnabled ? nil : .easeOut(duration: 0.12)),
-                                                              removal: .identity))
+                // Build 14 (owner: lists fade on a league switch): the new screen is simply there, no fade.
+                .transition(B11Legacy.on ? .opacity : .identity)
         }
         .animation(B11Legacy.on ? .easeInOut(duration: 0.22) : nil, value: contentID)
         .overlay(alignment: .topTrailing) {

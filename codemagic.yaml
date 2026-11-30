@@ -167,6 +167,61 @@ workflows:
               v3_cpu home_idle -screen home
               v3_cpu game_live -screen game -tab facts
             fi
+            if [ "$SHOTS" = "20" ]; then
+              # Build 14 fix run: new game-card pager (crash on b13), rapid-swipe stress with mid-swipe frames,
+              # first-frame pages, heat (CPU %), feature checks, then perf A/B against build 13 (c2ef108).
+              cpu_probe() {
+                local NAME="$1" WAIT="$2"; shift 2
+                xcrun simctl terminate "$UDID" com.i20i.sport || true
+                xcrun simctl launch --stdout="$OUT/${P}stdout_$NAME.log" --stderr="$OUT/${P}stderr_$NAME.log" "$UDID" com.i20i.sport "$@" || echo "LAUNCH FAILED $P$NAME" >> "$OUT/errors.txt"
+                sleep "$WAIT"
+                local PID=$(xcrun simctl spawn "$UDID" launchctl list | grep com.i20i.sport | awk '{print $1}' | head -1)
+                local T1=$(ps -o time= -p "$PID" 2>/dev/null | tr -d ' ')
+                sleep 30
+                local T2=$(ps -o time= -p "$PID" 2>/dev/null | tr -d ' ')
+                echo "$NAME $T1 $T2" | awk '{n=split($2,a,":");x=0;for(i=1;i<=n;i++)x=x*60+a[i];m=split($3,b,":");y=0;for(i=1;i<=m;i++)y=y*60+b[i];printf "CPU %s pct=%.1f\n",$1,(y-x)/30*100}' >> "$OUT/cpu.txt"
+                xcrun simctl io "$UDID" screenshot "$OUT/$P$NAME.png" || true
+                xcrun simctl spawn "$UDID" launchctl list | grep -q "com.i20i.sport" || echo "NOT RUNNING after $P$NAME (crash?)" >> "$OUT/errors.txt"
+              }
+              shoot 00_warmup 20 -screen home
+              # Stress: non-stop swipes; three frames mid-swipe, then still alive?
+              xcrun simctl terminate "$UDID" com.i20i.sport || true
+              xcrun simctl launch --stdout="$OUT/${P}stdout_sx_stress.log" --stderr="$OUT/${P}stderr_sx_stress.log" "$UDID" com.i20i.sport -screen game -league basketball/nba -stressdemo YES || echo "LAUNCH FAILED sx" >> "$OUT/errors.txt"
+              sleep 30
+              for k in 1 2 3 4; do xcrun simctl io "$UDID" screenshot "$OUT/${P}sx_0${k}_midswipe.png" || true; sleep 0.35; done
+              sleep 40
+              xcrun simctl io "$UDID" screenshot "$OUT/${P}sx_05_after70s.png" || true
+              xcrun simctl spawn "$UDID" launchctl list | grep -q "com.i20i.sport" || echo "NOT RUNNING after sx_stress (crash?)" >> "$OUT/errors.txt"
+              shoot sx_06_epl_card 30 -screen game -league soccer/eng.1 -prefer post
+              shoot sf_01_team 28 -screen team
+              shoot md_01_pre 30 -screen home -matchdaydemo pre
+              shoot st_01_preview_epl 36 -screen game -league soccer/eng.1 -prefer pre -scrolly 760
+              shoot sf_04_facts_nba 36 -screen game -league basketball/nba -event 401910056
+              shoot hot_01 50 -screen home -homescroll hot
+              shoot rc_01_recap 32 -screen team -teamtab results
+              shoot lg_01_nhl_upcoming 24 -screen leaguepage -league hockey/nhl -day upcoming
+              shoot md_04_pre_ar 30 -screen home -matchdaydemo pre -lang ar
+              B13APP=/tmp/b13/build/Build/Products/Debug-iphonesimulator/I20Sport.app
+              if [ ! -d "$B13APP" ]; then
+                git -C "$CM_BUILD_DIR" fetch --depth 1 origin c2ef1084c739ac2b93d3568881e4c9fb691cdfa8
+                git -C "$CM_BUILD_DIR" worktree add /tmp/b13 FETCH_HEAD
+                ( cd /tmp/b13 && xcodegen generate --spec project.yml >/dev/null && xcodebuild -project I20Sport.xcodeproj -scheme I20Sport \
+                    -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/b13/build \
+                    CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > "$OUT/b13_build.log" 2>&1 ) || echo "B13 BUILD FAILED" >> "$OUT/errors.txt"
+              fi
+              # Heat: CPU % over 30 s, Home idle and a game card (live when one is on), build 13 vs build 14.
+              for i in 1 2; do
+                xcrun simctl install "$UDID" "$B13APP"; cpu_probe cpu_home_b13_$i 25 -screen home; cpu_probe cpu_game_b13_$i 25 -screen game -league basketball/nba
+                xcrun simctl install "$UDID" "$APP"; cpu_probe cpu_home_b14_$i 25 -screen home; cpu_probe cpu_game_b14_$i 25 -screen game -league basketball/nba
+              done
+              for i in 1 2 3; do
+                xcrun simctl install "$UDID" "$B13APP"; shoot ab_b13_$i 110 -screen perf -perf YES
+                xcrun simctl install "$UDID" "$APP"; shoot ab_b14_$i 110 -screen perf -perf YES
+              done
+              xcrun simctl install "$UDID" "$APP"
+              for f in "$OUT"/${P}stdout_ab_*.log; do echo "== $f"; grep "PERF " "$f"; done > "$OUT/perf_ab.txt" 2>/dev/null || true
+              cat "$OUT/cpu.txt" >> "$OUT/perf_ab.txt" 2>/dev/null || true
+            fi
             if [ "$SHOTS" = "19" ]; then
               # Build 14 final: match day card (pre / live / post), what's at stake + streaks on Preview, result facts,
               # team page streak chips, who's hot this week, monthly recap; then perf A/B against build 13 (c2ef108).
@@ -575,7 +630,7 @@ workflows:
               shoot g_07_builder_share 30 -screen builder -builderdemo "Real Madrid" -buildershare YES
               shoot g_08_lineup_bench 32 -screen game -league soccer/ita.1 -event 401875081 -tab lineup -scrolly 1350
               shoot g_09_lineup_rating 30 -screen game -league soccer/ita.1 -event 401875081 -tab lineup
-            elif [ -n "$SHOTS" ] && [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ] && [ "$SHOTS" != "10" ] && [ "$SHOTS" != "11" ] && [ "$SHOTS" != "12" ] && [ "$SHOTS" != "13" ] && [ "$SHOTS" != "13s" ] && [ "$SHOTS" != "14" ] && [ "$SHOTS" != "14r" ] && [ "$SHOTS" != "15" ] && [ "$SHOTS" != "15p" ] && [ "$SHOTS" != "16" ] && [ "$SHOTS" != "17" ] && [ "$SHOTS" != "18" ] && [ "$SHOTS" != "19" ]; then
+            elif [ -n "$SHOTS" ] && [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ] && [ "$SHOTS" != "10" ] && [ "$SHOTS" != "11" ] && [ "$SHOTS" != "12" ] && [ "$SHOTS" != "13" ] && [ "$SHOTS" != "13s" ] && [ "$SHOTS" != "14" ] && [ "$SHOTS" != "14r" ] && [ "$SHOTS" != "15" ] && [ "$SHOTS" != "15p" ] && [ "$SHOTS" != "16" ] && [ "$SHOTS" != "17" ] && [ "$SHOTS" != "18" ] && [ "$SHOTS" != "19" ] && [ "$SHOTS" != "20" ]; then
               # Build-7 verification: the full build-7 list (restored) + round-2 owner fixes (f_).
               shoot 00_warmup 20 -screen home
               shoot f_01_lineup_rating 30 -screen game -league soccer/ita.1 -event 401875081 -tab lineup
@@ -633,7 +688,7 @@ workflows:
               shoot d_26_live_home 18 -screen home -liveonly YES
               shoot d_27_nba_game 26 -screen game -league basketball/nba
               shoot d_28_league_table 18 -screen league -tab table
-            elif [ "$P" = "pm_" ] && [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ] && [ "$SHOTS" != "10" ] && [ "$SHOTS" != "11" ] && [ "$SHOTS" != "12" ] && [ "$SHOTS" != "13" ] && [ "$SHOTS" != "13s" ] && [ "$SHOTS" != "14" ] && [ "$SHOTS" != "14r" ] && [ "$SHOTS" != "15" ] && [ "$SHOTS" != "15p" ] && [ "$SHOTS" != "16" ] && [ "$SHOTS" != "17" ] && [ "$SHOTS" != "18" ] && [ "$SHOTS" != "19" ]; then
+            elif [ "$P" = "pm_" ] && [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ] && [ "$SHOTS" != "10" ] && [ "$SHOTS" != "11" ] && [ "$SHOTS" != "12" ] && [ "$SHOTS" != "13" ] && [ "$SHOTS" != "13s" ] && [ "$SHOTS" != "14" ] && [ "$SHOTS" != "14r" ] && [ "$SHOTS" != "15" ] && [ "$SHOTS" != "15p" ] && [ "$SHOTS" != "16" ] && [ "$SHOTS" != "17" ] && [ "$SHOTS" != "18" ] && [ "$SHOTS" != "19" ] && [ "$SHOTS" != "20" ]; then
               shoot 00_offline_firstlaunch 10 -screen home -offline YES
               shoot 01_onboarding 8 -screen onboarding
               shoot 02_customize 10 -screen customize
@@ -690,7 +745,7 @@ workflows:
               cpu_sample home_idle -screen home
               cpu_sample game_live -screen game -tab facts
               cpu_sample game_stats -screen game -tab stats -league soccer/esp.1
-            elif [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ] && [ "$SHOTS" != "10" ] && [ "$SHOTS" != "11" ] && [ "$SHOTS" != "12" ] && [ "$SHOTS" != "13" ] && [ "$SHOTS" != "13s" ] && [ "$SHOTS" != "14" ] && [ "$SHOTS" != "14r" ] && [ "$SHOTS" != "15" ] && [ "$SHOTS" != "15p" ] && [ "$SHOTS" != "16" ] && [ "$SHOTS" != "17" ] && [ "$SHOTS" != "18" ] && [ "$SHOTS" != "19" ]; then
+            elif [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ] && [ "$SHOTS" != "10" ] && [ "$SHOTS" != "11" ] && [ "$SHOTS" != "12" ] && [ "$SHOTS" != "13" ] && [ "$SHOTS" != "13s" ] && [ "$SHOTS" != "14" ] && [ "$SHOTS" != "14r" ] && [ "$SHOTS" != "15" ] && [ "$SHOTS" != "15p" ] && [ "$SHOTS" != "16" ] && [ "$SHOTS" != "17" ] && [ "$SHOTS" != "18" ] && [ "$SHOTS" != "19" ] && [ "$SHOTS" != "20" ]; then
               # A freshly booted second simulator takes ~10 s per TLS trust check at first; warm it up.
               shoot 00_warmup 25 -screen home
               shoot 03_home 16 -screen home

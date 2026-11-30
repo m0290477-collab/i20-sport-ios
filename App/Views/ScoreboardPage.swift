@@ -9,6 +9,7 @@ struct ScoreboardPage: View {
     @Environment(\.gameTransitionNS) private var gameNS
     let kind: BoardKind
     @State private var day: DayTab = .today
+    @State private var didTop = false
     @State private var pullY: CGFloat = 0
     @State private var refreshing = false
     @State private var showWhatIf = false
@@ -100,6 +101,13 @@ struct ScoreboardPage: View {
             .padding(.bottom, DS.S.tabBarClearance)
         }
         .scrollIndicators(.hidden)
+        .defaultScrollAnchor(.top)
+        .onAppear {
+            // Build 14: a league page switched to from the menu starts at its top (once; a pop back keeps its place).
+            guard !didTop else { return }
+            didTop = true
+            if case .league = kind { withAnimation(nil) { proxy.scrollTo("top", anchor: .top) } }
+        }
         #if DEBUG
         .onAppear {
             if let d = UserDefaults.standard.string(forKey: "day").flatMap(DayTab.init(rawValue:)) { day = d }
@@ -119,7 +127,10 @@ struct ScoreboardPage: View {
         .task(id: "hot|\(leagues.sorted())|\(onScreen)") {
             // Build 14: who's hot is worked out in the background once Home has settled (cached for 3 h; past days on disk).
             guard case .home = kind, onScreen else { return }
-            try? await Task.sleep(for: .seconds(8))
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            await store.warmFromDisk(leagues: Array(Set(store.prefs.followedLeagues + store.prefs.homeLeagues)))
+            try? await Task.sleep(for: .seconds(6))
             guard !Task.isCancelled else { return }
             await HotStore.shared.load(leagues: store.prefs.homeLeagues)
         }
@@ -334,7 +345,7 @@ struct ScoreboardPage: View {
                         }
                         .goalHaptic(g, tick: g.state == .pre ? 0 : (store.scoreTick[g.id] ?? 0), on: store.prefs.goalHaptics)
                 }
-                .staggerIn(RowExp.noStagger ? "" : "rows-\(day.rawValue)-\(games.first?.leagueKey ?? "")", index: i)
+                // Build 14 (owner: rows ghosted / day switch fades): rows draw at full opacity at once, no rise-and-fade.
                 .h3Segment(.middle)
                 .id("row-" + g.id)
             }

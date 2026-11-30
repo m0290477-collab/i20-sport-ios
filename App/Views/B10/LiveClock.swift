@@ -92,8 +92,8 @@ struct LiveClockText: View {
     var color: Color = DS.coralText
     var body: some View {
         if LiveClock.ticks(game) {
-            TimelineView(.periodic(from: .now, by: 1)) { ctx in
-                Text(LiveClock.text(game, at: ctx.date) ?? GameText.status(game))
+            Ticking(every: 1) { tickDate in
+                Text(LiveClock.text(game, at: tickDate) ?? GameText.status(game))
                     .font(font).foregroundStyle(color).monospacedDigit()
                     .lineLimit(1).minimumScaleFactor(0.7)
             }

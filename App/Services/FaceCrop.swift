@@ -31,7 +31,7 @@ enum FaceCrop {
         if let hit = images.object(forKey: nsKey(url, maxPixel)) { return hit }
         let k = key(url, maxPixel)
         let known = lock.withLock { rects[k] }
-        let skipVision = lock.withLock { visionBroken }
+        let skipVision = lock.withLock { visionBroken } || Heat.constrained
         let rect: CGRect
         var fromVision = false
         if let known { rect = known }

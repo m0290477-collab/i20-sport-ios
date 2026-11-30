@@ -28,6 +28,11 @@ struct FMProfile {
     func pct(_ key: String) -> Int? { item(key)?["pct"].int }
 }
 
+/// Build 14 (owner: player page blank for ~1 s): profiles seen this session, so a revisit draws in its first frame.
+@MainActor enum PlayerPageCache {
+    static var items: [String: (PlayerProfile?, FMProfile?, [URL])] = [:]
+}
+
 struct PlayerPageView: View {
     let ref: PlayerRef
     @Environment(DataStore.self) private var store
@@ -37,9 +42,18 @@ struct PlayerPageView: View {
     @State private var loaded = false
     @State private var photoURLs: [URL] = []
 
+    init(ref: PlayerRef) {
+        self.ref = ref
+        let hit = PlayerPageCache.items[ref.id]
+        _espn = State(initialValue: hit?.0)
+        _fm = State(initialValue: hit?.1)
+        _loaded = State(initialValue: hit != nil)
+        _photoURLs = State(initialValue: hit?.2 ?? (ref.photo.map { [$0] } ?? []))
+    }
+
     private var isSoccer: Bool { ref.leagueKey.hasPrefix("soccer") }
     private var tint: Color {
-        Color(hex: fm?.j["team"]["color"].string?.replacingOccurrences(of: "#", with: "") ?? espn?.teamColor, fallback: DS.emerald)
+        Color(hex: fm?.j["team"]["color"].string?.replacingOccurrences(of: "#", with: "") ?? espn?.teamColor, fallback: Color(white: 0.16))
     }
     private var leagueKey: String? {
         if ref.leagueKey.hasPrefix("soccer/") && ref.leagueKey != "soccer/fm" { return ref.leagueKey }
@@ -95,7 +109,10 @@ struct PlayerPageView: View {
         .scrollIndicators(.hidden)
         .background(ScreenBackground(tint: tint).ignoresSafeArea())
         .pageChrome()
-        .task { await load() }
+        #if DEBUG
+        .onAppear { PerfProbe.endAfterFrame("player_first_ms") }
+        #endif
+        .task { if PlayerPageCache.items[ref.id] == nil { await load() } }
     }
 
     private func load() async {
@@ -117,7 +134,9 @@ struct PlayerPageView: View {
         if let u = fm?.j["photo"].url { urls.append(u) }
         if isSoccer { urls += await PlayerPhotos.shared.urls(name: fm?.name ?? espn?.name ?? ref.name, espn: espn?.headshot) }
         else if let h = espn?.headshot { urls.append(h) }
+        if let p = ref.photo, urls.isEmpty { urls.append(p) }
         photoURLs = urls.reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
+        if fm != nil || espn != nil { PlayerPageCache.items[ref.id] = (espn, fm, photoURLs) }
     }
 
     // MARK: hero

@@ -196,6 +196,24 @@ final class DataStore {
         }
     }
 
+    /// Build 14 (owner: a league switch shows a spinner frame): the followed leagues' cached days and tables are read
+    /// from disk into memory once Home has settled, so a menu switch draws the cached page in its first frame and only
+    /// refreshes in the background.
+    func warmFromDisk(leagues: [String]) async {
+        for l in leagues {
+            for d in DayTab.allCases {
+                let key = sbKey(l, d)
+                if scoreboards[key] == nil, let disk = await cache.read(ESPNClient.Scoreboard.self, key: "sb|" + key) {
+                    if scoreboards[key] == nil { scoreboards[key] = disk.value; fetchedAt[key] = disk.savedAt }
+                }
+            }
+            let sk = "st|" + l
+            if standings[l] == nil, let disk = await cache.read([StandingsTable].self, key: sk) {
+                if standings[l] == nil { standings[l] = disk.value; fetchedAt[sk] = disk.savedAt }
+            }
+        }
+    }
+
     func loadStandings(_ league: String, force: Bool = false) async {
         let key = "st|" + league
         if standings[league] == nil, let disk = await cache.read([StandingsTable].self, key: key) {

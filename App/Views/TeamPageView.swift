@@ -40,7 +40,22 @@ struct TeamPageView: View {
         if let r = page?.team.record, !r.isEmpty { parts.append(r) }
         return parts.joined(separator: " · ")
     }
-    private var color: Color { Color(hex: TeamColor.usable(page?.team.colorHex, page?.team.altColorHex)) }
+    /// Build 14 (owner: pages open on skeletons): the team as the scoreboard already knows it (name, crest, colours),
+    /// so the header is real in the first frame while the full page loads from disk / network.
+    private var seed: Competitor? {
+        for d in DayTab.allCases {
+            for g in store.games(ref.leagueKey, d) { if let c = g.competitors.first(where: { $0.id == ref.teamId }) { return c } }
+        }
+        for g in store.myTeamsGames(.today) + store.myTeamsGames(.upcoming) where g.leagueKey == ref.leagueKey {
+            if let c = g.competitors.first(where: { $0.id == ref.teamId }) { return c }
+        }
+        return nil
+    }
+    private var color: Color {
+        if let t = page?.team { return Color(hex: TeamColor.usable(t.colorHex, t.altColorHex)) }
+        let c = seed
+        return Color(hex: TeamColor.usable(c?.colorHex, c?.altColorHex))
+    }
     private var key: String { ref.leagueKey + "#" + ref.teamId }
 
     #if DEBUG
@@ -56,7 +71,7 @@ struct TeamPageView: View {
                 Group {
                     switch section {
                     case .overview:
-                        if let p = page { TeamOverviewCards(leagueKey: ref.leagueKey, teamName: p.team.name, color: color) } else { SkeletonCard(lines: 4) }
+                        if let n = page?.team.name ?? seed?.name { TeamOverviewCards(leagueKey: ref.leagueKey, teamName: n, color: color) } else { Color.clear.frame(height: 220) }
                     case .schedule: games(upcoming: true)
                     case .results:
                         VStack(spacing: 14) {
@@ -87,6 +102,10 @@ struct TeamPageView: View {
         #endif
         .background(ScreenBackground(tint: color))
         .pageChrome()
+        #if DEBUG
+        .onAppear { if page != nil || seed != nil { PerfProbe.endAfterFrame("team_first_ms") } }
+        .onChange(of: page?.team.id) { _, v in if v != nil { PerfProbe.endAfterFrame("team_first_ms") } }
+        #endif
         .task {
             if !CentreStore.supports(ref.leagueKey), section == .overview { section = .schedule }
             #if DEBUG
@@ -104,9 +123,9 @@ struct TeamPageView: View {
 
     private var header: some View {
         VStack(spacing: 10) {
-            TeamLogo(url: page?.team.logoURL, size: 84, fallbackText: page?.team.abbreviation ?? "")
+            TeamLogo(url: page?.team.logoURL ?? seed?.logoURL, size: 84, fallbackText: page?.team.abbreviation ?? seed?.abbreviation ?? "")
                 .padding(.top, 40)
-            Text(page?.team.displayName ?? " ").font(.rounded(28, .bold)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8)
+            Text(page?.team.displayName ?? seed?.displayName ?? " ").font(.rounded(28, .bold)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8)
             Text(summaryLine).font(.rounded(15, .medium)).foregroundStyle(.white.opacity(0.75)).lineLimit(1).minimumScaleFactor(0.8)
             // Build 14 (owner item 3): the team's runs ("Unbeaten in 7", "Won 3 in a row").
             if let p = page {

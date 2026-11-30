@@ -3,7 +3,9 @@ import SwiftUI
 /// Opens a player page from anywhere (lineup, box score, roster, search).
 struct PlayerRef: Identifiable, Hashable { var id: String { leagueKey + "#" + athleteId }; let leagueKey: String; let athleteId: String; let name: String
     /// Build 10: the free-data player id when known (soccer), so the profile needs no name lookup.
-    var fmId: String? = nil }
+    var fmId: String? = nil
+    /// Build 14: the photo the tapped row already showed, drawn in the page's first frame.
+    var photo: URL? = nil }
 
 struct StatTable: Hashable { var labels: [String]; var rows: [(String, [String])]
     static func == (a: Self, b: Self) -> Bool { a.labels == b.labels && a.rows.map(\.0) == b.rows.map(\.0) }

@@ -259,7 +259,7 @@ struct LiveDot: View {
             .frame(width: size, height: size)
             .opacity(low ? 0.55 : 1)
             .onAppear {
-                guard breathing, !reduceMotion else { return }
+                guard breathing, !reduceMotion, !Heat.constrained, B14Heat.legacy else { return }   // build 14 (heat): no endless animations
                 withAnimation(.easeInOut(duration: 1.2).repeatForever(autoreverses: true)) { low = true }
             }
     }
