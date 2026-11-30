@@ -1033,6 +1033,8 @@ struct GameDetailView: View {
             }
         case .stats:
             LazyVStack(spacing: 14) {   // build 17: cards build as they scroll in (tab switch)
+                // Build 19: US sports open on Stats — official highlights first for a finished game.
+                if g.sport != .soccer, g.state == .post, !hidden { GameHighlightsCard(game: g) }
                 // Build 14: US sports open on Stats (no Summary tab): the result facts sit on top.
                 if g.sport != .soccer, g.state == .post, !hidden, g.sport.isTeamSport, g.competitors.count == 2 { ResultFactsCard(game: g, detail: detail, mc: mc) }
                 // Build 18 (owner): win probability as one compact line inside Stats (was its own Win % tab).
@@ -1052,6 +1054,7 @@ struct GameDetailView: View {
                 }
                 if let i = mc?.info { MatchInfoCard(info: i, weather: mc?.weather) }
                 if let m = mc { MatchPeopleCard(game: g, mc: m) }
+                if g.sport != .soccer { NewsCard(leagueKey: g.leagueKey, names: [g.home?.name, g.away?.name].compactMap { $0 }) }
             }
         case .plays: PlaysTab(game: g, plays: detail?.plays ?? [], awayColor: awayColor, homeColor: homeColor, hidden: hidden)
         case .lineup:
@@ -1080,6 +1083,8 @@ extension GameDetailView {
         LazyVStack(spacing: 14) {   // build 17: cards build as they scroll in (tab switch)
             let hiddenNow = store.scoreHidden(g)
             // Build 18 (owner): the on-device story when this phone writes one, otherwise the 30-second catch-up — never both.
+            // Build 19 (owner, top priority): official highlight videos right at the top of a finished game's Summary.
+            if g.state == .post, !hiddenNow { GameHighlightsCard(game: g) }
             if g.state == .post, !hiddenNow { MatchStoryCard(game: g, detail: detail, mc: mc) }
             // Build 14 (owner item 3): "First win vs X since 2019", the winner's run.
             if g.state == .post, !hiddenNow, g.sport.isTeamSport, g.competitors.count == 2 { ResultFactsCard(game: g, detail: detail, mc: mc) }
@@ -1100,6 +1105,8 @@ extension GameDetailView {
                 UnavailableGrid(title: (m.home?.name ?? "") + " · " + L.s("Injured and suspended"), players: m.home?.unavailable ?? [], color: homeColor)
                 UnavailableGrid(title: (m.away?.name ?? "") + " · " + L.s("Injured and suspended"), players: m.away?.unavailable ?? [], color: awayColor)
             }
+            // Build 19: headlines naming either club (after the videos and the match data).
+            NewsCard(leagueKey: g.leagueKey, names: [g.home?.name, g.away?.name].compactMap { $0 })
         }
     }
 }

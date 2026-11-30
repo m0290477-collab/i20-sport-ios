@@ -1,0 +1,283 @@
+import SwiftUI
+import WebKit
+import SafariServices
+
+// MARK: - Build 19 (owner 2026-11-30): official highlight videos + publisher headlines
+//
+// Videos: the relay matches official league uploads (channel RSS) to a game or a club; the app plays them inline in
+// YouTube's own embed player (served from our https page so embeds are allowed), YouTube branding kept, nothing
+// downloaded. A video that can't play here (geo-blocked, removed) disappears silently. News: headline + source +
+// time + the feed's own thumbnail; a tap opens the publisher's page in the in-app browser. Empty → nothing drawn.
+
+struct MediaVideo: Identifiable, Hashable {
+    let id: String
+    let title: String
+    let channel: String?
+    let published: Date?
+    let thumb: URL?
+}
+
+struct MediaNews: Identifiable, Hashable {
+    var id: String { link.absoluteString }
+    let title: String
+    let source: String
+    let link: URL
+    let published: Date?
+    let thumb: URL?
+}
+
+@MainActor
+@Observable
+final class MediaStore {
+    static let shared = MediaStore()
+    private(set) var videos: [String: [MediaVideo]] = [:]
+    private(set) var news: [String: [MediaNews]] = [:]
+    @ObservationIgnored private var fetched: [String: Date] = [:]
+    @ObservationIgnored private var inFlight = Set<String>()
+    /// Videos that reported they can't play on this phone (kept for the session).
+    private(set) var blocked = Set<String>()
+
+    private static let iso: ISO8601DateFormatter = { let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime]; return f }()
+    private static func date(_ s: String?) -> Date? {
+        guard let s else { return nil }
+        if let d = iso.date(from: s) { return d }
+        let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f.date(from: s)
+    }
+
+    static func gameKey(_ g: Game) -> String { "g|" + g.leagueKey + "|" + g.eventId }
+    static func teamKey(_ league: String, _ team: String) -> String { "t|" + league + "|" + team }
+
+    func blockVideo(_ id: String) { blocked.insert(id) }
+
+    func loadVideos(key: String, query: [String: String], ttl: TimeInterval = 900) async {
+        guard Date().timeIntervalSince(fetched["v" + key] ?? .distantPast) > ttl, !inFlight.contains("v" + key) else { return }
+        inFlight.insert("v" + key); defer { inFlight.remove("v" + key) }
+        guard let j = await RelayClient.shared.get("x/videos", query, timeout: 6) else { return }
+        fetched["v" + key] = Date()
+        let v = j["videos"].array.compactMap { (x: J) -> MediaVideo? in
+            guard let id = x["videoId"].string, let t = x["title"].string else { return nil }
+            return MediaVideo(id: id, title: t, channel: x["channel"].string, published: Self.date(x["published"].string), thumb: x["thumb"].url)
+        }
+        if videos[key] != v { videos[key] = v }
+    }
+
+    func loadNews(key: String, query: [String: String]) async {
+        guard Date().timeIntervalSince(fetched["n" + key] ?? .distantPast) > 900, !inFlight.contains("n" + key) else { return }
+        inFlight.insert("n" + key); defer { inFlight.remove("n" + key) }
+        guard let j = await RelayClient.shared.get("x/news", query, timeout: 6) else { return }
+        fetched["n" + key] = Date()
+        let n = j["news"].array.compactMap { (x: J) -> MediaNews? in
+            guard let t = x["title"].string, let l = x["link"].url, l.scheme == "https" else { return nil }
+            return MediaNews(title: t, source: x["source"].string ?? "", link: l, published: Self.date(x["published"].string), thumb: x["thumb"].url)
+        }
+        if news[key] != n { news[key] = n }
+    }
+}
+
+// MARK: videos
+
+/// Highlights for one finished game (Summary) — hidden until a playable official upload is found.
+struct GameHighlightsCard: View {
+    let game: Game
+    @State private var media = MediaStore.shared
+    var body: some View {
+        let key = MediaStore.gameKey(game)
+        let list = (media.videos[key] ?? []).filter { !media.blocked.contains($0.id) }
+        Group {
+            if !list.isEmpty { VideoListCard(title: L.s("Highlights"), videos: list) }
+        }
+        .task(id: key) {
+            guard game.state == .post || game.isLive else { return }
+            await media.loadVideos(key: key, query: ["league": game.leagueKey, "home": game.home?.name ?? "", "away": game.away?.name ?? "",
+                                                     "kickoff": ISO8601DateFormatter().string(from: game.date)], ttl: game.isLive ? 300 : 900)
+        }
+    }
+}
+
+/// Recent official videos naming one club (team page).
+struct TeamVideosCard: View {
+    let leagueKey: String
+    let teamName: String
+    @State private var media = MediaStore.shared
+    var body: some View {
+        let key = MediaStore.teamKey(leagueKey, teamName)
+        let list = (media.videos[key] ?? []).filter { !media.blocked.contains($0.id) }
+        Group {
+            if !list.isEmpty { VideoListCard(title: L.s("Videos"), videos: list) }
+        }
+        .task(id: key) { await media.loadVideos(key: key, query: ["league": leagueKey, "team": teamName]) }
+    }
+}
+
+struct VideoListCard: View {
+    let title: String
+    let videos: [MediaVideo]
+    @State private var playing: String?
+    var body: some View {
+        let first = videos.first { $0.id == playing } ?? videos[0]
+        VStack(alignment: .leading, spacing: 12) {
+            V2CardHeader(symbol: "play.rectangle.fill", tint: DS.coral, title: title)
+            InlineVideo(video: first, playing: playing == first.id) { playing = first.id }
+                .id(first.id)
+            Text(first.title).font(.rounded(15, .semibold)).foregroundStyle(DS.pearl).lineLimit(2)
+            if videos.count > 1 {
+                ForEach(videos.filter { $0.id != first.id }) { v in
+                    Button { Haptics.select(); playing = v.id } label: {
+                        HStack(spacing: 10) {
+                            CachedImage(urls: v.thumb.map { [$0] } ?? [], contentMode: .fill) { Rectangle().fill(Color.white.opacity(0.06)) }
+                                .frame(width: 96, height: 54).clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                .overlay(Image(systemName: "play.fill").font(.system(size: 13, weight: .bold)).foregroundStyle(.white))
+                            Text(v.title).font(.rounded(14, .medium)).foregroundStyle(DS.pearl).lineLimit(2).multilineTextAlignment(.leading)
+                            Spacer(minLength: 0)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressableRowStyle())
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+    }
+}
+
+/// 16:9 slot: the video's own thumbnail with a play button; a tap swaps in the official embed player.
+struct InlineVideo: View {
+    let video: MediaVideo
+    let playing: Bool
+    let onPlay: () -> Void
+    var body: some View {
+        ZStack {
+            if playing {
+                YouTubeEmbed(videoId: video.id)
+            } else {
+                Button { Haptics.select(); onPlay() } label: {
+                    ZStack {
+                        CachedImage(urls: video.thumb.map { [$0] } ?? [], contentMode: .fill) { Rectangle().fill(Color.white.opacity(0.06)) }
+                        Circle().fill(Color.black.opacity(0.55)).frame(width: 60, height: 60)
+                            .overlay(Image(systemName: "play.fill").font(.system(size: 24, weight: .bold)).foregroundStyle(.white).offset(x: 2))
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(L.f("Play %@", video.title))
+            }
+        }
+        .aspectRatio(16 / 9, contentMode: .fit)
+        .frame(maxWidth: .infinity)
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+}
+
+/// YouTube's official embed player (our https page hosts it). Navigation outside the player is blocked; a
+/// playback error (geo-blocked, embedding off, removed) hides the video.
+struct YouTubeEmbed: UIViewRepresentable {
+    let videoId: String
+    func makeCoordinator() -> Coordinator { Coordinator(videoId: videoId) }
+    func makeUIView(context: Context) -> WKWebView {
+        let cfg = WKWebViewConfiguration()
+        cfg.allowsInlineMediaPlayback = true
+        cfg.mediaTypesRequiringUserActionForPlayback = []
+        cfg.websiteDataStore = .nonPersistent()
+        cfg.userContentController.add(context.coordinator, name: "i20")
+        let w = WKWebView(frame: .zero, configuration: cfg)
+        w.isOpaque = false; w.backgroundColor = .black; w.scrollView.isScrollEnabled = false
+        w.navigationDelegate = context.coordinator; w.uiDelegate = context.coordinator
+        let base = RelayClient.shared.base.appendingPathComponent("embed")
+        var c = URLComponents(url: base, resolvingAgainstBaseURL: false)
+        c?.queryItems = [URLQueryItem(name: "v", value: videoId)]
+        if let u = c?.url { w.load(URLRequest(url: u)) }
+        return w
+    }
+    func updateUIView(_ uiView: WKWebView, context: Context) {}
+    static func dismantleUIView(_ uiView: WKWebView, coordinator: Coordinator) {
+        uiView.configuration.userContentController.removeScriptMessageHandler(forName: "i20")
+        uiView.stopLoading()
+    }
+
+    final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
+        let videoId: String
+        init(videoId: String) { self.videoId = videoId }
+        func userContentController(_ u: WKUserContentController, didReceive message: WKScriptMessage) {
+            guard let s = message.body as? String, s.hasPrefix("error") else { return }
+            let id = videoId
+            Task { @MainActor in MediaStore.shared.blockVideo(id) }
+        }
+        private static let allowed = ["srv.irqus.com", "youtube.com", "youtube-nocookie.com", "ytimg.com", "googlevideo.com", "google.com", "gstatic.com", "doubleclick.net", "googleapis.com"]
+        func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+            let host = a.request.url?.host ?? ""
+            let ok = Self.allowed.contains { host == $0 || host.hasSuffix("." + $0) } || a.request.url?.scheme == "about"
+            // Only the player's own frames load; taps that would leave it (logo, "watch on") are ignored.
+            decisionHandler(ok && (a.targetFrame?.isMainFrame == false || host == "srv.irqus.com" || a.navigationType == .other) ? .allow : .cancel)
+        }
+        func webView(_ w: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? { nil }
+    }
+}
+
+// MARK: news
+
+struct NewsCard: View {
+    let leagueKey: String
+    let names: [String]
+    var title: String = L.s("News")
+    @State private var media = MediaStore.shared
+    var body: some View {
+        let key = "n|" + leagueKey + "|" + names.joined(separator: ",")
+        let list = media.news[key] ?? []
+        Group {
+            if !list.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    V2CardHeader(symbol: "newspaper.fill", tint: DS.mint, title: title).padding(.bottom, 6)
+                    ForEach(list.prefix(5)) { n in
+                        Button { Haptics.select(); InAppBrowser.open(n.link) } label: { row(n) }
+                            .buttonStyle(PressableRowStyle())
+                        if n.id != list.prefix(5).last?.id { Rectangle().fill(Theme.hairline).frame(height: 1) }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .card()
+            }
+        }
+        .task(id: key) {
+            var q = ["league": leagueKey]
+            for (i, n) in names.prefix(3).enumerated() { q[i == 0 ? "team" : i == 1 ? "team2" : "player"] = n }
+            await media.loadNews(key: key, query: q)
+        }
+    }
+    private func row(_ n: MediaNews) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(n.title).font(.rounded(15, .semibold)).foregroundStyle(DS.pearl).lineLimit(3).multilineTextAlignment(.leading)
+                HStack(spacing: 6) {
+                    Text(n.source).font(.rounded(12, .bold)).foregroundStyle(DS.mint)
+                    if let d = n.published {
+                        Text("·").foregroundStyle(DS.slate)
+                        Text(d, format: .relative(presentation: .named)).font(.rounded(12, .medium)).foregroundStyle(DS.slate)
+                    }
+                }
+                .lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            if let t = n.thumb {
+                CachedImage(urls: [t], contentMode: .fill) { Rectangle().fill(Color.white.opacity(0.06)) }
+                    .frame(width: 84, height: 56).clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            }
+        }
+        .padding(.vertical, 10)
+        .contentShape(Rectangle())
+    }
+}
+
+/// The publisher's article in the in-app browser (SFSafariViewController) over whatever is on screen.
+@MainActor enum InAppBrowser {
+    static func open(_ url: URL) {
+        guard url.scheme == "https" else { return }
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        guard var top = scenes.flatMap(\.windows).first(where: \.isKeyWindow)?.rootViewController else { return }
+        while let p = top.presentedViewController { top = p }
+        let vc = SFSafariViewController(url: url)
+        vc.preferredControlTintColor = UIColor(DS.mint)
+        vc.dismissButtonStyle = .close
+        top.present(vc, animated: true)
+    }
+}

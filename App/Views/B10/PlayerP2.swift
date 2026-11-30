@@ -85,12 +85,14 @@ struct PlayerPageView: View {
                     TrophyCard(items: fm.j["trophies"].array).id("trophies")
                     CareerCard(fm: fm, leagueKey: leagueKey)
                     ValueCard(values: fm.j["values"].array, tint: tint)
+                    NewsCard(leagueKey: ref.leagueKey, names: [fm.name], title: L.s("News"))
                 } else if let espn {
                     injury
                     ESPNStoryCard(p: espn)
                     if let g = espn.gamelog, !g.rows.isEmpty { ESPNGamesCard(t: g, leagueKey: ref.leagueKey, team: espn.team) }
                     if let s = espn.seasons, !s.rows.isEmpty { ESPNTableCard(title: L.s("Seasons"), symbol: "calendar", t: s) }
                     if let s = espn.splits, !s.rows.isEmpty { ESPNTableCard(title: L.s("Splits"), symbol: "chart.bar.fill", t: s) }
+                    NewsCard(leagueKey: ref.leagueKey, names: [espn.name], title: L.s("News"))
                     if !espn.awards.isEmpty {
                         PPCard(symbol: "trophy.fill", title: L.s("Trophy cabinet"), trailing: L.f("%d titles", espn.awards.count), tint: Theme.gold) {
                             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {

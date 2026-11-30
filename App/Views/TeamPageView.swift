@@ -87,8 +87,20 @@ struct TeamPageView: View {
                 Group {
                     switch section {
                     case .overview:
-                        if let n = page?.team.name ?? seed?.name { TeamOverviewCards(leagueKey: ref.leagueKey, teamName: n, color: color) } else { Color.clear.frame(height: 220) }
-                    case .stats: TeamHubSection(leagueKey: ref.leagueKey, teamId: ref.teamId, color: color)
+                        if let n = page?.team.name ?? seed?.name {
+                            VStack(spacing: 14) {
+                                // Build 19: the club's latest official videos, its overview, then headlines.
+                                TeamVideosCard(leagueKey: ref.leagueKey, teamName: n)
+                                TeamOverviewCards(leagueKey: ref.leagueKey, teamName: n, color: color)
+                                NewsCard(leagueKey: ref.leagueKey, names: [n])
+                            }
+                        } else { Color.clear.frame(height: 220) }
+                    case .stats:
+                        VStack(spacing: 14) {
+                            if let n = page?.team.name ?? seed?.name { TeamVideosCard(leagueKey: ref.leagueKey, teamName: n) }
+                            TeamHubSection(leagueKey: ref.leagueKey, teamId: ref.teamId, color: color)
+                            if let n = page?.team.name ?? seed?.name { NewsCard(leagueKey: ref.leagueKey, names: [n]) }
+                        }
                     case .transfers:
                         if let n = page?.team.name ?? seed?.name {
                             VStack(spacing: 14) {

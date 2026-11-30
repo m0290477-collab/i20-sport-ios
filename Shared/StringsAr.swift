@@ -1466,6 +1466,9 @@ extension L {
         "Details aren't available right now": "التفاصيل غير متوفرة حالياً",
         "We'll show them as soon as they arrive.": "سنعرضها فور وصولها.",
         "Try again": "حاول مجدداً",
+        "Videos": "فيديوهات",
+        "News": "الأخبار",
+        "Play %@": "تشغيل %@",
         // b19-end
     ]
 }
