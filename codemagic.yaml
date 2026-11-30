@@ -167,6 +167,44 @@ workflows:
               v3_cpu home_idle -screen home
               v3_cpu game_live -screen game -tab facts
             fi
+            if [ "$SHOTS" = "21" ]; then
+              # Build 15 (server-first): six English screens (Home, game Summary, NBA box score, events with subs,
+              # NFL team Stats, Arsenal Transfers) + extra checks, then perf A/B: b13 (c2ef108), b14 (5fb85ef),
+              # b15, b15 with -norelayfast (phone works everything out itself) on the same simulator.
+              shoot 00_warmup 20 -screen home
+              shoot e_01_home 26 -screen home
+              shoot e_02_summary 32 -screen game -league soccer/eng.1 -prefer post -tab facts
+              shoot e_03_nba_box 34 -screen game -league basketball/nba -prefer post -tab box
+              shoot e_04_events_subs 32 -screen game -league soccer/eng.1 -prefer post -tab plays
+              shoot e_04b_summary_low 32 -screen game -league soccer/eng.1 -prefer post -tab facts -scrolly 1400
+              shoot e_05_nfl_stats 34 -screen team -teamleague football/nfl -teamid 12 -teamtab stats
+              shoot e_06_arsenal_transfers 34 -screen team -teamleague soccer/eng.1 -teamid 359 -teamtab transfers
+              shoot e_07_nba_stats 34 -screen team -teamleague basketball/nba -teamid 13 -teamtab stats
+              shoot e_08_epl_table 30 -screen leaguepage -league soccer/eng.1 -tab table
+              shoot e_09_hot 50 -screen home -homescroll hot
+              shoot e_10_preview_stakes 36 -screen game -league soccer/eng.1 -prefer pre -scrolly 760
+              shoot e_11_transfers_ar 34 -screen team -teamleague soccer/eng.1 -teamid 359 -teamtab transfers -lang ar
+              for V in b13:c2ef1084c739ac2b93d3568881e4c9fb691cdfa8 b14:5fb85efa7a3a9a6bad157830395b63956c9b959f; do
+                N=${V%%:*}; SHA=${V#*:}
+                if [ ! -d "/tmp/$N/build/Build/Products/Debug-iphonesimulator/I20Sport.app" ]; then
+                  git -C "$CM_BUILD_DIR" fetch --depth 1 origin "$SHA"
+                  git -C "$CM_BUILD_DIR" worktree add "/tmp/$N" FETCH_HEAD
+                  ( cd "/tmp/$N" && xcodegen generate --spec project.yml >/dev/null && xcodebuild -project I20Sport.xcodeproj -scheme I20Sport \
+                      -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "/tmp/$N/build" \
+                      CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > "$OUT/${N}_build.log" 2>&1 ) || echo "$N BUILD FAILED" >> "$OUT/errors.txt"
+                fi
+              done
+              B13APP=/tmp/b13/build/Build/Products/Debug-iphonesimulator/I20Sport.app
+              B14APP=/tmp/b14/build/Build/Products/Debug-iphonesimulator/I20Sport.app
+              for i in 1 2 3; do
+                xcrun simctl install "$UDID" "$B13APP"; shoot ab_b13_$i 110 -screen perf -perf YES
+                xcrun simctl install "$UDID" "$B14APP"; shoot ab_b14_$i 110 -screen perf -perf YES
+                xcrun simctl install "$UDID" "$APP"; shoot ab_b15_$i 110 -screen perf -perf YES
+                shoot ab_b15n_$i 110 -screen perf -perf YES -norelayfast YES
+              done
+              xcrun simctl install "$UDID" "$APP"
+              for f in "$OUT"/${P}stdout_ab_*.log; do echo "== $f"; grep "PERF " "$f"; done > "$OUT/perf_ab.txt" 2>/dev/null || true
+            fi
             if [ "$SHOTS" = "20" ]; then
               # Build 14 fix run: new game-card pager (crash on b13), rapid-swipe stress with mid-swipe frames,
               # first-frame pages, heat (CPU %), feature checks, then perf A/B against build 13 (c2ef108).
