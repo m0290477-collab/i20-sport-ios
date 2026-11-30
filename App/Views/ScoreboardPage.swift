@@ -369,7 +369,7 @@ struct ScoreboardPage: View {
             .padding(.top, 14)
         }
         if def.hasStandings {
-            StandingsSection(leagueKey: k, highlight: Set(store.prefs.followedTeams.filter { $0.leagueKey == k }.map(\.teamId)), lazy: true)
+            StandingsSection(leagueKey: k, highlight: Set(store.prefs.followedTeams.filter { $0.leagueKey == k }.map(\.teamId)), lazy: false)  // no lazy stack nested in the page's lazy stack (it re-measured while scrolling)
                 .id("standings")
                 .padding(.top, 14)
         }

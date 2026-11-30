@@ -137,14 +137,19 @@ actor ImageCache {
         maxPixel == 480 ? url : (URL(string: url.absoluteString + (url.absoluteString.contains("#") ? "" : "#px\(maxPixel)")) ?? url)
     }
 
-    nonisolated func cached(_ url: URL, maxPixel: Int) -> UIImage? { memory.object(forKey: ImageCache.key(url, maxPixel) as NSURL) }
+    /// Build 13: a smaller request (160 px crests on league pages) is served by the 480 px decode already in memory
+    /// (Home, warm-up), so rows scrolling in never wait on a second decode of the same crest.
+    nonisolated func cached(_ url: URL, maxPixel: Int) -> UIImage? {
+        if let m = memory.object(forKey: ImageCache.key(url, maxPixel) as NSURL) { return m }
+        return maxPixel < 480 ? memory.object(forKey: url as NSURL) : nil
+    }
 
     func image(_ url: URL) async -> UIImage? { await image(url, maxPixel: 480) }
 
     /// `maxPixel` = the largest side it will be drawn at, in pixels (points × screen scale): decoded once at that size.
     func image(_ url: URL, maxPixel: Int) async -> UIImage? {
         let mkey = ImageCache.key(url, maxPixel)
-        if let m = memory.object(forKey: mkey as NSURL) { return m }
+        if let m = cached(url, maxPixel: maxPixel) { return m }
         if let t = inFlight[mkey] { return await t.value }
         // Mirrored photos are stored per size class (a small face file must never stand in for a hero portrait).
         let path = diskPath(url, maxPixel)
