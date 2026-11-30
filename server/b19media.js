@@ -185,7 +185,7 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null } = {}) {
   // Polled feeds. A feed's first good read only primes it (nothing is "new" at boot); later reads push what is new.
   const polled = new Map();   // url → feed state
   const gen = { news: 0, yt: 0 };
-  const stats = { delays: [], pushed: { news: 0, video: 0 }, websub: { notes: 0, bad: 0, verified: {} }, started: null };
+  const stats = { delays: [], pushed: { news: 0, video: 0 }, websub: { notes: 0, bad: 0, verified: {}, last: [] }, started: null };
   const seenNews = new Map();  // fold(title)|link → first-seen ms (across feeds: one story, one push)
   const seenVid = new Map();   // videoId → { at, via }
   const ytExtra = new Map();   // channelId → Map(videoId → item) (WebSub arrivals the cached feed has not caught up with)
@@ -336,7 +336,7 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null } = {}) {
   }
   /// Shorts answer 200 on /shorts/<id>; long-form videos redirect to /watch.
   const isShort = (id) => cached('sh:' + id, 7 * 864e5, () => new Promise((resolve) => {
-    const r = https.request(`https://www.youtube.com/shorts/${id}`, { method: 'HEAD', headers: { 'User-Agent': UA, Cookie: 'CONSENT=YES+1; SOCS=CAI' } }, (x) => { x.resume(); resolve(x.statusCode === 200); });
+    const r = https.request(`https://www.youtube.com/shorts/${id}`, { method: 'HEAD', headers: { 'User-Agent': UA, Cookie: 'CONSENT=YES+1; SOCS=CAI' } }, (x) => { x.resume(); resolve(x.statusCode === 200 ? true : /\/watch\?/.test(x.headers.location || '') ? false : null); });
     r.setTimeout(6000, () => r.destroy()); r.on('error', () => resolve(null)); r.end();
   }));
   async function onNotify(xml) {
@@ -347,8 +347,11 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null } = {}) {
         channel: unx((e.match(/<author>\s*<name>([\s\S]*?)<\/name>/) || [])[1]), desc: '', thumb: null, exact: true, via: 'websub' };
       if (!v.videoId || !v.channelId || !Object.values(CH).includes(v.channelId)) continue;
       kick(v.channelId, 20000);   // the cached feed catches up later; it also supplies the description
-      if (seenVid.has(v.videoId) || Date.now() - Date.parse(v.published || 0) > 2 * 864e5) continue;
-      if ((await isShort(v.videoId)) !== false) continue;   // Shorts (or unknown) never reach the lists
+      const note = (why) => { stats.websub.last.push({ videoId: v.videoId, ch: v.channel, published: v.published, at: new Date().toISOString(), why }); if (stats.websub.last.length > 20) stats.websub.last.shift(); };
+      if (seenVid.has(v.videoId)) { note('seen'); continue; }
+      if (Date.now() - Date.parse(v.published || 0) > 2 * 864e5) { note('old'); continue; }
+      const sh = await isShort(v.videoId); if (sh !== false) { note(sh ? 'short' : 'unknown'); continue; }   // Shorts (or unknown) never reach the lists
+      note('new');
       const mp = ytExtra.get(v.channelId) || new Map(); mp.set(v.videoId, v); trim(mp, 30); ytExtra.set(v.channelId, mp);
       await ingestVideos(v.channelId, [v], 'websub', true);
     }
@@ -675,7 +678,7 @@ setTimeout(function(){if(!window.YT||!YT.Player)post('error:load')},8000);
       json(res, 200, { started: stats.started, pushed: stats.pushed,
         delay: { all: { n: d.length, medianSec: med(d) }, news: { n: by('news').length, medianSec: med(by('news')) }, video: { n: by('video').length, medianSec: med(by('video')) } },
         recent: stats.delays.slice(-25).reverse(),
-        websub: { notes: stats.websub.notes, bad: stats.websub.bad, verified: Object.keys(stats.websub.verified).length, channels: new Set(Object.values(CH)).size },
+        websub: { notes: stats.websub.notes, bad: stats.websub.bad, last: stats.websub.last.slice(-10), verified: Object.keys(stats.websub.verified).length, channels: new Set(Object.values(CH)).size },
         backoff: [...hosts.entries()].map(([h, x]) => ({ host: h, fails: x.fails, last: x.last, untilSec: Math.max(0, Math.round((x.until - Date.now()) / 1000)) })),
         feeds: [...polled.values()].map((f) => ({ src: f.src, kind: f.kind, sport: f.sport, last: f.last, polls: f.polls, n200: f.n200, n304: f.n304, same: f.same, errors: f.errors,
           items: f.items.length, ms: f.ms, agoSec: f.at ? Math.round((Date.now() - f.at) / 1000) : null, validators: !!(f.etag || f.lm) })) }, 'no-store');
