@@ -111,7 +111,12 @@ struct ScoreboardPage: View {
         }
         .scrollIndicators(.hidden)
         .defaultScrollAnchor(.top)
-        .onChange(of: onScreen, initial: true) { _, on in if on { PerfNav.appeared(perfName) } }
+        .onChange(of: onScreen, initial: true) { _, on in
+            guard on, PerfHooks.on else { return }
+            PerfNav.appeared(perfName)
+            // The first screen after launch takes over from "launch" (hang / hitch attribution).
+            if PerfRecorder.shared.currentRoute == "launch" { PerfRecorder.shared.setRoute(router.perfRoute) }
+        }
         .onChange(of: perfHasContent, initial: true) { _, v in if v { PerfNav.content(perfName) } }
         .onAppear {
             // Build 14: a league page switched to from the menu starts at its top (once; a pop back keeps its place).
