@@ -9,9 +9,9 @@ struct V2CardHeader: View {
     let title: String
     var trailing: String? = nil
     var body: some View {
-        HStack(spacing: 10) {
-            RoundedRectangle(cornerRadius: 9, style: .continuous).fill(tint.opacity(0.2)).frame(width: 32, height: 32)
-                .overlay(I20Icon(symbol, size: 14, weight: .bold).foregroundStyle(tint))
+        HStack(spacing: 8) {
+            RoundedRectangle(cornerRadius: 7, style: .continuous).fill(tint.opacity(0.2)).frame(width: 25.5, height: 25.5)
+                .overlay(I20Icon(symbol, size: 11, weight: .bold).foregroundStyle(tint))
             Text(title).font(.rounded(20, .heavy)).lineLimit(1)
             Spacer(minLength: 6)
             if let trailing { Text(trailing).font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary).lineLimit(1).minimumScaleFactor(0.75) }
@@ -37,28 +37,28 @@ struct MatchStatsCard: View {
         let xg = stats.first { $0.key == "expected_goals" }
         let big = stats.first { $0.key == "big_chance" }
         let bigMissed = stats.first { $0.key == "big_chance_missed_title" }
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 11) {
             V2CardHeader(symbol: "chart.bar.fill", tint: Color(red: 0.3, green: 0.55, blue: 1.0), title: L.s("Match stats"))
             if let p = poss {
                 let h = num(p.home), a = num(p.away), t = max(h + a, 1)
-                VStack(spacing: 8) {
+                VStack(spacing: 6.5) {
                     HStack {
                         Text("\(Int(h))%").font(.num(19, .heavy)).monospacedDigit()
                         Spacer(); Text(L.s("Possession")).font(.rounded(15, .semibold)).foregroundStyle(Theme.secondary); Spacer()
                         Text("\(Int(a))%").font(.num(19, .heavy)).monospacedDigit()
                     }
                     GeometryReader { g in
-                        HStack(spacing: 3) {
+                        HStack(spacing: 2.5) {
                             Capsule().fill(LinearGradient(colors: [homeColor, homeColor.opacity(0.8)], startPoint: .leading, endPoint: .trailing))
                                 .frame(width: min(g.size.width - 11, max(8, (g.size.width - 3) * h / t)))
                             Capsule().fill(awayColor)
                         }
                     }
-                    .frame(height: 18)
+                    .frame(height: 14.5)
                 }
             }
             if xg != nil || big != nil {
-                HStack(spacing: 8) {
+                HStack(spacing: 6.5) {
                     if let x = xg {
                         tile(L.s("xG"), x.home, game.home?.shortName ?? "", highlight: nil)
                         tile(L.s("xG"), x.away, game.away?.shortName ?? "", highlight: awayColor)
@@ -84,8 +84,8 @@ struct MatchStatsCard: View {
             Text(sub).font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary).lineLimit(2).minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill((highlight ?? Color.white).opacity(highlight == nil ? 0.06 : 0.16)))
+        .padding(9.5)
+        .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill((highlight ?? Color.white).opacity(highlight == nil ? 0.06 : 0.16)))
     }
 }
 
@@ -96,14 +96,14 @@ struct StatGroupsCard: View {
     let awayColor: Color
     @State private var open: String?
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 9.5) {
             V2CardHeader(symbol: "list.bullet.rectangle", tint: Theme.secondary, title: L.s("All stats"))
             ForEach(groups) { g in
                 Button { withAnimation(Theme.ease) { open = open == g.key ? nil : g.key } } label: {
                     HStack {
                         Text(L.s(g.title)).font(.rounded(16, .bold))
                         Spacer()
-                        I20Icon(open == g.key ? "chevron.up" : "chevron.down", size: 12, weight: .bold).foregroundStyle(Theme.tertiary)
+                        I20Icon(open == g.key ? "chevron.up" : "chevron.down", size: 9.5, weight: .bold).foregroundStyle(Theme.tertiary)
                     }
                     .contentShape(Rectangle())
                 }
@@ -139,15 +139,15 @@ struct EventsListCard: View {
                 Text(L.s("Goals only")).font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary)
                 Toggle("", isOn: $goalsOnly.animation(Theme.ease)).labelsHidden().tint(Theme.brand).scaleEffect(0.85)
             }
-            .padding(.bottom, 8)
+            .padding(.bottom, 6.5)
             ForEach(list) { e in
                 row(e)
-                    .padding(.vertical, 10).padding(.horizontal, 8)
-                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(e.isRed ? Theme.live.opacity(0.14) : Color.clear))
+                    .padding(.vertical, 8).padding(.horizontal, 6.5)
+                    .background(RoundedRectangle(cornerRadius: 9.5, style: .continuous).fill(e.isRed ? Theme.live.opacity(0.14) : Color.clear))
                 Rectangle().fill(Theme.hairline).frame(height: 1)
             }
             if list.isEmpty {
-                Text(L.s("Nothing yet")).font(.rounded(15, .medium)).foregroundStyle(Theme.secondary).frame(maxWidth: .infinity).padding(.vertical, 16)
+                Text(L.s("Nothing yet")).font(.rounded(15, .medium)).foregroundStyle(Theme.secondary).frame(maxWidth: .infinity).padding(.vertical, 13)
             }
         }
         .environment(\.layoutDirection, .leftToRight)
@@ -156,31 +156,31 @@ struct EventsListCard: View {
 
     private func row(_ e: MCEvent) -> some View {
         let team = e.isHome ? game.home : game.away
-        return HStack(alignment: .center, spacing: 10) {
+        return HStack(alignment: .center, spacing: 8) {
             Text(e.type == "Half" ? (e.half ?? L.s("HT")) : e.clock).font(.num(15, .heavy)).monospacedDigit()
-                .foregroundStyle(e.type == "Goal" ? Theme.brand : .white).frame(width: 50, alignment: .leading)
+                .foregroundStyle(e.type == "Goal" ? Theme.brand : .white).frame(width: 40, alignment: .leading)
             Group {
                 // v3: our colour-coded event icons.
                 switch e.type {
-                case "Goal": EventGlyph(name: e.ownGoal ? "own_goal" : (e.penalty ? "pen_goal" : "goal"), size: 22)
-                case "Card": EventGlyph(name: e.card == "YellowRed" ? "second_yellow" : (e.isRed ? "red" : "yellow"), size: 22)
-                case "Substitution": EventGlyph(name: "sub", size: 22)
-                case "VAR": EventGlyph(name: "var", size: 22)
-                case "MissedPenalty": EventGlyph(name: "pen_miss", size: 22)
-                default: Glyph(name: "clock", size: 18).foregroundStyle(Theme.secondary)
+                case "Goal": EventGlyph(name: e.ownGoal ? "own_goal" : (e.penalty ? "pen_goal" : "goal"), size: 17.5)
+                case "Card": EventGlyph(name: e.card == "YellowRed" ? "second_yellow" : (e.isRed ? "red" : "yellow"), size: 17.5)
+                case "Substitution": EventGlyph(name: "sub", size: 17.5)
+                case "VAR": EventGlyph(name: "var", size: 17.5)
+                case "MissedPenalty": EventGlyph(name: "pen_miss", size: 17.5)
+                default: Glyph(name: "clock", size: 14.5).foregroundStyle(Theme.secondary)
                 }
             }
-            .font(.system(size: 14, weight: .bold)).frame(width: 22)
+            .font(.system(size: 11, weight: .bold)).frame(width: 17.5)
             VStack(alignment: .leading, spacing: 2) {
                 if e.type == "Substitution", let inName = e.subIn, !inName.isEmpty {
                     // Build 15 (owner IMG_8933: "Karim Adeyemi ↔ Anthon…" cut off): in and out on their own lines.
-                    HStack(spacing: 5) {
-                        Image(systemName: "arrow.up").font(.system(size: 11, weight: .heavy)).foregroundStyle(DS.mint)
+                    HStack(spacing: 4) {
+                        Image(systemName: "arrow.up").font(.system(size: 9, weight: .heavy)).foregroundStyle(DS.mint)
                         Text(inName).font(.rounded(15, .bold)).lineLimit(1).minimumScaleFactor(0.8)
                     }
                     if let outName = e.subOut, !outName.isEmpty {
-                        HStack(spacing: 5) {
-                            Image(systemName: "arrow.down").font(.system(size: 11, weight: .heavy)).foregroundStyle(DS.coral)
+                        HStack(spacing: 4) {
+                            Image(systemName: "arrow.down").font(.system(size: 9, weight: .heavy)).foregroundStyle(DS.coral)
                             Text(outName).font(.rounded(14, .medium)).foregroundStyle(Theme.secondary).lineLimit(1).minimumScaleFactor(0.8)
                         }
                     }
@@ -190,7 +190,7 @@ struct EventsListCard: View {
                 }
             }
             Spacer(minLength: 4)
-            if e.type != "Half", let team { TeamLogo(url: team.logoURL, size: 22, fallbackText: team.abbreviation) }
+            if e.type != "Half", let team { TeamLogo(url: team.logoURL, size: 17.5, fallbackText: team.abbreviation) }
         }
     }
 
@@ -242,7 +242,7 @@ struct MomentumCanvasCard: View, Equatable {
             && zip(a.points, b.points).allSatisfy { $0.0 == $1.0 && $0.1 == $1.1 }
     }
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             V2CardHeader(symbol: "waveform", tint: Theme.brand, title: L.s("Momentum"))
             Canvas { ctx, size in
                 guard let maxMin = points.map(\.0).max(), maxMin > 0 else { return }
@@ -256,7 +256,7 @@ struct MomentumCanvasCard: View, Equatable {
                 }
                 ctx.fill(Path(CGRect(x: 0, y: mid - 0.5, width: size.width, height: 1)), with: .color(.white.opacity(0.2)))
             }
-            .frame(height: 110)
+            .frame(height: 88)
             HStack { Text("0'"); Spacer(); Text(L.s("HT")); Spacer(); Text("90'") }.font(.rounded(11, .semibold)).foregroundStyle(Theme.tertiary)
         }
         .environment(\.layoutDirection, .leftToRight)
@@ -274,7 +274,7 @@ struct XGRaceCard: View {
     var body: some View {
         let hx = shots.filter { $0.teamId == homeId }.reduce(0) { $0 + $1.xg }
         let ax = shots.filter { $0.teamId != homeId }.reduce(0) { $0 + $1.xg }
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             V2CardHeader(symbol: "chart.line.uptrend.xyaxis", tint: Color(red: 0.3, green: 0.55, blue: 1.0), title: L.s("xG race"),
                          trailing: String(format: "%@ %.2f · %@ %.2f", homeName, hx, awayName, ax))
             Canvas { ctx, size in
@@ -294,10 +294,10 @@ struct XGRaceCard: View {
                     }
                     p.addLine(to: CGPoint(x: size.width, y: size.height - size.height * (y / top).cgf))
                     ctx.stroke(p, with: .color(home ? homeColor : awayColor), lineWidth: 2.5)
-                    for g in goals { ctx.fill(Path(ellipseIn: CGRect(x: g.x - 5, y: g.y - 5, width: 10, height: 10)), with: .color(.white)) }
+                    for g in goals { ctx.fill(Path(ellipseIn: CGRect(x: g.x - 5, y: g.y - 5, width: 8, height: 8)), with: .color(.white)) }
                 }
             }
-            .frame(height: 120)
+            .frame(height: 96)
         }
         .environment(\.layoutDirection, .leftToRight)
         .card()
@@ -313,11 +313,11 @@ struct ShotMapCanvasCard: View, Equatable {
     let awayColor: Color
     var body: some View {
         let hs = shots.filter { $0.teamId == homeId }.count
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             V2CardHeader(symbol: "scope", tint: Theme.brand, title: L.s("Shot map"), trailing: L.f("%d · %d shots · size = xG", hs, shots.count - hs))
             Canvas { ctx, size in
                 let r = CGRect(origin: .zero, size: size)
-                ctx.fill(Path(roundedRect: r, cornerRadius: 12), with: .color(Color(red: 0.07, green: 0.30, blue: 0.17)))
+                ctx.fill(Path(roundedRect: r, cornerRadius: 9.5), with: .color(Color(red: 0.07, green: 0.30, blue: 0.17)))
                 ctx.stroke(PitchMarkingsH().path(in: r), with: .color(.white.opacity(0.22)), lineWidth: 1)
                 for s in shots {
                     let home = s.teamId == homeId
@@ -331,8 +331,8 @@ struct ShotMapCanvasCard: View, Equatable {
                     else { ctx.stroke(Path(ellipseIn: c), with: .color(color), lineWidth: 1.5) }
                 }
             }
-            .frame(height: 210)
-            HStack(spacing: 12) {
+            .frame(height: 168)
+            HStack(spacing: 9.5) {
                 Label(L.s("filled = goal"), systemImage: "circle.fill")
                 Label(L.s("outline = shot"), systemImage: "circle")
                 Spacer()
@@ -355,11 +355,11 @@ struct WinProbLine: View, Equatable {
     var body: some View {
         let last = values.last ?? 0.5
         let home = Int((last * 100).rounded())
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6.5) {
             Text(L.s("Win probability")).font(.rounded(13, .heavy)).foregroundStyle(Theme.secondary)
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
                 Text("\(game.away?.abbreviation ?? "") \(100 - home)%").foregroundStyle(DS.pearl)
-                    .frame(minWidth: 62, alignment: .leading)
+                    .frame(minWidth: 49.5, alignment: .leading)
                 Canvas { ctx, size in
                     guard values.count > 1 else { return }
                     let mid = size.height / 2
@@ -377,9 +377,9 @@ struct WinProbLine: View, Equatable {
                     ctx.fill(Path(CGRect(x: 0, y: mid - 0.5, width: size.width, height: 1)), with: .color(.white.opacity(0.25)))
                     ctx.stroke(line, with: .color(.white.opacity(0.9)), lineWidth: 1.5)
                 }
-                .frame(height: 34)
+                .frame(height: 27)
                 Text("\(home)% \(game.home?.abbreviation ?? "")").foregroundStyle(DS.pearl)
-                    .frame(minWidth: 62, alignment: .trailing)
+                    .frame(minWidth: 49.5, alignment: .trailing)
             }
             .font(.num(15, .heavy)).monospacedDigit()
         }
@@ -399,9 +399,9 @@ struct MatchInfoCard: View {
     let info: MCInfo
     let weather: MCWeather?
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 9.5) {
             V2CardHeader(symbol: "info.circle.fill", tint: Theme.secondary, title: L.s("Match info"))
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 6.5), GridItem(.flexible(), spacing: 6.5)], spacing: 6.5) {
                 if let v = info.venue { tile(L.s("Venue"), v, [info.city, info.capacity.map { L.f("%@ seats", $0.formatted()) }].compactMap { $0 }.joined(separator: " · ")) }
                 if let a = info.attendance { tile(L.s("Attendance"), a.formatted(), info.capacity.map { L.f("%d%% full", Int(Double(a) / Double(max($0, 1)) * 100)) } ?? "") }
                 if let k = info.kickoff { tile(L.s("Kick-off"), k.formatted(date: .omitted, time: .shortened), k.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().locale(L.language.locale))) }
@@ -412,25 +412,25 @@ struct MatchInfoCard: View {
         .card()
     }
     private func tile(_ t: String, _ v: String, _ s: String) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: 2.5) {
             Text(t).font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary)
             Text(v).font(.rounded(17, .bold)).lineLimit(2).minimumScaleFactor(0.7)
             if !s.isEmpty { Text(s).font(.rounded(12, .medium)).foregroundStyle(Theme.secondary).lineLimit(2) }
         }
-        .frame(maxWidth: .infinity, minHeight: 74, alignment: .topLeading)
-        .padding(12)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.white.opacity(0.06)))
+        .frame(maxWidth: .infinity, minHeight: 59, alignment: .topLeading)
+        .padding(9.5)
+        .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(Color.white.opacity(0.06)))
     }
 }
 
 struct RefereeCard: View {
     let ref: MCReferee
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 11) {
             V2CardHeader(symbol: "person.fill.checkmark", tint: Theme.gold, title: L.s("Referee"),
                          trailing: ref.matches.map { L.f("Last %d league matches", $0) })
-            HStack(spacing: 12) {
-                Circle().fill(Color.white.opacity(0.1)).frame(width: 52, height: 52)
+            HStack(spacing: 9.5) {
+                Circle().fill(Color.white.opacity(0.1)).frame(width: 41.5, height: 41.5)
                     .overlay(Text(ref.name.split(separator: " ").prefix(2).compactMap(\.first).map(String.init).joined()).font(.rounded(18, .heavy)))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(ref.name).font(.rounded(19, .heavy))
@@ -438,11 +438,11 @@ struct RefereeCard: View {
                         .font(.rounded(14, .medium)).foregroundStyle(Theme.secondary)
                 }
             }
-            HStack(alignment: .top, spacing: 16) {
+            HStack(alignment: .top, spacing: 13) {
                 if let y = ref.yellows { meter(String(format: "%.2f", y), L.s("yellows / match"), fill: ref.yellowsFill, avg: ref.yellowsAvg, color: Theme.gold) }
                 if let f = ref.fouls { meter(String(format: "%.2f", f), L.s("fouls / match"), fill: ref.foulsFill, avg: ref.foulsAvg, color: Color(red: 1, green: 0.62, blue: 0.2)) }
             }
-            HStack(alignment: .top, spacing: 16) {
+            HStack(alignment: .top, spacing: 13) {
                 if let r = ref.reds { big("\(r)", L.s("red cards")) }
                 if let p = ref.penalties { big("\(p)", L.s("penalties given")) }
             }
@@ -450,19 +450,19 @@ struct RefereeCard: View {
         .card()
     }
     private func meter(_ v: String, _ t: String, fill: Double?, avg: Double?, color: Color) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 3) {
             Text(v).font(.num(30, .heavy)).monospacedDigit()
             Text(t).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary)
             // The league-average tick is 12 pt tall, so the row is 12 pt (bar 6 pt, centred) and nothing overlaps the label below.
             GeometryReader { g in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Color.white.opacity(0.1)).frame(height: 6)
-                    Capsule().fill(color).frame(width: g.size.width * min(1, (fill ?? 0) / 100), height: 6)
-                    Rectangle().fill(.white).frame(width: 2, height: 12).offset(x: g.size.width * 0.5 - 1)
+                    Capsule().fill(Color.white.opacity(0.1)).frame(height: 5)
+                    Capsule().fill(color).frame(width: g.size.width * min(1, (fill ?? 0) / 100), height: 5)
+                    Rectangle().fill(.white).frame(width: 2, height: 9.5).offset(x: g.size.width * 0.5 - 1)
                 }
-                .frame(height: 12)
+                .frame(height: 9.5)
             }
-            .frame(height: 12)
+            .frame(height: 9.5)
             .padding(.top, 2)
             if let avg { Text(L.f("League avg %@", String(format: "%.2f", avg))).font(.rounded(12, .medium)).foregroundStyle(Theme.tertiary) }
         }
@@ -486,10 +486,10 @@ struct H2HV2: View {
     let homeColor: Color
     let awayColor: Color
     var body: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 11) {
             if let h = mc?.h2h, h.count == 3, h.reduce(0, +) > 0 {
                 let total = Double(h.reduce(0, +))
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 9.5) {
                     V2CardHeader(symbol: "person.2.fill", tint: Theme.brand, title: L.s("All-time record"), trailing: L.f("%d matches", Int(total)))
                     HStack {
                         stat("\(h[0])", game.home?.shortName ?? "", homeColor)
@@ -497,30 +497,30 @@ struct H2HV2: View {
                         stat("\(h[2])", game.away?.shortName ?? "", awayColor)
                     }
                     GeometryReader { g in
-                        HStack(spacing: 3) {
+                        HStack(spacing: 2.5) {
                             Capsule().fill(homeColor).frame(width: max(4, (g.size.width - 6) * Double(h[0]) / total))
                             Capsule().fill(Color.white.opacity(0.35)).frame(width: max(4, (g.size.width - 6) * Double(h[1]) / total))
                             Capsule().fill(awayColor)
                         }
                     }
-                    .frame(height: 12)
+                    .frame(height: 9.5)
                 }
                 .environment(\.layoutDirection, .leftToRight)
                 .card()
             }
             if let ms = mc?.h2hMatches, !ms.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
-                    V2CardHeader(symbol: "clock.arrow.circlepath", tint: Theme.brand, title: L.s("Last 5 meetings")).padding(.bottom, 8)
+                    V2CardHeader(symbol: "clock.arrow.circlepath", tint: Theme.brand, title: L.s("Last 5 meetings")).padding(.bottom, 6.5)
                     ForEach(ms) { m in
                         let t = ResultTone.pair(text: m.score)
-                        HStack(spacing: 8) {
+                        HStack(spacing: 6.5) {
                             Text(m.date.map { $0.formatted(.dateTime.month(.abbreviated).day().year().locale(L.language.locale)) } ?? "").font(.rounded(13, .semibold))
-                                .foregroundStyle(Theme.tertiary).frame(width: 96, alignment: .leading)
+                                .foregroundStyle(Theme.tertiary).frame(width: 77, alignment: .leading)
                             Text(ClubName.short(m.home, game: game)).font(.rounded(15, t.0.weight(.semibold))).lineLimit(1).minimumScaleFactor(0.8).opacity(t.0.opacity).frame(maxWidth: .infinity, alignment: .trailing)
-                            ToneScore(text: m.score, size: 17).frame(width: 56)
+                            ToneScore(text: m.score, size: 13.5).frame(width: 45)
                             Text(ClubName.short(m.away, game: game)).font(.rounded(15, t.1.weight(.semibold))).lineLimit(1).minimumScaleFactor(0.8).opacity(t.1.opacity).frame(maxWidth: .infinity, alignment: .leading)
                         }
-                        .padding(.vertical, 11)
+                        .padding(.vertical, 9)
                         Rectangle().fill(Theme.hairline).frame(height: 1)
                     }
                 }
@@ -530,7 +530,7 @@ struct H2HV2: View {
                 HeadToHeadCard(game: game, detail: d)
             }
             if let f = mc?.form, f.count == 2, !f[0].isEmpty {
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 9.5) {
                     V2CardHeader(symbol: "flame.fill", tint: Color(red: 1, green: 0.62, blue: 0.2), title: L.s("Form going in"), trailing: L.s("Last 5, newest first"))
                     formRow(game.home, f[0])
                     formRow(game.away, f[1])
@@ -556,13 +556,13 @@ struct H2HV2: View {
         }
     }
     private func formRowBody(_ c: Competitor?, _ f: [String]) -> some View {
-        HStack(spacing: 8) {
-            TeamLogo(url: c?.logoURL, size: 24, fallbackText: c?.abbreviation ?? "")
-            Text(c?.displayShort ?? "").font(.rounded(16, .bold)).lineLimit(1).frame(width: 110, alignment: .leading)
+        HStack(spacing: 6.5) {
+            TeamLogo(url: c?.logoURL, size: 19, fallbackText: c?.abbreviation ?? "")
+            Text(c?.displayShort ?? "").font(.rounded(16, .bold)).lineLimit(1).frame(width: 88, alignment: .leading)
             Spacer(minLength: 0)
             ForEach(Array(f.prefix(5).enumerated()), id: \.offset) { _, r in
-                Text(L.s(r)).font(.rounded(14, .heavy)).foregroundStyle(.white).frame(width: 32, height: 32)
-                    .background(RoundedRectangle(cornerRadius: 9, style: .continuous)
+                Text(L.s(r)).font(.rounded(14, .heavy)).foregroundStyle(.white).frame(width: 25.5, height: 25.5)
+                    .background(RoundedRectangle(cornerRadius: 7, style: .continuous)
                         .fill(r == "W" ? Color(red: 0.13, green: 0.62, blue: 0.36) : r == "L" ? Color(red: 0.86, green: 0.24, blue: 0.22) : Color.white.opacity(0.25)))
             }
         }
@@ -576,9 +576,9 @@ struct EventToast: View {
     let game: Game
     var body: some View {
         let team: Competitor? = event.isHome.map { $0 ? game.home : game.away } ?? nil
-        HStack(spacing: 10) {
-            if let team { TeamLogo(url: team.logoURL, size: 30, fallbackText: team.abbreviation) }
-            else { I20Icon(event.kind.symbol, size: 16, weight: .bold).foregroundStyle(event.kind.tint).frame(width: 30, height: 30) }
+        HStack(spacing: 8) {
+            if let team { TeamLogo(url: team.logoURL, size: 24, fallbackText: team.abbreviation) }
+            else { I20Icon(event.kind.symbol, size: 13, weight: .bold).foregroundStyle(event.kind.tint).frame(width: 24, height: 24) }
             VStack(alignment: .leading, spacing: 1) {
                 Text(NotifCatalog.event(event.key)?.title.uppercased() ?? event.kind.title.uppercased())
                     .font(.rounded(12, .heavy)).foregroundStyle(event.kind.tint)
@@ -587,11 +587,11 @@ struct EventToast: View {
             Spacer(minLength: 8)
             Text("\(game.leftSide?.score ?? "") – \(game.rightSide?.score ?? "")").font(.num(22, .heavy)).monospacedDigit()
         }
-        .padding(.horizontal, 14).padding(.vertical, 10)
+        .padding(.horizontal, 11).padding(.vertical, 8)
         .background(Capsule().fill(DS.s2))
         .overlay(Capsule().strokeBorder(event.kind.tint.opacity(0.5)))
         .environment(\.layoutDirection, .leftToRight)
-        .padding(.horizontal, 14)
+        .padding(.horizontal, 11)
         .accessibilityElement(children: .combine)
     }
 }

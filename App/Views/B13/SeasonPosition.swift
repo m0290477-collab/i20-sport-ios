@@ -16,7 +16,7 @@ struct SeasonPositionCard: View {
     var body: some View {
         Group {
             if points.count >= 3 {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 8) {
                     V2CardHeader(symbol: "chart.line.uptrend.xyaxis", tint: color, title: L.s("Season position"),
                                  trailing: points.last.map { L.f("Now %d of %d", $0.1, teams) })
                     Chart {
@@ -37,17 +37,17 @@ struct SeasonPositionCard: View {
                         AxisValueLabel().foregroundStyle(DS.slate)
                     } }
                     .chartXAxis { AxisMarks(values: .automatic(desiredCount: 5)) { _ in AxisValueLabel().foregroundStyle(DS.slate) } }
-                    .frame(height: 150)
+                    .frame(height: 120)
                     .environment(\.layoutDirection, .leftToRight)
                     HStack {
-                        Text(L.s("Games played")).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(DS.slate)
+                        Text(L.s("Games played")).font(.system(size: 9.0, weight: .semibold)).foregroundStyle(DS.slate)
                         Spacer()
                         if let best = points.map(\.1).min() {
-                            Text(L.f("Best %d", best)).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(DS.mist)
+                            Text(L.f("Best %d", best)).font(.system(size: 9.0, weight: .semibold)).foregroundStyle(DS.mist)
                         }
                     }
                 }
-                .padding(16)
+                .padding(13)
                 .background(CardBackground(tint: color, radius: DS.R.card))
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(L.s("Season position") + ". " + (points.last.map { L.f("Now %d of %d", $0.1, teams) } ?? ""))

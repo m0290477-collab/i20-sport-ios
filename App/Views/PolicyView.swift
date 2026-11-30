@@ -62,27 +62,27 @@ struct PolicyView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                VStack(alignment: .leading, spacing: 8) {
-                    I20Icon(kind == .privacy ? "hand.raised.fill" : "doc.text.fill", size: 26, weight: .bold).foregroundStyle(Theme.brand)
-                        .frame(width: 56, height: 56).background(Circle().fill(Theme.brand.opacity(0.15)))
+            VStack(alignment: .leading, spacing: 9.5) {
+                VStack(alignment: .leading, spacing: 6.5) {
+                    I20Icon(kind == .privacy ? "hand.raised.fill" : "doc.text.fill", size: 21, weight: .bold).foregroundStyle(Theme.brand)
+                        .frame(width: 45, height: 45).background(Circle().fill(Theme.brand.opacity(0.15)))
                     Text(title).font(.rounded(30, .black))
                     Text(L.f("Effective %@", Self.effective)).font(.rounded(14, .semibold)).foregroundStyle(Theme.secondary)
                     if kind == .privacy {
-                        HStack(spacing: 6) {
+                        HStack(spacing: 5) {
                             ForEach([L.s("No account"), L.s("No ads"), L.s("No tracking"), L.s("Never sold")], id: \.self) { t in
-                                Text(t).font(.rounded(12, .bold)).foregroundStyle(Theme.brand).padding(.horizontal, 9).padding(.vertical, 5)
+                                Text(t).font(.rounded(12, .bold)).foregroundStyle(Theme.brand).padding(.horizontal, 7).padding(.vertical, 4)
                                     .overlay(Capsule().strokeBorder(Theme.brand.opacity(0.7)))
                             }
                         }
                         .lineLimit(1).minimumScaleFactor(0.7)
                     }
                 }
-                .padding(.bottom, 6)
+                .padding(.bottom, 5)
                 ForEach(Array(items.enumerated()), id: \.offset) { i, it in
-                    HStack(alignment: .top, spacing: 12) {
-                        Text("\(i + 1)").font(.rounded(13, .black)).foregroundStyle(.black).frame(width: 24, height: 24).background(Circle().fill(Theme.brand))
-                        VStack(alignment: .leading, spacing: 6) {
+                    HStack(alignment: .top, spacing: 9.5) {
+                        Text("\(i + 1)").font(.rounded(13, .black)).foregroundStyle(.black).frame(width: 19, height: 19).background(Circle().fill(Theme.brand))
+                        VStack(alignment: .leading, spacing: 5) {
                             Text(it.0).font(.rounded(17, .heavy))
                             Text(it.1).font(.rounded(15, .regular)).foregroundStyle(.white.opacity(0.85)).fixedSize(horizontal: false, vertical: true)
                                 .textSelection(.enabled)
@@ -92,12 +92,12 @@ struct PolicyView: View {
                     .card(padding: 16)
                 }
             }
-            .padding(16)
+            .padding(13)
         }
         .background(Theme.base)
         .toolbar(.hidden, for: .navigationBar)
         .safeAreaInset(edge: .top, spacing: 0) {
-            SheetHeader(title: "", leading: AnyView(CircleIconButton(systemImage: "chevron.backward", size: 44) { dismiss() }))
+            SheetHeader(title: "", leading: AnyView(CircleIconButton(systemImage: "chevron.backward", size: 35) { dismiss() }))
                 .background(Theme.base)
         }
     }

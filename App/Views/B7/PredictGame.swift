@@ -56,12 +56,12 @@ struct PredictView: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(spacing: 12) {
+            LazyVStack(spacing: 9.5) {
                 SheetHeader(title: L.s("Predict"), subtitle: L.s("Exact score 3 points, right result 1. Just for fun, no money."),
-                            trailing: AnyView(CircleIconButton(systemImage: "xmark", size: 40) { dismiss() }), info: .predict)
+                            trailing: AnyView(CircleIconButton(systemImage: "xmark", size: 32) { dismiss() }), info: .predict)
                 picksList
             }
-            .padding(.horizontal, 14).padding(.bottom, DS.S.tabBarClearance)
+            .padding(.horizontal, 11).padding(.bottom, DS.S.tabBarClearance)
         }
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.immediately)
@@ -90,21 +90,21 @@ struct PredictView: View {
                             .font(.rounded(13, .heavy)).foregroundStyle(Theme.secondary)
                         Spacer()
                     }
-                    .padding(.bottom, 6)
+                    .padding(.bottom, 5)
                     let shown = Array(rest.prefix(20))
                     ForEach(Array(shown.enumerated()), id: \.element.id) { i, g in
                         // Build 10: a day label ("Today", "Tomorrow", "Wed, Dec 2") wherever the day changes.
                         if i == 0 || !Calendar.current.isDate(shown[i - 1].date, inSameDayAs: g.date) {
                             Text(Self.dayLabel(g.date)).font(.rounded(12, .heavy)).foregroundStyle(Theme.gold)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(.top, i == 0 ? 2 : 12).padding(.bottom, 4)
+                                .padding(.top, i == 0 ? 2 : 12).padding(.bottom, 3)
                         } else {
                             Rectangle().fill(Theme.hairline).frame(height: 1)
                         }
                         Button { withAnimation(Theme.ease) { focus = g.id }; Haptics.select() } label: { compactRow(g) }.buttonStyle(PressableRowStyle())
                     }
                 }
-                .padding(14).glassCard(radius: 24)
+                .padding(11).glassCard(radius: 19)
             }
         }
     }
@@ -122,12 +122,12 @@ struct PredictView: View {
         let pts = mine.compactMap(\.points).reduce(0, +), exact = mine.filter { $0.points == 3 }.count
         return HStack(spacing: 0) {
             stat("\(week)", L.s("Picked this week"))
-            Rectangle().fill(Theme.hairline).frame(width: 1, height: 34)
+            Rectangle().fill(Theme.hairline).frame(width: 1, height: 27)
             stat("\(pts)", L.s("Points"))
-            Rectangle().fill(Theme.hairline).frame(width: 1, height: 34)
+            Rectangle().fill(Theme.hairline).frame(width: 1, height: 27)
             stat("\(exact)", L.s("Exact scores"))
         }
-        .padding(.vertical, 12).glassCard(radius: 22)
+        .padding(.vertical, 9.5).glassCard(radius: 17.5)
     }
 
     private func stat(_ v: String, _ t: String) -> some View {
@@ -140,22 +140,22 @@ struct PredictView: View {
 
     private func compactRow(_ g: Game) -> some View {
         let p = ps.picks[PredictStore.key(g)]
-        return HStack(spacing: 8) {
-            TeamLogo(url: g.home?.logoURL, size: 22, fallbackText: g.home?.abbreviation ?? "")
+        return HStack(spacing: 6.5) {
+            TeamLogo(url: g.home?.logoURL, size: 17.5, fallbackText: g.home?.abbreviation ?? "")
             Text(g.home?.displayShort ?? "").font(.rounded(15, .bold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, alignment: .leading)
             Text(L.s("v")).font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary)
-            TeamLogo(url: g.away?.logoURL, size: 22, fallbackText: g.away?.abbreviation ?? "")
+            TeamLogo(url: g.away?.logoURL, size: 17.5, fallbackText: g.away?.abbreviation ?? "")
             Text(g.away?.displayShort ?? "").font(.rounded(15, .bold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, alignment: .leading)
             Text(GameText.time(g.date)).font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary)
             box(p.map { "\($0.home)" }); Text("–").foregroundStyle(Theme.tertiary); box(p.map { "\($0.away)" })
         }
-        .frame(minHeight: 46).contentShape(Rectangle())
+        .frame(minHeight: 37).contentShape(Rectangle())
         .environment(\.layoutDirection, .leftToRight)
     }
 
     private func box(_ v: String?) -> some View {
-        Text(v ?? "·").font(.num(16, .heavy)).frame(width: 30, height: 32)
-            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(v == nil ? Color.white.opacity(0.18) : DS.mint.opacity(0.7), lineWidth: 1.5))
+        Text(v ?? "·").font(.num(16, .heavy)).frame(width: 24, height: 25.5)
+            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(v == nil ? Color.white.opacity(0.18) : DS.mint.opacity(0.7), lineWidth: 1.5))
     }
 
     private func loadGames() async {
@@ -191,21 +191,21 @@ struct PredictRow: View {
     var body: some View {
         let existing = ps.picks[PredictStore.key(game)]
         let mins = Int(game.date.timeIntervalSinceNow / 60)
-        VStack(spacing: 14) {
+        VStack(spacing: 11) {
             HStack {
-                LeagueLogo(league: LeagueCatalog.league(game.leagueKey), size: 18)
+                LeagueLogo(league: LeagueCatalog.league(game.leagueKey), size: 14.5)
                 Text([LeagueCatalog.league(game.leagueKey)?.name(L.language), GameText.dayTime(game.date)].compactMap { $0 }.joined(separator: " · "))
                     .font(.rounded(13, .bold)).foregroundStyle(Theme.secondary).lineLimit(1)
                 Spacer()
                 if mins < 180 {
                     Label(L.f("Locks in %@", mins >= 60 ? "\(mins / 60) h \(mins % 60) min" : "\(max(1, mins)) min"), systemImage: "clock")
                         .font(.rounded(12, .heavy)).foregroundStyle(Theme.live)
-                        .padding(.horizontal, 8).padding(.vertical, 4).background(Capsule().fill(Theme.live.opacity(0.14)))
+                        .padding(.horizontal, 6.5).padding(.vertical, 3).background(Capsule().fill(Theme.live.opacity(0.14)))
                 }
             }
-            HStack(alignment: .center, spacing: 6) {
+            HStack(alignment: .center, spacing: 5) {
                 side(game.home)
-                HStack(spacing: 4) {
+                HStack(spacing: 3) {
                     Stepper2(value: $home)
                     Text("–").font(.rounded(26, .heavy)).foregroundStyle(Theme.tertiary)
                     Stepper2(value: $away)
@@ -218,25 +218,25 @@ struct PredictRow: View {
                 busy = true; Haptics.select()
                 Task { _ = await ps.save(game, home: home, away: away); busy = false }
             } label: {
-                HStack(spacing: 6) {
+                HStack(spacing: 5) {
                     Image(systemName: existing != nil ? "checkmark.circle.fill" : "paperplane.fill")
                     Text(existing.map { L.f("Saved %d–%d · Update", $0.home, $0.away) } ?? L.s("Save pick"))
                 }
                 .font(.rounded(16, .heavy)).foregroundStyle(existing != nil ? .white : .black)
-                .frame(maxWidth: .infinity).frame(height: 46)
+                .frame(maxWidth: .infinity).frame(height: 37)
                 .background(Capsule().fill(existing != nil ? Color.white.opacity(0.1) : Theme.brand))
             }
             .buttonStyle(.plain)
         }
-        .padding(16)
-        .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(LinearGradient(colors: [Color(hex: game.home?.colorHex, fallback: DS.lilac).opacity(0.35), Color(hex: game.away?.colorHex, fallback: DS.lilac).opacity(0.35)], startPoint: .leading, endPoint: .trailing)))
-        .glassCard(radius: 28)
+        .padding(13)
+        .background(RoundedRectangle(cornerRadius: 22.5, style: .continuous).fill(LinearGradient(colors: [Color(hex: game.home?.colorHex, fallback: DS.lilac).opacity(0.35), Color(hex: game.away?.colorHex, fallback: DS.lilac).opacity(0.35)], startPoint: .leading, endPoint: .trailing)))
+        .glassCard(radius: 22.5)
         .onAppear { if let e = existing { home = e.home; away = e.away } }
         .onChange(of: existing) { _, e in if let e { home = e.home; away = e.away } }
     }
     private func side(_ c: Competitor?) -> some View {
-        VStack(spacing: 6) {
-            TeamLogo(url: c?.logoURL, size: 50, fallbackText: c?.abbreviation ?? "")
+        VStack(spacing: 5) {
+            TeamLogo(url: c?.logoURL, size: 40, fallbackText: c?.abbreviation ?? "")
             Text(c?.displayShort ?? "").font(.rounded(15, .heavy)).lineLimit(1).minimumScaleFactor(0.7)
         }
         .frame(maxWidth: .infinity)
@@ -247,15 +247,15 @@ struct PredictRow: View {
 struct Stepper2: View {
     @Binding var value: Int
     var body: some View {
-        VStack(spacing: 4) {
-            Button { if value < 15 { value += 1; Haptics.select() } } label: { Image(systemName: "chevron.up").frame(width: 44, height: 26) }
-            Text("\(value)").font(.num(30, .heavy)).monospacedDigit().frame(width: 44)
+        VStack(spacing: 3) {
+            Button { if value < 15 { value += 1; Haptics.select() } } label: { Image(systemName: "chevron.up").frame(width: 35, height: 21) }
+            Text("\(value)").font(.num(30, .heavy)).monospacedDigit().frame(width: 35)
                 .contentTransition(.numericText())
-            Button { if value > 0 { value -= 1; Haptics.select() } } label: { Image(systemName: "chevron.down").frame(width: 44, height: 26) }
+            Button { if value > 0 { value -= 1; Haptics.select() } } label: { Image(systemName: "chevron.down").frame(width: 35, height: 21) }
         }
-        .font(.system(size: 14, weight: .heavy))
+        .font(.system(size: 11, weight: .heavy))
         .buttonStyle(.plain)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(0.07)))
+        .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color.white.opacity(0.07)))
     }
 }
 
@@ -266,9 +266,9 @@ struct StyledField: View {
         TextField(placeholder, text: $text)
             .font(.rounded(17, .semibold))
             .autocorrectionDisabled()
-            .padding(.horizontal, 16).frame(height: 48)
-            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(0.08)))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.white.opacity(0.1)))
+            .padding(.horizontal, 13).frame(height: 38.5)
+            .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color.white.opacity(0.08)))
+            .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Color.white.opacity(0.1)))
     }
 }
 
@@ -277,7 +277,7 @@ struct PrimaryLabel: View {
     var tint: Color = Theme.brand
     var body: some View {
         Text(title).font(.rounded(16, .heavy)).foregroundStyle(.black)
-            .frame(maxWidth: .infinity).frame(height: 46)
+            .frame(maxWidth: .infinity).frame(height: 37)
             .background(Capsule().fill(tint))
     }
 }

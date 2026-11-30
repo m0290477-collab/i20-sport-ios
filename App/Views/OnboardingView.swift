@@ -64,9 +64,9 @@ struct OnboardingView: View {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 0) {
                     // League crests cloud
-                    VStack(spacing: 12) {
+                    VStack(spacing: 9.5) {
                         ForEach(Array(bubbleLeagues.enumerated()), id: \.offset) { row, defs in
-                            HStack(spacing: 12) {
+                            HStack(spacing: 9.5) {
                                 ForEach(Array(defs.enumerated()), id: \.element.id) { i, l in
                                     let big = row == 0 && i == 2
                                     LeagueLogo(league: l, size: big ? 50 : 34)
@@ -80,42 +80,42 @@ struct OnboardingView: View {
                         }
                     }
                     .frame(maxWidth: .infinity)
-                    .padding(.top, 18)
-                    .padding(.bottom, 26)
+                    .padding(.top, 14.5)
+                    .padding(.bottom, 21)
 
-                    HStack(spacing: 14) {
+                    HStack(spacing: 11) {
                         Image("BrandMark").resizable().scaledToFit()
-                            .frame(width: 60, height: 60)
-                            .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(Color.white.opacity(0.12)))
+                            .frame(width: 48, height: 48)
+                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.white.opacity(0.12)))
                         VStack(alignment: .leading, spacing: 0) {
                             Text(L.s("Welcome to")).font(.rounded(19, .bold)).foregroundStyle(Theme.secondary)
-                            HStack(alignment: .firstTextBaseline, spacing: 5) {
-                                I20Logotype(size: 40)
-                                Text("Sport").font(.system(size: 40, weight: .heavy, design: .rounded))
+                            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                                I20Logotype(size: 32)
+                                Text("Sport").font(.system(size: 32, weight: .heavy, design: .rounded))
                             }
                             .environment(\.layoutDirection, .leftToRight)
                         }
                     }
-                    .padding(.bottom, 18)
+                    .padding(.bottom, 14.5)
 
                     Text(L.s("Fast, simple scores for the teams and leagues you love. No news. No noise."))
                         .font(.rounded(19, .semibold)).foregroundStyle(.white.opacity(0.72))
                         .fixedSize(horizontal: false, vertical: true)
-                        .padding(.bottom, 22)
+                        .padding(.bottom, 17.5)
 
-                    VStack(alignment: .leading, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 13) {
                         feature("bolt.fill", L.s("Real-time scores"), L.s("Live clock, scorers and stats in seconds."))
                         feature("rectangle.inset.filled", L.s("Lock Screen score"), L.s("Your games live on the Lock Screen."))
                         feature("eye.slash.fill", L.s("Spoiler mode"), L.s("Hide scores until you choose to see them."))
                         feature("trophy.fill", L.s("Legends"), L.s("All-time greats, head-to-head, exact numbers."))
                     }
                 }
-                .padding(.horizontal, 24)
-                .padding(.bottom, 24)
+                .padding(.horizontal, 19)
+                .padding(.bottom, 19)
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                VStack(spacing: 14) {
+                VStack(spacing: 11) {
                     Text(L.s("No account needed. Your teams and settings stay on this phone."))
                         .font(.rounded(14, .medium)).foregroundStyle(Theme.tertiary)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -124,12 +124,12 @@ struct OnboardingView: View {
                         step = 1
                     } label: {
                         Text(L.s("Continue")).font(.rounded(20, .heavy)).foregroundStyle(.black)
-                            .frame(maxWidth: .infinity).padding(.vertical, 17)
+                            .frame(maxWidth: .infinity).padding(.vertical, 13.5)
                             .background(Capsule().fill(Color.white))
                     }
                     .buttonStyle(.plain)
                 }
-                .padding(.horizontal, 24).padding(.top, 12).padding(.bottom, 10)
+                .padding(.horizontal, 19).padding(.top, 9.5).padding(.bottom, 8)
                 .background(Theme.base.ignoresSafeArea())
             }
         }
@@ -144,10 +144,10 @@ struct OnboardingView: View {
     }
 
     private func feature(_ icon: String, _ title: String, _ text: String) -> some View {
-        HStack(alignment: .center, spacing: 16) {
-            I20Icon(icon, size: 20, weight: .bold).foregroundStyle(Theme.brand)
-                .frame(width: 48, height: 48)
-                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(0.09)))
+        HStack(alignment: .center, spacing: 13) {
+            I20Icon(icon, size: 16, weight: .bold).foregroundStyle(Theme.brand)
+                .frame(width: 38.5, height: 38.5)
+                .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color.white.opacity(0.09)))
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.rounded(19, .heavy))
                 Text(text).font(.rounded(16, .medium)).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true)

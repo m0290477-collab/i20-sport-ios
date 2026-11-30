@@ -13,16 +13,16 @@ struct InfoPage: View {
     let ref: InfoRef
     var body: some View {
         ScrollView {
-            VStack(spacing: 14) {
+            VStack(spacing: 11) {
                 switch ref {
                 case .referee(let r, let league): RefereePage(ref: r, league: league)
                 case .venue(let v, let w, let home): VenuePage(info: v, weather: w, home: home)
                 case .coach(let c, let team, let logo, let hex): CoachPage(coach: c, team: team, logo: logo, color: Color(hex: hex ?? "00D084"))
                 }
             }
-            .padding(.horizontal, 12)
-            .padding(.top, 60)
-            .padding(.bottom, 40)
+            .padding(.horizontal, 9.5)
+            .padding(.top, 48)
+            .padding(.bottom, 32)
         }
         .scrollIndicators(.hidden)
         .background(Theme.base.ignoresSafeArea())
@@ -41,17 +41,17 @@ struct InfoLinkRow: View {
     var tint: Color = Theme.secondary
     var body: some View {
         NavigationLink(value: ref) {
-            HStack(spacing: 12) {
-                RoundedRectangle(cornerRadius: 10, style: .continuous).fill(tint.opacity(0.18)).frame(width: 36, height: 36)
-                    .overlay(I20Icon(symbol, size: 15, weight: .bold).foregroundStyle(tint))
+            HStack(spacing: 9.5) {
+                RoundedRectangle(cornerRadius: 8, style: .continuous).fill(tint.opacity(0.18)).frame(width: 29, height: 29)
+                    .overlay(I20Icon(symbol, size: 12, weight: .bold).foregroundStyle(tint))
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title).font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary)
                     Text(value).font(.rounded(16, .bold)).lineLimit(1).minimumScaleFactor(0.75)
                 }
                 Spacer(minLength: 4)
-                I20Icon("chevron.forward", size: 13, weight: .heavy).foregroundStyle(Theme.tertiary)
+                I20Icon("chevron.forward", size: 10.5, weight: .heavy).foregroundStyle(Theme.tertiary)
             }
-            .frame(minHeight: 48)
+            .frame(minHeight: 38.5)
             .contentShape(Rectangle())
         }
         .buttonStyle(PressableRowStyle())

@@ -41,21 +41,21 @@ struct SearchView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 13) {
                 // Build 10 (i20-menu 37): glass field, then round glass league buttons; results appear per keystroke
                 // from the on-device index first (teams, players), then the relay.
-                HStack(spacing: 10) {
-                    Glyph(name: "search", size: 19).foregroundStyle(DS.mist)
+                HStack(spacing: 8) {
+                    Glyph(name: "search", size: 15).foregroundStyle(DS.mist)
                     TextField(L.s("Teams, players, leagues"), text: $query).focused($focused).autocorrectionDisabled()
                         .submitLabel(.search).onSubmit { remember(query) }
                         .textInputAutocapitalization(.never)
-                        .font(.system(size: 16.5))
+                        .font(.system(size: 13.0))
                     if !query.isEmpty {
-                        Button { query = "" } label: { Glyph(name: "close", size: 16).foregroundStyle(DS.mist) }.buttonStyle(.plain)
+                        Button { query = "" } label: { Glyph(name: "close", size: 13).foregroundStyle(DS.mist) }.buttonStyle(.plain)
                             .accessibilityLabel(L.s("Clear"))
                     }
                 }
-                .padding(.horizontal, 16).frame(height: 50)
+                .padding(.horizontal, 13).frame(height: 40)
                 .i20Glass(Capsule(), tint: DS.sky.opacity(0.18))
 
                 if q.isEmpty {
@@ -64,19 +64,19 @@ struct SearchView: View {
                             Text(L.s("Recent searches")).overlineStyle()
                             Spacer()
                             Button { Haptics.select(); recentRaw = "" } label: {
-                                Text(L.s("Clear")).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(DS.mist)
+                                Text(L.s("Clear")).font(.system(size: 11.0, weight: .semibold)).foregroundStyle(DS.mist)
                             }
                             .buttonStyle(.plain)
                         }
                         ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 8) {
+                            HStack(spacing: 6.5) {
                                 ForEach(recent, id: \.self) { r in
                                     Button { Haptics.select(); query = r } label: {
-                                        HStack(spacing: 6) {
-                                            Image(systemName: "clock.arrow.circlepath").font(.system(size: 12, weight: .semibold)).foregroundStyle(DS.mist)
-                                            Text(r).font(.system(size: 14.5, weight: .semibold)).foregroundStyle(DS.pearl).lineLimit(1)
+                                        HStack(spacing: 5) {
+                                            Image(systemName: "clock.arrow.circlepath").font(.system(size: 9.5, weight: .semibold)).foregroundStyle(DS.mist)
+                                            Text(r).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(DS.pearl).lineLimit(1)
                                         }
-                                        .padding(.horizontal, 13).frame(height: 36)
+                                        .padding(.horizontal, 10.5).frame(height: 29)
                                         .background(Capsule().fill(Color.white.opacity(0.06)).overlay(Capsule().strokeBorder(DS.hairline)))
                                     }
                                     .buttonStyle(.plain)
@@ -91,7 +91,7 @@ struct SearchView: View {
                     }
                     let groups = Self.groups(LeagueCatalog.all.filter { !store.prefs.homeLeagues.contains($0.key) })
                     ForEach(groups, id: \.0) { g in
-                        Text(g.0).overlineStyle().padding(.top, 4)
+                        Text(g.0).overlineStyle().padding(.top, 3)
                         leagueGrid(g.1)
                     }
                 } else {
@@ -112,15 +112,15 @@ struct SearchView: View {
                         VStack(spacing: 0) {
                             ForEach(indexTeams) { t in
                                 Button { openIndexTeam(t) } label: {
-                                    HStack(spacing: 12) {
-                                        Glyph(name: "soccer", size: 20).foregroundStyle(DS.mist).frame(width: 28, height: 28)
+                                    HStack(spacing: 9.5) {
+                                        Glyph(name: "soccer", size: 16).foregroundStyle(DS.mist).frame(width: 22.5, height: 22.5)
                                         VStack(alignment: .leading, spacing: 1) {
-                                            Text(t.name).font(.system(size: 16, weight: .semibold))
-                                            if let l = t.league { Text(l).font(.system(size: 12.5, weight: .medium)).foregroundStyle(DS.slate) }
+                                            Text(t.name).font(.system(size: 13, weight: .semibold))
+                                            if let l = t.league { Text(l).font(.system(size: 10.0, weight: .medium)).foregroundStyle(DS.slate) }
                                         }
                                         Spacer()
                                     }
-                                    .padding(.vertical, 8).contentShape(Rectangle())
+                                    .padding(.vertical, 6.5).contentShape(Rectangle())
                                 }
                                 .buttonStyle(.plain)
                                 Divider().overlay(Theme.hairline)
@@ -132,10 +132,10 @@ struct SearchView: View {
                         Text(L.s("Teams")).font(.rounded(18, .heavy))
                         VStack(spacing: 0) {
                             ForEach(teamResults) { t in
-                                HStack(spacing: 12) {
+                                HStack(spacing: 9.5) {
                                     Button { router.teamSheet = TeamRef(leagueKey: t.leagueKey, teamId: t.id) } label: {
-                                        HStack(spacing: 12) {
-                                            TeamLogo(url: t.logoURL, size: 28, fallbackText: t.abbreviation)
+                                        HStack(spacing: 9.5) {
+                                            TeamLogo(url: t.logoURL, size: 22.5, fallbackText: t.abbreviation)
                                             VStack(alignment: .leading) {
                                                 Text(t.name)
                                                 Text(LeagueCatalog.league(t.leagueKey)?.name(L.language) ?? "").font(.rounded(12, .regular)).foregroundStyle(Theme.tertiary)
@@ -151,14 +151,14 @@ struct SearchView: View {
                                     }
                                     .buttonStyle(.plain)
                                 }
-                                .padding(.vertical, 8)
+                                .padding(.vertical, 6.5)
                                 Divider().overlay(Theme.hairline)
                             }
                         }
                         .card()
                     }
                     if !players.hits.isEmpty || players.pending {
-                        HStack(spacing: 8) {
+                        HStack(spacing: 6.5) {
                             Text(L.s("Players")).font(.rounded(18, .heavy))
                             if players.pending { ProgressView().controlSize(.mini).tint(Theme.tertiary) }
                         }
@@ -176,9 +176,9 @@ struct SearchView: View {
                         Text(L.s("Leagues")).font(.rounded(18, .heavy))
                         VStack(spacing: 0) {
                             ForEach(leagueResults) { l in
-                                HStack(spacing: 12) {
+                                HStack(spacing: 9.5) {
                                     Button { open(l) } label: {
-                                        HStack(spacing: 12) { LeagueLogo(league: l, size: 28); Text(l.name(L.language)); Spacer() }.contentShape(Rectangle())
+                                        HStack(spacing: 9.5) { LeagueLogo(league: l, size: 22.5); Text(l.name(L.language)); Spacer() }.contentShape(Rectangle())
                                     }
                                     .buttonStyle(.plain)
                                     Button { store.toggleLeague(l.key) } label: {
@@ -187,7 +187,7 @@ struct SearchView: View {
                                     }
                                     .buttonStyle(.plain)
                                 }
-                                .padding(.vertical, 8)
+                                .padding(.vertical, 6.5)
                                 Divider().overlay(Theme.hairline)
                             }
                         }
@@ -195,13 +195,13 @@ struct SearchView: View {
                     }
                     if !nlAnswered && gameResults.isEmpty && teamResults.isEmpty && indexTeams.isEmpty && leagueResults.isEmpty && players.hits.isEmpty && !players.pending {
                         // Never an empty screen: say so, then the leagues to browse.
-                        Text(L.s("No results")).foregroundStyle(Theme.secondary).frame(maxWidth: .infinity).padding(.vertical, 18)
+                        Text(L.s("No results")).foregroundStyle(Theme.secondary).frame(maxWidth: .infinity).padding(.vertical, 14.5)
                         leagueGrid(Array(store.prefs.homeLeagues.compactMap(LeagueCatalog.league).prefix(8)))
                     }
                 }
             }
-            .padding(.horizontal, 14)
-            .padding(.bottom, 40)
+            .padding(.horizontal, 11)
+            .padding(.bottom, 32)
         }
         .scrollDismissesKeyboard(.immediately)
         .task(id: q) { await players.run(q, timeout: 3) }
@@ -252,17 +252,17 @@ struct SearchView: View {
 
     /// Round glass league buttons, 4 per row: logo, name, a live dot.
     private func leagueGrid(_ ls: [LeagueDef]) -> some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 16) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 13) {
             ForEach(ls) { l in
                 let live = LeagueStatus.shared.live(l.key, store: store)
                 Button { open(l) } label: {
-                    VStack(spacing: 7) {
-                        LeagueLogo(league: l, size: 34)
-                            .frame(width: 64, height: 64)
+                    VStack(spacing: 5.5) {
+                        LeagueLogo(league: l, size: 27)
+                            .frame(width: 51, height: 51)
                             .i20Glass(Circle(), tint: Palette.league(l.key).glowColor.opacity(0.30))
                             .overlay(alignment: .topTrailing) {
                                 if live > 0 {
-                                    Circle().fill(DS.coral).frame(width: 12, height: 12)
+                                    Circle().fill(DS.coral).frame(width: 9.5, height: 9.5)
                                         .overlay(Circle().stroke(DS.night, lineWidth: 2)).offset(x: -2, y: 2)
                                 }
                             }
@@ -282,7 +282,7 @@ struct SearchView: View {
     static func label(_ l: LeagueDef, starred: Bool) -> Text {
         let name = Text(l.name(L.language)).font(.rounded(12, .semibold))
         guard starred else { return name }
-        return Text(Image(systemName: "star.fill")).font(.system(size: 9)).foregroundColor(Theme.gold) + Text(" ") + name
+        return Text(Image(systemName: "star.fill")).font(.system(size: 7)).foregroundColor(Theme.gold) + Text(" ") + name
     }
 
     private func openPlayer(_ h: PlayerQuery.Hit) {

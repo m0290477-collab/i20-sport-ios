@@ -54,7 +54,7 @@ struct TeamHubSection: View {
     private var hub: TeamHub? { TeamHubStore.shared.hubs[leagueKey + "#" + teamId] }
 
     var body: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 11) {
             if let h = hub {
                 standing(h)
                 if !h.stats.isEmpty { stats(h) }
@@ -69,8 +69,8 @@ struct TeamHubSection: View {
     }
 
     private func header(_ title: String, _ icon: String) -> some View {
-        HStack(spacing: 8) {
-            I20Icon(icon, size: 15, weight: .bold).foregroundStyle(color)
+        HStack(spacing: 6.5) {
+            I20Icon(icon, size: 12, weight: .bold).foregroundStyle(color)
             Text(title).font(.rounded(18, .heavy))
             Spacer()
         }
@@ -80,15 +80,15 @@ struct TeamHubSection: View {
     private func standing(_ h: TeamHub) -> some View {
         let parts = [h.record, h.home.map { L.s("Home") + " " + $0 }, h.away.map { L.s("Away") + " " + $0 }].compactMap { $0 }
         if h.standing != nil || !parts.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 6.5) {
                 header(L.s("Standing"), "trophy.fill")
                 if let s = h.standing { Text(s).font(.rounded(17, .bold)).foregroundStyle(DS.pearl) }
                 if !parts.isEmpty { Text(parts.joined(separator: " · ")).font(.num(14, .semibold)).foregroundStyle(DS.mist) }
                 if let st = h.streak, st != 0 {
                     let n = Int(abs(st))
                     Text(st > 0 ? L.f("Won %d in a row", n) : L.f("Lost %d in a row", n))
-                        .font(.system(size: 13, weight: .bold)).foregroundStyle(st > 0 ? DS.mint : DS.coral)
-                        .padding(.horizontal, 10).padding(.vertical, 5)
+                        .font(.system(size: 10.5, weight: .bold)).foregroundStyle(st > 0 ? DS.mint : DS.coral)
+                        .padding(.horizontal, 8).padding(.vertical, 4)
                         .background(Capsule().fill((st > 0 ? DS.mint : DS.coral).opacity(0.14)))
                 }
             }
@@ -98,48 +98,48 @@ struct TeamHubSection: View {
     }
 
     private func stats(_ h: TeamHub) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             header(L.s("Season stats"), "chart.bar.fill")
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
                 ForEach(h.stats) { s in
-                    VStack(spacing: 4) {
+                    VStack(spacing: 3) {
                         Text(s.value).font(.num(22, .heavy)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.6)
-                        Text(s.short).font(.system(size: 12, weight: .bold)).foregroundStyle(DS.mist).lineLimit(1)
+                        Text(s.short).font(.system(size: 9.5, weight: .bold)).foregroundStyle(DS.mist).lineLimit(1)
                         if let r = s.rank, let of = s.of {
                             Text(L.f("%@ of %d", Ordinal.text(r), of))
-                                .font(.system(size: 11.5, weight: .semibold))
+                                .font(.system(size: 9.0, weight: .semibold))
                                 .foregroundStyle(r <= max(1, of / 5) ? DS.mint : (r > of - max(1, of / 5) ? DS.coral : DS.slate))
                                 .lineLimit(1).minimumScaleFactor(0.7)
                         }
                     }
-                    .frame(maxWidth: .infinity).padding(.vertical, 10)
-                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(0.05)))
+                    .frame(maxWidth: .infinity).padding(.vertical, 8)
+                    .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color.white.opacity(0.05)))
                     .accessibilityElement(children: .combine)
                 }
             }
-            Text(L.s("Rank among the league's teams")).font(.system(size: 12, weight: .medium)).foregroundStyle(DS.slate)
+            Text(L.s("Rank among the league's teams")).font(.system(size: 9.5, weight: .medium)).foregroundStyle(DS.slate)
         }
         .card()
     }
 
     private func leaders(_ h: TeamHub) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 3) {
             header(L.s("Team leaders"), "star.fill")
             ForEach(h.leaders) { l in
                 Button {
                     router.push(PlayerRef(leagueKey: leagueKey, athleteId: l.athleteId, name: l.name, photo: l.photo))
                 } label: {
-                    HStack(spacing: 12) {
-                        BoxHeadshot(url: l.photo, jersey: nil, color: color).frame(width: 36, height: 36).scaleEffect(36 / 28)
+                    HStack(spacing: 9.5) {
+                        BoxHeadshot(url: l.photo, jersey: nil, color: color).frame(width: 29, height: 29).scaleEffect(36 / 28)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(l.name).font(.rounded(15, .bold)).foregroundStyle(DS.pearl).lineLimit(1)
-                            Text(l.title).font(.system(size: 12.5, weight: .medium)).foregroundStyle(DS.mist).lineLimit(1)
+                            Text(l.title).font(.system(size: 10.0, weight: .medium)).foregroundStyle(DS.mist).lineLimit(1)
                         }
                         Spacer(minLength: 6)
                         Text(l.value).font(.num(l.value.count > 8 ? 13 : 18, .heavy)).foregroundStyle(DS.pearl).lineLimit(2)
                             .multilineTextAlignment(.trailing).minimumScaleFactor(0.7)
                     }
-                    .padding(.vertical, 6)
+                    .padding(.vertical, 5)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(PressableRowStyle())
@@ -149,39 +149,39 @@ struct TeamHubSection: View {
     }
 
     private func injuries(_ h: TeamHub) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 3) {
             header(L.s("Injuries"), "cross.case.fill")
             ForEach(h.injuries) { i in
-                HStack(spacing: 12) {
+                HStack(spacing: 9.5) {
                     BoxHeadshot(url: i.photo, jersey: nil, color: color)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(i.name + (i.pos.map { " · " + $0 } ?? "")).font(.rounded(15, .semibold)).foregroundStyle(DS.pearl).lineLimit(1)
                         let what = [i.part, i.detail].compactMap { $0 }.joined(separator: " · ")
-                        if !what.isEmpty { Text(what).font(.system(size: 12.5, weight: .medium)).foregroundStyle(DS.mist).lineLimit(1) }
+                        if !what.isEmpty { Text(what).font(.system(size: 10.0, weight: .medium)).foregroundStyle(DS.mist).lineLimit(1) }
                     }
                     Spacer(minLength: 6)
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text(i.status).font(.system(size: 13, weight: .bold)).foregroundStyle(i.status.lowercased().contains("out") ? DS.coral : Theme.gold)
+                        Text(i.status).font(.system(size: 10.5, weight: .bold)).foregroundStyle(i.status.lowercased().contains("out") ? DS.coral : Theme.gold)
                         if let r = i.returnDate, let d = Self.day.date(from: r) {
-                            Text(L.f("Back %@", GameText.shortDate(d))).font(.system(size: 11.5, weight: .medium)).foregroundStyle(DS.slate)
+                            Text(L.f("Back %@", GameText.shortDate(d))).font(.system(size: 9.0, weight: .medium)).foregroundStyle(DS.slate)
                         }
                     }
                 }
-                .padding(.vertical, 5)
+                .padding(.vertical, 4)
             }
         }
         .card()
     }
 
     private func moves(_ h: TeamHub) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6.5) {
             header(L.s("Transactions"), "arrow.left.arrow.right")
             ForEach(h.transactions.prefix(8)) { m in
                 VStack(alignment: .leading, spacing: 2) {
                     if let s = m.date, let d = MCDate.parse(s) { Text(GameText.shortDate(d)).font(.num(12, .bold)).foregroundStyle(DS.slate) }
-                    Text(m.text).font(.system(size: 14, weight: .medium)).foregroundStyle(DS.pearl.opacity(0.9)).fixedSize(horizontal: false, vertical: true)
+                    Text(m.text).font(.system(size: 11, weight: .medium)).foregroundStyle(DS.pearl.opacity(0.9)).fixedSize(horizontal: false, vertical: true)
                 }
-                .padding(.vertical, 4)
+                .padding(.vertical, 3)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -203,7 +203,7 @@ struct TeamTransfersSection: View {
     private var c: TeamCentre? { CentreStore.shared.team(leagueKey, teamName) }
 
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 9.5) {
             Segmented(items: [true, false], selection: $incoming) { $0 ? L.s("Players in") : L.s("Players out") }
             if let c {
                 let list = (c.transfers ?? []).filter { $0.incoming == incoming }.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
@@ -229,19 +229,19 @@ struct TeamTransfersSection: View {
     /// Build 19 (owner): fixed columns, one line each, nothing wraps. Left: photo | name / position · "Joined <date>".
     /// Right (right-aligned): fee / From|To crest club / "Until <year>". Fields the feed lacks are left out.
     private func row(_ t: TeamTransfer) -> some View {
-        HStack(alignment: .center, spacing: 10) {
+        HStack(alignment: .center, spacing: 8) {
             Button {
                 guard !t.playerId.isEmpty else { return }
                 router.push(PlayerRef(leagueKey: leagueKey, athleteId: "fm" + t.playerId, name: t.name, fmId: t.playerId, photo: t.photo))
             } label: {
-                HStack(spacing: 10) {
-                    BoxHeadshot(url: t.photo, jersey: nil, color: color).scaleEffect(40 / 28).frame(width: 40, height: 40)
+                HStack(spacing: 8) {
+                    BoxHeadshot(url: t.photo, jersey: nil, color: color).scaleEffect(40 / 28).frame(width: 32, height: 32)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(t.name).font(.rounded(15, .bold)).foregroundStyle(DS.pearl).lineLimit(1).truncationMode(.tail)
                         let line2 = [t.position.flatMap { $0.isEmpty ? nil : $0 },
                                      t.date.map { L.f(t.incoming ? "Joined %@" : "Left %@", Self.fullDate($0)) }].compactMap { $0 }.joined(separator: " · ")
                         if !line2.isEmpty {
-                            Text(line2).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(DS.slate).lineLimit(1).minimumScaleFactor(0.85)
+                            Text(line2).font(.system(size: 9.0, weight: .semibold)).foregroundStyle(DS.slate).lineLimit(1).minimumScaleFactor(0.85)
                         }
                     }
                     Spacer(minLength: 0)
@@ -250,27 +250,27 @@ struct TeamTransfersSection: View {
             }
             .buttonStyle(PressableRowStyle())
             .layoutPriority(1)
-            VStack(alignment: .trailing, spacing: 3) {
+            VStack(alignment: .trailing, spacing: 2.5) {
                 Text(t.feeText).font(.num(15, .heavy)).monospacedDigit().lineLimit(1)
                     .foregroundStyle(t.loan ? Color(red: 0.55, green: 0.7, blue: 1) : t.free ? Theme.secondary : Theme.gold)
                 if !t.club.isEmpty {
                     Button { Links.team(t.club, leagueKey: nil, store: store, router: router) } label: {
-                        HStack(spacing: 4) {
-                            Text(t.incoming ? L.s("From") : L.s("To")).font(.system(size: 11, weight: .semibold)).foregroundStyle(DS.slate)
-                            TeamLogo(url: t.crest, size: 15, fallbackText: String(t.club.prefix(3)))
-                            Text(Self.shortClub(t.club)).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1).truncationMode(.tail)
+                        HStack(spacing: 3) {
+                            Text(t.incoming ? L.s("From") : L.s("To")).font(.system(size: 9, weight: .semibold)).foregroundStyle(DS.slate)
+                            TeamLogo(url: t.crest, size: 12, fallbackText: String(t.club.prefix(3)))
+                            Text(Self.shortClub(t.club)).font(.system(size: 10.0, weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1).truncationMode(.tail)
                         }
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(PressableRowStyle())
                 }
                 if let y = t.until.flatMap({ Int($0.prefix(4)) }) {
-                    Text(L.f("Until %@", Self.year(y))).font(.system(size: 11, weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1)
+                    Text(L.f("Until %@", Self.year(y))).font(.system(size: 9, weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1)
                 }
             }
-            .frame(width: 128, alignment: .trailing)
+            .frame(width: 102.5, alignment: .trailing)
         }
-        .padding(.vertical, 8)
+        .padding(.vertical, 6.5)
     }
 
     private static let dateFmt: DateFormatter = {

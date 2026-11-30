@@ -8,11 +8,11 @@ struct IconChip: View {
     let tint: Color
     var text: String? = nil
     var body: some View {
-        RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color.white.opacity(0.06))
-            .frame(width: 36, height: 36)
+        RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.white.opacity(0.06))
+            .frame(width: 29, height: 29)
             .overlay {
-                if let text { Text(text).font(.system(size: 11, weight: .black, design: .rounded)).foregroundStyle(tint).minimumScaleFactor(0.6).padding(3) }
-                else { I20Icon(symbol, size: 15, weight: .bold).foregroundStyle(tint) }
+                if let text { Text(text).font(.system(size: 9, weight: .black, design: .rounded)).foregroundStyle(tint).minimumScaleFactor(0.6).padding(2.5) }
+                else { I20Icon(symbol, size: 12, weight: .bold).foregroundStyle(tint) }
             }
     }
 }
@@ -21,8 +21,8 @@ struct GroupCard<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
         VStack(spacing: 0) { content }
-            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(DS.s1))
-            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Theme.cardStroke))
+            .background(RoundedRectangle(cornerRadius: 17.5, style: .continuous).fill(DS.s1))
+            .overlay(RoundedRectangle(cornerRadius: 17.5, style: .continuous).strokeBorder(Theme.cardStroke))
     }
 }
 
@@ -30,12 +30,12 @@ struct GroupLabel: View {
     let text: String
     var body: some View {
         Text(text).overlineStyle()
-            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.top, 12)
+            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 13).padding(.top, 9.5)
     }
 }
 
 struct RowDivider: View {
-    var body: some View { Rectangle().fill(Theme.hairline).frame(height: 1).padding(.leading, 62) }
+    var body: some View { Rectangle().fill(Theme.hairline).frame(height: 1).padding(.leading, 49.5) }
 }
 
 /// Master switch card shared by Settings and Notifications.
@@ -46,8 +46,8 @@ struct MatchAlertsMasterCard: View {
     @State private var denied = false
     var body: some View {
         @Bindable var store = store
-        HStack(spacing: 12) {
-            Image("BrandMark").resizable().frame(width: 40, height: 40).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        HStack(spacing: 9.5) {
+            Image("BrandMark").resizable().frame(width: 32, height: 32).clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.rounded(17, .bold))
                 Text(denied ? L.s("Notifications are off for i20 Sport in the phone's Settings.") : subtitle)
@@ -69,9 +69,9 @@ struct MatchAlertsMasterCard: View {
             }))
             .labelsHidden()
         }
-        .padding(14)
-        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(LinearGradient(colors: [Theme.brand.opacity(0.22), DS.s1], startPoint: .leading, endPoint: .trailing)))
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Theme.brand.opacity(0.35)))
+        .padding(11)
+        .background(RoundedRectangle(cornerRadius: 17.5, style: .continuous).fill(LinearGradient(colors: [Theme.brand.opacity(0.22), DS.s1], startPoint: .leading, endPoint: .trailing)))
+        .overlay(RoundedRectangle(cornerRadius: 17.5, style: .continuous).strokeBorder(Theme.brand.opacity(0.35)))
     }
 }
 
@@ -92,7 +92,7 @@ struct NotificationsView: View {
     var body: some View {
         @Bindable var store = store
         ScrollView {
-            VStack(spacing: 12) {
+            VStack(spacing: 9.5) {
                 // Build 19: as a main screen the big title scrolls with the content (no clear overlay on rows).
                 if isMain {
                     SheetHeader(title: L.s("Alerts")).padding(.horizontal, -2)
@@ -103,7 +103,7 @@ struct NotificationsView: View {
                 GroupCard {
                     // Build 10: no custom sounds and no sound settings; alerts use the phone's default sound.
                     Button { showQuiet = true } label: {
-                        HStack(spacing: 12) {
+                        HStack(spacing: 9.5) {
                             IconChip(symbol: "moon.fill", tint: Color(red: 0.55, green: 0.45, blue: 1.0))
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(L.s("Quiet hours")).font(.rounded(16, .semibold))
@@ -112,13 +112,13 @@ struct NotificationsView: View {
                             }
                             Spacer()
                             Text(store.prefs.quietHours ? L.s("On") : L.s("Off")).font(.rounded(15, .medium)).foregroundStyle(Theme.secondary)
-                            I20Icon("chevron.forward", size: 13, weight: .bold).foregroundStyle(Theme.tertiary)
+                            I20Icon("chevron.forward", size: 10.5, weight: .bold).foregroundStyle(Theme.tertiary)
                         }
-                        .padding(14).contentShape(Rectangle())
+                        .padding(11).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     RowDivider()
-                    HStack(spacing: 12) {
+                    HStack(spacing: 9.5) {
                         IconChip(symbol: "star.fill", tint: Color(red: 1.0, green: 0.62, blue: 0.2))
                         VStack(alignment: .leading, spacing: 2) {
                             Text(L.s("Only teams I follow")).font(.rounded(16, .semibold))
@@ -127,7 +127,7 @@ struct NotificationsView: View {
                         Spacer()
                         Toggle("", isOn: $store.prefs.onlyTeams).labelsHidden()
                     }
-                    .padding(14)
+                    .padding(11)
                 }
 
                 SmartAlertsGroup()
@@ -139,7 +139,7 @@ struct NotificationsView: View {
                 GroupLabel(text: L.s("Teams you follow"))
                 GroupCard {
                     FlowChips(teams: store.prefs.followedTeams) { router.go(.customize) }
-                        .padding(14)
+                        .padding(11)
                 }
 
                 GroupLabel(text: L.s("Sports"))
@@ -148,7 +148,7 @@ struct NotificationsView: View {
                     ForEach(Array(sports.enumerated()), id: \.element.id) { i, sp in
                         if i > 0 { RowDivider() }
                         NavigationLink { SportNotifView(sport: sp).detailScreen() } label: {
-                            HStack(spacing: 12) {
+                            HStack(spacing: 9.5) {
                                 IconChip(symbol: sp.symbol ?? "", tint: sp.tint, text: sp.symbol == nil ? sp.badge : nil)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(sp.title).font(.rounded(16, .semibold))
@@ -158,24 +158,24 @@ struct NotificationsView: View {
                                 Spacer(minLength: 6)
                                 Text(L.f("%d of %d on", sp.events.filter { store.prefs.alertKinds.contains($0.key) }.count, sp.events.count))
                                     .font(.num(14, .medium)).foregroundStyle(Theme.secondary).monospacedDigit()
-                                I20Icon("chevron.forward", size: 13, weight: .bold).foregroundStyle(Theme.tertiary)
+                                I20Icon("chevron.forward", size: 10.5, weight: .bold).foregroundStyle(Theme.tertiary)
                             }
-                            .padding(14).contentShape(Rectangle())
+                            .padding(11).contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                     }
                 }
                 Text(L.s("Alerts come from i20's own server and arrive even when the app is closed. Turned-off events never alert."))
-                    .font(.rounded(13, .medium)).foregroundStyle(Theme.tertiary).padding(.horizontal, 16).frame(maxWidth: .infinity, alignment: .leading)
+                    .font(.rounded(13, .medium)).foregroundStyle(Theme.tertiary).padding(.horizontal, 13).frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.horizontal, 14).padding(.bottom, 40)
+            .padding(.horizontal, 11).padding(.bottom, 32)
         }
         .background(MainAwareBase())
         .toolbar(.hidden, for: .navigationBar)
         .safeAreaInset(edge: .top, spacing: 0) {
             if !isMain {
-                SheetHeader(title: L.s("Alerts"), leading: AnyView(CircleIconButton(systemImage: "chevron.backward", size: 44) { dismiss() }))
-                    .padding(.horizontal, 12)
+                SheetHeader(title: L.s("Alerts"), leading: AnyView(CircleIconButton(systemImage: "chevron.backward", size: 35) { dismiss() }))
+                    .padding(.horizontal, 9.5)
                     .background(Theme.base.ignoresSafeArea(edges: .top))
             }
         }
@@ -199,19 +199,19 @@ private struct FlowChips: View {
     let teams: [FollowedTeam]
     let add: () -> Void
     var body: some View {
-        let cols = [GridItem(.adaptive(minimum: 130), spacing: 8, alignment: .leading)]
-        LazyVGrid(columns: cols, alignment: .leading, spacing: 8) {
+        let cols = [GridItem(.adaptive(minimum: 130), spacing: 6.5, alignment: .leading)]
+        LazyVGrid(columns: cols, alignment: .leading, spacing: 6.5) {
             ForEach(teams) { t in
-                HStack(spacing: 6) {
-                    TeamLogo(url: t.logoURL, size: 20, fallbackText: t.abbreviation)
+                HStack(spacing: 5) {
+                    TeamLogo(url: t.logoURL, size: 16, fallbackText: t.abbreviation)
                     Text(t.name).font(.rounded(14, .semibold)).lineLimit(1)
                 }
-                .padding(.horizontal, 10).padding(.vertical, 8)
+                .padding(.horizontal, 8).padding(.vertical, 6.5)
                 .background(Capsule().fill(Color.white.opacity(0.08)))
             }
             Button(action: add) {
                 Label(L.s("Add team"), systemImage: "plus").font(.rounded(14, .bold)).foregroundStyle(Theme.brand)
-                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .padding(.horizontal, 9.5).padding(.vertical, 6.5)
                     .overlay(Capsule().strokeBorder(Theme.brand.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
             }
             .buttonStyle(.plain)
@@ -227,7 +227,7 @@ struct SportNotifView: View {
     var body: some View {
         @Bindable var store = store
         ScrollView {
-            VStack(spacing: 12) {
+            VStack(spacing: 9.5) {
                 if !sport.isIndividual {
                     Segmented(items: [true, false], selection: $store.prefs.onlyTeams) { $0 ? L.s("My teams") : L.s("All") }
                 }
@@ -236,9 +236,9 @@ struct SportNotifView: View {
                     ForEach(Array(sport.events.enumerated()), id: \.element.id) { i, ev in
                         if i > 0 { RowDivider() }
                         let on = store.prefs.alertKinds.contains(ev.key)
-                        HStack(alignment: .center, spacing: 12) {
+                        HStack(alignment: .center, spacing: 9.5) {
                             IconChip(symbol: ev.symbol, tint: ev.tint)
-                            VStack(alignment: .leading, spacing: 4) {
+                            VStack(alignment: .leading, spacing: 3) {
                                 Text(ev.title).font(.rounded(16, .semibold))
                                 Text(ev.subtitle).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary)
 
@@ -249,18 +249,18 @@ struct SportNotifView: View {
                             }))
                             .labelsHidden()
                         }
-                        .padding(14)
+                        .padding(11)
                     }
                 }
                 Text(L.s("Each event has its own sound. Turned-off events never alert."))
-                    .font(.rounded(13, .medium)).foregroundStyle(Theme.tertiary).padding(.horizontal, 16).frame(maxWidth: .infinity, alignment: .leading)
+                    .font(.rounded(13, .medium)).foregroundStyle(Theme.tertiary).padding(.horizontal, 13).frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.horizontal, 14).padding(.bottom, 40)
+            .padding(.horizontal, 11).padding(.bottom, 32)
         }
         .background(Theme.base)
         .toolbar(.hidden, for: .navigationBar)
         .safeAreaInset(edge: .top, spacing: 0) {
-            SheetHeader(title: sport.title, leading: AnyView(CircleIconButton(systemImage: "chevron.backward", size: 44) { dismiss() }))
+            SheetHeader(title: sport.title, leading: AnyView(CircleIconButton(systemImage: "chevron.backward", size: 35) { dismiss() }))
                 .background(Theme.base)
         }
         .onChange(of: store.prefs.alertKinds) { _, _ in MatchAlerts.scheduleSync() }
@@ -274,19 +274,19 @@ struct QuietHoursSheet: View {
     @Environment(\.i20DrawerClose) private var dismiss
     var body: some View {
         @Bindable var store = store
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 9.5) {
             DrawerTitle(title: L.s("Quiet hours"), trailing: AnyView(Button(L.s("Done")) { dismiss() }.font(.rounded(17, .heavy)).foregroundStyle(DS.mint)))
             VStack(spacing: 0) {
-                Toggle(L.s("Quiet hours"), isOn: $store.prefs.quietHours).font(.rounded(17, .semibold)).padding(14)
+                Toggle(L.s("Quiet hours"), isOn: $store.prefs.quietHours).font(.rounded(17, .semibold)).padding(11)
                 RowDivider()
-                DatePicker(L.s("From"), selection: binding(\.quietStart), displayedComponents: .hourAndMinute).font(.rounded(17, .semibold)).padding(14)
+                DatePicker(L.s("From"), selection: binding(\.quietStart), displayedComponents: .hourAndMinute).font(.rounded(17, .semibold)).padding(11)
                 RowDivider()
-                DatePicker(L.s("To"), selection: binding(\.quietEnd), displayedComponents: .hourAndMinute).font(.rounded(17, .semibold)).padding(14)
+                DatePicker(L.s("To"), selection: binding(\.quietEnd), displayedComponents: .hourAndMinute).font(.rounded(17, .semibold)).padding(11)
             }
-            .glassCard(radius: 22)
-            .padding(.horizontal, 14)
+            .glassCard(radius: 17.5)
+            .padding(.horizontal, 11)
             Text(L.s("No alerts in these hours. Pinned scores keep updating silently.")).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary)
-                .padding(.horizontal, 20)
+                .padding(.horizontal, 16)
             Spacer(minLength: 0)
         }
         .tint(Theme.brand)
@@ -319,12 +319,12 @@ struct TestPushRow: View {
                 ToastCenter.shared.show(msg.0, symbol: msg.1, anchor: .center)
             }
         } label: {
-            HStack(spacing: 8) {
-                if sending { ProgressView().controlSize(.small).tint(.white) } else { I20Icon("paperplane.fill", size: 13, weight: .bold) }
+            HStack(spacing: 6.5) {
+                if sending { ProgressView().controlSize(.small).tint(.white) } else { I20Icon("paperplane.fill", size: 10.5, weight: .bold) }
                 Text(L.s("Send test notification")).font(.rounded(14, .bold))
             }
             .foregroundStyle(Theme.secondary)
-            .padding(.horizontal, 14).frame(height: 36)
+            .padding(.horizontal, 11).frame(height: 29)
             .background(Capsule().fill(Color.white.opacity(0.07)))
             .contentShape(Capsule())
         }

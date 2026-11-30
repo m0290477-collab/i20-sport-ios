@@ -17,7 +17,7 @@ extension PlayText {
 struct PlayGlyph: View {
     let kind: PlayText.Kind
     var text: String = ""
-    var size: CGFloat = 16
+    var size: CGFloat = 13
     var body: some View {
         let g = PlayText.glyph(kind, text: text)
         Group {

@@ -24,16 +24,16 @@ private struct CrestMenu: ViewModifier {
 private struct CrestMenuPreview: View {
     let c: Competitor
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 6.5) {
             if let img = TeamLogo.candidates(c.logoURL).lazy.compactMap({ ImageCache.shared.cached($0, maxPixel: 160) }).first {
-                Image(uiImage: img).resizable().interpolation(.high).scaledToFit().frame(width: 72, height: 72)
+                Image(uiImage: img).resizable().interpolation(.high).scaledToFit().frame(width: 57.5, height: 57.5)
             } else {
-                Circle().fill(Color.white.opacity(0.12)).frame(width: 72, height: 72)
-                    .overlay(Text(c.abbreviation.prefix(3)).font(.system(size: 20, weight: .heavy, design: .rounded)).foregroundStyle(.white.opacity(0.9)))
+                Circle().fill(Color.white.opacity(0.12)).frame(width: 57.5, height: 57.5)
+                    .overlay(Text(c.abbreviation.prefix(3)).font(.system(size: 16, weight: .heavy, design: .rounded)).foregroundStyle(.white.opacity(0.9)))
             }
             Text(c.displayName).font(.rounded(17, .heavy)).foregroundStyle(DS.pearl)
         }
-        .padding(22).background(DS.night)
+        .padding(17.5).background(DS.night)
         .environment(\.layoutDirection, L.isArabic ? .rightToLeft : .leftToRight)
     }
 }

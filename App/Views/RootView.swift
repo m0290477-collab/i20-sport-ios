@@ -492,8 +492,8 @@ struct MainShellScreen: View {
                         .onTapGesture { withAnimation(MenuMotion.close) { router.showMenu = false } }
                         .transition(.opacity)
                     C5Menu()
-                        .padding(.top, 60)
-                        .padding(.horizontal, 12)
+                        .padding(.top, 48)
+                        .padding(.horizontal, 9.5)
                         .transition(.asymmetric(insertion: .scale(scale: 0.2, anchor: .topTrailing).combined(with: .opacity),
                                                 removal: .scale(scale: 0.2, anchor: .topTrailing).combined(with: .opacity)))
                 }
@@ -553,22 +553,22 @@ struct MainHeader: View {
     let ns: Namespace.ID
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 6.5) {
             Button { router.go(.home) } label: { Wordmark() }
                 .buttonStyle(.plain)
                 .accessibilityLabel(L.s("Home"))
             Spacer(minLength: 8)
             // Build 18 (owner): no search button in the header (Search stays in the ☰ menu).
             // Build 11: Calendar left the menu: a glass button opens the date drawer (jumps Home).
-            GlassCircleButton(glyph: "calendar", size: 44, tint: router.main.palette.glowColor.opacity(0.35)) {
+            GlassCircleButton(glyph: "calendar", size: 35, tint: router.main.palette.glowColor.opacity(0.35)) {
                 DrawerCenter.shared.present(height: 0.66) { CalendarDrawer() }
             }
             .accessibilityLabel(L.s("Jump to a date"))
             SectionPill()
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 4).padding(.bottom, 8)
-        .frame(height: 60)
+        .padding(.horizontal, 13)
+        .padding(.top, 3).padding(.bottom, 6.5)
+        .frame(height: 48)
     }
 }
 
@@ -580,29 +580,29 @@ struct SectionPill: View {
             Haptics.select()
             withAnimation(router.showMenu ? MenuMotion.close : MenuMotion.open) { router.showMenu.toggle() }
         } label: {
-            HStack(spacing: 8) {
+            HStack(spacing: 6.5) {
                 Group {
                     if case .league(let k) = s {
-                        LeagueLogo(league: LeagueCatalog.league(k), size: 22)
-                            .frame(width: 28, height: 28)
+                        LeagueLogo(league: LeagueCatalog.league(k), size: 17.5)
+                            .frame(width: 22.5, height: 22.5)
                             .background(Circle().fill(Color.black.opacity(0.22)))
                     } else {
-                        Glyph(name: s.glyph, size: 20, on: true)
+                        Glyph(name: s.glyph, size: 16, on: true)
                     }
                 }
                 Text(pillTitle(s))
-                    .font(.system(size: 16.5, weight: .bold))
+                    .font(.system(size: 13.0, weight: .bold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.72)
                     .contentTransition(.opacity)
-                Glyph(name: "down", size: 14)
+                Glyph(name: "down", size: 11)
                     .rotationEffect(.degrees(router.showMenu ? 180 : 0))
                     .opacity(0.8)
             }
             .foregroundStyle(DS.pearl)
-            .padding(.leading, 12).padding(.trailing, 14)
-            .frame(height: 46)
-            .frame(maxWidth: 204)
+            .padding(.leading, 9.5).padding(.trailing, 11)
+            .frame(height: 37)
+            .frame(maxWidth: 163)
             .contentShape(Capsule())
             .i20Glass(Capsule(), tint: s.palette.glowColor.opacity(0.55), interactive: true)
             .id(pillTitle(s))
@@ -643,26 +643,26 @@ struct MainTitle: View {
     }
 
     private var full: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 10) {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 8) {
                 if let glyph {
-                    Glyph(name: glyph, size: 20, on: true).foregroundStyle(tint)
-                        .frame(width: 36, height: 36)
-                        .i20Glass(RoundedRectangle(cornerRadius: 11, style: .continuous), tint: tint.opacity(0.35))
+                    Glyph(name: glyph, size: 16, on: true).foregroundStyle(tint)
+                        .frame(width: 29, height: 29)
+                        .i20Glass(RoundedRectangle(cornerRadius: 9, style: .continuous), tint: tint.opacity(0.35))
                 }
-                Text(title).font(.system(size: 30, weight: .bold)).foregroundStyle(DS.pearl)
+                Text(title).font(.system(size: 24, weight: .bold)).foregroundStyle(DS.pearl)
                     .lineLimit(1).minimumScaleFactor(0.7)
-                if let tip { IntroInfoButton(tip: tip, size: 26) }
+                if let tip { IntroInfoButton(tip: tip, size: 21) }
                 Spacer(minLength: 4)
                 if let trailing { trailing }
             }
             if let subtitle, !subtitle.isEmpty {
-                Text(subtitle).font(.system(size: 14.5, weight: .medium)).foregroundStyle(DS.mist)
+                Text(subtitle).font(.system(size: 11.5, weight: .medium)).foregroundStyle(DS.mist)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, 4).padding(.bottom, 6)
+        .padding(.top, 3).padding(.bottom, 5)
     }
 }
 
@@ -744,7 +744,7 @@ struct SwipeBackEnabler: UIViewControllerRepresentable {
 
 /// Own wordmark, matching the Halo app icon: rounded pearl "ı20" whose dot is the coral live dot, then "Sport".
 struct Wordmark: View {
-    var size: CGFloat = 26
+    var size: CGFloat = 21
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: size * 0.2) {
             I20Logotype(size: size)
@@ -759,7 +759,7 @@ struct Wordmark: View {
 }
 
 struct I20Logotype: View {
-    var size: CGFloat = 26
+    var size: CGFloat = 21
     var body: some View {
         // Dotless "ı": the dot is drawn as the coral live dot, like the icon.
         Text("\u{0131}20")

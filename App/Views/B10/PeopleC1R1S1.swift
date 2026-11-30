@@ -12,24 +12,24 @@ private struct PeopleHero<Badge: View>: View {
     var onLine: (() -> Void)? = nil
     @ViewBuilder var badge: () -> Badge
     var body: some View {
-        HStack(alignment: .center, spacing: 16) {
+        HStack(alignment: .center, spacing: 13) {
             ZStack(alignment: .bottomTrailing) {
-                PPFace(urls: photo, name: name, size: 112, ring: tint)
+                PPFace(urls: photo, name: name, size: 89.5, ring: tint)
                 badge()
             }
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 6.5) {
                 Text(name).font(.rounded(28, .heavy)).lineLimit(2).minimumScaleFactor(0.6)
                 Button { onLine?() } label: {
                     Text(line).font(.rounded(15, .bold)).foregroundStyle(Theme.secondary).lineLimit(2).multilineTextAlignment(.leading)
                 }
                 .buttonStyle(.plain).disabled(onLine == nil)
-                FlowRow(spacing: 6) { ForEach(Array(chips.enumerated()), id: \.offset) { PPChip(text: $0.element.0, flag: $0.element.1) } }
+                FlowRow(spacing: 5) { ForEach(Array(chips.enumerated()), id: \.offset) { PPChip(text: $0.element.0, flag: $0.element.1) } }
             }
             Spacer(minLength: 0)
         }
-        .padding(16)
-        .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(LinearGradient(colors: [tint.opacity(0.45), tint.opacity(0.08)], startPoint: .topLeading, endPoint: .bottomTrailing)))
-        .glassCard(radius: 28)
+        .padding(13)
+        .background(RoundedRectangle(cornerRadius: 22.5, style: .continuous).fill(LinearGradient(colors: [tint.opacity(0.45), tint.opacity(0.08)], startPoint: .topLeading, endPoint: .bottomTrailing)))
+        .glassCard(radius: 22.5)
     }
 }
 
@@ -45,7 +45,7 @@ struct CoachPage: View {
     @State private var j: J?
     @State private var loaded = false
 
-    var body: some View { VStack(spacing: 14) { content }.task { await load() } }
+    var body: some View { VStack(spacing: 11) { content }.task { await load() } }
 
     @ViewBuilder private var content: some View {
         let born = PP.day(j?["born"].string)
@@ -54,7 +54,7 @@ struct CoachPage: View {
                    line: L.s("Head coach") + " · " + (j?["team"]["name"].string ?? team), tint: color,
                    chips: [(coach.country ?? j?["country"]["name"].string).map { (L.s($0), nil) }, age.map { a in (born.map { L.f("%d · born %@", a, PP.dayText($0)) } ?? "\(a)", nil) }].compactMap { $0 },
                    onLine: { Links.team(j?["team"]["name"].string ?? team, leagueKey: nil, store: store, router: router) }) {
-            TeamLogo(url: logo ?? j?["team"]["crest"].url, size: 30, fallbackText: "").padding(4).background(Circle().fill(Color.black.opacity(0.7)))
+            TeamLogo(url: logo ?? j?["team"]["crest"].url, size: 24, fallbackText: "").padding(3).background(Circle().fill(Color.black.opacity(0.7)))
         }
         if let j {
             record(j)
@@ -81,8 +81,8 @@ struct CoachPage: View {
         if let m = c["matches"].int, m > 0 {
             let w = c["wins"].int ?? 0, d = c["draws"].int ?? 0, l = c["losses"].int ?? 0
             PPCard(symbol: "chart.bar.fill", title: L.s("Record here"), trailing: c["team"].string) {
-                VStack(spacing: 10) {
-                    HStack(spacing: 8) {
+                VStack(spacing: 8) {
+                    HStack(spacing: 6.5) {
                         PPTile(value: "\(m)", label: L.s("Games"))
                         PPTile(value: "\(w)", label: L.s("Wins"))
                         PPTile(value: "\(d)", label: L.s("Draws"))
@@ -142,24 +142,24 @@ struct ResultBar: View {
     var body: some View {
         let t = max(1, home + draw + away)
         let parts: [(Int, Color)] = [(home, Color(red: 0.3, green: 0.88, blue: 0.62)), (draw, Color(white: 0.7)), (away, Color(red: 0.45, green: 0.72, blue: 1))]
-        VStack(spacing: 4) {
+        VStack(spacing: 3) {
             GeometryReader { geo in
-                HStack(spacing: 3) {
+                HStack(spacing: 2.5) {
                     ForEach(Array(parts.enumerated()), id: \.offset) { _, p in
                         let w = max(p.0 > 0 ? 34 : 0, geo.size.width * CGFloat(p.0) / CGFloat(t) - 2)
                         if p.0 > 0 {
                             Text("\(Int((Double(p.0) / Double(t) * 100).rounded()))%").font(.num(14, .heavy)).foregroundStyle(.black)
-                                .frame(width: w, height: 30).background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(p.1))
+                                .frame(width: w, height: 24).background(RoundedRectangle(cornerRadius: 6.5, style: .continuous).fill(p.1))
                         }
                     }
                 }
             }
-            .frame(height: 30)
+            .frame(height: 24)
             // Colour key with counts: a fixed left/middle/right label row pointed at the wrong segment when one was 0.
-            HStack(spacing: 14) {
+            HStack(spacing: 11) {
                 ForEach(Array([(labels.0, home), (labels.1, draw), (labels.2, away)].enumerated()), id: \.offset) { i, x in
-                    HStack(spacing: 5) {
-                        Circle().fill(parts[i].1).frame(width: 8, height: 8)
+                    HStack(spacing: 4) {
+                        Circle().fill(parts[i].1).frame(width: 6.5, height: 6.5)
                         Text("\(x.0) \(x.1)").lineLimit(1).minimumScaleFactor(0.8)
                     }
                     if i < 2 { Spacer(minLength: 0) }
@@ -184,7 +184,7 @@ struct RefereePage: View {
 
     init(ref: MCReferee, league: String) { self.ref = ref; self.league = league }
 
-    var body: some View { VStack(spacing: 14) { content }.task { await load() } }
+    var body: some View { VStack(spacing: 11) { content }.task { await load() } }
 
     @ViewBuilder private var content: some View {
         let s = j?["stats"]
@@ -193,7 +193,7 @@ struct RefereePage: View {
                    chips: [ref.country.map { (L.s($0), nil) }].compactMap { $0 }) { EmptyView() }
         if let s, (s["games"].int ?? 0) > 0 {
             PPCard(symbol: "chart.bar.fill", title: L.s("This season"), trailing: [leagueName, s["season"].string].compactMap { $0 }.joined(separator: " ")) {
-                HStack(spacing: 8) {
+                HStack(spacing: 6.5) {
                     PPTile(value: "\(s["games"].int ?? 0)", label: L.s("Games"))
                     PPTile(value: "\(s["yellows"].int ?? 0)", label: L.s("Yellow cards"))
                     PPTile(value: "\(s["reds"].int ?? 0)", label: L.s("Red cards"))
@@ -203,10 +203,10 @@ struct RefereePage: View {
             perGame(s)
             recent(s)
             PPCard(symbol: "waveform.path.ecg", title: L.s("Results in his games")) {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 8) {
                     Text(L.f("%@ · %d games", ref.name, s["games"].int ?? 0)).font(.rounded(13, .bold)).foregroundStyle(Theme.secondary)
                     ResultBar(home: s["results"]["home"].int ?? 0, draw: s["results"]["draw"].int ?? 0, away: s["results"]["away"].int ?? 0)
-                    Text(L.f("All referees · %d games", s["leagueGames"].int ?? 0)).font(.rounded(13, .bold)).foregroundStyle(Theme.secondary).padding(.top, 4)
+                    Text(L.f("All referees · %d games", s["leagueGames"].int ?? 0)).font(.rounded(13, .bold)).foregroundStyle(Theme.secondary).padding(.top, 3)
                     ResultBar(home: s["leagueResults"]["home"].int ?? 0, draw: s["leagueResults"]["draw"].int ?? 0, away: s["leagueResults"]["away"].int ?? 0)
                 }
             }
@@ -238,25 +238,25 @@ struct RefereePage: View {
             (L.s("Penalties"), "penalties", s["perGame"]["penalties"].double, s["leagueAvg"]["penalties"].double),
             (L.s("Red cards"), "reds", s["perGame"]["reds"].double, s["leagueAvg"]["reds"].double)]
         PPCard(symbol: "slider.horizontal.3", title: L.s("Per game vs the league"), trailing: L.f("%d league games", s["leagueGames"].int ?? 0)) {
-            VStack(spacing: 12) {
+            VStack(spacing: 9.5) {
                 ForEach(Array(rows.enumerated()), id: \.offset) { _, r in
                     if let a = r.2, let b = r.3 {
                         let top = max(a, b, 0.01) * 1.15
-                        HStack(spacing: 10) {
-                            Text(r.0).font(.rounded(15, .bold)).frame(width: 104, alignment: .leading).lineLimit(1).minimumScaleFactor(0.7)
-                            VStack(alignment: .leading, spacing: 4) {
-                                GeometryReader { g in Capsule().fill(Theme.gold).frame(width: max(6, g.size.width * a / top)) }.frame(height: 9)
-                                GeometryReader { g in Capsule().fill(Color.white.opacity(0.25)).frame(width: max(6, g.size.width * b / top)) }.frame(height: 9)
+                        HStack(spacing: 8) {
+                            Text(r.0).font(.rounded(15, .bold)).frame(width: 83, alignment: .leading).lineLimit(1).minimumScaleFactor(0.7)
+                            VStack(alignment: .leading, spacing: 3) {
+                                GeometryReader { g in Capsule().fill(Theme.gold).frame(width: max(6, g.size.width * a / top)) }.frame(height: 7)
+                                GeometryReader { g in Capsule().fill(Color.white.opacity(0.25)).frame(width: max(6, g.size.width * b / top)) }.frame(height: 7)
                             }
                             VStack(alignment: .trailing, spacing: 0) {
                                 Text(fmt(a, r.1)).font(.num(16, .heavy))
                                 Text(fmt(b, r.1)).font(.num(12, .semibold)).foregroundStyle(Theme.tertiary)
                             }
-                            .frame(width: 52, alignment: .trailing)
+                            .frame(width: 41.5, alignment: .trailing)
                         }
                     }
                 }
-                HStack(spacing: 14) {
+                HStack(spacing: 11) {
                     Label(ref.name, systemImage: "capsule.fill").foregroundStyle(Theme.gold)
                     Label(L.s("League average"), systemImage: "capsule.fill").foregroundStyle(Theme.tertiary)
                     Spacer()
@@ -281,21 +281,21 @@ struct RefereePage: View {
                     ForEach(Array(games.enumerated()), id: \.offset) { i, g in
                         if i > 0 { Rectangle().fill(Theme.hairline).frame(height: 1) }
                         Button { Links.game(date: PP.iso(g["date"].string), team: g["home"].string, opponent: g["away"].string, leagueKey: league, store: store, router: router) } label: {
-                            HStack(spacing: 8) {
-                                Text(PP.iso(g["date"].string).map { $0.formatted(.dateTime.day().month(.abbreviated).locale(L.language.locale)) } ?? "").font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary).frame(width: 46, alignment: .leading)
-                                TeamLogo(url: g["homeCrest"].url, size: 22, fallbackText: "")
+                            HStack(spacing: 6.5) {
+                                Text(PP.iso(g["date"].string).map { $0.formatted(.dateTime.day().month(.abbreviated).locale(L.language.locale)) } ?? "").font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary).frame(width: 37, alignment: .leading)
+                                TeamLogo(url: g["homeCrest"].url, size: 17.5, fallbackText: "")
                                 Text(TeamNames.compact(g["home"].string ?? "")).font(.rounded(14, .bold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, alignment: .leading)
                                 Text("\(g["hs"].int ?? 0)–\(g["as"].int ?? 0)").font(.num(15, .heavy))
                                 Text(TeamNames.compact(g["away"].string ?? "")).font(.rounded(14, .bold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, alignment: .trailing)
-                                TeamLogo(url: g["awayCrest"].url, size: 22, fallbackText: "")
-                                HStack(spacing: 3) {
-                                    RoundedRectangle(cornerRadius: 2).fill(Theme.gold).frame(width: 10, height: 14)
+                                TeamLogo(url: g["awayCrest"].url, size: 17.5, fallbackText: "")
+                                HStack(spacing: 2.5) {
+                                    RoundedRectangle(cornerRadius: 2).fill(Theme.gold).frame(width: 8, height: 11)
                                     Text("\(g["yellows"].int ?? 0)").font(.num(14, .heavy))
-                                    if (g["reds"].int ?? 0) > 0 { RoundedRectangle(cornerRadius: 2).fill(Theme.live).frame(width: 10, height: 14); Text("\(g["reds"].int ?? 0)").font(.num(14, .heavy)) }
+                                    if (g["reds"].int ?? 0) > 0 { RoundedRectangle(cornerRadius: 2).fill(Theme.live).frame(width: 8, height: 11); Text("\(g["reds"].int ?? 0)").font(.num(14, .heavy)) }
                                 }
-                                .frame(width: 44, alignment: .trailing)
+                                .frame(width: 35, alignment: .trailing)
                             }
-                            .frame(minHeight: 46).contentShape(Rectangle())
+                            .frame(minHeight: 37).contentShape(Rectangle())
                         }
                         .buttonStyle(PressableRowStyle())
                     }
@@ -324,44 +324,44 @@ struct VenuePage: View {
 
     init(info: MCInfo, weather: MCWeather?, home: String?) { self.info = info; self.weather = weather; self.home = home }
 
-    var body: some View { VStack(spacing: 14) { content }.task { await load() } }
+    var body: some View { VStack(spacing: 11) { content }.task { await load() } }
 
     @ViewBuilder private var content: some View {
         let v = j?["venue"]
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6.5) {
             ZStack(alignment: .bottomLeading) {
                 if let p = j?["photo"].url {
-                    CachedImage(p, contentMode: .fill, maxPixel: 1100) { StadiumArt().padding(30) }
-                        .frame(height: 200).frame(maxWidth: .infinity).clipped()
+                    CachedImage(p, contentMode: .fill, maxPixel: 1100) { StadiumArt().padding(24) }
+                        .frame(height: 160).frame(maxWidth: .infinity).clipped()
                         .overlay(LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .center, endPoint: .bottom))
                 } else {
-                    StadiumArt().frame(height: 150).padding(.horizontal, 40).padding(.top, 20).frame(maxWidth: .infinity)
+                    StadiumArt().frame(height: 120).padding(.horizontal, 32).padding(.top, 16).frame(maxWidth: .infinity)
                 }
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 3) {
                     Text(v?["name"].string ?? info.venue ?? L.s("Venue")).font(.rounded(28, .heavy)).lineLimit(2).minimumScaleFactor(0.6)
                     Text([v?["city"].string ?? info.city, info.country.map { L.s($0) }].compactMap { $0 }.joined(separator: ", ")).font(.rounded(15, .bold)).foregroundStyle(Theme.secondary)
                 }
-                .padding(16)
+                .padding(13)
             }
             if let h = home {
                 Button { Links.team(h, leagueKey: leagueKey, store: store, router: router) } label: {
-                    HStack(spacing: 8) {
-                        TeamLogo(url: j?["team"]["crest"].url, size: 24, fallbackText: "")
+                    HStack(spacing: 6.5) {
+                        TeamLogo(url: j?["team"]["crest"].url, size: 19, fallbackText: "")
                         Text(L.f("Home of %@", h)).font(.rounded(15, .bold))
-                        I20Icon("chevron.forward", size: 11, weight: .heavy).foregroundStyle(Theme.tertiary)
+                        I20Icon("chevron.forward", size: 9, weight: .heavy).foregroundStyle(Theme.tertiary)
                     }
-                    .padding(.horizontal, 16).padding(.bottom, 14).contentShape(Rectangle())
+                    .padding(.horizontal, 13).padding(.bottom, 11).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .glassCard(radius: 28)
+        .clipShape(RoundedRectangle(cornerRadius: 22.5, style: .continuous))
+        .glassCard(radius: 22.5)
         facts(v)
         if let w = weather {
             PPCard(symbol: "cloud.sun.fill", title: L.s("Weather at kick-off")) {
-                HStack(spacing: 8) {
+                HStack(spacing: 6.5) {
                     PPTile(value: "\(Int(w.temp.rounded()))°C", label: L.s("Temperature"))
                     if let d = w.desc, !d.isEmpty { PPTile(value: L.s(d.capitalized), label: L.s("Conditions")) }
                     if let hm = w.humidity { PPTile(value: "\(hm)%", label: L.s("Humidity")) }
@@ -389,7 +389,7 @@ struct VenuePage: View {
             (v?["surface"].string ?? info.surface).map { (L.s($0.capitalized), L.s("Surface")) }].compactMap { $0 }
         if !tiles.isEmpty {
             PPCard(symbol: "building.columns.fill", title: L.s("Stadium")) {
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 6.5), GridItem(.flexible(), spacing: 6.5)], spacing: 6.5) {
                     ForEach(Array(tiles.enumerated()), id: \.offset) { PPTile(value: $0.element.0, label: $0.element.1) }
                 }
             }
@@ -433,15 +433,15 @@ struct StadiumArt: View {
                 ctx.stroke(Path(ellipseIn: r), with: .color(.white.opacity(0.12)), lineWidth: 1)
             }
             let pitch = CGRect(x: w * 0.27, y: h * 0.42, width: w * 0.46, height: h * 0.3)
-            ctx.fill(Path(roundedRect: pitch, cornerRadius: 6), with: .linearGradient(Gradient(colors: [Theme.brand.opacity(0.9), Theme.brand.opacity(0.55)]), startPoint: CGPoint(x: 0, y: pitch.minY), endPoint: CGPoint(x: 0, y: pitch.maxY)))
-            ctx.stroke(Path(roundedRect: pitch, cornerRadius: 6), with: .color(.white.opacity(0.7)), lineWidth: 1)
+            ctx.fill(Path(roundedRect: pitch, cornerRadius: 5), with: .linearGradient(Gradient(colors: [Theme.brand.opacity(0.9), Theme.brand.opacity(0.55)]), startPoint: CGPoint(x: 0, y: pitch.minY), endPoint: CGPoint(x: 0, y: pitch.maxY)))
+            ctx.stroke(Path(roundedRect: pitch, cornerRadius: 5), with: .color(.white.opacity(0.7)), lineWidth: 1)
             var mid = Path(); mid.move(to: CGPoint(x: pitch.midX, y: pitch.minY)); mid.addLine(to: CGPoint(x: pitch.midX, y: pitch.maxY))
             ctx.stroke(mid, with: .color(.white.opacity(0.7)), lineWidth: 1)
             ctx.stroke(Path(ellipseIn: CGRect(x: pitch.midX - pitch.height * 0.18, y: pitch.midY - pitch.height * 0.18, width: pitch.height * 0.36, height: pitch.height * 0.36)), with: .color(.white.opacity(0.7)), lineWidth: 1)
             for x in [w * 0.12, w * 0.88] {
                 var m = Path(); m.move(to: CGPoint(x: x, y: h * 0.32)); m.addLine(to: CGPoint(x: x, y: 0))
                 ctx.stroke(m, with: .color(.white.opacity(0.35)), lineWidth: 2)
-                ctx.fill(Path(ellipseIn: CGRect(x: x - 5, y: -2, width: 10, height: 6)), with: .color(Theme.gold.opacity(0.9)))
+                ctx.fill(Path(ellipseIn: CGRect(x: x - 5, y: -2, width: 8, height: 5)), with: .color(Theme.gold.opacity(0.9)))
             }
         }
         .accessibilityHidden(true)

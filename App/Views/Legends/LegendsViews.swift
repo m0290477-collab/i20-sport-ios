@@ -11,7 +11,7 @@ struct MatchupRowView: View {
         let w = store.winner(row, matchup)
         let va = a.stat(row.aKey)?.value ?? 0, vb = b.stat(row.bKey)?.value ?? 0
         let total = max(va + vb, 0.0001)
-        VStack(spacing: 6) {
+        VStack(spacing: 5) {
             HStack {
                 value(a.stat(row.aKey), win: w == true)
                 Text(L.isArabic ? row.labelAr : row.labelEn).font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary).multilineTextAlignment(.center)
@@ -19,24 +19,24 @@ struct MatchupRowView: View {
                 value(b.stat(row.bKey), win: w == false)
             }
             GeometryReader { g in
-                HStack(spacing: 3) {
+                HStack(spacing: 2.5) {
                     Capsule().fill(w == true ? HOF.gold : Color.white.opacity(0.3)).frame(width: max(4, (g.size.width - 3) * CGFloat(va / total)))
                     Capsule().fill(w == false ? HOF.gold : Color.white.opacity(0.3))
                 }
             }
-            .frame(height: 6)
+            .frame(height: 5)
         }
-        .padding(.vertical, 8).padding(.horizontal, 8)
-        .background(RoundedRectangle(cornerRadius: 10).fill(w == nil ? Color.clear : Theme.gold.opacity(0.08)))
+        .padding(.vertical, 6.5).padding(.horizontal, 6.5)
+        .background(RoundedRectangle(cornerRadius: 8).fill(w == nil ? Color.clear : Theme.gold.opacity(0.08)))
     }
     private func value(_ s: LegendStat?, win: Bool) -> some View {
-        HStack(spacing: 3) {
-            if s?.liveFrom != nil { Circle().fill(Theme.live).frame(width: 5, height: 5) }
-            Text(s?.display ?? "–").font(.system(size: 18, weight: .heavy)).fontWidth(.condensed).monospacedDigit()
+        HStack(spacing: 2.5) {
+            if s?.liveFrom != nil { Circle().fill(Theme.live).frame(width: 4, height: 4) }
+            Text(s?.display ?? "–").font(.system(size: 14.5, weight: .heavy)).fontWidth(.condensed).monospacedDigit()
                 .foregroundStyle(win ? Theme.gold : .white)
-            if s?.disputed == true { I20Icon("asterisk", size: 8).foregroundStyle(Theme.tertiary) }
+            if s?.disputed == true { I20Icon("asterisk", size: 6.5).foregroundStyle(Theme.tertiary) }
         }
-        .frame(width: 92)
+        .frame(width: 73.5)
     }
 }
 
@@ -50,29 +50,29 @@ struct MatchupDetailView: View {
     var body: some View {
         MaybeNavigationStack {
             ScrollView {
-                VStack(spacing: 16) {
+                VStack(spacing: 13) {
                     if let a = store.legends[matchup.a], let b = store.legends[matchup.b] {
-                        RivalryCard(matchup: matchup, height: 300)
+                        RivalryCard(matchup: matchup, height: 240)
                             .overlay {
                                 HStack(spacing: 0) {
                                     Color.clear.contentShape(Rectangle()).onTapGesture { profile = a }
                                     Color.clear.contentShape(Rectangle()).onTapGesture { profile = b }
                                 }
                             }
-                        VStack(spacing: 4) {
+                        VStack(spacing: 3) {
                             ForEach(Array(matchup.rows.enumerated()), id: \.offset) { _, r in MatchupRowView(matchup: matchup, row: r, a: a, b: b) }
                         }
                         .card()
                         SourcesFooter(stats: matchup.rows.compactMap { a.stat($0.aKey) } + matchup.rows.compactMap { b.stat($0.bKey) })
                     }
                 }
-                .padding(14)
+                .padding(11)
                 .environment(\.layoutDirection, .leftToRight)
             }
             .background(Theme.base)
             .toolbar(.hidden, for: .navigationBar)
             .safeAreaInset(edge: .top, spacing: 0) {
-                SheetHeader(title: matchup.title, leading: AnyView(CircleIconButton(systemImage: "chevron.backward", size: 44) { dismiss() }))
+                SheetHeader(title: matchup.title, leading: AnyView(CircleIconButton(systemImage: "chevron.backward", size: 35) { dismiss() }))
                     .pinnedTopBar()
             }
             .pushOnSet($profile) { router.push(DetailRoute.legend($0.id)) }
@@ -86,7 +86,7 @@ struct SourcesFooter: View {
     let stats: [LegendStat]
     var body: some View {
         let notes = stats.compactMap { s in s.note.map { "\(s.label): \($0)" } }
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 5) {
             ForEach(notes, id: \.self) { Text("• " + $0).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true) }
             let dates = Set(stats.map(\.asOf)).sorted()
             Text(L.f("as of %@", dates.joined(separator: ", "))).font(.rounded(13, .medium)).foregroundStyle(Theme.tertiary)
@@ -109,54 +109,54 @@ struct CreditsView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .card(padding: 14)
-                    .padding(.bottom, 14)
+                    .padding(.bottom, 11)
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(store.all.enumerated()), id: \.element.id) { i, l in
                         if i > 0 { Rectangle().fill(Theme.hairline).frame(height: 1) }
-                        VStack(alignment: .leading, spacing: 3) {
+                        VStack(alignment: .leading, spacing: 2.5) {
                             Text(l.name).font(.rounded(16, .semibold))
                             Text("\(l.photo.author) · \(l.photo.license)").font(.rounded(13, .medium)).foregroundStyle(Theme.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.vertical, 10)
+                        .padding(.vertical, 8)
                     }
                 }
-                .padding(.horizontal, 16).padding(.vertical, 6)
-                .background(CardBackground(radius: 22))
+                .padding(.horizontal, 13).padding(.vertical, 5)
+                .background(CardBackground(radius: 17.5))
                 // Build 11: trophy photos in the trophy cabinets (cropped, set on a dark tile).
-                Text(L.s("Trophy photos (cropped)")).font(.rounded(17, .heavy)).padding(.top, 22).padding(.bottom, 8).padding(.horizontal, 4)
+                Text(L.s("Trophy photos (cropped)")).font(.rounded(17, .heavy)).padding(.top, 17.5).padding(.bottom, 6.5).padding(.horizontal, 3)
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(TrophyPhotos.credits.enumerated()), id: \.element.id) { i, c in
                         if i > 0 { Rectangle().fill(Theme.hairline).frame(height: 1) }
-                        VStack(alignment: .leading, spacing: 3) {
+                        VStack(alignment: .leading, spacing: 2.5) {
                             Text(c.title).font(.rounded(16, .semibold))
                             Text("\(c.author) · \(c.license)").font(.rounded(13, .medium)).foregroundStyle(Theme.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.vertical, 10)
+                        .padding(.vertical, 8)
                     }
                 }
-                .padding(.horizontal, 16).padding(.vertical, 6)
-                .background(CardBackground(radius: 22))
+                .padding(.horizontal, 13).padding(.vertical, 5)
+                .background(CardBackground(radius: 17.5))
                 // Build 14: match-day weather forecast (free licence, attribution required).
-                Text(L.s("Weather forecast")).font(.rounded(17, .heavy)).padding(.top, 22).padding(.bottom, 8).padding(.horizontal, 4)
-                VStack(alignment: .leading, spacing: 3) {
+                Text(L.s("Weather forecast")).font(.rounded(17, .heavy)).padding(.top, 17.5).padding(.bottom, 6.5).padding(.horizontal, 3)
+                VStack(alignment: .leading, spacing: 2.5) {
                     Text("Open-Meteo.com").font(.rounded(16, .semibold))
                     Text("CC BY 4.0").font(.rounded(13, .medium)).foregroundStyle(Theme.secondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 16).padding(.vertical, 16)
-                .background(CardBackground(radius: 22))
+                .padding(.horizontal, 13).padding(.vertical, 13)
+                .background(CardBackground(radius: 17.5))
             }
-            .padding(.horizontal, 16).padding(.bottom, 32)
+            .padding(.horizontal, 13).padding(.bottom, 25.5)
         }
         .scrollIndicators(.hidden)
         .background(Theme.base)
         .toolbar(.hidden, for: .navigationBar)
         .safeAreaInset(edge: .top, spacing: 0) {
-            SheetHeader(title: L.s("Credits & Licenses"), leading: AnyView(CircleIconButton(systemImage: "chevron.backward", size: 44) { dismiss() }))
+            SheetHeader(title: L.s("Credits & Licenses"), leading: AnyView(CircleIconButton(systemImage: "chevron.backward", size: 35) { dismiss() }))
                 .background(Theme.base)
         }
     }

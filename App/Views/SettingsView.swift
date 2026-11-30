@@ -30,34 +30,34 @@ struct SettingsView: View {
         @Bindable var store = store
         MaybeNavigationStack {
             ScrollView {
-                VStack(spacing: 12) {
+                VStack(spacing: 9.5) {
                     // Build 19: the big title scrolls with the rows (it used to float over them in a clear inset).
                     if isMain {
                         MainTitle(title: L.s("Settings"), glyph: "settings", tint: DS.mist).padding(.horizontal, 2)
                     }
                     GroupCard {
                         Button { Haptics.select(); showFavourites = true } label: {
-                            HStack(spacing: 12) {
+                            HStack(spacing: 9.5) {
                                 IconChip(symbol: "star", tint: DS.champagne)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(L.s("My favourites")).font(.rounded(16, .semibold))
                                     Text(favouritesSummary).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary).lineLimit(1)
                                 }
                                 Spacer()
-                                I20Icon("chevron.forward", size: 13, weight: .bold).foregroundStyle(Theme.tertiary)
+                                I20Icon("chevron.forward", size: 10.5, weight: .bold).foregroundStyle(Theme.tertiary)
                             }
-                            .padding(14).contentShape(Rectangle())
+                            .padding(11).contentShape(Rectangle())
                         }
                         .buttonStyle(PressableRowStyle())
                         RowDivider()
                         Button { Haptics.select(); router.go(.widgets) } label: {
-                            HStack(spacing: 12) {
+                            HStack(spacing: 9.5) {
                                 IconChip(symbol: "square.grid.2x2", tint: DS.sky)
                                 Text(L.s("Add a widget")).font(.rounded(16, .semibold))
                                 Spacer()
-                                I20Icon("chevron.forward", size: 13, weight: .bold).foregroundStyle(Theme.tertiary)
+                                I20Icon("chevron.forward", size: 10.5, weight: .bold).foregroundStyle(Theme.tertiary)
                             }
-                            .padding(14).contentShape(Rectangle())
+                            .padding(11).contentShape(Rectangle())
                         }
                         .buttonStyle(PressableRowStyle())
                     }
@@ -77,16 +77,16 @@ struct SettingsView: View {
                         .buttonStyle(PressableRowStyle())
                         RowDivider()
                         Button { showIcons = true } label: {
-                            HStack(spacing: 12) {
-                                Image(AppIcons.current.preview).resizable().frame(width: 34, height: 34).clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                            HStack(spacing: 9.5) {
+                                Image(AppIcons.current.preview).resizable().frame(width: 27, height: 27).clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(L.s("App icon")).font(.rounded(16, .semibold))
                                     Text(AppIcons.current.title).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary)
                                 }
                                 Spacer()
-                                I20Icon("chevron.forward", size: 13, weight: .bold).foregroundStyle(Theme.tertiary)
+                                I20Icon("chevron.forward", size: 10.5, weight: .bold).foregroundStyle(Theme.tertiary)
                             }
-                            .padding(14).contentShape(Rectangle())
+                            .padding(11).contentShape(Rectangle())
                         }
                         .buttonStyle(PressableRowStyle())
                     }
@@ -143,25 +143,25 @@ struct SettingsView: View {
                             .buttonStyle(PressableRowStyle())
                         }
                     }
-                    VStack(spacing: 4) {
-                        Image("BrandMark").resizable().frame(width: 44, height: 44).clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                    VStack(spacing: 3) {
+                        Image("BrandMark").resizable().frame(width: 35, height: 35).clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                         Text("i20 Sport \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""))")
                             .font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary)
                     }
-                    .padding(.top, 14)
+                    .padding(.top, 11)
                 }
-                .padding(.horizontal, 14).padding(.bottom, 40)
+                .padding(.horizontal, 11).padding(.bottom, 32)
             }
             .background(MainAwareBase())
             .safeAreaInset(edge: .top, spacing: 0) {
                 if !isMain {
-                    HStack(spacing: 14) {
-                        CircleIconButton(systemImage: "chevron.backward", size: 44) { dismiss() }
+                    HStack(spacing: 11) {
+                        CircleIconButton(systemImage: "chevron.backward", size: 35) { dismiss() }
                             .accessibilityLabel(L.s("Back"))
-                        Text(L.s("Settings")).font(.system(size: 30, weight: .bold)).foregroundStyle(DS.pearl)
+                        Text(L.s("Settings")).font(.system(size: 24, weight: .bold)).foregroundStyle(DS.pearl)
                         Spacer()
                     }
-                    .padding(.horizontal, 18).padding(.top, 14).padding(.bottom, 8)
+                    .padding(.horizontal, 14.5).padding(.top, 11).padding(.bottom, 6.5)
                     .background(Theme.base)
                 }
             }
@@ -190,14 +190,14 @@ struct SettingsView: View {
     }
 
     private func row(_ icon: String, _ tint: Color, _ title: String, _ value: String?, chevron: Bool = false) -> some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 9.5) {
             IconChip(symbol: icon, tint: tint)
             Text(title).font(.rounded(16, .semibold))
             Spacer()
             if let value { Text(value).font(.rounded(15, .medium)).foregroundStyle(Theme.secondary) }
-            if chevron { I20Icon("chevron.forward", size: 13, weight: .bold).foregroundStyle(Theme.tertiary) }
+            if chevron { I20Icon("chevron.forward", size: 10.5, weight: .bold).foregroundStyle(Theme.tertiary) }
         }
-        .padding(14).contentShape(Rectangle())
+        .padding(11).contentShape(Rectangle())
     }
 
     /// "4 leagues · 2 teams · 1 player"
@@ -210,22 +210,22 @@ struct SettingsView: View {
 
     private func navRow<D: View>(_ icon: String, _ tint: Color, _ title: String, _ sub: String?, @ViewBuilder dest: @escaping () -> D) -> some View {
         NavigationLink { dest().toolbar(.hidden, for: .navigationBar).detailScreen() } label: {
-            HStack(spacing: 12) {
+            HStack(spacing: 9.5) {
                 IconChip(symbol: icon, tint: tint)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.rounded(16, .semibold))
                     if let sub { Text(sub).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary).lineLimit(1) }
                 }
                 Spacer()
-                I20Icon("chevron.forward", size: 13, weight: .bold).foregroundStyle(Theme.tertiary)
+                I20Icon("chevron.forward", size: 10.5, weight: .bold).foregroundStyle(Theme.tertiary)
             }
-            .padding(14).contentShape(Rectangle())
+            .padding(11).contentShape(Rectangle())
         }
         .buttonStyle(PressableRowStyle())
     }
 
     private func toggleRow(_ icon: String, _ tint: Color, _ title: String, _ sub: String, _ b: Binding<Bool>) -> some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 9.5) {
             IconChip(symbol: icon, tint: tint)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.rounded(16, .semibold))
@@ -234,21 +234,21 @@ struct SettingsView: View {
             Spacer(minLength: 6)
             Toggle("", isOn: b).labelsHidden()
         }
-        .padding(14)
+        .padding(11)
     }
 
     private func logoToggle(_ url: URL?, _ title: String, _ b: Binding<Bool>) -> some View {
-        HStack(spacing: 12) {
-            TeamLogo(url: url, size: 26).frame(width: 34, height: 34).background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.white.opacity(0.07)))
+        HStack(spacing: 9.5) {
+            TeamLogo(url: url, size: 21).frame(width: 27, height: 27).background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.white.opacity(0.07)))
             Text(title).font(.rounded(16, .semibold)).lineLimit(1)
             Spacer()
             Toggle("", isOn: b).labelsHidden()
         }
-        .padding(14)
+        .padding(11)
     }
 
     private func footer(_ t: String) -> some View {
-        Text(t).font(.rounded(13, .medium)).foregroundStyle(Theme.tertiary).padding(.horizontal, 16).frame(maxWidth: .infinity, alignment: .leading)
+        Text(t).font(.rounded(13, .medium)).foregroundStyle(Theme.tertiary).padding(.horizontal, 13).frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -257,7 +257,7 @@ struct LanguageSheet: View {
     @Environment(DataStore.self) private var store
     @Environment(\.i20DrawerClose) private var dismiss
     var body: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 11) {
             DrawerTitle(title: L.s("Language"))
             GroupCard {
                 ForEach(Array([AppLanguage.system, .english, .arabic].enumerated()), id: \.offset) { i, lang in
@@ -267,23 +267,23 @@ struct LanguageSheet: View {
                         Haptics.select()
                         Task { try? await Task.sleep(for: .milliseconds(250)); dismiss() }
                     } label: {
-                        HStack(spacing: 12) {
-                            Text(flag(lang)).font(.system(size: 24)).frame(width: 34)
+                        HStack(spacing: 9.5) {
+                            Text(flag(lang)).font(.system(size: 19)).frame(width: 27)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(name(lang)).font(.rounded(17, .bold))
                                 if lang == .system { Text(L.s("Follows your phone")).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary) }
                             }
                             Spacer()
                             if store.prefs.language == lang {
-                                I20Icon("checkmark.circle.fill", size: 20, weight: .bold).foregroundStyle(Theme.brand)
+                                I20Icon("checkmark.circle.fill", size: 16, weight: .bold).foregroundStyle(Theme.brand)
                             }
                         }
-                        .padding(14).contentShape(Rectangle())
+                        .padding(11).contentShape(Rectangle())
                     }
                     .buttonStyle(PressableRowStyle())
                 }
             }
-            .padding(.horizontal, 14)
+            .padding(.horizontal, 11)
             Spacer(minLength: 0)
         }
         .preferredColorScheme(.dark)
@@ -313,9 +313,9 @@ struct IconPickerSheet: View {
     @Environment(\.i20DrawerClose) private var dismiss
     @State private var current: String? = UIApplication.shared.alternateIconName
     var body: some View {
-        VStack(spacing: 14) {
-            Text(L.s("App icon")).font(.rounded(20, .heavy)).padding(.top, 20)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: 4), spacing: 18) {
+        VStack(spacing: 11) {
+            Text(L.s("App icon")).font(.rounded(20, .heavy)).padding(.top, 16)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 11), count: 4), spacing: 14.5) {
                 ForEach(AppIcons.all) { o in
                     Button {
                         guard UIApplication.shared.supportsAlternateIcons else { return }
@@ -323,17 +323,17 @@ struct IconPickerSheet: View {
                             if err == nil { Task { @MainActor in current = o.id; Haptics.select() } }
                         }
                     } label: {
-                        VStack(spacing: 6) {
-                            Image(o.preview).resizable().frame(width: 64, height: 64)
-                                .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
-                                .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(current == o.id ? Theme.brand : Color.white.opacity(0.1), lineWidth: current == o.id ? 3 : 1))
+                        VStack(spacing: 5) {
+                            Image(o.preview).resizable().frame(width: 51, height: 51)
+                                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(current == o.id ? Theme.brand : Color.white.opacity(0.1), lineWidth: current == o.id ? 3 : 1))
                             Text(o.title).font(.rounded(12, .bold)).lineLimit(1).minimumScaleFactor(0.7)
                         }
                     }
                     .buttonStyle(.plain)
                 }
             }
-            .padding(.horizontal, 18)
+            .padding(.horizontal, 14.5)
             Spacer(minLength: 0)
         }
         .preferredColorScheme(.dark)

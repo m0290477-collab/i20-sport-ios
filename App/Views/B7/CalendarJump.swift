@@ -15,11 +15,11 @@ struct CalendarDrawer: View {
     private var cal: Calendar { var c = Calendar.current; c.locale = L.language.locale; return c }
 
     var body: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: 5) {
             DrawerTitle(title: L.s("Jump to a date"))
             monthCard
         }
-        .padding(.bottom, 12)
+        .padding(.bottom, 9.5)
         .onAppear {
             // Open on the day Home shows. Build 19 (owner recording): without animation — this ran inside the drawer's
             // slide-in transaction, so the day grid re-laid out on its own and floated over Home before the panel.
@@ -40,13 +40,13 @@ struct CalendarDrawer: View {
     }
 
     private var monthCard: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 9.5) {
             HStack {
-                CircleIconButton(systemImage: "chevron.backward", size: 36) { shift(-1) }
+                CircleIconButton(systemImage: "chevron.backward", size: 29) { shift(-1) }
                 Spacer()
                 Text(month.formatted(.dateTime.month(.wide).year().locale(L.language.locale))).font(.rounded(19, .heavy))
                 Spacer()
-                CircleIconButton(systemImage: "chevron.forward", size: 36) { shift(1) }
+                CircleIconButton(systemImage: "chevron.forward", size: 29) { shift(1) }
             }
             let symbols = cal.veryShortStandaloneWeekdaySymbols
             let first = cal.firstWeekday - 1
@@ -55,33 +55,33 @@ struct CalendarDrawer: View {
                     Text(symbols[(i + first) % 7]).font(.rounded(12, .heavy)).foregroundStyle(Theme.tertiary).frame(maxWidth: .infinity)
                 }
             }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 7), spacing: 6) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: 7), spacing: 5) {
                 ForEach(Array(days().enumerated()), id: \.offset) { _, d in
                     if let d {
                         let isPicked = cal.isDate(d, inSameDayAs: picked)
                         let isToday = cal.isDateInToday(d)
                         Button { pick(d) } label: {
                             Text("\(cal.component(.day, from: d))").font(.num(16, isPicked || isToday ? .heavy : .semibold)).monospacedDigit()
-                                .frame(maxWidth: .infinity).frame(height: 40)
+                                .frame(maxWidth: .infinity).frame(height: 32)
                                 .foregroundStyle(isPicked ? Color.black : isToday ? Theme.brand : .white)
-                                .background(Circle().fill(isPicked ? Theme.brand : Color.clear).frame(width: 40, height: 40))
-                                .overlay(Circle().strokeBorder(isToday && !isPicked ? Theme.brand.opacity(0.6) : .clear, lineWidth: 1.5).frame(width: 40, height: 40))
+                                .background(Circle().fill(isPicked ? Theme.brand : Color.clear).frame(width: 32, height: 32))
+                                .overlay(Circle().strokeBorder(isToday && !isPicked ? Theme.brand.opacity(0.6) : .clear, lineWidth: 1.5).frame(width: 32, height: 32))
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                     } else {
-                        Color.clear.frame(height: 40)
+                        Color.clear.frame(height: 32)
                     }
                 }
             }
-            HStack(spacing: 8) {
+            HStack(spacing: 6.5) {
                 quick(L.s("Yesterday"), -1)
                 quick(L.s("Today"), 0)
                 quick(L.s("Tomorrow"), 1)
                 quick(L.s("Next week"), 7)
             }
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 13)
     }
 
     private func quick(_ t: String, _ off: Int) -> some View {
@@ -89,7 +89,7 @@ struct CalendarDrawer: View {
             pick(cal.date(byAdding: .day, value: off, to: cal.startOfDay(for: Date())) ?? Date())
         } label: {
             Text(t).font(.rounded(13, .bold)).lineLimit(1).minimumScaleFactor(0.7)
-                .frame(maxWidth: .infinity).frame(height: 34)
+                .frame(maxWidth: .infinity).frame(height: 27)
                 .background(Capsule().fill(Color.white.opacity(0.08)))
         }
         .buttonStyle(.plain)
@@ -115,23 +115,23 @@ struct HomeDayBar: View {
     let date: Date
     var tint: Color = DS.emerald
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
             Button { DrawerCenter.shared.present(height: 0.66) { CalendarDrawer() } } label: {
-                HStack(spacing: 8) {
-                    Glyph(name: "calendar", size: 18).foregroundStyle(DS.mint)
+                HStack(spacing: 6.5) {
+                    Glyph(name: "calendar", size: 14.5).foregroundStyle(DS.mint)
                     Text(date.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(L.language.locale)))
-                        .font(.system(size: 16, weight: .bold)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.8)
-                    Glyph(name: "down", size: 12).foregroundStyle(DS.mist)
+                        .font(.system(size: 13, weight: .bold)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.8)
+                    Glyph(name: "down", size: 9.5).foregroundStyle(DS.mist)
                 }
-                .padding(.horizontal, 14).frame(height: 40)
+                .padding(.horizontal, 11).frame(height: 32)
                 .contentShape(Capsule())
                 .i20Glass(Capsule(), tint: tint.opacity(0.35), interactive: true)
             }
             .buttonStyle(.plain)
             Spacer(minLength: 6)
             Button { Haptics.select(); withAnimation(DS.Motion.move) { router.homeDate = nil } } label: {
-                Text(L.s("Today")).font(.system(size: 15, weight: .semibold)).foregroundStyle(DS.night)
-                    .padding(.horizontal, 16).frame(height: 40)
+                Text(L.s("Today")).font(.system(size: 12, weight: .semibold)).foregroundStyle(DS.night)
+                    .padding(.horizontal, 13).frame(height: 32)
                     .background(Capsule().fill(DS.pearl))
             }
             .buttonStyle(.plain)

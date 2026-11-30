@@ -69,10 +69,10 @@ struct LineupBuilderView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 9.5) {
                 MainTitle(title: L.s("My XI"), glyph: "builder", tint: DS.mint, subtitle: subtitle, tip: .builder,
                           trailing: AnyView(shareButton))
-                    .padding(.horizontal, 4)
+                    .padding(.horizontal, 3)
                 templates
                 formationsRow
                 summary
@@ -81,9 +81,9 @@ struct LineupBuilderView: View {
                              onCaptain: { captain = $0; Haptics.select() })
                 tray
                 Text(L.s("Ratings = season average · red + = injured, can't be picked"))
-                    .font(.system(size: 12.5, weight: .medium)).foregroundStyle(DS.slate).padding(.horizontal, 6)
+                    .font(.system(size: 10.0, weight: .medium)).foregroundStyle(DS.slate).padding(.horizontal, 5)
             }
-            .padding(.horizontal, 12).padding(.bottom, 40)
+            .padding(.horizontal, 9.5).padding(.bottom, 32)
         }
         .scrollIndicators(.hidden)
         .background(MainAwareBase())
@@ -139,9 +139,9 @@ struct LineupBuilderView: View {
     @ViewBuilder private var shareButton: some View {
         if let img = rendered, !picks.isEmpty {
             ShareLink(item: Image(uiImage: img), preview: SharePreview(displayTitle, image: Image(uiImage: img))) {
-                HStack(spacing: 6) { Glyph(name: "share", size: 16); Text(L.s("Share")).font(.system(size: 15, weight: .bold)) }
+                HStack(spacing: 5) { Glyph(name: "share", size: 13); Text(L.s("Share")).font(.system(size: 12, weight: .bold)) }
                     .foregroundStyle(Color(hex: "04281B"))
-                    .padding(.horizontal, 14).frame(height: 36)
+                    .padding(.horizontal, 11).frame(height: 29)
                     .background(Capsule().fill(DS.emerald))
             }
         }
@@ -149,12 +149,12 @@ struct LineupBuilderView: View {
 
     private var templates: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
+            HStack(spacing: 6.5) {
                 ForEach(soccerTeams) { t in
                     templateChip(selected: template == .team(t.id)) {
                         Task { await loadSquad(name: t.name, template: .team(t.id)) }
                     } label: {
-                        TeamLogo(url: t.logoURL, size: 20, fallbackText: t.abbreviation)
+                        TeamLogo(url: t.logoURL, size: 16, fallbackText: t.abbreviation)
                         Text(t.displayName)
                     }
                 }
@@ -162,10 +162,10 @@ struct LineupBuilderView: View {
                     DrawerCenter.shared.present(height: 0.8) {
                         SquadTeamDrawer { id, name in Task { await loadSquad(id: id, name: name, template: .other) } }
                     }
-                } label: { Glyph(name: "search", size: 15); Text(template == .other && !squadName.isEmpty ? squadName : L.s("Other team")) }
+                } label: { Glyph(name: "search", size: 12); Text(template == .other && !squadName.isEmpty ? squadName : L.s("Other team")) }
                 templateChip(selected: template == .blank && picks.isEmpty) {
                     withAnimation(DS.Motion.move) { template = .blank; picks = [:]; captain = nil; squad = []; squadName = "" }
-                } label: { Glyph(name: "plus", size: 15); Text(L.s("Blank")) }
+                } label: { Glyph(name: "plus", size: 12); Text(L.s("Blank")) }
             }
             .padding(.horizontal, 2)
         }
@@ -173,10 +173,10 @@ struct LineupBuilderView: View {
 
     private func templateChip<V: View>(selected: Bool, action: @escaping () -> Void, @ViewBuilder label: () -> V) -> some View {
         Button { Haptics.select(); action() } label: {
-            HStack(spacing: 8) { label() }
-                .font(.system(size: 15, weight: .semibold)).lineLimit(1)
+            HStack(spacing: 6.5) { label() }
+                .font(.system(size: 12, weight: .semibold)).lineLimit(1)
                 .foregroundStyle(selected ? Color(hex: "0C1013") : DS.pearl)
-                .padding(.horizontal, 14).frame(height: 40)
+                .padding(.horizontal, 11).frame(height: 32)
                 .background(Capsule().fill(selected ? DS.pearl : Color.clear))
                 .i20Glass(Capsule())
         }
@@ -185,16 +185,16 @@ struct LineupBuilderView: View {
 
     private var formationsRow: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
+            HStack(spacing: 6.5) {
                 ForEach(Self.order, id: \.self) { f in
                     Button { Haptics.select(); withAnimation(DS.Motion.move) { formation = f; refit() } } label: {
-                        VStack(spacing: 5) {
+                        VStack(spacing: 4) {
                             FormationMini(slots: Self.formations[f] ?? [], on: formation == f)
                             Text(f).font(.num(13, .heavy)).monospacedDigit().foregroundStyle(formation == f ? DS.mint : DS.mist)
                         }
-                        .frame(width: 74, height: 66)
-                        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(formation == f ? DS.emerald.opacity(0.14) : Color.white.opacity(0.05)))
-                        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .frame(width: 59, height: 53)
+                        .background(RoundedRectangle(cornerRadius: 14.5, style: .continuous).fill(formation == f ? DS.emerald.opacity(0.14) : Color.white.opacity(0.05)))
+                        .overlay(RoundedRectangle(cornerRadius: 14.5, style: .continuous)
                             .strokeBorder(formation == f ? DS.mint.opacity(0.55) : DS.hairline, lineWidth: formation == f ? 1.5 : 1))
                     }
                     .buttonStyle(.plain)
@@ -220,14 +220,14 @@ struct LineupBuilderView: View {
             divider
             stat(ps.contains { $0.goals != nil } ? "\(goals)" : "–", L.s("Goals"), DS.pearl)
             divider
-            VStack(alignment: .leading, spacing: 5) {
-                Text(L.s("Kit")).font(.system(size: 11, weight: .semibold)).foregroundStyle(DS.slate)
-                HStack(spacing: 6) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(L.s("Kit")).font(.system(size: 9, weight: .semibold)).foregroundStyle(DS.slate)
+                HStack(spacing: 5) {
                     ForEach(Self.kits, id: \.self) { k in
                         Button { Haptics.select(); withAnimation(DS.Motion.tap) { kit = k } } label: {
-                            Circle().fill(Color(hex: k)).frame(width: 20, height: 20)
+                            Circle().fill(Color(hex: k)).frame(width: 16, height: 16)
                                 .overlay(Circle().strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
-                                .padding(2.5)
+                                .padding(2.0)
                                 .overlay(Circle().strokeBorder(kit == k ? DS.mint : .clear, lineWidth: 1.5))
                         }
                         .buttonStyle(.plain)
@@ -236,33 +236,33 @@ struct LineupBuilderView: View {
                 }
             }
         }
-        .padding(.leading, 14).padding(.trailing, 8).frame(height: 62)
-        .glassCard(radius: 20)
+        .padding(.leading, 11).padding(.trailing, 6.5).frame(height: 49.5)
+        .glassCard(radius: 16)
     }
 
     private func stat(_ v: String, _ l: String, _ c: Color) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: 2.5) {
             Text(v).font(.num(19, .heavy)).monospacedDigit().foregroundStyle(c)
-            Text(l).font(.system(size: 11, weight: .semibold)).foregroundStyle(DS.slate).lineLimit(1).minimumScaleFactor(0.7)
+            Text(l).font(.system(size: 9, weight: .semibold)).foregroundStyle(DS.slate).lineLimit(1).minimumScaleFactor(0.7)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
-    private var divider: some View { Rectangle().fill(DS.separator).frame(width: 1, height: 28).padding(.horizontal, 6) }
+    private var divider: some View { Rectangle().fill(DS.separator).frame(width: 1, height: 22.5).padding(.horizontal, 5) }
 
     // MARK: Squad tray (inline, no sheet)
 
     private var tray: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 10) {
+        VStack(alignment: .leading, spacing: 9.5) {
+            HStack(spacing: 8) {
                 Text(squadName.isEmpty ? L.s("Squad") : L.f("%@ squad", TeamNames.display(squadName)))
-                    .font(.system(size: 16, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                    .font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
                 Spacer(minLength: 6)
                 HStack(spacing: 0) {
                     ForEach([("G", "GK"), ("D", "DEF"), ("M", "MID"), ("F", "FWD")], id: \.0) { r, t in
                         Button { Haptics.select(); withAnimation(DS.Motion.tap) { group = Character(r) } } label: {
-                            Text(L.s(t)).font(.system(size: 12.5, weight: .semibold))
+                            Text(L.s(t)).font(.system(size: 10.0, weight: .semibold))
                                 .foregroundStyle(group == Character(r) ? DS.pearl : DS.mist)
-                                .frame(width: 44, height: 28)
+                                .frame(width: 35, height: 22.5)
                                 .background(Capsule().fill(group == Character(r) ? DS.s3 : .clear))
                         }
                         .buttonStyle(.plain)
@@ -274,26 +274,26 @@ struct LineupBuilderView: View {
                 .environment(\.layoutDirection, .leftToRight)
             }
             if loadingSquad && squad.isEmpty {
-                HStack(spacing: 12) { ForEach(0..<4, id: \.self) { _ in Circle().fill(Color.white.opacity(0.06)).frame(width: 50, height: 50) } }
-                    .frame(height: 92)
+                HStack(spacing: 9.5) { ForEach(0..<4, id: \.self) { _ in Circle().fill(Color.white.opacity(0.06)).frame(width: 40, height: 40) } }
+                    .frame(height: 73.5)
             } else if squad.isEmpty {
                 Button {
                     DrawerCenter.shared.present(height: 0.8) {
                         SquadTeamDrawer { id, name in Task { await loadSquad(id: id, name: name, template: .other) } }
                     }
                 } label: {
-                    HStack(spacing: 10) {
-                        Glyph(name: "search", size: 16).foregroundStyle(DS.mint)
-                        Text(L.s("Pick a team to fill the tray")).font(.system(size: 15, weight: .semibold))
+                    HStack(spacing: 8) {
+                        Glyph(name: "search", size: 13).foregroundStyle(DS.mint)
+                        Text(L.s("Pick a team to fill the tray")).font(.system(size: 12, weight: .semibold))
                         Spacer()
-                        Glyph(name: "chev", size: 13).foregroundStyle(DS.slate).flipsForRightToLeftLayoutDirection(true)
+                        Glyph(name: "chev", size: 10.5).foregroundStyle(DS.slate).flipsForRightToLeftLayoutDirection(true)
                     }
-                    .frame(height: 50).contentShape(Rectangle())
+                    .frame(height: 40).contentShape(Rectangle())
                 }
                 .buttonStyle(PressableRowStyle())
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(alignment: .top, spacing: 8) {
+                    HStack(alignment: .top, spacing: 6.5) {
                         ForEach(squad.filter { $0.role == group }) { p in trayPlayer(p) }
                         shareTile
                     }
@@ -301,35 +301,35 @@ struct LineupBuilderView: View {
                 }
             }
         }
-        .padding(.horizontal, 16).padding(.vertical, 14)
-        .glassCard(radius: 26)
+        .padding(.horizontal, 13).padding(.vertical, 11)
+        .glassCard(radius: 21)
     }
 
     private func trayPlayer(_ p: XIPlayer) -> some View {
         let used = pickedIds.contains(p.id)
         return Button { tapTray(p) } label: {
-            VStack(spacing: 4) {
-                PPFace(urls: p.photo.map { [$0] } ?? [], name: p.name, size: 50)
+            VStack(spacing: 3) {
+                PPFace(urls: p.photo.map { [$0] } ?? [], name: p.name, size: 40)
                     .overlay(alignment: .topTrailing) {
                         if p.injured {
-                            Text("+").font(.system(size: 13, weight: .black)).foregroundStyle(.white)
-                                .frame(width: 18, height: 18).background(Circle().fill(DS.coral))
-                                .overlay(Circle().strokeBorder(DS.s2, lineWidth: 2)).offset(x: 4, y: -2)
+                            Text("+").font(.system(size: 10.5, weight: .black)).foregroundStyle(.white)
+                                .frame(width: 14.5, height: 14.5).background(Circle().fill(DS.coral))
+                                .overlay(Circle().strokeBorder(DS.s2, lineWidth: 2)).offset(x: 3, y: -2)
                         }
                     }
-                Text(BuilderBoard.shortName(p.name)).font(.system(size: 12, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                Text(BuilderBoard.shortName(p.name)).font(.system(size: 9.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
                 Text(p.injured ? (p.back.map { L.f("Out · %@", L.returnText($0)) } ?? L.s("Out")) :
                         [p.number.isEmpty ? nil : "#" + p.number, p.rating.map { String(format: "%.2f", $0) }].compactMap { $0 }.joined(separator: " · "))
-                    .font(.system(size: 10.5, weight: .semibold)).monospacedDigit()
+                    .font(.system(size: 8.5, weight: .semibold)).monospacedDigit()
                     .foregroundStyle(p.injured ? Color(hex: "FF7A70") : DS.slate).lineLimit(1).minimumScaleFactor(0.7)
             }
-            .frame(width: 70)
+            .frame(width: 56)
             .opacity(used ? 0.3 : 1)
         }
         .buttonStyle(.plain)
         .disabled(p.injured)
         .draggable(p.id) {
-            PPFace(urls: p.photo.map { [$0] } ?? [], name: p.name, size: 54, ring: DS.mint)
+            PPFace(urls: p.photo.map { [$0] } ?? [], name: p.name, size: 43, ring: DS.mint)
         }
         .accessibilityLabel(p.name)
     }
@@ -337,16 +337,16 @@ struct LineupBuilderView: View {
     @ViewBuilder private var shareTile: some View {
         if let img = rendered, !picks.isEmpty {
             ShareLink(item: Image(uiImage: img), preview: SharePreview(displayTitle, image: Image(uiImage: img))) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Image(uiImage: img).resizable().scaledToFill().frame(width: 62, height: 62).clipped()
-                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    Text(L.s("Share card")).font(.system(size: 10.5, weight: .bold)).foregroundStyle(DS.mist).lineLimit(1).minimumScaleFactor(0.8)
+                VStack(alignment: .leading, spacing: 3) {
+                    Image(uiImage: img).resizable().scaledToFill().frame(width: 49.5, height: 49.5).clipped()
+                        .clipShape(RoundedRectangle(cornerRadius: 6.5, style: .continuous))
+                    Text(L.s("Share card")).font(.system(size: 8.5, weight: .bold)).foregroundStyle(DS.mist).lineLimit(1).minimumScaleFactor(0.8)
                 }
-                .padding(6)
-                .frame(width: 76, height: 96)
-                .background(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .padding(5)
+                .frame(width: 61, height: 77)
+                .background(RoundedRectangle(cornerRadius: 11, style: .continuous)
                     .fill(LinearGradient(colors: [Color(hex: "164A33"), DS.night], startPoint: .topLeading, endPoint: .bottomTrailing)))
-                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.white.opacity(0.12)))
+                .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Color.white.opacity(0.12)))
             }
             .buttonStyle(.plain)
         }
@@ -445,7 +445,7 @@ struct LineupBuilderView: View {
     @MainActor private func renderNow() {
         let board = BuilderBoard(slots: slots, picks: picks, color: kitColor, title: displayTitle, formation: formation, logo: nil,
                                  forExport: true, captain: captain, onTap: { _ in })
-            .frame(width: 390).padding(16).background(DS.night)
+            .frame(width: 312).padding(13).background(DS.night)
             .environment(\.layoutDirection, .leftToRight)
             .environment(\.colorScheme, .dark)          // the renderer has no window: names were drawn in black
             .foregroundStyle(.white)
@@ -462,15 +462,15 @@ struct FormationMini: View {
     var body: some View {
         let c = on ? DS.mint : DS.mist
         ZStack {
-            RoundedRectangle(cornerRadius: 5).strokeBorder(c.opacity(0.35), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 4).strokeBorder(c.opacity(0.35), lineWidth: 1)
             GeometryReader { g in
                 ForEach(slots) { s in
-                    Circle().fill(c).frame(width: 4.4, height: 4.4)
+                    Circle().fill(c).frame(width: 3.5, height: 3.5)
                         .position(x: s.x * g.size.width, y: (1 - s.y) * (g.size.height - 8) + 4)
                 }
             }
         }
-        .frame(width: 44, height: 30)
+        .frame(width: 35, height: 24)
     }
 }
 
@@ -500,70 +500,70 @@ struct BuilderBoard: View {
     }
 
     var body: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 8) {
             if forExport {
                 HStack {
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(title).font(.system(size: 19, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
+                        Text(title).font(.system(size: 15, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
                         Text(formation).font(.num(13, .heavy)).foregroundStyle(DS.mist)
                     }
                     Spacer()
-                    Wordmark(size: 20)
+                    Wordmark(size: 16)
                 }
             }
             GeometryReader { geo in
                 ZStack {
-                    RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    RoundedRectangle(cornerRadius: 19, style: .continuous)
                         .fill(LinearGradient(colors: [Color(hex: "143C29"), Color(hex: "0F3020")], startPoint: .top, endPoint: .bottom))
-                    PitchStripes().fill(Color.white.opacity(0.025)).clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    PitchStripes().fill(Color.white.opacity(0.025)).clipShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
                     RadialGradient(colors: [DS.mint.opacity(0.10), .clear], center: UnitPoint(x: 0.5, y: 0.4), startRadius: 10, endRadius: 260)
                     PitchMarkings().stroke(Color.white.opacity(0.16), lineWidth: 1.5)
-                    RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Color.white.opacity(0.08))
+                    RoundedRectangle(cornerRadius: 19, style: .continuous).strokeBorder(Color.white.opacity(0.08))
                     ForEach(slots) { s in
                         token(s)
                             .position(x: s.x * geo.size.width, y: (1 - s.y) * (geo.size.height - 70) + 36)
                     }
                 }
             }
-            .frame(height: 420)
+            .frame(height: 336)
         }
         .environment(\.layoutDirection, .leftToRight)
     }
 
     @ViewBuilder private func token(_ s: LineupBuilderView.Slot) -> some View {
         let p = picks[s.id]
-        let face = VStack(spacing: 4) {
+        let face = VStack(spacing: 3) {
             ZStack {
                 if let p {
-                    PPFace(urls: p.urls, name: p.name, size: 48, ring: color)
+                    PPFace(urls: p.urls, name: p.name, size: 38.5, ring: color)
                         .overlay(Circle().strokeBorder(color, lineWidth: 2.5))
                 } else {
                     Circle().fill(DS.mint.opacity(0.12))
                     Circle().strokeBorder(DS.mint.opacity(0.7), style: StrokeStyle(lineWidth: 2, dash: [4, 3]))
-                    Glyph(name: "plus", size: 15).foregroundStyle(DS.mint)
+                    Glyph(name: "plus", size: 12).foregroundStyle(DS.mint)
                 }
             }
-            .frame(width: 48, height: 48)
+            .frame(width: 38.5, height: 38.5)
             .overlay(alignment: .topTrailing) {
                 if let r = p?.rating {
                     Text(String(format: "%.1f", r)).font(.num(11.5, .heavy)).monospacedDigit().foregroundStyle(Color(hex: "04281B"))
-                        .padding(.horizontal, 5).frame(height: 19)
+                        .padding(.horizontal, 4).frame(height: 15)
                         .background(Capsule().fill(Self.badge(r)))
-                        .offset(x: 12, y: -6)
+                        .offset(x: 9.5, y: -5)
                 }
             }
             .overlay(alignment: .bottomLeading) {
                 if p != nil, captain == s.id {
-                    Text("C").font(.system(size: 11, weight: .black)).foregroundStyle(Color(hex: "2A1E00"))
-                        .frame(width: 20, height: 20).background(Circle().fill(DS.amber))
+                    Text("C").font(.system(size: 9, weight: .black)).foregroundStyle(Color(hex: "2A1E00"))
+                        .frame(width: 16, height: 16).background(Circle().fill(DS.amber))
                         .overlay(Circle().strokeBorder(Color(hex: "103322"), lineWidth: 2))
-                        .offset(x: -8, y: 2)
+                        .offset(x: -6.5, y: 2)
                 }
             }
             Text(p.map { Self.shortName($0.name) } ?? L.s(String(s.role) == "G" ? "GK" : String(s.role) == "D" ? "DEF" : String(s.role) == "M" ? "MID" : "FWD"))
-                .font(.system(size: 11.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
+                .font(.system(size: 9.0, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
                 .foregroundStyle(p == nil ? DS.mint : DS.pearl)
-                .padding(.horizontal, 7).frame(height: 20).frame(maxWidth: 86)
+                .padding(.horizontal, 5.5).frame(height: 16).frame(maxWidth: 69)
                 .background(Capsule().fill(Color(hex: "060E0A").opacity(0.78)))
         }
         if forExport {
@@ -603,7 +603,7 @@ struct SquadTeamDrawer: View {
     @State private var hits: [TeamSquadPicker.TeamHit] = []
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 6.5) {
                 DrawerTitle(title: L.s("Other team")).padding(.horizontal, -18)
                 StyledField(placeholder: L.s("Search any team"), text: $q)
                 let list: [TeamSquadPicker.TeamHit] = q.count < 2
@@ -611,21 +611,21 @@ struct SquadTeamDrawer: View {
                     : hits
                 ForEach(Array(list.enumerated()), id: \.offset) { _, t in
                     Button { onPick(t.id, t.name); close() } label: {
-                        HStack(spacing: 12) {
-                            if t.id.isEmpty { Glyph(name: "star_on", size: 18).foregroundStyle(DS.champagne).frame(width: 30) }
-                            else { TeamLogo(url: FMCrest.url(t.id), size: 30, fallbackText: String(t.name.prefix(3))) }
+                        HStack(spacing: 9.5) {
+                            if t.id.isEmpty { Glyph(name: "star_on", size: 14.5).foregroundStyle(DS.champagne).frame(width: 24) }
+                            else { TeamLogo(url: FMCrest.url(t.id), size: 24, fallbackText: String(t.name.prefix(3))) }
                             VStack(alignment: .leading, spacing: 1) {
-                                Text(t.name).font(.system(size: 16, weight: .semibold)).lineLimit(1)
-                                if let l = t.league { Text(l).font(.system(size: 12, weight: .medium)).foregroundStyle(DS.slate) }
+                                Text(t.name).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                                if let l = t.league { Text(l).font(.system(size: 9.5, weight: .medium)).foregroundStyle(DS.slate) }
                             }
                             Spacer()
                         }
-                        .frame(minHeight: 50).contentShape(Rectangle())
+                        .frame(minHeight: 40).contentShape(Rectangle())
                     }
                     .buttonStyle(PressableRowStyle())
                 }
             }
-            .padding(.horizontal, 14).padding(.bottom, 30)
+            .padding(.horizontal, 11).padding(.bottom, 24)
         }
         .task(id: q) {
             guard q.count >= 2 else { hits = []; return }
@@ -664,29 +664,29 @@ struct SlotPicker: View {
             TeamSquadPicker(color: color, onBack: { showTeams = false }) { p in onPick(p); dismiss() }
         } else {
             ScrollView {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 8) {
                     DrawerTitle(title: L.s("Choose a player")).padding(.horizontal, -18)
-                    HStack(spacing: 10) {
-                        I20Icon("magnifyingglass", size: 16, weight: .semibold).foregroundStyle(Theme.secondary)
+                    HStack(spacing: 8) {
+                        I20Icon("magnifyingglass", size: 13, weight: .semibold).foregroundStyle(Theme.secondary)
                         TextField(L.s("Search any player"), text: $typed)
                             .font(.rounded(17, .semibold)).autocorrectionDisabled().textInputAutocapitalization(.words)
                             .focused($focused).submitLabel(.search)
                         if searching { ProgressView().controlSize(.small).tint(.white) }
                         else if !typed.isEmpty { Button { typed = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.tertiary) }.buttonStyle(.plain) }
                     }
-                    .padding(.horizontal, 14).frame(height: 48)
-                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(0.08)))
-                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.white.opacity(0.1)))
+                    .padding(.horizontal, 11).frame(height: 38.5)
+                    .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color.white.opacity(0.08)))
+                    .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Color.white.opacity(0.1)))
 
                     Button { showTeams = true } label: {
-                        HStack(spacing: 10) {
-                            I20Icon("shield.lefthalf.filled", size: 15, weight: .bold).foregroundStyle(Theme.brand)
-                                .frame(width: 34, height: 34).background(Circle().fill(Theme.brand.opacity(0.15)))
+                        HStack(spacing: 8) {
+                            I20Icon("shield.lefthalf.filled", size: 12, weight: .bold).foregroundStyle(Theme.brand)
+                                .frame(width: 27, height: 27).background(Circle().fill(Theme.brand.opacity(0.15)))
                             Text(L.s("From a team")).font(.rounded(16, .bold))
                             Spacer()
-                            I20Icon("chevron.forward", size: 13, weight: .heavy).foregroundStyle(Theme.tertiary)
+                            I20Icon("chevron.forward", size: 10.5, weight: .heavy).foregroundStyle(Theme.tertiary)
                         }
-                        .frame(minHeight: 48).contentShape(Rectangle())
+                        .frame(minHeight: 38.5).contentShape(Rectangle())
                     }
                     .buttonStyle(PressableRowStyle())
 
@@ -695,12 +695,12 @@ struct SlotPicker: View {
                         if !results.isEmpty {
                             ForEach(results) { r in
                                 Button { pick(r) } label: { hitRow(r) }.buttonStyle(PressableRowStyle())
-                                Rectangle().fill(Theme.hairline).frame(height: 1).padding(.leading, 56)
+                                Rectangle().fill(Theme.hairline).frame(height: 1).padding(.leading, 45)
                             }
                         } else if searching {
                             ForEach(0..<3, id: \.self) { _ in SkeletonRow() }
                         } else if searched == q {
-                            Text(L.s("No players found")).font(.rounded(14, .semibold)).foregroundStyle(Theme.secondary).padding(.vertical, 8)
+                            Text(L.s("No players found")).font(.rounded(14, .semibold)).foregroundStyle(Theme.secondary).padding(.vertical, 6.5)
                         }
                         // Fallback only when nothing matched.
                         if results.isEmpty, !searching, searched == q {
@@ -710,11 +710,11 @@ struct SlotPicker: View {
                             .buttonStyle(.plain)
                         }
                     } else if !roster.isEmpty {
-                        Text(L.s("Squad")).font(.rounded(18, .heavy)).padding(.top, 6)
+                        Text(L.s("Squad")).font(.rounded(18, .heavy)).padding(.top, 5)
                         ForEach(roster) { p in
                             Button { onPick(LineupBuilderView.Pick(name: p.name, number: p.jersey ?? "", photoURL: p.headshotURL)); dismiss() } label: {
-                                HStack(spacing: 10) {
-                                    PlayerFaceAsync(name: p.name, number: p.jersey ?? "", color: color, size: 38, espn: p.headshotURL)
+                                HStack(spacing: 8) {
+                                    PlayerFaceAsync(name: p.name, number: p.jersey ?? "", color: color, size: 30.5, espn: p.headshotURL)
                                     VStack(alignment: .leading, spacing: 1) {
                                         Text(p.name).font(.rounded(16, .semibold)).lineLimit(1)
                                         Text([p.jersey.map { "#" + $0 }, p.position].compactMap { $0 }.joined(separator: " · "))
@@ -722,19 +722,19 @@ struct SlotPicker: View {
                                     }
                                     Spacer()
                                 }
-                                .frame(minHeight: 48).contentShape(Rectangle())
+                                .frame(minHeight: 38.5).contentShape(Rectangle())
                             }
                             .buttonStyle(PressableRowStyle())
                         }
                     }
                     if current != nil {
                         Button { onPick(nil); dismiss() } label: {
-                            Text(L.s("Empty this spot")).font(.rounded(15, .heavy)).frame(maxWidth: .infinity).frame(height: 44).background(Capsule().fill(Color.white.opacity(0.1)))
+                            Text(L.s("Empty this spot")).font(.rounded(15, .heavy)).frame(maxWidth: .infinity).frame(height: 35).background(Capsule().fill(Color.white.opacity(0.1)))
                         }
-                        .buttonStyle(.plain).padding(.top, 8)
+                        .buttonStyle(.plain).padding(.top, 6.5)
                     }
                 }
-                .padding(.horizontal, 14).padding(.bottom, 30)
+                .padding(.horizontal, 11).padding(.bottom, 24)
             }
             .scrollDismissesKeyboard(.interactively)
             .task(id: typed) { await query.run(typed, timeout: 3) }   // local index at once, relay ≤3 s, never an endless spinner
@@ -748,17 +748,17 @@ struct SlotPicker: View {
     }
 
     private func hitRow(_ r: PlayerHit) -> some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 9.5) {
             PlayerDot(urls: URL(string: "https://images.fotmob.com/image_resources/playerimages/\(r.id).png").map { [$0] } ?? [],
-                      number: r.number ?? "", color: color, size: 44, name: r.name)
+                      number: r.number ?? "", color: color, size: 35, name: r.name)
                 .background(Circle().fill(Color.white.opacity(0.9)))
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    Text(r.name).font(.rounded(16, .bold)).lineLimit(1)
-                    if let f = r.flag { Text(f).font(.system(size: 14)) }
-                }
+            VStack(alignment: .leading, spacing: 2.5) {
                 HStack(spacing: 5) {
-                    if let t = r.teamId { TeamLogo(url: FMCrest.url(t), size: 16, fallbackText: "") }
+                    Text(r.name).font(.rounded(16, .bold)).lineLimit(1)
+                    if let f = r.flag { Text(f).font(.system(size: 11)) }
+                }
+                HStack(spacing: 4) {
+                    if let t = r.teamId { TeamLogo(url: FMCrest.url(t), size: 13, fallbackText: "") }
                     Text([r.team, r.pos.map(SlotPicker.position)].compactMap { $0 }.joined(separator: " · "))
                         .font(.rounded(12, .semibold)).foregroundStyle(Theme.secondary).lineLimit(1)
                 }
@@ -766,7 +766,7 @@ struct SlotPicker: View {
             Spacer(minLength: 4)
             if let n = r.number { Text("#" + n).font(.num(14, .heavy)).monospacedDigit().foregroundStyle(Theme.tertiary) }
         }
-        .frame(minHeight: 56).contentShape(Rectangle())
+        .frame(minHeight: 45).contentShape(Rectangle())
     }
 
     static func position(_ p: String) -> String {
@@ -797,31 +797,31 @@ struct TeamSquadPicker: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    CircleIconButton(systemImage: "chevron.backward", size: 36) { if squad != nil { squad = nil } else { onBack() } }
+                    CircleIconButton(systemImage: "chevron.backward", size: 29) { if squad != nil { squad = nil } else { onBack() } }
                     Text(squad?.name ?? L.s("From a team")).font(.rounded(20, .heavy)).lineLimit(1)
                     Spacer()
                     if loading { ProgressView().tint(.white) }
                 }
-                .padding(.top, 10)
+                .padding(.top, 8)
                 if let sq = squad {
                     ForEach(sq.groups, id: \.key) { g in
-                        Text(SlotPicker.position(g.key)).font(.rounded(15, .heavy)).foregroundStyle(Theme.secondary).padding(.top, 8)
+                        Text(SlotPicker.position(g.key)).font(.rounded(15, .heavy)).foregroundStyle(Theme.secondary).padding(.top, 6.5)
                         ForEach(Array(g.players.enumerated()), id: \.offset) { _, p in
                             let id = p["id"].string ?? ""
                             let name = p["name"].string ?? ""
                             Button { onPick(LineupBuilderView.Pick(name: name, number: p["number"].string ?? "", photoId: id)) } label: {
-                                HStack(spacing: 12) {
+                                HStack(spacing: 9.5) {
                                     PlayerDot(urls: URL(string: "https://images.fotmob.com/image_resources/playerimages/\(id).png").map { [$0] } ?? [],
-                                              number: p["number"].string ?? "", color: color, size: 40, name: name)
+                                              number: p["number"].string ?? "", color: color, size: 32, name: name)
                                         .background(Circle().fill(Color.white.opacity(0.9)))
                                     Text(name).font(.rounded(16, .semibold)).lineLimit(1)
-                                    if let f = p["flag"].string { Text(f).font(.system(size: 14)) }
+                                    if let f = p["flag"].string { Text(f).font(.system(size: 11)) }
                                     Spacer()
                                     if let n = p["number"].string { Text("#" + n).font(.num(14, .heavy)).monospacedDigit().foregroundStyle(Theme.tertiary) }
                                 }
-                                .frame(minHeight: 50).contentShape(Rectangle())
+                                .frame(minHeight: 40).contentShape(Rectangle())
                             }
                             .buttonStyle(PressableRowStyle())
                         }
@@ -830,32 +830,32 @@ struct TeamSquadPicker: View {
                     StyledField(placeholder: L.s("Search any team"), text: $q)
                     let mine = store.prefs.followedTeams.filter { $0.leagueKey.hasPrefix("soccer/") }
                     if q.count < 2, !mine.isEmpty {
-                        Text(L.s("Your teams")).font(.rounded(15, .heavy)).foregroundStyle(Theme.secondary).padding(.top, 6)
+                        Text(L.s("Your teams")).font(.rounded(15, .heavy)).foregroundStyle(Theme.secondary).padding(.top, 5)
                         ForEach(mine) { t in
                             Button { Task { await open(name: t.name) } } label: {
-                                HStack(spacing: 12) { TeamLogo(url: t.logoURL, size: 30, fallbackText: t.abbreviation); Text(t.name).font(.rounded(16, .bold)); Spacer() }
-                                    .frame(minHeight: 48).contentShape(Rectangle())
+                                HStack(spacing: 9.5) { TeamLogo(url: t.logoURL, size: 24, fallbackText: t.abbreviation); Text(t.name).font(.rounded(16, .bold)); Spacer() }
+                                    .frame(minHeight: 38.5).contentShape(Rectangle())
                             }
                             .buttonStyle(PressableRowStyle())
                         }
                     }
                     ForEach(teams) { t in
                         Button { Task { await open(id: t.id) } } label: {
-                            HStack(spacing: 12) {
-                                TeamLogo(url: FMCrest.url(t.id), size: 30, fallbackText: String(t.name.prefix(3)))
+                            HStack(spacing: 9.5) {
+                                TeamLogo(url: FMCrest.url(t.id), size: 24, fallbackText: String(t.name.prefix(3)))
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(t.name).font(.rounded(16, .bold)).lineLimit(1)
                                     if let l = t.league { Text(l).font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary) }
                                 }
                                 Spacer()
                             }
-                            .frame(minHeight: 48).contentShape(Rectangle())
+                            .frame(minHeight: 38.5).contentShape(Rectangle())
                         }
                         .buttonStyle(PressableRowStyle())
                     }
                 }
             }
-            .padding(.horizontal, 14).padding(.bottom, 30)
+            .padding(.horizontal, 11).padding(.bottom, 24)
         }
         .background(DS.night.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)

@@ -49,18 +49,18 @@ struct CustomizeView: View {
                 if query.isEmpty, !store.prefs.followedTeams.isEmpty {
                     Section {
                         ForEach(store.prefs.followedTeams) { t in
-                            HStack(spacing: 14) {
+                            HStack(spacing: 11) {
                                 StarBadge(on: true) {
                                     if let i = store.prefs.followedTeams.firstIndex(of: t) { store.prefs.followedTeams.remove(at: i) }
                                 }
-                                TeamLogo(url: t.logoURL, size: 34, fallbackText: t.abbreviation)
+                                TeamLogo(url: t.logoURL, size: 27, fallbackText: t.abbreviation)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(t.name).font(.rounded(18, .bold)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                                     Text(LeagueCatalog.league(t.leagueKey)?.name(L.language) ?? "").font(.rounded(13, .semibold)).foregroundStyle(Theme.tertiary)
                                 }
                                 Spacer(minLength: 0)
                             }
-                            .padding(.vertical, 4)
+                            .padding(.vertical, 3)
                             .customRow()
                         }
                         .onMove { store.prefs.followedTeams.move(fromOffsets: $0, toOffset: $1); Haptics.select() }
@@ -70,28 +70,28 @@ struct CustomizeView: View {
                 if query.isEmpty {
                     Section {
                         ForEach(store.prefs.followedPlayers) { p in
-                            HStack(spacing: 14) {
+                            HStack(spacing: 11) {
                                 StarBadge(on: true) { withAnimation(Theme.spring) { store.togglePlayer(p) } }
-                                PlayerAvatar(player: p, size: 38)
+                                PlayerAvatar(player: p, size: 30.5)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(p.name).font(.rounded(18, .bold)).lineLimit(1)
                                     if let t = p.team { Text(t).font(.rounded(13, .semibold)).foregroundStyle(Theme.tertiary).lineLimit(1) }
                                 }
                                 Spacer(minLength: 0)
                             }
-                            .padding(.vertical, 4)
+                            .padding(.vertical, 3)
                             .customRow()
                         }
                         .onMove { store.prefs.followedPlayers.move(fromOffsets: $0, toOffset: $1); Haptics.select() }
                         .deleteDisabled(true)
                         Button { showPlayers = true } label: {
-                            HStack(spacing: 14) {
-                                I20Icon("plus", size: 16, weight: .heavy).foregroundStyle(.black)
-                                    .frame(width: 40, height: 40).background(Circle().fill(Theme.brand))
+                            HStack(spacing: 11) {
+                                I20Icon("plus", size: 13, weight: .heavy).foregroundStyle(.black)
+                                    .frame(width: 32, height: 32).background(Circle().fill(Theme.brand))
                                 Text(L.s("Add players")).font(.rounded(18, .bold))
                                 Spacer()
                             }
-                            .padding(.vertical, 4)
+                            .padding(.vertical, 3)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.borderless)
@@ -99,7 +99,7 @@ struct CustomizeView: View {
                         .moveDisabled(true)
                     } header: { sectionTitle(L.s("Your Players")) }
                 }
-                Color.clear.frame(height: 60).listRowBackground(Color.clear).listRowSeparator(.hidden).moveDisabled(true)
+                Color.clear.frame(height: 48).listRowBackground(Color.clear).listRowSeparator(.hidden).moveDisabled(true)
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
@@ -109,7 +109,7 @@ struct CustomizeView: View {
             .safeAreaInset(edge: .top, spacing: 0) { header.pinnedTopBar() }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 SearchField(text: $query, prompt: L.s("Teams, leagues and more"), focused: $searching)
-                    .padding(.horizontal, 16).padding(.bottom, 8).padding(.top, 6)
+                    .padding(.horizontal, 13).padding(.bottom, 6.5).padding(.top, 5)
                 .pinnedBottomBar()
             }
             .toolbar(.hidden, for: .navigationBar)
@@ -136,45 +136,45 @@ struct CustomizeView: View {
         if isMain {
             MainTitle(title: L.s("Customize"), glyph: "filter", tint: DS.mint,
                       subtitle: L.s("Star what you follow. Drag ≡ to set the order on Home and in the menu."), tip: .customize)
-                .padding(.horizontal, 16)
+                .padding(.horizontal, 13)
         } else {
             sheetHeader
         }
     }
 
     private var sheetHeader: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 6.5) {
             HStack {
                 if onFinish == nil {
-                    CircleIconButton(systemImage: "gearshape.fill", size: 44) {
+                    CircleIconButton(systemImage: "gearshape.fill", size: 35) {
                         dismiss()
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { router.showSettings = true }
                     }
                 }
                 Spacer()
-                CircleIconButton(systemImage: "checkmark", filled: onFinish != nil, size: 44) { finish() }
+                CircleIconButton(systemImage: "checkmark", filled: onFinish != nil, size: 35) { finish() }
             }
             Text(L.s("Customize Your Sports")).font(.rounded(28, .heavy)).multilineTextAlignment(.center)
             Text(L.s("Star what you follow. Drag ≡ to set the order on Home and in the menu."))
                 .font(.rounded(15, .medium)).foregroundStyle(Theme.secondary).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 12)
+                .padding(.horizontal, 9.5)
         }
-        .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 8)
+        .padding(.horizontal, 13).padding(.top, 6.5).padding(.bottom, 6.5)
     }
 
     private func sectionTitle(_ title: String) -> some View {
         Text(title).font(.rounded(22, .heavy)).foregroundStyle(.white).textCase(nil)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.top, 12).padding(.bottom, 2)
+            .padding(.top, 9.5).padding(.bottom, 2)
     }
 
     private func leagueRow(_ l: LeagueDef) -> some View {
         let on = store.prefs.followedLeagues.contains(l.key)
         let sub: String? = status.offseason(l.key, store: store) ? L.s("Offseason") : LeagueStatus.sportTag(l)
-        return HStack(spacing: 12) {
+        return HStack(spacing: 9.5) {
             StarBadge(on: on) { withAnimation(Theme.spring) { store.toggleLeague(l.key) } }
-            LeagueLogo(league: l, size: 32)
+            LeagueLogo(league: l, size: 25.5)
             VStack(alignment: .leading, spacing: 1) {
                 Text(l.name(L.language)).font(.rounded(18, .bold)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                 if let sub { Text(sub).font(.rounded(13, .semibold)).foregroundStyle(Theme.tertiary) }
@@ -182,15 +182,15 @@ struct CustomizeView: View {
             Spacer(minLength: 4)
             if l.sport.isTeamSport {
                 Button { chevronTap.fire { openTeams(l) } } label: {
-                    I20Icon("chevron.forward", size: 14, weight: .heavy).foregroundStyle(Theme.tertiary)
-                        .frame(width: 40, height: 44).contentShape(Rectangle())
+                    I20Icon("chevron.forward", size: 11, weight: .heavy).foregroundStyle(Theme.tertiary)
+                        .frame(width: 32, height: 35).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .simultaneousGesture(TapGesture().onEnded { chevronTap.fire { openTeams(l) } })
                 .accessibilityLabel(L.f("%@ teams", l.name(L.language)))
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 3)
     }
 }
 
@@ -202,7 +202,7 @@ struct StarBadge: View {
     var body: some View {
         // Rows here live in an always-on List edit mode, which can swallow a Button's tap; the simultaneous
         // tap is the backup, de-duplicated so one tap never toggles twice.
-        Button { tap.fire(action) } label: { StarDisc(on: on).frame(width: 44, height: 44).contentShape(Circle()) }
+        Button { tap.fire(action) } label: { StarDisc(on: on).frame(width: 35, height: 35).contentShape(Circle()) }
             .buttonStyle(.plain)
             .simultaneousGesture(TapGesture().onEnded { tap.fire(action) })
             .accessibilityAddTraits(.isButton)
@@ -224,9 +224,9 @@ struct StarDisc: View {
     let on: Bool
     var body: some View {
         Image(systemName: on ? "star.fill" : "star")
-            .font(.system(size: 16, weight: .bold))
+            .font(.system(size: 13, weight: .bold))
             .foregroundStyle(on ? Color.black : Color.white.opacity(0.6))
-            .frame(width: 40, height: 40)
+            .frame(width: 32, height: 32)
             .background(Circle().fill(on ? Color.white : Color.white.opacity(0.10)))
             .contentTransition(.symbolEffect(.replace))
     }
@@ -238,8 +238,8 @@ struct SearchField: View {
     let prompt: String
     var focused: FocusState<Bool>.Binding
     var body: some View {
-        HStack(spacing: 10) {
-            I20Icon("magnifyingglass", size: 16, weight: .semibold).foregroundStyle(Theme.secondary)
+        HStack(spacing: 8) {
+            I20Icon("magnifyingglass", size: 13, weight: .semibold).foregroundStyle(Theme.secondary)
             TextField(prompt, text: $text)
                 .font(.rounded(17, .medium))
                 .focused(focused)
@@ -251,7 +251,7 @@ struct SearchField: View {
                     .buttonStyle(.plain)
             }
         }
-        .padding(.horizontal, 16).padding(.vertical, 12)
+        .padding(.horizontal, 13).padding(.vertical, 9.5)
         .background(Capsule().fill(DS.s2))
         .overlay(Capsule().strokeBorder(Color.white.opacity(0.12)))
     }
@@ -297,59 +297,59 @@ struct TeamPicker: View {
         List {
             Button { withAnimation(Theme.spring) { store.toggleLeague(league.key) } } label: {
                 let on = store.prefs.followedLeagues.contains(league.key)
-                HStack(spacing: 14) {
+                HStack(spacing: 11) {
                     StarDisc(on: on)
                     Text(on ? L.s("Following") : L.s("Follow")).font(.rounded(19, .bold))
                     Spacer()
                 }
-                .padding(.vertical, 6)
+                .padding(.vertical, 5)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .customRow()
             if store.teams[league.key] == nil {
-                HStack { Spacer(); ProgressView().tint(.white); Spacer() }.padding(.vertical, 30).customRow()
+                HStack { Spacer(); ProgressView().tint(.white); Spacer() }.padding(.vertical, 24).customRow()
             } else if teams.isEmpty {
                 Text(L.s("No teams found")).font(.rounded(17, .semibold)).foregroundStyle(Theme.secondary)
-                    .frame(maxWidth: .infinity).padding(.vertical, 30).customRow()
+                    .frame(maxWidth: .infinity).padding(.vertical, 24).customRow()
             }
             ForEach(teams) { t in
                 Button { withAnimation(Theme.spring) { store.toggleTeam(t) } } label: {
                     let on = store.prefs.isFollowing(teamId: t.id, leagueKey: t.leagueKey)
-                    HStack(spacing: 14) {
+                    HStack(spacing: 11) {
                         StarDisc(on: on)
-                        TeamLogo(url: t.logoURL, size: 34, fallbackText: t.abbreviation)
+                        TeamLogo(url: t.logoURL, size: 27, fallbackText: t.abbreviation)
                         Text(t.name).font(.rounded(18, .semibold)).lineLimit(1)
                         Spacer()
                     }
-                    .padding(.vertical, 4)
+                    .padding(.vertical, 3)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .customRow()
             }
-            Color.clear.frame(height: 60).listRowBackground(Color.clear).listRowSeparator(.hidden)
+            Color.clear.frame(height: 48).listRowBackground(Color.clear).listRowSeparator(.hidden)
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .background(alignment: .top) { ScreenBackground(tint: tint) }
         .safeAreaInset(edge: .top, spacing: 0) {
-            VStack(spacing: 10) {
+            VStack(spacing: 8) {
                 HStack {
-                    CircleIconButton(systemImage: "chevron.backward", size: 44) { dismiss() }
+                    CircleIconButton(systemImage: "chevron.backward", size: 35) { dismiss() }
                     Spacer()
                 }
-                HStack(spacing: 12) {
-                    LeagueLogo(league: league, size: 40)
+                HStack(spacing: 9.5) {
+                    LeagueLogo(league: league, size: 32)
                     Text(league.name(L.language)).font(.rounded(28, .heavy)).lineLimit(1).minimumScaleFactor(0.6)
                 }
             }
-            .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 8)
+            .padding(.horizontal, 13).padding(.top, 6.5).padding(.bottom, 6.5)
             .pinnedTopBar()
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             SearchField(text: $query, prompt: L.s("Search"), focused: $searching)
-                .padding(.horizontal, 16).padding(.bottom, 8).padding(.top, 6)
+                .padding(.horizontal, 13).padding(.bottom, 6.5).padding(.top, 5)
                 .pinnedBottomBar()
         }
         .toolbar(.hidden, for: .navigationBar)

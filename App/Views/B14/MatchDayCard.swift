@@ -57,13 +57,13 @@ struct MatchDayCard: View {
         let left = Color(hex: TeamColor.usable(g.leftSide?.colorHex, g.leftSide?.altColorHex))
         let right = Color(hex: TeamColor.usable(g.rightSide?.colorHex, g.rightSide?.altColorHex))
         Button { Haptics.select(); router.open([g], at: g) } label: {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 11) {
                 topLine(g)
                 teams(g)
                 scorers(g)
                 if g.state == .pre, let st = (store.details[g.id]?.standings).flatMap({ Stakes.compute(game: g, teamId: teamId, tables: $0) })
                     ?? Stakes.compute(game: g, teamId: teamId, tables: store.standings[g.leagueKey] ?? []), !st.settled {
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: 5) {
                         Text(L.s("What's at stake")).overlineStyle()
                         StakesLine(stakes: st, compact: true)
                     }
@@ -71,21 +71,21 @@ struct MatchDayCard: View {
                 if g.state != .post, let lu = lineup(g) { lineupBlock(lu) }
                 TeamStreakChips(leagueKey: g.leagueKey, teamId: teamId, sport: g.sport, max: 3)
             }
-            .padding(18)
+            .padding(14.5)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 28, style: .continuous).fill(DS.night)
-                    RoundedRectangle(cornerRadius: 28, style: .continuous)
+                    RoundedRectangle(cornerRadius: 22.5, style: .continuous).fill(DS.night)
+                    RoundedRectangle(cornerRadius: 22.5, style: .continuous)
                         .fill(LinearGradient(colors: [left.opacity(0.55), right.opacity(0.55)], startPoint: .topLeading, endPoint: .topTrailing))
                         .mask(LinearGradient(colors: [.black, .black.opacity(0.25)], startPoint: .top, endPoint: .bottom))
                 }
             }
             .overlay {
-                RoundedRectangle(cornerRadius: 28, style: .continuous)
+                RoundedRectangle(cornerRadius: 22.5, style: .continuous)
                     .strokeBorder(g.isLive ? DS.coral.opacity(0.75) : Color.white.opacity(0.14), lineWidth: g.isLive ? 1.5 : 1)
             }
-            .contentShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 22.5, style: .continuous))
         }
         .buttonStyle(PressableRowStyle())
         .accessibilityHint(L.s("Opens the game"))
@@ -95,21 +95,21 @@ struct MatchDayCard: View {
     // MARK: parts
 
     private func topLine(_ g: Game) -> some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 6.5) {
             if g.isLive {
-                LiveCapsule(text: L.s("Live"), size: 12)
+                LiveCapsule(text: L.s("Live"), size: 9.5)
             } else {
                 Text(g.state == .post ? L.s("Full time") : L.s("Match day")).overlineStyle(g.state == .post ? DS.mist : DS.champagne)
             }
-            Text(LeagueCatalog.league(g.leagueKey)?.name(L.language) ?? "").font(.system(size: 13, weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1)
+            Text(LeagueCatalog.league(g.leagueKey)?.name(L.language) ?? "").font(.system(size: 10.5, weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1)
             Spacer(minLength: 6)
             if g.state == .pre, let w = weather {
-                HStack(spacing: 5) {
-                    Image(systemName: w.symbol).symbolRenderingMode(.multicolor).font(.system(size: 14, weight: .semibold))
-                    if let t = w.temp { Text(t).font(.num(14, .bold)).foregroundStyle(DS.pearl) } else { Text(w.text).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(DS.pearl) }
+                HStack(spacing: 4) {
+                    Image(systemName: w.symbol).symbolRenderingMode(.multicolor).font(.system(size: 11, weight: .semibold))
+                    if let t = w.temp { Text(t).font(.num(14, .bold)).foregroundStyle(DS.pearl) } else { Text(w.text).font(.system(size: 10.0, weight: .semibold)).foregroundStyle(DS.pearl) }
                     if let r = w.rain, r >= 20 { Text("\(r)%").font(.num(12, .semibold)).foregroundStyle(DS.sky) }
                 }
-                .padding(.horizontal, 10).frame(height: 28)
+                .padding(.horizontal, 8).frame(height: 22.5)
                 .background(Capsule().fill(Color.black.opacity(0.25)))
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(L.s("Weather at kick-off") + ": " + [w.text, w.temp].compactMap { $0 }.joined(separator: ", "))
@@ -118,9 +118,9 @@ struct MatchDayCard: View {
     }
 
     private func teams(_ g: Game) -> some View {
-        HStack(alignment: .center, spacing: 8) {
+        HStack(alignment: .center, spacing: 6.5) {
             side(g.leftSide)
-            VStack(spacing: 6) {
+            VStack(spacing: 5) {
                 switch g.state {
                 case .pre:
                     Text(GameText.time(g.date)).font(.num(26, .heavy)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.6)
@@ -131,17 +131,17 @@ struct MatchDayCard: View {
                     }
                 default:
                     let lt = hidden ? ResultTone.plain : GameText.tone(g.leftSide, in: g), rt = hidden ? ResultTone.plain : GameText.tone(g.rightSide, in: g)
-                    HStack(spacing: 8) {
-                        SpoilerScore(text: g.leftSide?.score ?? "0", hidden: hidden, size: 40, tone: lt, animated: true) { store.revealed.insert(g.id) }
+                    HStack(spacing: 6.5) {
+                        SpoilerScore(text: g.leftSide?.score ?? "0", hidden: hidden, size: 32, tone: lt, animated: true) { store.revealed.insert(g.id) }
                         Text("–").font(.num(24, .medium)).foregroundStyle(DS.slate)
-                        SpoilerScore(text: g.rightSide?.score ?? "0", hidden: hidden, size: 40, tone: rt, animated: true) { store.revealed.insert(g.id) }
+                        SpoilerScore(text: g.rightSide?.score ?? "0", hidden: hidden, size: 32, tone: rt, animated: true) { store.revealed.insert(g.id) }
                     }
                     .fixedSize()
-                    if g.isLive { LiveClockPill(game: g, size: 14) }
-                    else { Text(GameText.status(g)).font(.system(size: 13, weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1) }
+                    if g.isLive { LiveClockPill(game: g, size: 11) }
+                    else { Text(GameText.status(g)).font(.system(size: 10.5, weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1) }
                 }
             }
-            .frame(width: 128)
+            .frame(width: 102.5)
             side(g.rightSide)
         }
         .environment(\.layoutDirection, .leftToRight)
@@ -153,25 +153,25 @@ struct MatchDayCard: View {
         if g.state != .pre, !hidden, let goals = g.goals, !goals.isEmpty {
             let mine = goals.filter { $0.teamId == teamId }, theirs = goals.filter { $0.teamId != teamId }
             let line = { (gs: [RowGoal]) in gs.map { $0.name + " " + $0.minute + ($0.ownGoal ? " (" + L.s("OG") + ")" : "") }.joined(separator: ", ") }
-            VStack(alignment: .leading, spacing: 3) {
-                if !mine.isEmpty { Label { Text(line(mine)) } icon: { FootballMark(size: 13) }.foregroundStyle(DS.pearl) }
-                if !theirs.isEmpty { Label { Text(line(theirs)) } icon: { FootballMark(size: 13) }.foregroundStyle(DS.mist) }
+            VStack(alignment: .leading, spacing: 2.5) {
+                if !mine.isEmpty { Label { Text(line(mine)) } icon: { FootballMark(size: 10.5) }.foregroundStyle(DS.pearl) }
+                if !theirs.isEmpty { Label { Text(line(theirs)) } icon: { FootballMark(size: 10.5) }.foregroundStyle(DS.mist) }
             }
-            .font(.system(size: 13, weight: .medium)).lineLimit(2)
+            .font(.system(size: 10.5, weight: .medium)).lineLimit(2)
         }
     }
 
     private func side(_ c: Competitor?) -> some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 6.5) {
             if let c {
-                TeamLogo(url: c.logoURL, size: 60, fallbackText: c.abbreviation)
-                    .frame(width: 66, height: 66)
+                TeamLogo(url: c.logoURL, size: 48, fallbackText: c.abbreviation)
+                    .frame(width: 53, height: 53)
                     .overlay(alignment: .topTrailing) {
                         if c.id == teamId {
-                            Glyph(name: "star_on", size: 12).foregroundStyle(DS.mint).padding(3).background(Circle().fill(DS.night)).offset(x: 4, y: -2)
+                            Glyph(name: "star_on", size: 9.5).foregroundStyle(DS.mint).padding(2.5).background(Circle().fill(DS.night)).offset(x: 3, y: -2)
                         }
                     }
-                Text(c.displayShort).font(.system(size: 15.5, weight: .bold)).foregroundStyle(DS.pearl)
+                Text(c.displayShort).font(.system(size: 12.5, weight: .bold)).foregroundStyle(DS.pearl)
                     .lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.75)
             }
         }
@@ -199,13 +199,13 @@ struct MatchDayCard: View {
     }
 
     private func lineupBlock(_ lu: LineupInfo) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 5) {
                 Text(lu.title).overlineStyle(DS.mint)
                 if let f = lu.formation { Text(f).font(.num(12, .bold)).foregroundStyle(DS.mist) }
             }
             Text(lu.names.joined(separator: " · "))
-                .font(.system(size: 13.5, weight: .medium)).foregroundStyle(DS.pearl.opacity(0.85))
+                .font(.system(size: 11.0, weight: .medium)).foregroundStyle(DS.pearl.opacity(0.85))
                 .lineLimit(3).fixedSize(horizontal: false, vertical: true)
         }
     }

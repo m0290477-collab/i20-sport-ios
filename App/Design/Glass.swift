@@ -37,7 +37,7 @@ extension View {
 /// Round glass button (header search, share, close of a drawer …).
 struct GlassCircleButton: View {
     let glyph: String
-    var size: CGFloat = 44
+    var size: CGFloat = 35
     var tint: Color? = nil
     let action: () -> Void
     var body: some View {
@@ -71,11 +71,11 @@ struct GlassSegmented<T: Hashable>: View {
                     selection = item
                 } label: {
                     Text(title(item))
-                        .font(.system(size: 15.5, weight: on ? .semibold : .medium))
+                        .font(.system(size: 12.5, weight: on ? .semibold : .medium))
                         .foregroundStyle(on ? DS.pearl : DS.pearl.opacity(0.62))
                         .lineLimit(1).minimumScaleFactor(0.8)
                         .transaction { $0.animation = nil }
-                        .frame(maxWidth: .infinity).frame(height: 38)
+                        .frame(maxWidth: .infinity).frame(height: 30.5)
                         .background {
                             if on {
                                 Capsule().fill(tint.opacity(0.34))
@@ -90,7 +90,7 @@ struct GlassSegmented<T: Hashable>: View {
             }
         }
         .animation(DS.Motion.move, value: selection)
-        .padding(3)
+        .padding(2.5)
         .background(Capsule().fill(Color.black.opacity(0.22)))
         .overlay(Capsule().stroke(Color.white.opacity(0.08), lineWidth: 1))
     }

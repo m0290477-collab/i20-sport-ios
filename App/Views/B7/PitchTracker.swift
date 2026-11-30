@@ -19,10 +19,10 @@ struct PitchTrackerCard: View {
             let minute = game.clockSeconds.map { Int($0 / 60) } ?? now.0
             let shots = m.shots.filter { $0.minute >= minute - 10 }
             let last = m.events.last { ["Goal", "Card", "Substitution", "VAR"].contains($0.type) }
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 9.5) {
                 V2CardHeader(symbol: "sportscourt.fill", tint: Theme.brand, title: L.s("Live pitch"), trailing: "\(minute)'")
-                HStack(spacing: 8) {
-                    Circle().fill(homePush ? homeColor : awayColor).frame(width: 10, height: 10)
+                HStack(spacing: 6.5) {
+                    Circle().fill(homePush ? homeColor : awayColor).frame(width: 8, height: 8)
                     Text(phase(strength: strength, team: (homePush ? game.home : game.away)?.shortName ?? ""))
                         .font(.rounded(17, .heavy)).lineLimit(1).minimumScaleFactor(0.8)
                     Spacer()
@@ -33,18 +33,18 @@ struct PitchTrackerCard: View {
                     .animation(reduceMotion ? nil : .easeInOut(duration: 0.6), value: value)
                     .environment(\.layoutDirection, .leftToRight)
                 PressureStrip(points: Array(m.momentum.suffix(15)), homeColor: homeColor, awayColor: awayColor)
-                    .frame(height: 34)
+                    .frame(height: 27)
                     .environment(\.layoutDirection, .leftToRight)
                 if let e = last {
-                    HStack(spacing: 8) {
+                    HStack(spacing: 6.5) {
                         Text(e.clock).font(.num(14, .heavy)).monospacedDigit().foregroundStyle(Theme.brand)
                         Text(lastText(e)).font(.rounded(14, .semibold)).lineLimit(1)
                         Spacer()
                         let t = e.isHome ? game.home : game.away
-                        TeamLogo(url: t?.logoURL, size: 20, fallbackText: t?.abbreviation ?? "")
+                        TeamLogo(url: t?.logoURL, size: 16, fallbackText: t?.abbreviation ?? "")
                     }
-                    .padding(10)
-                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white.opacity(0.06)))
+                    .padding(8)
+                    .background(RoundedRectangle(cornerRadius: 9.5, style: .continuous).fill(Color.white.opacity(0.06)))
                 }
                 Text(L.s("Illustrative: built from match momentum and events, not player tracking. Updates every few seconds."))
                     .font(.rounded(11, .medium)).foregroundStyle(Theme.tertiary)
@@ -91,7 +91,7 @@ struct TrackerPitch: View, Animatable {
         Canvas { ctx, size in
             let w = size.width, h = size.height
             let r = CGRect(x: 8, y: 8, width: w - 16, height: h - 16)
-            ctx.fill(Path(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: 18),
+            ctx.fill(Path(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: 14.5),
                      with: .linearGradient(Gradient(colors: [Color(red: 0.10, green: 0.36, blue: 0.20), Color(red: 0.07, green: 0.28, blue: 0.16)]), startPoint: .zero, endPoint: CGPoint(x: w, y: 0)))
             for i in 0..<8 where i % 2 == 0 {
                 ctx.fill(Path(CGRect(x: r.minX + r.width * CGFloat(i) / 8, y: r.minY, width: r.width / 8, height: r.height)), with: .color(.white.opacity(0.03)))

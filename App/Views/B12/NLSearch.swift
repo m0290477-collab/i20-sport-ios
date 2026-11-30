@@ -212,9 +212,9 @@ struct NLSearchResults: View {
         VStack(spacing: 0) {
             Color.clear.frame(height: 0)   // keeps the view mounted (its task parses every query)
             if filter.meaningful || filter.player != nil && filter.goals {
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack(spacing: 8) {
-                        I20Icon("sparkles", size: 13, weight: .bold).foregroundStyle(DS.lilac)
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 6.5) {
+                        I20Icon("sparkles", size: 10.5, weight: .bold).foregroundStyle(DS.lilac)
                         Text(title).font(.rounded(15, .bold)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.75)
                         Spacer(minLength: 0)
                     }
@@ -229,15 +229,15 @@ struct NLSearchResults: View {
                         VStack(spacing: 0) {
                             ForEach(Array(goals.prefix(12).enumerated()), id: \.offset) { _, x in
                                 Button { router.open([x.0], at: x.0) } label: {
-                                    HStack(spacing: 10) {
-                                        Glyph(name: "soccer", size: 16).foregroundStyle(DS.mint)
-                                        Text(x.1.clock).font(.num(14, .bold)).foregroundStyle(DS.pearl).frame(width: 48, alignment: .leading)
+                                    HStack(spacing: 8) {
+                                        Glyph(name: "soccer", size: 13).foregroundStyle(DS.mint)
+                                        Text(x.1.clock).font(.num(14, .bold)).foregroundStyle(DS.pearl).frame(width: 38.5, alignment: .leading)
                                         Text(goalLine(x.0, x.1))
                                             .font(.rounded(14, .semibold)).foregroundStyle(Theme.secondary).lineLimit(1).minimumScaleFactor(0.75)
                                         Spacer(minLength: 0)
                                         Text(GameText.dayTime(x.0.date)).font(.rounded(12, .medium)).foregroundStyle(Theme.tertiary).lineLimit(1)
                                     }
-                                    .padding(.vertical, 9).contentShape(Rectangle())
+                                    .padding(.vertical, 7).contentShape(Rectangle())
                                 }
                                 .buttonStyle(.plain)
                                 Divider().overlay(Theme.hairline)
@@ -252,7 +252,7 @@ struct NLSearchResults: View {
                             }
                         }
                     } else if goals.isEmpty, filter.player == nil {
-                        Text(L.s("No games found")).font(.rounded(14, .medium)).foregroundStyle(Theme.tertiary).padding(.vertical, 6)
+                        Text(L.s("No games found")).font(.rounded(14, .medium)).foregroundStyle(Theme.tertiary).padding(.vertical, 5)
                     }
                 }
                 .card(tint: DS.lilac.opacity(0.25))

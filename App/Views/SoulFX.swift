@@ -119,9 +119,9 @@ private struct GoalFlash: ViewModifier {
             .overlay {
                 if glow > 0 {
                     let c = (chipLeft ?? true) ? leftColor : rightColor
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
                         .strokeBorder(c.opacity(0.9 * glow), lineWidth: 2)
-                        .shadow(color: c.opacity(0.8 * glow), radius: 10)
+                        .shadow(color: c.opacity(0.8 * glow), radius: 8)
                         .allowsHitTesting(false)
                 }
             }
@@ -132,18 +132,18 @@ private struct GoalFlash: ViewModifier {
                     let b: Color = fromLeft ? Color.clear : rightColor.opacity(0.45)
                     LinearGradient(colors: [a, b], startPoint: .leading, endPoint: .trailing)
                         .opacity(flash)
-                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .clipShape(RoundedRectangle(cornerRadius: 9.5, style: .continuous))
                         .allowsHitTesting(false)
                 }
             }
             .overlay(alignment: .top) {
                 if let l = chipLeft {
                     Text(L.s("GOAL"))
-                        .font(.system(size: 10.5, weight: .heavy, design: .rounded)).tracking(L.isArabic ? 0 : 1)
+                        .font(.system(size: 8.5, weight: .heavy, design: .rounded)).tracking(L.isArabic ? 0 : 1)
                         .foregroundStyle(.black)
-                        .padding(.horizontal, 7).padding(.vertical, 2.5)
+                        .padding(.horizontal, 5.5).padding(.vertical, 2.0)
                         .background(Capsule().fill(l ? leftColor : rightColor).overlay(Capsule().fill(.white.opacity(0.25))))
-                        .offset(y: -6)
+                        .offset(y: -5)
                         .transition(reduce ? AnyTransition.opacity : AnyTransition.scale(scale: 0.6).combined(with: .opacity))
                         .allowsHitTesting(false)
                 }
@@ -274,12 +274,12 @@ struct RefreshBall: View {
     var body: some View {
         let k = min(pull / 80, 1)
         Image(systemName: "soccerball")
-            .font(.system(size: 22, weight: .semibold))
+            .font(.system(size: 17.5, weight: .semibold))
             .foregroundStyle(DS.pearl)
             .rotationEffect(.degrees(reduce ? 0 : Double(pull) * 3 + spin))
             .scaleEffect(0.5 + 0.5 * (refreshing ? 1 : k))
             .opacity(refreshing ? 1 : Double(k))
-            .frame(height: 30)
+            .frame(height: 24)
             .onChange(of: refreshing) { _, r in
                 guard r, !reduce else { spin = 0; return }
                 withAnimation(.linear(duration: 0.9)) { spin += 360 }

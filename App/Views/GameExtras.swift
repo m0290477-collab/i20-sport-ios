@@ -52,7 +52,7 @@ struct CatchUpCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6.5) {
             Label(L.s("30-second catch-up"), systemImage: "stopwatch").font(.rounded(18, .heavy))
             ForEach(lines, id: \.self) { Text($0).font(.rounded(15, .regular)).fixedSize(horizontal: false, vertical: true) }
         }

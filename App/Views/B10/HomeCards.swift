@@ -10,9 +10,9 @@ struct MyTeamsSummaryCard: View {
     /// and its last results. Build 18: no longer a Home card (owner), so this is its only form.
     var body: some View {
         let teams = Array(store.prefs.followedTeams.prefix(12))
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 3) {
             Text(L.s("Next and last games")).font(.rounded(13, .bold)).foregroundStyle(Theme.tertiary)
-                .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 4)
+                .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 3)
             ForEach(Array(teams.enumerated()), id: \.element.id) { i, t in
                 if i > 0 { Rectangle().fill(DS.separator).frame(height: 1) }
                 row(t)
@@ -35,18 +35,18 @@ struct MyTeamsSummaryCard: View {
         let next = page?.schedule.first { $0.state == .pre && $0.date > now } ?? page?.schedule.first { $0.isLive }
         let last = (page?.schedule.filter { $0.state == .post } ?? []).suffix(5)
         return Button { router.push(TeamRef(leagueKey: t.leagueKey, teamId: t.teamId)) } label: {
-            HStack(alignment: .center, spacing: 12) {
-                TeamLogo(url: t.logoURL, size: 40, fallbackText: t.abbreviation).frame(width: 44, height: 44)
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(spacing: 6) {
-                        Text(t.displayName).font(.system(size: 16, weight: .semibold)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.8)
+            HStack(alignment: .center, spacing: 9.5) {
+                TeamLogo(url: t.logoURL, size: 32, fallbackText: t.abbreviation).frame(width: 35, height: 35)
+                VStack(alignment: .leading, spacing: 2.5) {
+                    HStack(spacing: 5) {
+                        Text(t.displayName).font(.system(size: 13, weight: .semibold)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.8)
                         if let st = standing(t) { Text(st).font(.num(12, .medium)).foregroundStyle(DS.slate).lineLimit(1) }
                     }
-                    if let next { Text(nextLine(t, next)).font(.system(size: 12.5, weight: .medium)).foregroundStyle(DS.mist).lineLimit(1).minimumScaleFactor(0.8) }
+                    if let next { Text(nextLine(t, next)).font(.system(size: 10.0, weight: .medium)).foregroundStyle(DS.mist).lineLimit(1).minimumScaleFactor(0.8) }
                     if !last.isEmpty {
-                        HStack(spacing: 4) {
+                        HStack(spacing: 3) {
                             ForEach(Array(last), id: \.id) { g in formChip(result(t, g)) }
-                            if let l = last.last { Text(lastLine(t, l)).font(.system(size: 11.5, weight: .medium)).foregroundStyle(DS.slate).lineLimit(1).padding(.leading, 4) }
+                            if let l = last.last { Text(lastLine(t, l)).font(.system(size: 9.0, weight: .medium)).foregroundStyle(DS.slate).lineLimit(1).padding(.leading, 3) }
                         }
                         .environment(\.layoutDirection, .leftToRight)
                     }
@@ -54,7 +54,7 @@ struct MyTeamsSummaryCard: View {
                 Spacer(minLength: 4)
                 if let next { countdown(next) }
             }
-            .padding(.vertical, 10)
+            .padding(.vertical, 8)
             .contentShape(Rectangle())
         }
         .buttonStyle(PressableRowStyle())
@@ -95,9 +95,9 @@ struct MyTeamsSummaryCard: View {
             case .l: return (L.s("L"), DS.coralText)
             }
         }()
-        return Text(txt).font(.system(size: 10.5, weight: .heavy)).foregroundStyle(col)
-            .frame(width: 18, height: 18)
-            .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(col.opacity(0.16)))
+        return Text(txt).font(.system(size: 8.5, weight: .heavy)).foregroundStyle(col)
+            .frame(width: 14.5, height: 14.5)
+            .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(col.opacity(0.16)))
     }
 
     private func lastLine(_ t: FollowedTeam, _ g: Game) -> String {
@@ -111,7 +111,7 @@ struct MyTeamsSummaryCard: View {
         let days = Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: Date()), to: Calendar.current.startOfDay(for: g.date)).day ?? 0
         return VStack(spacing: 0) {
             if g.isLive {
-                LiveCapsule(text: L.s("Live"), size: 12)
+                LiveCapsule(text: L.s("Live"), size: 9.5)
             } else if days <= 0 {
                 // Kick-off today: a ticking countdown ("2:14:05"), refreshed every second while on screen.
                 Ticking(every: 1) { tickDate in
@@ -119,13 +119,13 @@ struct MyTeamsSummaryCard: View {
                     Text(left > 0 ? String(format: "%d:%02d:%02d", left / 3600, left % 3600 / 60, left % 60) : GameText.time(g.date))
                         .font(.num(15, .bold)).foregroundStyle(DS.pearl).monospacedDigit()
                 }
-                Text(L.s("Today")).font(.system(size: 11, weight: .semibold)).foregroundStyle(DS.slate)
+                Text(L.s("Today")).font(.system(size: 9, weight: .semibold)).foregroundStyle(DS.slate)
             } else {
                 Text("\(days)").font(.num(20, .bold)).foregroundStyle(DS.pearl)
-                Text(days == 1 ? L.s("day") : L.s("days")).font(.system(size: 11, weight: .semibold)).foregroundStyle(DS.slate)
+                Text(days == 1 ? L.s("day") : L.s("days")).font(.system(size: 9, weight: .semibold)).foregroundStyle(DS.slate)
             }
         }
-        .frame(minWidth: 44)
+        .frame(minWidth: 35)
     }
 }
 

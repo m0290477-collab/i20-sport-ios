@@ -12,11 +12,11 @@ struct PlayHubView: View {
     var body: some View {
         @Bindable var r = router
         VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 8) {
                 MainTitle(title: L.s("Play"), glyph: "play", tint: DS.sky, subtitle: L.s("Just for fun · no money"))
                 GlassSegmented(items: MainSection.playGames, selection: $r.playGame, tint: Color(hex: router.playGame.tintHex)) { $0.title }
             }
-            .padding(.horizontal, 16).padding(.bottom, 6)
+            .padding(.horizontal, 13).padding(.bottom, 5)
             Group {
                 switch router.playGame {
                 case .quiz: LegendsQuizView()

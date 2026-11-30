@@ -66,20 +66,20 @@ struct LineupTabV3: View, Equatable {
         let modes = LineupBadge.allCases.filter { $0.available(side) }
         let defaultMode: LineupBadge? = (game.state != .pre && modes.contains(.rating)) ? .rating : modes.first
         let mode = badge.flatMap { modes.contains($0) ? $0 : nil } ?? defaultMode
-        VStack(spacing: 12) {
+        VStack(spacing: 9.5) {
             Segmented(items: game.homeFirst ? [true, false] : [false, true], selection: $showHome) { isHome in
                 isHome ? "\(game.home?.abbreviation ?? "") \(home.formation ?? "")" : "\(game.away?.abbreviation ?? "") \(away.formation ?? "")"
             }
             if side.lineupType == "predicted" {
                 Label(L.s("Predicted lineup"), systemImage: "sparkles").font(.rounded(13, .heavy)).foregroundStyle(Theme.gold)
             }
-            VStack(spacing: 10) {
+            VStack(spacing: 8) {
                 if modes.count > 1 {
                     ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 6) {
+                        HStack(spacing: 5) {
                             ForEach(modes) { m in
                                 Button { withAnimation(Theme.ease) { badge = m }; Haptics.select() } label: {
-                                    Text(m.title).font(.rounded(13, .heavy)).padding(.horizontal, 12).frame(height: 32)
+                                    Text(m.title).font(.rounded(13, .heavy)).padding(.horizontal, 9.5).frame(height: 25.5)
                                         .foregroundStyle(mode == m ? Color.black : .white)
                                         .background(Capsule().fill(mode == m ? Color.white : Color.white.opacity(0.10)))
                                 }
@@ -124,8 +124,8 @@ struct LineupTabV3: View, Equatable {
             case nil: return nil
             }
         }()
-        return HStack(spacing: 10) {
-            TeamLogo(url: team?.logoURL, size: 26, fallbackText: team?.abbreviation ?? "")
+        return HStack(spacing: 8) {
+            TeamLogo(url: team?.logoURL, size: 21, fallbackText: team?.abbreviation ?? "")
             Text(team?.shortName ?? side.name).font(.rounded(16, .heavy)).lineLimit(1).minimumScaleFactor(0.8)
             Spacer(minLength: 6)
             if let a = agg {
@@ -135,11 +135,11 @@ struct LineupTabV3: View, Equatable {
                 }
             }
             if let f = side.formation {
-                Text(f).font(.num(13, .heavy)).monospacedDigit().padding(.horizontal, 9).frame(height: 26)
+                Text(f).font(.num(13, .heavy)).monospacedDigit().padding(.horizontal, 7).frame(height: 21)
                     .background(Capsule().fill(color.opacity(0.35)))
             }
         }
-        .padding(.horizontal, 6)
+        .padding(.horizontal, 5)
     }
 
     // MARK: coaches
@@ -150,9 +150,9 @@ struct LineupTabV3: View, Equatable {
         if hc != nil || ac != nil {
             let left = game.homeFirst ? (hc, game.home, homeColor) : (ac, game.away, awayColor)
             let right = game.homeFirst ? (ac, game.away, awayColor) : (hc, game.home, homeColor)
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 8) {
                 Text(L.s("Coach")).font(.rounded(18, .heavy))
-                HStack(spacing: 10) {
+                HStack(spacing: 8) {
                     coach(left.0, team: left.1, color: left.2)
                     coach(right.0, team: right.1, color: right.2)
                 }
@@ -165,18 +165,18 @@ struct LineupTabV3: View, Equatable {
     @ViewBuilder private func coach(_ c: MCCoach?, team: Competitor?, color: Color) -> some View {
         if let c {
             NavigationLink(value: InfoRef.coach(c, team: team?.name ?? "", teamLogo: team?.logoURL, colorHex: team?.colorHex)) {
-                VStack(spacing: 6) {
+                VStack(spacing: 5) {
                     PlayerDot(urls: c.id.flatMap { URL(string: "https://images.fotmob.com/image_resources/playerimages/\($0).png") }.map { [$0] } ?? [],
-                              number: "", color: color, size: 52, name: c.name)
+                              number: "", color: color, size: 41.5, name: c.name)
                         .background(Circle().fill(Color.white.opacity(0.9)))
-                        .overlay(alignment: .bottomTrailing) { TeamLogo(url: team?.logoURL, size: 18).offset(x: 4, y: 2) }
-                    HStack(spacing: 4) {
-                        if let f = c.flag { Text(f).font(.system(size: 12)) }
+                        .overlay(alignment: .bottomTrailing) { TeamLogo(url: team?.logoURL, size: 14.5).offset(x: 3, y: 2) }
+                    HStack(spacing: 3) {
+                        if let f = c.flag { Text(f).font(.system(size: 9.5)) }
                         Text(c.name).font(.rounded(14, .bold)).lineLimit(2).multilineTextAlignment(.center)
                     }
                     .fixedSize(horizontal: false, vertical: true)
                 }
-                .frame(maxWidth: .infinity).padding(.vertical, 6).contentShape(Rectangle())
+                .frame(maxWidth: .infinity).padding(.vertical, 5).contentShape(Rectangle())
             }
             .buttonStyle(PressableRowStyle())
         } else {
@@ -190,24 +190,24 @@ struct LineupTabV3: View, Equatable {
         let came = side.subs.filter { $0.subIn != nil }.sorted { ($0.subIn ?? 0) < ($1.subIn ?? 0) }
         let all = came + side.subs.filter { $0.subIn == nil }
         if !all.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 8) {
                 Text(L.s("Bench")).font(.rounded(18, .heavy))
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10, alignment: .leading), GridItem(.flexible(), spacing: 10, alignment: .leading)], spacing: 12) {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 8, alignment: .leading), GridItem(.flexible(), spacing: 8, alignment: .leading)], spacing: 9.5) {
                     ForEach(all) { p in
                         PlayerLink(ref: ref(p, teamId: teamId)) {
-                            HStack(spacing: 8) {
-                                PlayerFaceAsync(name: p.name, number: p.number, color: color, size: 36, photoId: p.id)
+                            HStack(spacing: 6.5) {
+                                PlayerFaceAsync(name: p.name, number: p.number, color: color, size: 29, photoId: p.id)
                                     .overlay(alignment: .topTrailing) {
-                                        if let r = p.rating { RatingBadge(rating: r).offset(x: 10, y: -4) }
+                                        if let r = p.rating { RatingBadge(rating: r).offset(x: 8, y: -3) }
                                     }
                                 VStack(alignment: .leading, spacing: 1) {
-                                    HStack(spacing: 4) {
+                                    HStack(spacing: 3) {
                                         Text((p.number.isEmpty ? "" : p.number + " ") + Self.short(p.name)).font(.rounded(14, .bold)).lineLimit(1).minimumScaleFactor(0.8)
-                                        NewBadge(name: p.name, team: side.name, size: 8)
+                                        NewBadge(name: p.name, team: side.name, size: 6.5)
                                     }
-                                    HStack(spacing: 4) {
+                                    HStack(spacing: 3) {
                                         if let m = p.subIn {
-                                            I20Icon("arrow.up", size: 9, weight: .black).foregroundStyle(Theme.brand)
+                                            I20Icon("arrow.up", size: 7, weight: .black).foregroundStyle(Theme.brand)
                                             Text("\(m)'").font(.num(11, .heavy)).monospacedDigit().foregroundStyle(Theme.secondary)
                                         }
                                         if let pos = p.pos { Text(SlotPicker.position(pos)).font(.rounded(11, .semibold)).foregroundStyle(Theme.tertiary).lineLimit(1) }
@@ -215,7 +215,7 @@ struct LineupTabV3: View, Equatable {
                                 }
                                 Spacer(minLength: 0)
                             }
-                            .frame(minHeight: 44).contentShape(Rectangle())
+                            .frame(minHeight: 35).contentShape(Rectangle())
                         }
                         .buttonStyle(PressableRowStyle())
                     }
@@ -270,7 +270,7 @@ struct BadgePitch: View {
     var body: some View {
         GeometryReader { geo in
             ZStack {
-                RoundedRectangle(cornerRadius: 16).fill(LinearGradient(colors: [Color(red: 0.10, green: 0.36, blue: 0.20), Color(red: 0.07, green: 0.28, blue: 0.16)], startPoint: .top, endPoint: .bottom))
+                RoundedRectangle(cornerRadius: 13).fill(LinearGradient(colors: [Color(red: 0.10, green: 0.36, blue: 0.20), Color(red: 0.07, green: 0.28, blue: 0.16)], startPoint: .top, endPoint: .bottom))
                 PitchMarkings().stroke(Color.white.opacity(0.22), lineWidth: 1.2)
                 ForEach(side.starters) { p in
                     PlayerLink(ref: playerRef(p)) { face(p) }
@@ -278,7 +278,7 @@ struct BadgePitch: View {
                 }
             }
         }
-        .frame(height: 490)
+        .frame(height: 392)
         .environment(\.layoutDirection, .leftToRight)
     }
 
@@ -293,52 +293,52 @@ struct BadgePitch: View {
         return VStack(spacing: 2) {
             if let m = p.subOut {
                 HStack(spacing: 1) {
-                    I20Icon("arrow.down", size: 7, weight: .heavy).foregroundStyle(DS.coral)
-                    Text("\(m)'").font(.system(size: 8.5, weight: .heavy)).monospacedDigit().foregroundStyle(DS.pearl)
+                    I20Icon("arrow.down", size: 5.5, weight: .heavy).foregroundStyle(DS.coral)
+                    Text("\(m)'").font(.system(size: 7.0, weight: .heavy)).monospacedDigit().foregroundStyle(DS.pearl)
                 }
-                .padding(.horizontal, 3).frame(height: 12).background(Capsule().fill(Color.black.opacity(0.55)))
+                .padding(.horizontal, 2.5).frame(height: 9.5).background(Capsule().fill(Color.black.opacity(0.55)))
             } else {
-                Color.clear.frame(height: 12)
+                Color.clear.frame(height: 9.5)
             }
-            PlayerFaceAsync(name: p.name, number: p.number, color: color, size: 40, photoId: p.id)
-                .overlay(alignment: .topTrailing) { badge(p).offset(x: 14, y: -6) }
+            PlayerFaceAsync(name: p.name, number: p.number, color: color, size: 32, photoId: p.id)
+                .overlay(alignment: .topTrailing) { badge(p).offset(x: 11, y: -5) }
                 .overlay(alignment: .topLeading) {
                     if let card {
                         RoundedRectangle(cornerRadius: 1.5).fill(card == .yellow ? Color.yellow : card == .secondYellow ? Color.orange : Color.red)
-                            .frame(width: 8, height: 11).overlay(RoundedRectangle(cornerRadius: 1.5).strokeBorder(Color.black.opacity(0.35), lineWidth: 0.6))
-                            .offset(x: -3, y: -2)
+                            .frame(width: 6.5, height: 9).overlay(RoundedRectangle(cornerRadius: 1.5).strokeBorder(Color.black.opacity(0.35), lineWidth: 0.6))
+                            .offset(x: -2.5, y: -2)
                     }
                 }
                 .overlay(alignment: .bottomTrailing) {
                     if goals > 0 || own {
                         HStack(spacing: 1) {
-                            if goals > 0 { I20Icon(EventIcon.goal.symbol, size: 9, weight: .bold).foregroundStyle(.white) }
-                            if goals > 1 { Text("\(goals)").font(.system(size: 8, weight: .heavy)).foregroundStyle(.white) }
-                            if own { I20Icon(EventIcon.ownGoal.symbol, size: 9, weight: .bold).foregroundStyle(DS.coral) }
+                            if goals > 0 { I20Icon(EventIcon.goal.symbol, size: 7, weight: .bold).foregroundStyle(.white) }
+                            if goals > 1 { Text("\(goals)").font(.system(size: 6.5, weight: .heavy)).foregroundStyle(.white) }
+                            if own { I20Icon(EventIcon.ownGoal.symbol, size: 7, weight: .bold).foregroundStyle(DS.coral) }
                         }
-                        .padding(2).background(Capsule().fill(Color.black.opacity(0.65))).offset(x: 8, y: 4)
+                        .padding(2).background(Capsule().fill(Color.black.opacity(0.65))).offset(x: 6.5, y: 3)
                     } else {
-                        NewBadge(name: p.name, team: side.name, size: 7).offset(x: 16, y: 2)
+                        NewBadge(name: p.name, team: side.name, size: 5.5).offset(x: 13, y: 2)
                     }
                 }
                 .overlay(alignment: .bottomLeading) {
                     if assists > 0 {
                         HStack(spacing: 1) {
-                            I20Icon(EventIcon.assist.symbol, size: 8, weight: .bold).foregroundStyle(DS.mint)
-                            if assists > 1 { Text("\(assists)").font(.system(size: 8, weight: .heavy)).foregroundStyle(.white) }
+                            I20Icon(EventIcon.assist.symbol, size: 6.5, weight: .bold).foregroundStyle(DS.mint)
+                            if assists > 1 { Text("\(assists)").font(.system(size: 6.5, weight: .heavy)).foregroundStyle(.white) }
                         }
-                        .padding(2).background(Capsule().fill(Color.black.opacity(0.65))).offset(x: -8, y: 4)
+                        .padding(2).background(Capsule().fill(Color.black.opacity(0.65))).offset(x: -6.5, y: 3)
                     }
                 }
             HStack(spacing: 2) {
                 if p.captain {
-                    Text("C").font(.system(size: 8, weight: .black)).foregroundStyle(Color.black)
-                        .frame(width: 11, height: 11).background(Circle().fill(DS.champagne))
+                    Text("C").font(.system(size: 6.5, weight: .black)).foregroundStyle(Color.black)
+                        .frame(width: 9, height: 9).background(Circle().fill(DS.champagne))
                 }
                 Text("\(p.number) \(p.name.split(separator: " ").last.map(String.init) ?? p.name)")
-                    .font(.system(size: 10, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                    .font(.system(size: 8, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
             }
-            .frame(width: 80)
+            .frame(width: 64)
         }
     }
 
@@ -347,14 +347,14 @@ struct BadgePitch: View {
         case .rating: if let r = p.rating { RatingBadge(rating: r, star: p.name == potm).scaleEffect(1.15) }
         case .value: if let v = p.value { pill(MoneyShort.s(v), Color(red: 0.2, green: 0.45, blue: 0.95)) }
         case .age: if let a = p.age { pill("\(a)", Color(white: 0.25)) }
-        case .country: if let f = p.flag { Text(f).font(.system(size: 15)).shadow(color: .black.opacity(0.4), radius: 1) }
+        case .country: if let f = p.flag { Text(f).font(.system(size: 12)).shadow(color: .black.opacity(0.4), radius: 1) }
         case nil: EmptyView()
         }
     }
 
     private func pill(_ t: String, _ c: Color) -> some View {
-        Text(t).font(.system(size: 9, weight: .heavy)).monospacedDigit().foregroundStyle(.white)
-            .padding(.horizontal, 4).padding(.vertical, 1).background(Capsule().fill(c))
+        Text(t).font(.system(size: 7, weight: .heavy)).monospacedDigit().foregroundStyle(.white)
+            .padding(.horizontal, 3).padding(.vertical, 1).background(Capsule().fill(c))
             .fixedSize()
     }
 }

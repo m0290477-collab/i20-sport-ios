@@ -13,8 +13,8 @@ struct MatchPeopleCard: View {
         let homeCoach = mc.homeCoachInfo ?? mc.homeCoach.map { MCCoach(id: nil, name: $0, age: nil, country: nil) }
         let awayCoach = mc.awayCoachInfo ?? mc.awayCoach.map { MCCoach(id: nil, name: $0, age: nil, country: nil) }
         if mc.info?.referee != nil || mc.info?.venue != nil || homeCoach != nil || awayCoach != nil {
-            VStack(alignment: .leading, spacing: 6) {
-                V2CardHeader(symbol: "person.3.fill", tint: Theme.secondary, title: L.s("People & place")).padding(.bottom, 4)
+            VStack(alignment: .leading, spacing: 5) {
+                V2CardHeader(symbol: "person.3.fill", tint: Theme.secondary, title: L.s("People & place")).padding(.bottom, 3)
                 if let r = mc.info?.referee {
                     InfoLinkRow(ref: .referee(r, league: game.leagueKey), symbol: "flag.fill", title: L.s("Referee"), value: r.name, tint: Theme.gold)
                 }
@@ -49,28 +49,28 @@ struct TeamCompareCard: View {
     var body: some View {
         Group {
             if let h = hc, let a = ac, !h.last10.isEmpty, !a.last10.isEmpty {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 11) {
                     V2CardHeader(symbol: "hexagon.fill", tint: Theme.brand, title: L.s("Team comparison"), trailing: L.s("Last 10 matches"))
-                    HStack(spacing: 14) {
+                    HStack(spacing: 11) {
                         legend(game.home, homeColor)
                         legend(game.away, awayColor)
                     }
                     RadarChart(axes: axes(h, a).map(\.0), home: axes(h, a).map(\.1), away: axes(h, a).map(\.2), homeColor: homeColor, awayColor: awayColor)
-                        .frame(height: 230)
+                        .frame(height: 184)
                     wdl(game.home, h, homeColor)
                     wdl(game.away, a, awayColor)
                     VStack(spacing: 0) {
                         ForEach(Array(lines(h, a).enumerated()), id: \.offset) { _, l in
                             HStack {
                                 Text(l.home).font(.num(17, .heavy)).monospacedDigit().foregroundStyle(better(l, home: true) ? homeColor.readable : .white)
-                                    .frame(width: 64, alignment: .leading)
+                                    .frame(width: 51, alignment: .leading)
                                 Spacer()
                                 Text(l.title).font(.rounded(14, .semibold)).foregroundStyle(Theme.secondary)
                                 Spacer()
                                 Text(l.away).font(.num(17, .heavy)).monospacedDigit().foregroundStyle(better(l, home: false) ? awayColor.readable : .white)
-                                    .frame(width: 64, alignment: .trailing)
+                                    .frame(width: 51, alignment: .trailing)
                             }
-                            .padding(.vertical, 9)
+                            .padding(.vertical, 7)
                             Rectangle().fill(Theme.hairline).frame(height: 1)
                         }
                     }
@@ -97,8 +97,8 @@ struct TeamCompareCard: View {
     }
 
     private func legend(_ c: Competitor?, _ color: Color) -> some View {
-        HStack(spacing: 6) {
-            Circle().fill(color).frame(width: 10, height: 10)
+        HStack(spacing: 5) {
+            Circle().fill(color).frame(width: 8, height: 8)
             Text(c?.displayShort ?? "").font(.rounded(14, .bold)).lineLimit(1)
         }
     }
@@ -138,9 +138,9 @@ struct TeamCompareCard: View {
     private func wdl(_ c: Competitor?, _ t: TeamCentre, _ color: Color) -> some View {
         let w = t.last10.filter { $0.result == "W" }.count, d = t.last10.filter { $0.result == "D" }.count, l = t.last10.filter { $0.result == "L" }.count
         let total = Double(max(w + d + l, 1))
-        return VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
-                TeamLogo(url: c?.logoURL, size: 22, fallbackText: c?.abbreviation ?? "")
+        return VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 6.5) {
+                TeamLogo(url: c?.logoURL, size: 17.5, fallbackText: c?.abbreviation ?? "")
                 Text(c?.displayShort ?? "").font(.rounded(15, .bold)).lineLimit(1)
                 Spacer()
                 Text(L.f("%dW %dD %dL", w, d, l)).font(.num(14, .heavy)).monospacedDigit().foregroundStyle(Theme.secondary)
@@ -152,12 +152,12 @@ struct TeamCompareCard: View {
                     if l > 0 { Capsule().fill(Color(red: 0.88, green: 0.26, blue: 0.24)) }
                 }
             }
-            .frame(height: 10)
-            HStack(spacing: 4) {
+            .frame(height: 8)
+            HStack(spacing: 3) {
                 ForEach(Array(t.last10.reversed().enumerated()), id: \.offset) { _, f in
                     Text(L.s(f.result)).font(.rounded(11, .heavy)).foregroundStyle(.white)
-                        .frame(maxWidth: .infinity).frame(height: 22)
-                        .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(f.result == "W" ? Color(red: 0.13, green: 0.62, blue: 0.36) : f.result == "L" ? Color(red: 0.86, green: 0.24, blue: 0.22) : Color.white.opacity(0.22)))
+                        .frame(maxWidth: .infinity).frame(height: 17.5)
+                        .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(f.result == "W" ? Color(red: 0.13, green: 0.62, blue: 0.36) : f.result == "L" ? Color(red: 0.86, green: 0.24, blue: 0.22) : Color.white.opacity(0.22)))
                 }
             }
         }
@@ -262,54 +262,54 @@ struct FanRatingsCard: View {
             let color = showHome ? homeColor : awayColor
             let players = side.starters + side.subs.filter { $0.subIn != nil }
             let k = store.key(game)
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 8) {
                 V2CardHeader(symbol: "star.bubble.fill", tint: Theme.gold, title: L.s("Fan ratings"), trailing: L.s("Rate 1–10"))
                 Segmented(items: [true, false], selection: $showHome) { $0 ? (game.home?.shortName ?? "") : (game.away?.shortName ?? "") }
                 ForEach(players) { p in
                     let agg = store.players[k]?[p.id]
                     let my = store.mine[k]?[p.id]
-                    VStack(spacing: 8) {
+                    VStack(spacing: 6.5) {
                         Button { withAnimation(Theme.ease) { open = open == p.id ? nil : p.id } } label: {
-                            HStack(spacing: 10) {
-                                PlayerFaceAsync(name: p.name, number: p.number, color: color, size: 32, photoId: p.id)
+                            HStack(spacing: 8) {
+                                PlayerFaceAsync(name: p.name, number: p.number, color: color, size: 25.5, photoId: p.id)
                                 Text(p.name).font(.rounded(15, .semibold)).lineLimit(1).truncationMode(.tail)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .layoutPriority(0)
-                                HStack(spacing: 6) {
-                                    if let r = p.rating { RatingBadge(rating: r).scaleEffect(1.25).padding(.horizontal, 3) }
+                                HStack(spacing: 5) {
+                                    if let r = p.rating { RatingBadge(rating: r).scaleEffect(1.25).padding(.horizontal, 2.5) }
                                     if let a = agg, a.n >= 1 {
                                         // Fans' average only once someone has rated.
-                                        HStack(spacing: 3) {
+                                        HStack(spacing: 2.5) {
                                             Text(L.s("Fans")).font(.rounded(11, .bold)).foregroundStyle(Theme.gold.opacity(0.85))
                                             Text(String(format: "%.1f", a.avg)).font(.num(13, .heavy)).monospacedDigit().foregroundStyle(Theme.gold)
                                         }
-                                        .padding(.horizontal, 8).frame(height: 24)
+                                        .padding(.horizontal, 6.5).frame(height: 19)
                                         .background(Capsule().fill(Theme.gold.opacity(0.14)))
                                         .accessibilityLabel(L.f("Fans %@, %d ratings", String(format: "%.1f", a.avg), a.n))
                                     } else if my == nil {
                                         Text(L.s("Rate")).font(.rounded(12, .heavy)).foregroundStyle(.white)
-                                            .padding(.horizontal, 10).frame(height: 24)
+                                            .padding(.horizontal, 8).frame(height: 19)
                                             .overlay(Capsule().strokeBorder(Color.white.opacity(0.35), lineWidth: 1))
                                     }
                                 }
                                 .fixedSize()
                                 .layoutPriority(1)
                             }
-                            .frame(minHeight: 44).contentShape(Rectangle())
+                            .frame(minHeight: 35).contentShape(Rectangle())
                         }
                         .buttonStyle(PressableRowStyle())
                         if open == p.id {
                             if let my {
                                 Text(L.f("Your rating: %d", my)).font(.rounded(14, .bold)).foregroundStyle(Theme.secondary).frame(maxWidth: .infinity, alignment: .leading)
                             } else {
-                                HStack(spacing: 4) {
+                                HStack(spacing: 3) {
                                     ForEach(1...10, id: \.self) { v in
                                         Button {
                                             Haptics.select()
                                             Task { await store.rate(game, player: p.id, rating: v); withAnimation(Theme.ease) { open = nil } }
                                         } label: {
-                                            Text("\(v)").font(.num(14, .heavy)).monospacedDigit().frame(maxWidth: .infinity).frame(height: 34)
-                                                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(ratingColor(Double(v)).opacity(0.85)))
+                                            Text("\(v)").font(.num(14, .heavy)).monospacedDigit().frame(maxWidth: .infinity).frame(height: 27)
+                                                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(ratingColor(Double(v)).opacity(0.85)))
                                         }
                                         .buttonStyle(.plain)
                                         .accessibilityLabel(L.f("Rate %d", v))

@@ -150,21 +150,21 @@ struct MatchStoryCard: View {
     }
 
     @ViewBuilder private var story: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             V2CardHeader(symbol: "sparkles", tint: DS.lilac, title: L.s("The story"), trailing: L.s("Written on this phone"))
             if let lines {
-                VStack(alignment: .leading, spacing: 7) {
+                VStack(alignment: .leading, spacing: 5.5) {
                     ForEach(Array(lines.enumerated()), id: \.offset) { _, l in
-                        HStack(alignment: .firstTextBaseline, spacing: 9) {
-                            Circle().fill(DS.lilac).frame(width: 5, height: 5)
+                        HStack(alignment: .firstTextBaseline, spacing: 7) {
+                            Circle().fill(DS.lilac).frame(width: 4, height: 4)
                             Text(l).font(.rounded(15.5, .medium)).foregroundStyle(DS.pearl).fixedSize(horizontal: false, vertical: true)
                         }
                     }
                 }
             } else {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 6.5) {
                     ForEach(0..<3, id: \.self) { i in
-                        RoundedRectangle(cornerRadius: 5).fill(Color.white.opacity(0.08)).frame(height: 12)
+                        RoundedRectangle(cornerRadius: 4).fill(Color.white.opacity(0.08)).frame(height: 9.5)
                             .frame(maxWidth: i == 2 ? 180 : .infinity, alignment: .leading)
                     }
                 }

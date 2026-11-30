@@ -99,15 +99,15 @@ struct KeyAngleCard: View {
     @Environment(\.i20PageCurrent) private var pageCurrent
     var body: some View {
         if let f = KeyAngle.facts(game, mc: mc, detail: detail) {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 8) {
                 V2CardHeader(symbol: "sparkle", tint: Color(red: 0.55, green: 0.5, blue: 1), title: L.s("Key angle"),
                              trailing: smart != nil ? L.s("Written on this phone") : nil)
                 Text(smart ?? f.headline).font(.rounded(18, .bold)).fixedSize(horizontal: false, vertical: true)
                     .contentTransition(.opacity)
-                VStack(alignment: .leading, spacing: 5) {
+                VStack(alignment: .leading, spacing: 4) {
                     ForEach(Array(f.lines.prefix(4).enumerated()), id: \.offset) { _, l in
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Circle().fill(Color(red: 0.55, green: 0.5, blue: 1)).frame(width: 5, height: 5)
+                        HStack(alignment: .firstTextBaseline, spacing: 6.5) {
+                            Circle().fill(Color(red: 0.55, green: 0.5, blue: 1)).frame(width: 4, height: 4)
                             Text(l).font(.rounded(14, .medium)).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true)
                         }
                     }

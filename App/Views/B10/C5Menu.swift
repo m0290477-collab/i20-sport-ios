@@ -20,11 +20,11 @@ struct C5Menu: View {
 
     // Mockup numbers.
     private enum M {
-        static let width: CGFloat = 278
-        static let radius: CGFloat = 30
-        static let maxHeight: CGFloat = 765
-        static let step: CGFloat = 58
-        static let circle: CGFloat = 52
+        static let width: CGFloat = 222.5
+        static let radius: CGFloat = 24
+        static let maxHeight: CGFloat = 612
+        static let step: CGFloat = 46.5
+        static let circle: CGFloat = 41.5
         static let popBG = Color(hex: "1E2B29")
         static let t2 = Color(hex: "B4BEC2")
         static let t3 = Color(hex: "94A0A5")
@@ -50,21 +50,21 @@ struct C5Menu: View {
             top
             searchPill
             quickRow
-            Rectangle().fill(Color.white.opacity(0.10)).frame(height: 0.5).padding(.horizontal, 12).padding(.top, 10).padding(.bottom, 6)
+            Rectangle().fill(Color.white.opacity(0.10)).frame(height: 0.5).padding(.horizontal, 9.5).padding(.top, 8).padding(.bottom, 5)
             ScrollView {
                 VStack(spacing: 0) {
                     homeRow
-                    myTeamsRow.padding(.top, 8)
+                    myTeamsRow.padding(.top, 6.5)
                     leagues
                 }
-                .padding(.bottom, 14)
+                .padding(.bottom, 11)
             }
             .scrollIndicators(.hidden)
             .frame(maxHeight: listMax)
             .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.88), .init(color: .black.opacity(0.03), location: 1)],
                                  startPoint: .top, endPoint: .bottom))
         }
-        .padding(.horizontal, 8).padding(.top, 10)
+        .padding(.horizontal, 6.5).padding(.top, 8)
         .frame(width: M.width)
         .background(
             RoundedRectangle(cornerRadius: M.radius, style: .continuous)
@@ -80,8 +80,8 @@ struct C5Menu: View {
                 .allowsHitTesting(false)
         )
         .i20Glass(RoundedRectangle(cornerRadius: M.radius, style: .continuous), tint: Color(hex: "1E3A31").opacity(0.45))
-        .shadow(color: .black.opacity(0.55), radius: 35, y: 30)
-        .shadow(color: .black.opacity(0.30), radius: 11, y: 8)
+        .shadow(color: .black.opacity(0.55), radius: 28, y: 30)
+        .shadow(color: .black.opacity(0.30), radius: 9, y: 8)
         .task {
             await status.refresh()
             // The next date under a quiet league ("Tue, Dec 8 · 8:00 PM") instead of just its sport.
@@ -95,50 +95,50 @@ struct C5Menu: View {
     // MARK: top (avatar ring 44 · name 14 · gear 38 · Edit 16 mint)
 
     private var top: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
             ZStack {
                 Circle().fill(AngularGradient(colors: [DS.mint, DS.sky, DS.lilac, DS.champagne, DS.mint], center: .center, startAngle: .degrees(210), endAngle: .degrees(570)))
-                    .frame(width: 44, height: 44)
+                    .frame(width: 35, height: 35)
                 Circle().fill(LinearGradient(colors: [Color(hex: "5B6A72"), Color(hex: "3A464D")], startPoint: .top, endPoint: .bottom))
-                    .frame(width: 40.5, height: 40.5)
+                    .frame(width: 32.5, height: 32.5)
                     .overlay(Circle().stroke(M.popBG, lineWidth: 2))
-                Text(initials).font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(DS.pearl)
-                    .lineLimit(1).minimumScaleFactor(0.6).frame(width: 34)
+                Text(initials).font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(DS.pearl)
+                    .lineLimit(1).minimumScaleFactor(0.6).frame(width: 27)
             }
-            Text(nick.isEmpty ? "i20 Sport" : nick).font(.system(size: 14, weight: .semibold)).foregroundStyle(M.field).lineLimit(1)
+            Text(nick.isEmpty ? "i20 Sport" : nick).font(.system(size: 11, weight: .semibold)).foregroundStyle(M.field).lineLimit(1)
             Spacer(minLength: 4)
             Button { router.go(.settings) } label: {
-                Glyph(name: "settings", size: 22).foregroundStyle(DS.mist)
-                    .frame(width: 38, height: 38).contentShape(Circle())
+                Glyph(name: "settings", size: 17.5).foregroundStyle(DS.mist)
+                    .frame(width: 30.5, height: 30.5).contentShape(Circle())
             }
             .buttonStyle(PressableRowStyle())
             .accessibilityLabel(L.s("Settings"))
             Button { router.go(.customize) } label: {
-                Text(L.s("Edit")).font(.system(size: 16, weight: .semibold)).foregroundStyle(DS.mint)
-                    .padding(.horizontal, 6).frame(height: 38).contentShape(Rectangle())
+                Text(L.s("Edit")).font(.system(size: 13, weight: .semibold)).foregroundStyle(DS.mint)
+                    .padding(.horizontal, 5).frame(height: 30.5).contentShape(Rectangle())
             }
             .buttonStyle(PressableRowStyle())
         }
-        .padding(.horizontal, 6).padding(.bottom, 10)
+        .padding(.horizontal, 5).padding(.bottom, 8)
     }
 
     // MARK: search field (48 high, 24 corners)
 
     private var searchPill: some View {
         Button { router.go(.search) } label: {
-            HStack(spacing: 10) {
-                Glyph(name: "search", size: 19)
-                Text(L.s("Teams, players, leagues")).font(.system(size: 15.5)).lineLimit(1)
+            HStack(spacing: 8) {
+                Glyph(name: "search", size: 15)
+                Text(L.s("Teams, players, leagues")).font(.system(size: 12.5)).lineLimit(1)
                 Spacer(minLength: 0)
             }
             .foregroundStyle(M.field)
-            .padding(.horizontal, 16).frame(height: 48)
+            .padding(.horizontal, 13).frame(height: 38.5)
             .background(Capsule().fill(LinearGradient(colors: [Color.white.opacity(0.10), Color.white.opacity(0.04)], startPoint: .top, endPoint: .bottom)))
             .overlay(Capsule().strokeBorder(LinearGradient(colors: [Color.white.opacity(0.30), Color.white.opacity(0.10)], startPoint: .top, endPoint: .bottom), lineWidth: 0.6))
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .padding(.horizontal, 6).padding(.top, 2).padding(.bottom, 12)
+        .padding(.horizontal, 5).padding(.top, 2).padding(.bottom, 9.5)
     }
 
     // MARK: quick circles (52 on a 58 step; swipe by 4, the next one peeks)
@@ -148,8 +148,8 @@ struct C5Menu: View {
         HStack(spacing: 0) {
             ForEach(MainSection.quick, id: \.self) { s in quick(s).frame(maxWidth: .infinity) }
         }
-        .frame(height: 79)
-        .padding(.horizontal, 4)
+        .frame(height: 63)
+        .padding(.horizontal, 3)
         .environment(\.layoutDirection, .leftToRight)
     }
 
@@ -168,7 +168,7 @@ struct C5Menu: View {
         let on = router.main == s || (s == .play && MainSection.playGames.contains(router.main))
         let tint = Color(hex: s.tintHex)
         return Button { router.go(s) } label: {
-            VStack(spacing: 7) {
+            VStack(spacing: 5.5) {
                 ZStack {
                     Circle().fill(RadialGradient(colors: [tint.opacity(on ? 0.62 : 0.40), tint.opacity(on ? 0.28 : 0.14)],
                                                  center: UnitPoint(x: 0.3, y: 0.15), startRadius: 0, endRadius: 38))
@@ -176,30 +176,30 @@ struct C5Menu: View {
                     Circle().fill(RadialGradient(colors: [Color.white.opacity(0.30), .clear], center: UnitPoint(x: 0.35, y: 0.08), startRadius: 0, endRadius: 26))
                     Circle().strokeBorder(on ? tint.opacity(0.9) : tint.opacity(0.45), lineWidth: on ? 1.5 : 0.5)
                     Circle().strokeBorder(Color.white.opacity(0.42), lineWidth: 0.5).mask(LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .center))
-                    Glyph(name: s.glyph, size: 24, on: on).foregroundStyle(Color(hex: "F6F8F7"))
+                    Glyph(name: s.glyph, size: 19, on: on).foregroundStyle(Color(hex: "F6F8F7"))
                 }
                 .frame(width: M.circle, height: M.circle)
                 .shadow(color: on ? tint.opacity(0.40) : .black.opacity(0.22), radius: on ? 9 : 5, y: on ? 0 : 4)
                 .overlay(alignment: .topTrailing) {
                     switch badge(s) {
                     case .count(let n):
-                        Text("\(n)").font(.system(size: 10.5, weight: .heavy)).monospacedDigit().foregroundStyle(.white)
-                            .padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18)
+                        Text("\(n)").font(.system(size: 8.5, weight: .heavy)).monospacedDigit().foregroundStyle(.white)
+                            .padding(.horizontal, 4).frame(minWidth: 14.5, minHeight: 14.5)
                             .background(Capsule().fill(Color(hex: "D4251B")))
                             .overlay(Capsule().stroke(M.popBG, lineWidth: 2.5))
-                            .offset(x: 4, y: -3)
+                            .offset(x: 3, y: -2.5)
                     case .dot:
-                        Circle().fill(DS.coral).frame(width: 11, height: 11)
+                        Circle().fill(DS.coral).frame(width: 9, height: 9)
                             .overlay(Circle().stroke(M.popBG, lineWidth: 2.5))
-                            .shadow(color: DS.coral.opacity(0.7), radius: 5)
+                            .shadow(color: DS.coral.opacity(0.7), radius: 4)
                             .offset(x: -1, y: 1)
                     case nil: EmptyView()
                     }
                 }
-                Text(s.title).font(.system(size: 11, weight: .semibold)).tracking(-0.2).foregroundStyle(on ? DS.pearl : M.t2)
+                Text(s.title).font(.system(size: 9, weight: .semibold)).tracking(-0.2).foregroundStyle(on ? DS.pearl : M.t2)
                     .lineLimit(1).minimumScaleFactor(0.75)
             }
-            .padding(.top, 6)
+            .padding(.top, 5)
             .contentShape(Rectangle())
         }
         .buttonStyle(PressableRowStyle())
@@ -211,10 +211,10 @@ struct C5Menu: View {
 
     private func glassCard<V: View>(on: Bool, @ViewBuilder _ content: () -> V) -> some View {
         content()
-            .padding(.leading, 10).padding(.trailing, 6).frame(minHeight: 52)
-            .background(RoundedRectangle(cornerRadius: 18, style: .continuous)
+            .padding(.leading, 8).padding(.trailing, 5).frame(minHeight: 41.5)
+            .background(RoundedRectangle(cornerRadius: 14.5, style: .continuous)
                 .fill(LinearGradient(colors: [Color.white.opacity(on ? 0.14 : 0.08), Color.white.opacity(on ? 0.07 : 0.03)], startPoint: .top, endPoint: .bottom)))
-            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
+            .overlay(RoundedRectangle(cornerRadius: 14.5, style: .continuous)
                 .strokeBorder(LinearGradient(colors: [Color.white.opacity(0.26), Color.white.opacity(0.09)], startPoint: .top, endPoint: .bottom), lineWidth: 0.6))
             .padding(.horizontal, 2)
             .contentShape(Rectangle())
@@ -230,28 +230,28 @@ struct C5Menu: View {
         let on = router.main == .home
         return Button { router.go(.home) } label: {
             glassCard(on: on) {
-                HStack(spacing: 10) {
-                    Glyph(name: "home", size: 18, on: true).foregroundStyle(DS.mint)
-                        .frame(width: 32, height: 32)
+                HStack(spacing: 8) {
+                    Glyph(name: "home", size: 14.5, on: true).foregroundStyle(DS.mint)
+                        .frame(width: 25.5, height: 25.5)
                         .background(Circle().fill(DS.mint.opacity(on ? 0.26 : 0.16)))
                         .overlay(Circle().stroke(DS.mint.opacity(on ? 0.7 : 0.25), lineWidth: on ? 1.2 : 0.6))
                     VStack(alignment: .leading, spacing: 2) {
-                        HStack(spacing: 7) {
-                            Text(L.s("Home")).font(.system(size: 16.5, weight: .semibold)).foregroundStyle(DS.pearl)
+                        HStack(spacing: 5.5) {
+                            Text(L.s("Home")).font(.system(size: 13.0, weight: .semibold)).foregroundStyle(DS.pearl)
                             if liveGames > 0 {
-                                HStack(spacing: 4) {
-                                    LiveDot(size: 6)
+                                HStack(spacing: 3) {
+                                    LiveDot(size: 5)
                                     Text("\(liveGames)").font(.num(11.5, .bold)).foregroundStyle(Color(hex: "FFA59C"))
                                 }
-                                .padding(.horizontal, 6).frame(minHeight: 18)
+                                .padding(.horizontal, 5).frame(minHeight: 14.5)
                                 .background(Capsule().fill(DS.coral.opacity(0.16)))
                             }
                         }
-                        Text(homeLine).font(.system(size: 11.5, weight: .semibold))
+                        Text(homeLine).font(.system(size: 9.0, weight: .semibold))
                             .foregroundStyle(liveGames > 0 ? Color(hex: "FF8A80") : M.t3).lineLimit(1)
                     }
                     Spacer(minLength: 0)
-                    Glyph(name: "chev", size: 16).foregroundStyle(M.t3)
+                    Glyph(name: "chev", size: 13).foregroundStyle(M.t3)
                 }
             }
         }
@@ -285,33 +285,33 @@ struct C5Menu: View {
         let on = router.main == .myTeams
         return Button { router.go(.myTeams) } label: {
             glassCard(on: on) {
-                HStack(spacing: 10) {
+                HStack(spacing: 8) {
                     HStack(spacing: -9) {
                         if teams.isEmpty {
-                            Glyph(name: "star_on", size: 16).foregroundStyle(DS.champagne)
-                                .frame(width: 24, height: 24).background(Circle().fill(Color(hex: "2A343A")))
+                            Glyph(name: "star_on", size: 13).foregroundStyle(DS.champagne)
+                                .frame(width: 19, height: 19).background(Circle().fill(Color(hex: "2A343A")))
                         }
                         ForEach(teams.prefix(3)) { t in
-                            TeamLogo(url: t.logoURL, size: 17, fallbackText: t.abbreviation)
-                                .frame(width: 24, height: 24)
+                            TeamLogo(url: t.logoURL, size: 13.5, fallbackText: t.abbreviation)
+                                .frame(width: 19, height: 19)
                                 .background(Circle().fill(Color(hex: "2A343A")))
                                 .overlay(Circle().stroke(M.popBG, lineWidth: 2))
                         }
                     }
                     .environment(\.layoutDirection, .leftToRight)
                     VStack(alignment: .leading, spacing: 2) {
-                        HStack(spacing: 7) {
-                            Text(L.s("My Teams")).font(.system(size: 16.5, weight: .semibold)).foregroundStyle(DS.pearl)
+                        HStack(spacing: 5.5) {
+                            Text(L.s("My Teams")).font(.system(size: 13.0, weight: .semibold)).foregroundStyle(DS.pearl)
                             if !teams.isEmpty {
-                                Text("\(teams.count)").font(.system(size: 11.5, weight: .bold)).foregroundStyle(DS.champagne)
-                                    .padding(.horizontal, 6).frame(minWidth: 18, minHeight: 18)
+                                Text("\(teams.count)").font(.system(size: 9.0, weight: .bold)).foregroundStyle(DS.champagne)
+                                    .padding(.horizontal, 5).frame(minWidth: 14.5, minHeight: 14.5)
                                     .background(Capsule().fill(DS.champagne.opacity(0.16)))
                             }
                         }
-                        nextText.font(.system(size: 11.5, weight: .semibold)).lineLimit(1)
+                        nextText.font(.system(size: 9.0, weight: .semibold)).lineLimit(1)
                     }
                     Spacer(minLength: 0)
-                    Glyph(name: "chev", size: 16).foregroundStyle(M.t3)
+                    Glyph(name: "chev", size: 13).foregroundStyle(M.t3)
                 }
             }
         }
@@ -353,35 +353,35 @@ struct C5Menu: View {
         let liveN = keys.filter { status.live($0, store: store) > 0 }.count
         return VStack(spacing: 0) {
             HStack {
-                Text(L.s("Your leagues")).font(.system(size: 11.5, weight: .bold)).tracking(L.isArabic ? 0 : 0.92)
+                Text(L.s("Your leagues")).font(.system(size: 9.0, weight: .bold)).tracking(L.isArabic ? 0 : 0.92)
                     .textCase(.uppercase).foregroundStyle(M.t3)
                 Spacer()
                 if liveN > 0 {
-                    HStack(spacing: 5) {
-                        LiveDot(size: 6)
-                        Text(L.f("%d live", liveN)).font(.system(size: 11.5, weight: .bold)).foregroundStyle(Color(hex: "FFA59C"))
+                    HStack(spacing: 4) {
+                        LiveDot(size: 5)
+                        Text(L.f("%d live", liveN)).font(.system(size: 9.0, weight: .bold)).foregroundStyle(Color(hex: "FFA59C"))
                     }
-                    .padding(.horizontal, 8).frame(height: 20)
+                    .padding(.horizontal, 6.5).frame(height: 16)
                     .background(Capsule().fill(LinearGradient(colors: [Color(hex: "FF786C").opacity(0.28), DS.coral.opacity(0.12)], startPoint: .top, endPoint: .bottom)))
                     .overlay(Capsule().strokeBorder(Color(hex: "FF786C").opacity(0.28), lineWidth: 0.5))
                 }
             }
-            .padding(.horizontal, 12).padding(.top, 12).padding(.bottom, 4)
+            .padding(.horizontal, 9.5).padding(.top, 9.5).padding(.bottom, 3)
             ForEach(Array(sorted.enumerated()), id: \.element) { i, k in
                 if let l = LeagueCatalog.league(k) {
-                    if i > 0 { Rectangle().fill(Color.white.opacity(0.075)).frame(height: 0.5).padding(.leading, 54).padding(.trailing, 12) }
+                    if i > 0 { Rectangle().fill(Color.white.opacity(0.075)).frame(height: 0.5).padding(.leading, 43).padding(.trailing, 9.5) }
                     leagueRow(l)
                 }
             }
-            Rectangle().fill(Color.white.opacity(0.075)).frame(height: 0.5).padding(.leading, 54).padding(.trailing, 12)
+            Rectangle().fill(Color.white.opacity(0.075)).frame(height: 0.5).padding(.leading, 43).padding(.trailing, 9.5)
             Button { router.go(.search) } label: {
-                HStack(spacing: 12) {
-                    Glyph(name: "leagues", size: 20).foregroundStyle(DS.mint).frame(width: 28, height: 28)
-                    Text(L.s("All leagues")).font(.system(size: 16.5, weight: .semibold)).foregroundStyle(DS.pearl)
+                HStack(spacing: 9.5) {
+                    Glyph(name: "leagues", size: 16).foregroundStyle(DS.mint).frame(width: 22.5, height: 22.5)
+                    Text(L.s("All leagues")).font(.system(size: 13.0, weight: .semibold)).foregroundStyle(DS.pearl)
                     Spacer(minLength: 0)
-                    Glyph(name: "chev", size: 15).foregroundStyle(DS.slate)
+                    Glyph(name: "chev", size: 12).foregroundStyle(DS.slate)
                 }
-                .padding(.horizontal, 12).frame(minHeight: 52).contentShape(Rectangle())
+                .padding(.horizontal, 9.5).frame(minHeight: 41.5).contentShape(Rectangle())
             }
             .buttonStyle(PressableRowStyle())
         }
@@ -391,29 +391,29 @@ struct C5Menu: View {
         let live = status.live(l.key, store: store)
         let on = router.main == .league(l.key)
         return Button { router.go(.league(l.key)) } label: {
-            HStack(spacing: 14) {
-                LeagueLogo(league: l, size: 26).frame(width: 28, height: 28)
+            HStack(spacing: 11) {
+                LeagueLogo(league: l, size: 21).frame(width: 22.5, height: 22.5)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(l.name(L.language)).font(.system(size: 16.5, weight: .semibold)).tracking(-0.16).foregroundStyle(DS.pearl)
+                    Text(l.name(L.language)).font(.system(size: 13.0, weight: .semibold)).tracking(-0.16).foregroundStyle(DS.pearl)
                         .lineLimit(2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                    HStack(spacing: 6) {
+                    HStack(spacing: 5) {
                         if live > 0 {
-                            Circle().fill(DS.coral).frame(width: 6, height: 6)
-                                .background(Circle().fill(DS.coral.opacity(0.18)).frame(width: 12, height: 12))
+                            Circle().fill(DS.coral).frame(width: 5, height: 5)
+                                .background(Circle().fill(DS.coral.opacity(0.18)).frame(width: 9.5, height: 9.5))
                         }
-                        Text(statusLine(l, live: live)).font(.system(size: 12.5, weight: .semibold))
+                        Text(statusLine(l, live: live)).font(.system(size: 10.0, weight: .semibold))
                             .foregroundStyle(live > 0 ? Color(hex: "FF6A60") : DS.pearl.opacity(0.42)).lineLimit(1)
                     }
                 }
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, 12).padding(.vertical, 6).frame(minHeight: 52)
-            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(on ? Color.white.opacity(0.10) : .clear))
+            .padding(.horizontal, 9.5).padding(.vertical, 5).frame(minHeight: 41.5)
+            .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(on ? Color.white.opacity(0.10) : .clear))
             .overlay(alignment: .leading) {
                 if live > 0 {
                     Capsule().fill(LinearGradient(colors: [Color(hex: "FF7A70"), DS.coral], startPoint: .top, endPoint: .bottom))
-                        .frame(width: 2.5).padding(.vertical, 13).padding(.leading, 2)
-                        .shadow(color: DS.coral.opacity(0.45), radius: 4)
+                        .frame(width: 2.0).padding(.vertical, 10.5).padding(.leading, 2)
+                        .shadow(color: DS.coral.opacity(0.45), radius: 3)
                 }
             }
             .contentShape(Rectangle())

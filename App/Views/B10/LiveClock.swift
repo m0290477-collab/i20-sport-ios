@@ -108,11 +108,11 @@ struct LiveClockText: View {
 /// Red live dot + ticking clock ("● 67:12"), the live line under a score.
 struct LiveClockPill: View {
     let game: Game
-    var size: CGFloat = 13
+    var size: CGFloat = 10.5
     var body: some View {
         HStack(spacing: size * 0.38) {
             LiveDot(size: size * 0.5)
-            LiveClockText(game: game, font: .num(size, .bold), color: DS.coralText)
+            LiveClockText(game: game, font: .num(size / DS.k, .bold), color: DS.coralText)
         }
     }
 }
