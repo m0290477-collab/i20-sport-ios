@@ -536,6 +536,7 @@ struct GameDetailView: View {
         }
         #endif
         .scrollIndicators(.hidden)
+        .simultaneousGesture(pullGesture)
         .scrollPosition($scrollPos)
         .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, v in scrollMem.y = v }
         .contentMargins(.top, barH, for: .scrollContent)
@@ -735,6 +736,9 @@ struct GameDetailView: View {
             }
             HStack(spacing: 10) {
                 if card {
+                    // Build 19: a visible close button beside the grabber's pull.
+                    CircleIconButton(systemImage: "chevron.down", size: 40) { Haptics.select(); dismiss() }
+                        .accessibilityLabel(L.s("Close"))
                     Button {
                         Haptics.select()
                         let k = g.leagueKey
@@ -844,26 +848,31 @@ struct GameDetailView: View {
                 .overlay(GameFXOverlay(fx: fx).padding(.top, -240))
         }
         .contentShape(Rectangle())
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 10)
-                .updating($pullState) { v, st, _ in
-                    guard topInset != nil else { return }
-                    if st.axis == 0 {
-                        // Lock once: down and mostly vertical, with the page scrolled to the top → pull to close.
-                        let down = v.translation.height > 0 && abs(v.translation.height) > abs(v.translation.width) * 1.3
-                        st.axis = down && scrollMem.y <= 2 ? 1 : 2
-                    }
-                    if st.axis == 1 { st.y = max(0, v.translation.height) * 0.55 }
+    }
+
+    /// Build 19 (owner recording: the card would not close — it pulled a little, snapped back and the page bounced):
+    /// one pull-to-close gesture on the whole page (header or content, when scrolled to the top), read in GLOBAL
+    /// coordinates (the bouncing scroll view carried the local frame along with the finger, so the pull never got
+    /// past the threshold), closing at ~25% of the height or on a quick flick.
+    private var pullGesture: some Gesture {
+        DragGesture(minimumDistance: 10, coordinateSpace: .global)
+            .updating($pullState) { v, st, _ in
+                guard topInset != nil else { return }
+                if st.axis == 0 {
+                    let down = v.translation.height > 0 && abs(v.translation.height) > abs(v.translation.width) * 1.3
+                    st.axis = down && scrollMem.y <= 2 ? 1 : 2
                 }
-                .onEnded { v in
-                    guard topInset != nil, scrollMem.y <= 2 else { return }
-                    let vertical = v.translation.height > 0 && abs(v.translation.height) > abs(v.translation.width) * 1.3
-                    if vertical, v.translation.height > 120 || v.predictedEndTranslation.height > 260 {
-                        Haptics.select()
-                        dismiss()
-                    }
+                if st.axis == 1 { st.y = max(0, v.translation.height) * 0.6 }
+            }
+            .onEnded { v in
+                guard topInset != nil, scrollMem.y <= 4 else { return }
+                let vertical = v.translation.height > 0 && abs(v.translation.height) > abs(v.translation.width) * 1.3
+                let threshold = min(220, max(120, viewH * 0.25))
+                if vertical, v.translation.height > threshold || v.predictedEndTranslation.height > 300 || v.velocity.height > 900 {
+                    Haptics.select()
+                    dismiss()
                 }
-        )
+            }
     }
 
     /// "1st Half" / "2nd Half" under a live soccer minute.
