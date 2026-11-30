@@ -17,7 +17,6 @@ extension L {
         // Moments
         "1 · Every big moment as a card": "١ · كل لحظة كبيرة في بطاقة", "Goals, red cards and big plays from today's games.": "الأهداف والبطاقات الحمراء واللقطات الكبيرة من مباريات اليوم.",
         "2 · React with one tap": "٢ · تفاعل بلمسة واحدة", "Pick a reaction and see how hot each moment is.": "اختر تفاعلاً وشاهد مدى سخونة كل لحظة.",
-        "3 · Vote the moment of the match": "٣ · صوّت للحظة المباراة", "At full time, pick the best moment and share it.": "عند نهاية المباراة اختر أفضل لحظة وشاركها.",
         // Play / Predict / Quiz
         "2 · More games": "٢ · ألعاب أخرى",
         "1 · Pick a score before kick-off": "١ · اختر النتيجة قبل البداية", "Predictions lock when the game starts.": "تُقفل التوقعات عند بداية المباراة.",

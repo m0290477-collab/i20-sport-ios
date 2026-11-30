@@ -24,7 +24,7 @@ enum FeatureTip: String, CaseIterable, Identifiable {
         case .moments: return [
             .init(glyph: "moments", accents: ["soccer", "flame"], tint: DS.coral, title: L.s("1 · Every big moment as a card"), body: L.s("Goals, red cards and big plays from today's games.")),
             .init(glyph: "heart", accents: ["wow", "flame"], tint: DS.coral, title: L.s("2 · React with one tap"), body: L.s("Pick a reaction and see how hot each moment is.")),
-            .init(glyph: "trophy", accents: ["star_on", "share"], tint: DS.coral, title: L.s("3 · Vote the moment of the match"), body: L.s("At full time, pick the best moment and share it.")) ]
+            .init(glyph: "trophy", accents: ["star_on", "share"], tint: DS.coral, title: L.s("3 · Share a moment"), body: L.s("Send any moment to friends as a picture.")) ]
         case .play: return [
             .init(glyph: "predict", accents: ["soccer", "star"], tint: DS.mint, title: L.s("1 · Predict the scores"), body: L.s("Exact score 3 points, right result 1. Just for fun, no money.")),
             .init(glyph: "quiz", accents: ["builder", "transfer"], tint: DS.mint, title: L.s("2 · More games"), body: L.s("Legends Quiz and My XI are here too.")) ]

@@ -28,5 +28,7 @@ extension L {
         "1 · Predict the scores": "١ · توقّع النتائج",
         "2 · Score points": "٢ · اجمع النقاط",
         "Legends Quiz and My XI are here too.": "اختبار الأساطير وتشكيلتي هنا أيضاً.",
+        "3 · Share a moment": "٣ · شارك لحظة",
+        "Send any moment to friends as a picture.": "أرسل أي لحظة لأصدقائك كصورة.",
     ]
 }
