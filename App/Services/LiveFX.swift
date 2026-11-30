@@ -42,7 +42,7 @@ enum AlertKind: String, CaseIterable, Identifiable {
     }
     var symbol: String {
         switch self {
-        case .goal: "soccerball"
+        case .goal: "goal.ball"
         case .red: "rectangle.portrait.fill"
         case .varCheck: "display"
         case .kickoff: "whistle"

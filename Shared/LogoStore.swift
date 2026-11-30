@@ -31,7 +31,7 @@ public enum LogoStore {
         if FileManager.default.fileExists(atPath: path.path) { return name }
         var req = URLRequest(url: url, timeoutInterval: 8)
         req.cachePolicy = .returnCacheDataElseLoad
-        guard let (data, resp) = try? await URLSession.shared.data(for: req),
+        guard let (data, resp) = try? await Upstream.data(for: req),
               (resp as? HTTPURLResponse)?.statusCode ?? 200 < 400,
               let img = UIImage(data: data), img.size.width > 0 else { return nil }
         let side: CGFloat = 64

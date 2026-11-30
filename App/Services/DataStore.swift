@@ -29,6 +29,23 @@ enum DayTab: String, CaseIterable, Identifiable {
     }
 }
 
+extension DayTab {
+    /// Build 15 (perf): `dates` builds calendar strings on every call and every store read used it; the strings only
+    /// change at midnight, so they are worked out at most once a minute.
+    private static let datesLock = NSLock()
+    nonisolated(unsafe) private static var datesMemo: (minute: Int, values: [DayTab: String]) = (-1, [:])
+    static func cachedDates(_ d: DayTab) -> String {
+        let minute = Int(Date().timeIntervalSince1970 / 60)
+        datesLock.lock(); defer { datesLock.unlock() }
+        if datesMemo.minute != minute {
+            var v: [DayTab: String] = [:]
+            for t in DayTab.allCases { v[t] = t.dates }
+            datesMemo = (minute, v)
+        }
+        return datesMemo.values[d] ?? d.dates
+    }
+}
+
 /// The single source of truth. Every screen reads from here; nothing else talks to the network.
 /// Strategy: show the disk copy instantly (stale-while-revalidate), refresh in parallel,
 /// coalesce duplicate requests, and only poll what is live.
@@ -46,18 +63,50 @@ final class DataStore {
         }
     }
 
-    private(set) var scoreboards: [String: ESPNClient.Scoreboard] = [:]   // "league|dates"
-    private(set) var standings: [String: [StandingsTable]] = [:]
-    private(set) var details: [String: GameDetail] = [:]                  // game id
+    // Build 15 (perf): per-key observable slices. A poll of one league re-renders only the views that read that
+    // league/day (or that game), not Home + every open page.
+    let scoreboards = Slices<ESPNClient.Scoreboard>()   // "league|dates"
+    let standings = Slices<[StandingsTable]>()
+    let details = Slices<GameDetail>()                   // game id
     private(set) var teams: [String: [TeamInfo]] = [:]                    // league
-    private(set) var teamPages: [String: TeamPage] = [:]                  // "league#team"
-    private(set) var failed: Set<String> = []
+    let teamPages = Slices<TeamPage>()                  // "league#team"
+    /// Build 15: game id → index in each board, so `freshest` / the game page find a game without scanning lists.
+    @ObservationIgnored private var boardIndex: [String: [String: Int]] = [:]
+    private let failedBox = Slices<Bool>()
+    private var failed: FailedSet { FailedSet(box: failedBox) }
+    struct FailedSet {
+        let box: Slices<Bool>
+        func contains(_ k: String) -> Bool { box[k] == true }
+        @discardableResult func insert(_ k: String) -> (inserted: Bool, memberAfterInsert: String) {
+            if box[k] == true { return (false, k) }; box[k] = true; return (true, k)
+        }
+        func remove(_ k: String) { if box[k] != nil { box[k] = nil } }
+    }
     /// Spoiler mode: game ids the user tapped to reveal this session.
     var revealed: Set<String> = []
     /// Bumped whenever a score changes in a game the user is looking at (drives haptics/animation).
-    private(set) var scoreTick: [String: Int] = [:]
+    let scoreTick = Slices<Int>()
     /// True after a refresh failed; screens keep showing the disk cache and a small banner.
+    /// Build 15: only written when it changes (an @Observable write always notifies, even with the same value).
     private(set) var isOffline = false
+    private func setOffline(_ v: Bool) { if isOffline != v { isOffline = v } }
+    private func setBoard(_ key: String, _ sb: ESPNClient.Scoreboard) {
+        var ix: [String: Int] = [:]
+        for (i, g) in sb.games.enumerated() where ix[g.id] == nil { ix[g.id] = i }
+        boardIndex[key] = ix
+        scoreboards[key] = sb
+    }
+    /// The game as the given board has it (observes only that board).
+    func boardGame(_ g: Game, _ day: DayTab) -> Game? {
+        let key = sbKey(g.leagueKey, day)
+        guard let sb = scoreboards[key], let i = boardIndex[key]?[g.id], i < sb.games.count, sb.games[i].id == g.id else { return nil }
+        return sb.games[i]
+    }
+    /// The game as the freshest list has it (today, then yesterday, then upcoming).
+    func boardGame(_ g: Game) -> Game? {
+        for d in [DayTab.today, .yesterday, .upcoming] { if let x = boardGame(g, d) { return x } }
+        return nil
+    }
 
     @ObservationIgnored private let api = ESPNClient.shared
     @ObservationIgnored private let cache = DiskCache.shared
@@ -75,7 +124,7 @@ final class DataStore {
 
     // MARK: - Keys / TTL
 
-    private func sbKey(_ league: String, _ day: DayTab) -> String { "\(league)|\(day.dates)" }
+    private func sbKey(_ league: String, _ day: DayTab) -> String { "\(league)|\(DayTab.cachedDates(day))" }
 
     private func ttl(for sb: ESPNClient.Scoreboard?, day: DayTab) -> TimeInterval {
         if sb?.games.contains(where: \.isLive) == true { return 4 }
@@ -97,10 +146,7 @@ final class DataStore {
     /// The newest copy of a game anywhere in memory (team pages cache their schedule for longer).
     func freshest(_ g: Game) -> Game {
         if let d = details[g.id]?.game { return d }
-        for day in DayTab.allCases {
-            if let x = games(g.leagueKey, day).first(where: { $0.id == g.id }) { return x }
-        }
-        return g
+        return boardGame(g) ?? g
     }
 
     /// Nothing on screen yet for this league/day (no disk copy, no answer, no failure): show skeletons.
@@ -147,10 +193,10 @@ final class DataStore {
         let key = sbKey(league, day)
         #if DEBUG
         // Screenshot harness: first launch with no network and no cache.
-        if UserDefaults.standard.bool(forKey: "offline") { failed.insert(key); isOffline = true; return }
+        if UserDefaults.standard.bool(forKey: "offline") { failed.insert(key); setOffline(true); return }
         #endif
         if scoreboards[key] == nil, let disk = await cache.read(ESPNClient.Scoreboard.self, key: "sb|" + key) {
-            scoreboards[key] = disk.value
+            if scoreboards[key] == nil { setBoard(key, disk.value) }
             fetchedAt[key] = disk.savedAt
         }
         let age = Date().timeIntervalSince(fetchedAt[key] ?? .distantPast)
@@ -162,9 +208,9 @@ final class DataStore {
                 await MainActor.run { self.apply(fresh, key: key); self.failures = 0 }
                 await cache.write(fresh, key: "sb|" + key)
             } catch ESPNClient.ClientError.notModified {
-                await MainActor.run { self.fetchedAt[key] = Date(); self.failures = 0; self.isOffline = false }
+                await MainActor.run { self.fetchedAt[key] = Date(); self.failures = 0; self.setOffline(false) }
             } catch {
-                await MainActor.run { _ = self.failed.insert(key); self.isOffline = true; self.failures += 1 }
+                await MainActor.run { _ = self.failed.insert(key); self.setOffline(true); self.failures += 1 }
             }
         }
     }
@@ -181,10 +227,10 @@ final class DataStore {
                 }
             }
         }
-        scoreboards[key] = fresh
+        setBoard(key, fresh)
         fetchedAt[key] = Date()
         failed.remove(key)
-        isOffline = false
+        setOffline(false)
         LiveActivityManager.shared.sync(with: fresh.games, store: self)
         AlertSubs.onScoreboard(fresh.games, store: self)
     }
@@ -216,8 +262,8 @@ final class DataStore {
         }
         boards = boards.filter { scoreboards[$0.key] == nil }
         tables = tables.filter { standings[$0.key] == nil }
-        if !boards.isEmpty { scoreboards.merge(boards) { a, _ in a } }
-        if !tables.isEmpty { standings.merge(tables) { a, _ in a } }
+        for (k, v) in boards where scoreboards[k] == nil { setBoard(k, v) }
+        for (k, v) in tables where standings[k] == nil { standings[k] = v }
         for (k, v) in at where fetchedAt[k] == nil { fetchedAt[k] = v }
     }
 
@@ -324,7 +370,48 @@ final class DataStore {
     }
 
     func teamPage(_ league: String, _ teamId: String) -> TeamPage? { teamPages[league + "#" + teamId] }
-    var teamPagesSnapshot: [String: TeamPage] { teamPages }
+    var teamPagesSnapshot: [String: TeamPage] {
+        var out: [String: TeamPage] = [:]
+        for k in teamPages.keys { out[k] = teamPages[k] }
+        return out
+    }
+
+    /// Build 14 → 15 (game card first frame): moves a neighbour's prefetched detail into the store right before its
+    /// page is built, so the page's first frame already has it (no second build when `.task` would have done it).
+    func promoteWarm(_ id: String) {
+        guard details[id] == nil, let (d, at) = warmDetails.removeValue(forKey: id) else { return }
+        details[id] = d; fetchedAt["gd|" + id] = at
+    }
+
+    /// Build 15 (relay diffs): score / clock / status for changed games patch today's board in memory, no refetch.
+    /// Returns true when a full refetch is still worth doing (a soccer goal: the scorer line; a game starting or ending;
+    /// a game the board does not have).
+    func applyDiffs(_ league: String, _ diffs: [J]) -> Bool {
+        let key = sbKey(league, .today)
+        guard !diffs.isEmpty, var sb = scoreboards[key] else { return true }
+        var full = false, any = false
+        for d in diffs {
+            guard let i = boardIndex[key]?[d["c"].string ?? ""] ?? sb.games.firstIndex(where: { $0.eventId == d["e"].string }), i < sb.games.count else { full = true; continue }
+            var g = sb.games[i]
+            let oldScores = g.competitors.map { $0.score ?? "" }, oldState = g.state
+            if let st = d["st"].string, let s = GameState(rawValue: st), g.state != .postponed { g.state = s }
+            if let x = d["d"].string { g.statusDetail = x }
+            if let x = d["sd"].string { g.shortDetail = x }
+            if let p = d["p"].int { g.period = p }
+            if let dc = d["dc"].string { g.clock = dc }
+            g.clockSeconds = d["k"].double ?? ESPNClient.clockSeconds(d["dc"].string, soccer: g.sport == .soccer) ?? g.clockSeconds
+            g.fetchedAt = Date()
+            for ci in g.competitors.indices { if let v = d["s"][g.competitors[ci].id].string, !v.isEmpty { g.competitors[ci].score = v } }
+            if g.competitors.map({ $0.score ?? "" }) != oldScores {
+                scoreTick[g.id, default: 0] += 1
+                if g.sport == .soccer { full = true }
+            }
+            if g.state != oldState { full = true }
+            if g != sb.games[i] { sb.games[i] = g; any = true }
+        }
+        if any { setBoard(key, sb); fetchedAt[key] = Date() }
+        return full
+    }
 
     /// Runs `work` once per key at a time; concurrent callers await the same task.
     private func coalesce(_ key: String, _ work: @escaping @Sendable () async -> Void) async {
@@ -422,7 +509,7 @@ final class DataStore {
     func toggleLeague(_ key: String) {
         if let i = prefs.followedLeagues.firstIndex(of: key) { prefs.followedLeagues.remove(at: i) }
         else { prefs.followedLeagues.append(key); prefs.sortFollowed() }
-        UISelectionFeedbackGenerator().selectionChanged()
+        Haptics.action()
     }
 
     func toggleTeam(_ t: TeamInfo) {
@@ -433,7 +520,7 @@ final class DataStore {
                                                     abbreviation: t.abbreviation, logoURL: t.logoURL,
                                                     colorHex: TeamColor.usable(t.colorHex, t.altColorHex)))
         }
-        UISelectionFeedbackGenerator().selectionChanged()
+        Haptics.action()
         // Voice phrases ("Score of <team>") list the followed teams by name.
         I20Shortcuts.updateAppShortcutParameters()
     }

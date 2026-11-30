@@ -1315,7 +1315,7 @@ b10.setCacheDel((k) => cache.delete(k));
 Object.assign(routes, b10.routes);
 
 // Build 15: compact scoreboard / summary for the phone (pruned, resized crests, gzip + ETag) and live diffs.
-const b15 = require('./b15').make({ SITE, UA, log });
+const b15 = require('./b15').make({ SITE, UA, log, dataDir: DATA });
 Object.assign(routes, b15.routes);
 
 const server = http.createServer(async (req, res) => {
@@ -1325,8 +1325,8 @@ const server = http.createServer(async (req, res) => {
   const h = routes[`${req.method} ${p}`];
   const ip = req.headers['x-real-ip'] || req.socket.remoteAddress;
   // Photos come in bursts (a legends grid): their own, larger budget.
-  if (p === '/img' ? !allow('img:' + ip, 900, 10000) : !allow('ip:' + ip, 120, 10000)) return send(res, 429, { error: 'rate limited' });
-  if (!h && req.method === 'GET' && p.startsWith('/x/site/')) { if (await b15.handle(p, url, req, res)) return; }
+  if (p === '/img' || p === '/x/u' ? !allow('img:' + ip, 900, 10000) : !allow('ip:' + ip, 120, 10000)) return send(res, 429, { error: 'rate limited' });
+  if (!h && req.method === 'GET' && p.startsWith('/x/')) { if (await b15.handle(p, url, req, res)) return; }
   if (!h && req.method === 'GET' && p.startsWith('/sb/')) { if (await fmsb.handle(p, url, send, res)) return; }
   if (!h) return send(res, 404, { error: 'not found' });
   try { await h(req, res, url); } catch (e) { log('route', p, e.message); if (!res.headersSent) send(res, 500, { error: 'internal' }); }

@@ -12,10 +12,13 @@ enum Haptics {
     }
     // Build 14 (audit: a new, cold generator per tap): one prepared generator of each kind, shared.
     @MainActor private static let sel: UISelectionFeedbackGenerator = { let g = UISelectionFeedbackGenerator(); g.prepare(); return g }()
-    @MainActor private static let light: UIImpactFeedbackGenerator = { let g = UIImpactFeedbackGenerator(style: .light); g.prepare(); return g }()
-    @MainActor static func select() { sel.selectionChanged(); sel.prepare() }
-    /// Light tick for button presses.
-    @MainActor static func tap() { light.impactOccurred(intensity: 0.7); light.prepare() }
+    /// Build 15 (owner): no vibration on navigation at all — switching pages, sections, tabs, days or swiping between
+    /// games is silent. `select()` / `tap()` stay as call sites but do nothing; only explicit actions (`action()`:
+    /// follow / unfollow) and the goal moment (`goal()`, behind its own setting) buzz.
+    @MainActor static func select() {}
+    @MainActor static func tap() {}
+    /// An explicit action the user takes (follow a team / league).
+    @MainActor static func action() { sel.selectionChanged(); sel.prepare() }
 }
 
 /// BGAppRefreshTask: keeps widgets and running Live Activities fresh while the app is closed.

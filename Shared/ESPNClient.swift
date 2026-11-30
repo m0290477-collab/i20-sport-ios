@@ -68,11 +68,54 @@ public struct ESPNClient: Sendable {
         guard let url = URL(string: s) else { throw ClientError.badURL }
         var req = URLRequest(url: url)
         req.setValue("application/json", forHTTPHeaderField: "Accept")
-        let (data, resp) = try await (other ?? session).data(for: req)
+        let (data, resp) = try await Upstream.data(for: req, session: other ?? session)
         if let h = resp as? HTTPURLResponse, h.statusCode == 304 { throw ClientError.notModified }
         if let h = resp as? HTTPURLResponse, !(200..<300).contains(h.statusCode) { throw ClientError.http(h.statusCode) }
         if onlyIfChanged, await Self.memo.same(s, data) { throw ClientError.notModified }
         return try J(data: data)
+    }
+
+    // MARK: - Build 15: compact answers from the i20 relay (same JSON shape, pruned, gzip + ETag)
+
+    /// The relay mirrors `<league>/scoreboard` and `<league>/summary` pruned to the fields the parsers below read, with
+    /// 160 px crests, gzip and an ETag (304 when nothing changed). Any failure goes straight to the original source and
+    /// the relay is skipped for a minute.
+    static let fastSite = "https://srv.irqus.com/i20/x/site"
+    static let fastV2 = "https://srv.irqus.com/i20/x/v2"
+    /// Debug / perf A/B: `-norelayfast YES` uses the original source only.
+    public static var fastEnabled: Bool = !UserDefaults.standard.bool(forKey: "norelayfast")
+    actor FastGate {
+        private var downUntil = Date.distantPast
+        private var etags: [String: String] = [:]
+        func usable() -> Bool { Date() >= downUntil }
+        func etag(_ u: String) -> String? { etags[u] }
+        func ok(_ u: String, etag: String?) { if let etag { etags[u] = etag }; if etags.count > 400 { etags.removeAll() } }
+        func fail() { downUntil = Date().addingTimeInterval(60) }
+    }
+    static let gate = FastGate()
+
+    /// `tail` is "scoreboard?dates=…" or "summary?event=…".
+    func getFast(_ leagueKey: String, _ tail: String, onlyIfChanged: Bool = false, v2: Bool = false) async throws -> J {
+        let direct = "\(v2 ? siteV2For(leagueKey) : siteFor(leagueKey))/\(leagueKey)/\(tail)"
+        guard !Self.isRelayLeague(leagueKey), Self.fastEnabled, await Self.gate.usable(),
+              let url = URL(string: "\(v2 ? Self.fastV2 : Self.fastSite)/\(leagueKey)/\(tail)") else { return try await get(direct, onlyIfChanged: onlyIfChanged) }
+        let key = url.absoluteString
+        var req = URLRequest(url: url)
+        req.timeoutInterval = 6
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
+        if onlyIfChanged, let e = await Self.gate.etag(key) { req.setValue(e, forHTTPHeaderField: "If-None-Match") }
+        if let (data, resp) = try? await session.data(for: req), let h = resp as? HTTPURLResponse {
+            if h.statusCode == 304 { throw ClientError.notModified }
+            if h.statusCode == 200, let j = try? J(data: data) {
+                await Self.gate.ok(key, etag: h.value(forHTTPHeaderField: "ETag"))
+                return j
+            }
+            // The original source said no (bad date, unknown event): same answer as asking it directly.
+            if h.value(forHTTPHeaderField: "X-Up") != nil, (400..<500).contains(h.statusCode), h.statusCode != 429 { throw ClientError.http(h.statusCode) }
+        }
+        await Self.gate.fail()
+        await Upstream.gate.fail()   // the same server: the plain pass-through is skipped too for a minute
+        return try await get(direct, onlyIfChanged: onlyIfChanged)
     }
 
     /// "45'+2'" → 4502, "90'" → 9000; nil when there is no minute.
@@ -144,7 +187,7 @@ public struct ESPNClient: Sendable {
     /// One request: a single day "YYYYMMDD" or a month "YYYYMM".
     func scoreboardOne(_ leagueKey: String, dates: String, onlyIfChanged: Bool = false, limit n: Int = 300) async throws -> Scoreboard {
         let limit = leagueKey.hasPrefix("football/college") || leagueKey.contains("college-basketball") ? "&groups=50&limit=\(n)" : "&limit=\(n)"
-        let j = try await get("\(siteFor(leagueKey))/\(leagueKey)/scoreboard?dates=\(dates)\(limit)", onlyIfChanged: onlyIfChanged)
+        let j = try await getFast(leagueKey, "scoreboard?dates=\(dates)\(limit)", onlyIfChanged: onlyIfChanged)
         let league = j["leagues"][0]
         var games: [Game] = []
         for e in j["events"].array { games += Self.games(fromEvent: e, leagueKey: leagueKey) }
@@ -306,7 +349,7 @@ public struct ESPNClient: Sendable {
     }
 
     public func summary(_ leagueKey: String, eventId: String, base: Game?, onlyIfChanged: Bool = false) async throws -> GameDetail {
-        let j = try await get("\(siteFor(leagueKey))/\(leagueKey)/summary?event=\(eventId)", onlyIfChanged: onlyIfChanged)
+        let j = try await getFast(leagueKey, "summary?event=\(eventId)", onlyIfChanged: onlyIfChanged)
         let header = j["header"]
         guard var game = Self.games(fromEvent: header, leagueKey: leagueKey).first ?? base else { throw ClientError.http(0) }
         if let base {
@@ -535,7 +578,7 @@ public struct ESPNClient: Sendable {
     // MARK: - Standings
 
     public func standings(_ leagueKey: String) async throws -> [StandingsTable] {
-        let j = try await get("\(siteV2For(leagueKey))/\(leagueKey)/standings")
+        let j = try await getFast(leagueKey, "standings", v2: true)
         var groups: [J] = []
         func collect(_ n: J) {
             if n["standings"]["entries"].exists { groups.append(n) }
@@ -615,7 +658,7 @@ public struct ESPNClient: Sendable {
     // MARK: - Teams
 
     public func teams(_ leagueKey: String) async throws -> [TeamInfo] {
-        let j = try await get("\(siteFor(leagueKey))/\(leagueKey)/teams?limit=500")
+        let j = try await getFast(leagueKey, "teams?limit=500")
         return j["sports"][0]["leagues"][0]["teams"].array.map { Self.team($0["team"], leagueKey: leagueKey) }
             .sorted { $0.name < $1.name }
     }
@@ -642,11 +685,11 @@ public struct ESPNClient: Sendable {
     }
 
     public func teamPage(_ leagueKey: String, teamId: String) async throws -> TeamPage {
-        async let infoJ = get("\(siteFor(leagueKey))/\(leagueKey)/teams/\(teamId)")
-        async let schedJ = get("\(siteFor(leagueKey))/\(leagueKey)/teams/\(teamId)/schedule")
-        async let rosterJ = get("\(siteFor(leagueKey))/\(leagueKey)/teams/\(teamId)/roster")
+        async let infoJ = getFast(leagueKey, "teams/\(teamId)")
+        async let schedJ = getFast(leagueKey, "teams/\(teamId)/schedule")
+        async let rosterJ = getFast(leagueKey, "teams/\(teamId)/roster")
         // Soccer schedule returns results only; fixtures need ?fixture=true.
-        async let fixturesJ: J? = leagueKey.hasPrefix("soccer") ? try? get("\(siteFor(leagueKey))/\(leagueKey)/teams/\(teamId)/schedule?fixture=true") : nil
+        async let fixturesJ: J? = leagueKey.hasPrefix("soccer") ? try? getFast(leagueKey, "teams/\(teamId)/schedule?fixture=true") : nil
         let info = Self.team((try await infoJ)["team"], leagueKey: leagueKey)
         var sched = (try? await schedJ)?["events"].array.flatMap { Self.games(fromEvent: $0, leagueKey: leagueKey) } ?? []
         if let fx = await fixturesJ {

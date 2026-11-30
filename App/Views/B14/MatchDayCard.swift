@@ -154,8 +154,8 @@ struct MatchDayCard: View {
             let mine = goals.filter { $0.teamId == teamId }, theirs = goals.filter { $0.teamId != teamId }
             let line = { (gs: [RowGoal]) in gs.map { $0.name + " " + $0.minute + ($0.ownGoal ? " (" + L.s("OG") + ")" : "") }.joined(separator: ", ") }
             VStack(alignment: .leading, spacing: 3) {
-                if !mine.isEmpty { Label(line(mine), systemImage: "soccerball").foregroundStyle(DS.pearl) }
-                if !theirs.isEmpty { Label(line(theirs), systemImage: "soccerball").foregroundStyle(DS.mist) }
+                if !mine.isEmpty { Label { Text(line(mine)) } icon: { FootballMark(size: 13) }.foregroundStyle(DS.pearl) }
+                if !theirs.isEmpty { Label { Text(line(theirs)) } icon: { FootballMark(size: 13) }.foregroundStyle(DS.mist) }
             }
             .font(.system(size: 13, weight: .medium)).lineLimit(2)
         }

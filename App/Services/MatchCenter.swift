@@ -66,7 +66,8 @@ struct MatchCenterData: Hashable {
 @Observable
 final class MatchCenterStore {
     static let shared = MatchCenterStore()
-    private(set) var data: [String: MatchCenterData] = [:]      // game id
+    /// Build 15 (perf): one observable slice per game (a 15 s reload of one game re-renders only that game's page).
+    let data = Slices<MatchCenterData>()      // game id
     @ObservationIgnored private var ids: [String: String] = [:]  // game id -> match id ("" = none)
     @ObservationIgnored private var fetchedAt: [String: Date] = [:]
     /// Games the relay could not match (yet). Pages use this to stop waiting and show the basic version.
@@ -87,29 +88,30 @@ final class MatchCenterStore {
             let ko = ISO8601DateFormatter().string(from: g.date)
             let j = await RelayClient.shared.get("mc/find", ["date": day, "home": home.name, "away": away.name, "kickoff": ko])
             // Not found (or relay busy) is not remembered for ever: the next load after maxAge asks again.
-            if let mid = j?["matchId"].string { ids[g.id] = mid } else { missing.insert(g.id); return }
+            if let mid = j?["matchId"].string { ids[g.id] = mid } else { if !missing.contains(g.id) { missing.insert(g.id) }; return }
         }
         guard let mid = ids[g.id], !mid.isEmpty else { return }
         guard let j = await RelayClient.shared.get("mc/match", ["id": mid, "live": g.isLive ? "1" : "0"]) else {
-            if data[g.id] == nil { missing.insert(g.id) }
+            if data[g.id] == nil, !missing.contains(g.id) { missing.insert(g.id) }
             return
         }
-        missing.remove(g.id)
-        var parsed = Self.parse(j)
+        if missing.contains(g.id) { missing.remove(g.id) }
+        // Build 15: parsed off the main thread.
+        var parsed = await Task.detached(priority: .userInitiated) { MatchCenterStore.parse(j) }.value
         parsed.matchId = mid
         if data[g.id] != parsed { data[g.id] = parsed }   // unchanged data never re-renders the page
     }
 
-    static func coach(_ c: J) -> MCCoach? {
+    nonisolated static func coach(_ c: J) -> MCCoach? {
         guard let n = c["name"].string else { return nil }
         return MCCoach(id: c["id"].string, name: n, age: c["age"].int, country: c["country"].string, flag: c["flag"].string)
     }
-    static func squad(_ c: J) -> MCSquadInfo? {
+    nonisolated static func squad(_ c: J) -> MCSquadInfo? {
         guard c.exists, c["avgAge"].double != nil || c["value"].double != nil else { return nil }
         return MCSquadInfo(avgAge: c["avgAge"].double, value: c["value"].double)
     }
 
-    static func parse(_ j: J) -> MatchCenterData {
+    nonisolated static func parse(_ j: J) -> MatchCenterData {
         func side(_ s: J) -> MCSide? {
             guard s.exists else { return nil }
             func pl(_ p: J) -> MCPlayer {

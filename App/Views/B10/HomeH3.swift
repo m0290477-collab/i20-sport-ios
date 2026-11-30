@@ -270,7 +270,7 @@ struct H3GameRow: View, Equatable {
         return HStack(alignment: .top, spacing: 8) {
             if !a.isEmpty {
                 HStack(spacing: 6) {
-                    Glyph(name: "soccer", size: 14).foregroundStyle(DS.mist)
+                    FootballMark(size: 14)
                     Text(a).lineLimit(2)
                 }
             }
@@ -278,7 +278,7 @@ struct H3GameRow: View, Equatable {
             if !b.isEmpty {
                 HStack(spacing: 6) {
                     Text(b).lineLimit(2).multilineTextAlignment(.trailing)
-                    Glyph(name: "soccer", size: 14).foregroundStyle(DS.mist)
+                    FootballMark(size: 14)
                 }
             }
         }

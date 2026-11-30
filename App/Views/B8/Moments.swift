@@ -37,7 +37,7 @@ struct KeyMoment: Identifiable, Hashable {
     }
     var symbol: String {
         switch kind {
-        case .goal, .ownGoal, .penalty: "soccerball"
+        case .goal, .ownGoal, .penalty: "goal.ball"
         case .red: "rectangle.portrait.fill"
         case .missedPenalty: "xmark.circle.fill"
         case .video: "tv.fill"
@@ -495,7 +495,7 @@ struct MomentCard: View {
         let hot = state.hottestId == moment.id && total >= 3
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
-                Label(moment.title, systemImage: moment.symbol).font(.rounded(13, .black)).labelStyle(.titleAndIcon)
+                Label { Text(moment.title) } icon: { I20Icon(moment.symbol, size: 13, weight: .black) }.font(.rounded(13, .black)).labelStyle(.titleAndIcon)
                     .padding(.horizontal, 10).frame(height: 28)
                     .background(Capsule().fill(badgeColor.opacity(0.22))).foregroundStyle(badgeColor)
                 Text(moment.clock).font(.num(15, .heavy)).monospacedDigit().foregroundStyle(Theme.secondary)

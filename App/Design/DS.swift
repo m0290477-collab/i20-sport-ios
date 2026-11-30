@@ -141,8 +141,22 @@ struct EventGlyph: View {
     let name: String
     var size: CGFloat = 22
     var body: some View {
-        Image("ev.\(name)").renderingMode(.original).resizable().interpolation(.high).scaledToFit()
-            .frame(width: size, height: size).accessibilityHidden(true)
+        // Build 15 (owner IMG_8933): every goal mark is our own realistic football.
+        switch name {
+        case "goal": FootballMark(size: size * 0.9).frame(width: size, height: size)
+        case "own_goal":
+            FootballMark(size: size * 0.9).frame(width: size, height: size)
+                .overlay(alignment: .bottomTrailing) { Circle().fill(DS.coral).frame(width: size * 0.36, height: size * 0.36).overlay(Circle().strokeBorder(DS.night, lineWidth: 1)) }
+        case "pen_goal":
+            FootballMark(size: size * 0.9).frame(width: size, height: size)
+                .overlay(alignment: .bottomTrailing) {
+                    Text("P").font(.system(size: size * 0.34, weight: .heavy, design: .rounded)).foregroundStyle(DS.night)
+                        .frame(width: size * 0.42, height: size * 0.42).background(Circle().fill(DS.mint))
+                }
+        default:
+            Image("ev.\(name)").renderingMode(.original).resizable().interpolation(.high).scaledToFit()
+                .frame(width: size, height: size).accessibilityHidden(true)
+        }
     }
 }
 
@@ -158,7 +172,9 @@ struct I20Icon: View {
         self.weight = weight
     }
     var body: some View {
-        if let ev = GlyphMap.event(systemName) {
+        if systemName == "goal.ball" {
+            FootballMark(size: size * 1.2)
+        } else if let ev = GlyphMap.event(systemName) {
             EventGlyph(name: ev, size: size * 1.3)
         } else if let g = GlyphMap.line(systemName) {
             Glyph(name: g.name, size: size * 1.3, on: g.on)

@@ -94,7 +94,7 @@ enum PlayerService {
     }
 
     static func fetch(_ s: String) async -> J? {
-        guard let u = URL(string: s), let (d, r) = try? await URLSession.shared.data(from: u), (r as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        guard let u = URL(string: s), let (d, r) = try? await Upstream.data(from: u), (r as? HTTPURLResponse)?.statusCode == 200 else { return nil }
         return try? J(data: d)
     }
 }

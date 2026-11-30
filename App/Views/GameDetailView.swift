@@ -92,7 +92,6 @@ struct GameSheet: View {
             .background(DS.ink.ignoresSafeArea())
         }
         .background(DS.ink.ignoresSafeArea())
-        .onChange(of: pos) { o, n in if o != nil, n != nil, o != n { Haptics.select() } }
         .onAppear {
             TipsCenter.shared.inGameCard = true; if TipsCenter.shared.showing != nil { TipsCenter.shared.showing = nil }
             DataStore.shared.showLeagues(Array(Set(games.map(\.leagueKey))))
@@ -135,6 +134,8 @@ struct GameSheet: View {
             if settled != p || !live.contains(p) {
                 try? await Task.sleep(for: .milliseconds(30))
                 guard !Task.isCancelled else { return }
+                // Build 15: a prefetched detail moves in first, so the page is built once, with its data.
+                DataStore.shared.promoteWarm(p)
                 withTransaction(t) { settled = p; live.insert(p) }
             }
             try? await Task.sleep(for: .milliseconds(140))
@@ -143,12 +144,20 @@ struct GameSheet: View {
             // pages built in one frame.
             let keep = Set([ci - 1, ci, ci + 1].compactMap { games[safe: $0]?.id })
             if !live.isSubset(of: keep) { withTransaction(t) { live.formIntersection(keep) } }
+            // Build 15: neighbours' details are read (disk first) before their pages are built, so a neighbour is
+            // built once with its data instead of twice (placeholder, then data).
+            let ds = DataStore.shared
+            let warm = [ci + 1, ci - 1].compactMap { games[safe: $0] }.filter { !live.contains($0.id) }
+            let pre = Task { await withTaskGroup(of: Void.self) { group in for g in warm { group.addTask { await ds.prefetchDetail(g) } } } }
             for n in [ci + 1, ci - 1] {
                 guard let id = games[safe: n]?.id, !live.contains(id) else { continue }
-                try? await Task.sleep(for: .milliseconds(50))
-                guard !Task.isCancelled, idle else { return }
+                try? await Task.sleep(for: .milliseconds(60))
+                guard !Task.isCancelled, idle else { pre.cancel(); return }
+                ds.promoteWarm(id)
                 withTransaction(t) { _ = live.insert(id) }
             }
+            await pre.value
+            for g in warm { ds.promoteWarm(g.id) }
             // Then warm the neighbours' data (no views).
             if B13PagingLegacy.on {
                 try? await Task.sleep(for: .milliseconds(700))
@@ -162,8 +171,7 @@ struct GameSheet: View {
             ImageCache.warmCrests([ci - 2, ci - 1, ci + 1, ci + 2].compactMap { games[safe: $0] }.flatMap { $0.competitors.map(\.logoURL) })
             try? await Task.sleep(for: .milliseconds(120))
             guard !Task.isCancelled else { return }
-            let near = [ci + 1, ci - 1].compactMap { games[safe: $0] }
-            let ds = DataStore.shared
+            let near = [ci + 2, ci - 2].compactMap { games[safe: $0] }
             await withTaskGroup(of: Void.self) { group in
                 for g in near { group.addTask { await ds.prefetchDetail(g) } }
             }
@@ -194,7 +202,7 @@ struct GameCardPeek: View {
     @Environment(DataStore.self) private var store
     let game: Game
     var body: some View {
-        let g = DayTab.allCases.lazy.compactMap { d in store.games(game.leagueKey, d).first { $0.id == game.id } }.first ?? game
+        let g = store.boardGame(game) ?? game
         let hidden = store.scoreHidden(g)
         VStack(spacing: 12) {
             Capsule().fill(Color.white.opacity(0.35)).frame(width: 40, height: 5).padding(.top, 2)
@@ -418,8 +426,8 @@ struct GameDetailView: View {
     private var rawDetail: GameDetail? { store.details[game.id] }
     /// Freshest copy: summary header > latest scoreboard > the row we were opened from.
     private var rawG: Game {
-        var board: Game?
-        for day in DayTab.allCases { if let x = store.games(game.leagueKey, day).first(where: { $0.id == game.id }) { board = x; break } }
+        // Build 15: O(1) through the store's board index (was a scan of three day lists on every read of `g`).
+        let board = store.boardGame(game)
         if var d = rawDetail?.game {
             // Build 10: the summary header only has the minute text; the scoreboard's raw clock (seconds) is the
             // sharper anchor for the ticking mm:ss, so it is used whenever it describes the same period.

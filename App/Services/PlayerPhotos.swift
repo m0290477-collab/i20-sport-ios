@@ -54,7 +54,7 @@ actor PlayerPhotos {
             guard let url = c.url else { return nil }
             var req = URLRequest(url: url); req.timeoutInterval = 6
             // A failed request is "unknown" (outer nil): not remembered. A real empty answer is a miss.
-            guard let (data, r) = try? await URLSession.shared.data(for: req), (r as? HTTPURLResponse)?.statusCode == 200,
+            guard let (data, r) = try? await Upstream.data(for: req), (r as? HTTPURLResponse)?.statusCode == 200,
                   let j = try? J(data: data) else { return nil }
             let first = j["squadMemberSuggest"][0]["options"][0]
             return .some(first["payload"]["id"].string ?? first["text"].string?.split(separator: "|").last.map(String.init))

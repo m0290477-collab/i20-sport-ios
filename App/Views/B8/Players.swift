@@ -53,7 +53,7 @@ enum PlayerSearch {
         if let r = refCache[p.id] { return r }
         var c = URLComponents(string: "https://site.web.api.espn.com/apis/search/v2")!
         c.queryItems = [URLQueryItem(name: "query", value: p.name), URLQueryItem(name: "limit", value: "10"), URLQueryItem(name: "type", value: "player")]
-        guard let url = c.url, let (d, r) = try? await URLSession.shared.data(from: url), (r as? HTTPURLResponse)?.statusCode == 200,
+        guard let url = c.url, let (d, r) = try? await Upstream.data(from: url), (r as? HTTPURLResponse)?.statusCode == 200,
               let j = try? J(data: d) else { return nil }
         func fold(_ s: String) -> String { s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).lowercased() }
         let want = fold(p.name), club = fold(p.team ?? "")
@@ -77,7 +77,7 @@ enum PlayerSearch {
         c.queryItems = [URLQueryItem(name: "query", value: q), URLQueryItem(name: "limit", value: "10"), URLQueryItem(name: "type", value: "player")]
         guard let url = c.url else { return [] }
         var req = URLRequest(url: url); req.timeoutInterval = 4
-        guard let (d, r) = try? await URLSession.shared.data(for: req), (r as? HTTPURLResponse)?.statusCode == 200,
+        guard let (d, r) = try? await Upstream.data(for: req), (r as? HTTPURLResponse)?.statusCode == 200,
               let j = try? J(data: d) else { return [] }
         var out: [FollowHit] = []
         for group in j["results"].array {

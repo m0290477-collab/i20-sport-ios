@@ -99,6 +99,10 @@ final class RelayClient {
                     await store.loadDetail(g, force: true)
                 }
             }
+            // Build 15: the relay sends the change itself (score / clock / status); lists patch in memory and only
+            // refetch when the patch cannot carry it (a soccer scorer line, a game starting or ending).
+            let diffs = j["diffs"].array
+            if !diffs.isEmpty, !store.applyDiffs(league, diffs) { return }
             await refreshLeague(league)
         case "event":
             guard let eid = j["eventId"].string, let league = j["league"].string else { return }
@@ -157,11 +161,16 @@ final class RelayClient {
         // its upstream). Those are retried a few times with a short, jittered back-off instead of leaving a card empty.
         for attempt in 0..<tries {
             guard let (d, r) = try? await URLSession.shared.data(for: req), let http = r as? HTTPURLResponse else { return nil }
-            if http.statusCode == 200 { return try? J(data: d) }
+            if http.statusCode == 200 { return await Self.parseOffMain(d) }
             guard http.statusCode == 503, attempt < tries - 1, !Task.isCancelled else { return nil }
             try? await Task.sleep(for: .milliseconds(Int.random(in: 600...1100) * (attempt + 1)))
         }
         return nil
+    }
+
+    /// Build 15 (audit #4): relay answers (match centre, player pages) are parsed off the main thread.
+    nonisolated static func parseOffMain(_ d: Data) async -> J? {
+        await Task.detached(priority: .userInitiated) { try? J(data: d) }.value
     }
 
     /// Live Activity push-to-update token (used once APNs is enabled on the relay).

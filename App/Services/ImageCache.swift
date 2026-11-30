@@ -146,7 +146,7 @@ actor ImageCache {
     func toDisk(_ url: URL, maxPixel: Int) async {
         let path = diskPath(url, maxPixel)
         guard !FileManager.default.fileExists(atPath: path.path), let m = ImageCache.mirrorURL(url, maxPixel: maxPixel) else { return }
-        if let (d, r) = try? await ImageCache.session.data(from: m), (r as? HTTPURLResponse)?.statusCode == 200, d.count > 64 {
+        if let (d, r) = try? await Upstream.data(from: m, session: ImageCache.session), (r as? HTTPURLResponse)?.statusCode == 200, d.count > 64 {
             try? d.write(to: path, options: .atomic)
         }
     }
@@ -184,7 +184,7 @@ actor ImageCache {
             if let m = ImageCache.mirrorURL(url, maxPixel: maxPixel) {
                 var mr = URLRequest(url: m)
                 mr.timeoutInterval = 8
-                if let (d, r) = try? await ImageCache.session.data(for: mr), (r as? HTTPURLResponse)?.statusCode == 200,
+                if let (d, r) = try? await Upstream.data(for: mr, session: ImageCache.session), (r as? HTTPURLResponse)?.statusCode == 200,
                    let img = ImageCache.decode(d, maxPixel: maxPixel) {
                     try? d.write(to: path, options: .atomic)
                     return img
@@ -192,7 +192,7 @@ actor ImageCache {
             }
             var req = URLRequest(url: ImageCache.fetchURL(url))
             req.setValue("i20Sport/1.0 (https://i20i.com)", forHTTPHeaderField: "User-Agent") // Wikimedia asks for a UA
-            guard let (d, r) = try? await ImageCache.session.data(for: req),
+            guard let (d, r) = try? await Upstream.data(for: req, session: ImageCache.session),
                   (r as? HTTPURLResponse)?.statusCode ?? 200 < 400,
                   let img = ImageCache.decode(d, maxPixel: maxPixel) else { return nil }
             try? d.write(to: path, options: .atomic)

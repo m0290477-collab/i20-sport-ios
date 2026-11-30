@@ -31,7 +31,7 @@ enum EventIcon: String, CaseIterable {
     case goal, ownGoal, missedPenalty, savedPenalty, assist, sub, yellow, red, secondYellow, injured
     var symbol: String {
         switch self {
-        case .goal: "soccerball"
+        case .goal: "goal.ball"
         case .ownGoal: "soccerball.inverse"
         case .missedPenalty: "xmark.circle"
         case .savedPenalty: "hand.raised.fill"
@@ -147,7 +147,7 @@ struct EventLegend: View {
     var body: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), alignment: .leading)], alignment: .leading, spacing: 6) {
             ForEach(EventIcon.allCases, id: \.self) { e in
-                Label { Text(e.title).font(.rounded(11, .regular)) } icon: { Image(systemName: e.symbol).foregroundStyle(e.color).font(.rounded(11, .regular)) }
+                Label { Text(e.title).font(.rounded(11, .regular)) } icon: { I20Icon(e.symbol, size: 11, weight: .regular).foregroundStyle(e.color) }
             }
         }
         .card()
@@ -346,7 +346,7 @@ struct FactsTimeline: View {
     private func row(_ e: MCEvent) -> some View {
         let icon: EventIcon? = e.type == "Goal" ? .goal : e.type == "Card" ? EventIcon.from(e.card ?? "yellow") : e.type == "Substitution" ? .sub : e.type == "MissedPenalty" ? .missedPenalty : nil
         return HStack(spacing: 6) {
-            if let i = icon { Image(systemName: i.symbol).foregroundStyle(i.color).font(.rounded(12, .regular)) }
+            if let i = icon { I20Icon(i.symbol, size: 12, weight: .regular).foregroundStyle(i.color) }
             VStack(alignment: .leading, spacing: 0) {
                 Text(e.player ?? "").font(.rounded(12, .semibold))
                 if let a = e.assist { Text(L.s("Assist") + " " + a).font(.rounded(11, .regular)).foregroundStyle(Theme.tertiary) }
