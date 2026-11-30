@@ -18,7 +18,7 @@ struct H3CardSegment: ViewModifier {
     let segment: H3Segment
     var tint: Color? = nil
     func body(content: Content) -> some View {
-        let r: CGFloat = 22.5
+        let r: CGFloat = 16
         let shape: UnevenRoundedRectangle = {
             switch segment {
             case .top, .head: return UnevenRoundedRectangle(topLeadingRadius: r, bottomLeadingRadius: 0, bottomTrailingRadius: 0, topTrailingRadius: r, style: .continuous)
@@ -49,31 +49,12 @@ struct H3CardSegment: ViewModifier {
                     }
                     .allowsHitTesting(false)
                 } else {
-                GeometryReader { g in
-                    Path { p in
-                        let w = g.size.width, h = g.size.height
-                        switch segment {
-                        case .top, .head:
-                            p.move(to: CGPoint(x: 0, y: h)); p.addLine(to: CGPoint(x: 0, y: r))
-                            p.addQuadCurve(to: CGPoint(x: r, y: 0), control: .zero)
-                            p.addLine(to: CGPoint(x: w - r, y: 0))
-                            p.addQuadCurve(to: CGPoint(x: w, y: r), control: CGPoint(x: w, y: 0))
-                            p.addLine(to: CGPoint(x: w, y: h))
-                        case .middle:
-                            p.move(to: .zero); p.addLine(to: CGPoint(x: 0, y: h))
-                            p.move(to: CGPoint(x: w, y: 0)); p.addLine(to: CGPoint(x: w, y: h))
-                        case .bottom:
-                            p.move(to: .zero); p.addLine(to: CGPoint(x: 0, y: h - r))
-                            p.addQuadCurve(to: CGPoint(x: r, y: h), control: CGPoint(x: 0, y: h))
-                            p.addLine(to: CGPoint(x: w - r, y: h))
-                            p.addQuadCurve(to: CGPoint(x: w, y: h - r), control: CGPoint(x: w, y: h))
-                            p.addLine(to: CGPoint(x: w, y: 0))
-                        case .single:
-                            p.addRoundedRect(in: CGRect(origin: .zero, size: g.size), cornerSize: CGSize(width: r, height: r), style: .continuous)
-                        }
-                    }
-                    .stroke(Color.white.opacity(0.12), lineWidth: 1)
-                }
+                // Build 20 (owner 11:08): the edge is the SAME continuous shape as the fill (the old hand-drawn
+                // quad-curve corners stuck out of it). The open side is pushed 1 pt outside and clipped away.
+                shape.strokeBorder(Color.white.opacity(0.12), lineWidth: 1)
+                    .padding(.bottom, (segment == .top || segment == .head) ? -1 : 0)
+                    .padding(.top, segment == .bottom ? -1 : 0)
+                    .clipped()
                 .allowsHitTesting(false)
                 }
             }
@@ -92,11 +73,16 @@ extension View {
     }
 }
 
+/// Build 20: opens a card that has no league header (league page rows, My Teams, empty / loading states).
+struct H3CardTop: View {
+    var body: some View { Color.clear.frame(height: 16).h3Segment(.top) }
+}
+
 /// Build 19: ends one league card and leaves a clear gap before the next one.
 struct H3CardBreak: View {
     var body: some View {
         VStack(spacing: 0) {
-            Color.clear.frame(height: 6.5).h3Segment(.bottom)
+            Color.clear.frame(height: 16).h3Segment(.bottom)
             Color.clear.frame(height: 11)
         }
     }

@@ -46,7 +46,27 @@ struct ScoreboardPage: View {
 
     var body: some View { PerfHooks.body("scoreboard") { bodyCore } }
 
+    /// Build 20 (owner 11:13): Yesterday · Today · Upcoming is the first thing under the header and never moves;
+    /// pull-to-refresh opens below it.
+    private var showsDayBar: Bool {
+        if case .home = kind, store.prefs.followedLeagues.isEmpty && store.prefs.followedTeams.isEmpty { return false }
+        if case .league(let k) = kind, store.isOffseason(k) { return false }
+        return true
+    }
+
+    @ViewBuilder private var pinnedBar: some View {
+        if showsDayBar {
+            Group {
+                if let d = pickedDay { HomeDayBar(date: d, tint: tint) }
+                else { GlassSegmented(items: DayTab.allCases, selection: $day, tint: tint) { $0.title } }
+            }
+            .padding(.horizontal, 11).padding(.top, 2).padding(.bottom, 7)
+        }
+    }
+
     @ViewBuilder private var bodyCore: some View {
+        VStack(spacing: 0) {
+        pinnedBar
         ScrollViewReader { proxy in
         ScrollView {
             LazyVStack(spacing: 0) {
@@ -76,22 +96,17 @@ struct ScoreboardPage: View {
                             .padding(.vertical, 8)
                             .h3Segment(.single)
                     } else {
-                        // The one big card: day control on top, then the sections.
-                        if let d = pickedDay {
-                            HomeDayBar(date: d, tint: tint)
-                                .padding(.horizontal, 9.5).padding(.top, 9.5).padding(.bottom, 3)
-                                .h3Segment(.top)
+                        // Build 20 (owner): the day control is pinned above the list (see pinnedBar); the cards start
+                        // here, each league its own card. Content without a league header opens with a plain top piece.
+                        if let _ = pickedDay {
                             datedBody
                         } else {
-                            GlassSegmented(items: DayTab.allCases, selection: $day, tint: tint) { $0.title }
-                                .padding(.horizontal, 9.5).padding(.top, 9.5).padding(.bottom, 3)
-                                .h3Segment(.top)
                             // Build 11: the day lists swap instantly (cached per day); only the segment's lozenge
                             // slides. Animating the whole card's rows on a day switch made it feel heavy.
                             cardBody
                                 .transaction(value: day) { if !B11Legacy.on { $0.animation = nil } }
                         }
-                        Color.clear.frame(height: 11).h3Segment(.bottom)
+                        Color.clear.frame(height: 16).h3Segment(.bottom)
                     }
                     if case .league(let k) = kind, let def = LeagueCatalog.league(k) {
                         // Build 13 (owner: league pages stutter): each extra is its own lazy child (built when it
@@ -220,6 +235,7 @@ struct ScoreboardPage: View {
         }
         #endif
         }
+        }
     }
 
     // MARK: picked calendar day (build 11)
@@ -240,6 +256,7 @@ struct ScoreboardPage: View {
 
     @ViewBuilder
     private var datedBody: some View {
+        if datedLoading && dated.isEmpty || dated.isEmpty { H3CardTop() }
         if datedLoading && dated.isEmpty {
             skeletonRows.padding(.horizontal, 13).h3Segment(.middle)
         } else if dated.isEmpty {
@@ -252,8 +269,8 @@ struct ScoreboardPage: View {
             .h3Segment(.middle)
         } else {
             // Build 19 (owner, IMG_8962): each league is its own card with a clear gap, header on a lighter band.
-            ForEach(Array(dated.enumerated()), id: \.element.0) { _, sec in
-                H3CardBreak()
+            ForEach(Array(dated.enumerated()), id: \.element.0) { i, sec in
+                if i > 0 { H3CardBreak() }
                 H3LeagueHeader(leagueKey: sec.0, live: sec.1.filter(\.isLive).count, subtitle: Self.commonNote(sec.1)).h3LeagueHead(sec.0)
                 rows(sec.1, showLeague: false)
             }
@@ -310,12 +327,13 @@ struct ScoreboardPage: View {
         case .home:
             let sections = homeSections
             if sections.isEmpty {
+                H3CardTop()
                 stateBlock(leagues: store.prefs.homeLeagues + store.myTeamLeagues)
             } else {
                 // Build 19 (owner, IMG_8962): the day bar closes its own card; each league is its own card with a
                 // clear gap, its header on a lighter band. The last card is closed by the shared bottom piece.
-                ForEach(Array(sections.enumerated()), id: \.element.id) { _, sec in
-                    H3CardBreak()
+                ForEach(Array(sections.enumerated()), id: \.element.id) { i, sec in
+                    if i > 0 { H3CardBreak() }
                     if sec.mine {
                         H3LeagueHeader(leagueKey: sec.games.first?.leagueKey ?? "", title: L.s("My Teams"), glyph: "star_on",
                                        live: sec.games.filter(\.isLive).count).h3LeagueHead("")
@@ -328,6 +346,7 @@ struct ScoreboardPage: View {
             }
         case .myTeams:
             let mine = sorted(store.myTeamsGames(day))
+            H3CardTop()
             if store.prefs.followedTeams.isEmpty {
                 EmptyCard(title: L.s("Follow Your Teams"),
                           subtitle: L.s("Keep up with stats, scores, and more for your favorite teams."),
@@ -350,6 +369,7 @@ struct ScoreboardPage: View {
             }
         case .league(let k):
             let g = sorted(store.games(k, day))
+            H3CardTop()
             if g.isEmpty { stateBlock(leagues: [k]) } else { rows(g, showLeague: false) }
         }
     }

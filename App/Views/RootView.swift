@@ -34,7 +34,7 @@ enum Page: Hashable, Identifiable {
 
 /// Every main screen the pill menu can switch to.
 enum MainSection: Hashable {
-    case home, myTeams, league(String), search
+    case home, myTeams, league(String), search, news
     case legends, play, predict, quiz, myXI
     case myPlayers, customize, widgets, alerts, settings
 
@@ -55,6 +55,7 @@ enum MainSection: Hashable {
         case .myTeams: L.s("My Teams")
         case .league(let k): LeagueCatalog.league(k)?.name(L.language) ?? k
         case .search: L.s("Search")
+        case .news: L.s("News")
         case .legends: L.s("Legends")
         case .play: L.s("Play")
         case .predict: L.s("Predict")
@@ -75,6 +76,7 @@ enum MainSection: Hashable {
         case .myTeams: "star_on"
         case .league: "leagues"
         case .search: "search"
+        case .news: "timeline"
         case .legends: "legends"
         case .play: "play"
         case .predict: "predict"
@@ -91,7 +93,7 @@ enum MainSection: Hashable {
     /// Quick-button tint (v3 palette).
     var tintHex: String {
         switch self {
-        case .home, .myXI, .customize, .search: "4BE3A8"
+        case .home, .myXI, .customize, .search, .news: "4BE3A8"
         case .myPlayers, .alerts: "FF7A70"
         case .legends, .myTeams: "E9CF95"
         case .play: "7CC4FF"
@@ -106,7 +108,7 @@ enum MainSection: Hashable {
         switch self {
         case .home, .myTeams, .customize, .myXI: .home
         case .league(let k): .league(k)
-        case .search: .search
+        case .search, .news: .search
         case .myPlayers, .alerts: .moments
         case .legends: .legends
         case .play, .widgets: .play
@@ -488,14 +490,15 @@ struct MainShellScreen: View {
         .overlay(alignment: .topTrailing) {
             if router.showMenu {
                 ZStack(alignment: .topTrailing) {
-                    Color.black.opacity(0.35).ignoresSafeArea()
+                    Color.black.opacity(0.22).ignoresSafeArea()
                         .onTapGesture { withAnimation(MenuMotion.close) { router.showMenu = false } }
                         .transition(.opacity)
+                    // Build 20: Apple Sports style — the panel covers the pill and springs out of its top-right corner.
                     C5Menu()
-                        .padding(.top, 48)
-                        .padding(.horizontal, 9.5)
-                        .transition(.asymmetric(insertion: .scale(scale: 0.2, anchor: .topTrailing).combined(with: .opacity),
-                                                removal: .scale(scale: 0.2, anchor: .topTrailing).combined(with: .opacity)))
+                        .padding(.top, 4)
+                        .padding(.horizontal, 10)
+                        .transition(.asymmetric(insertion: .scale(scale: 0.12, anchor: .topTrailing).combined(with: .opacity),
+                                                removal: .scale(scale: 0.12, anchor: .topTrailing).combined(with: .opacity)))
                 }
                 .zIndex(5)
             }
@@ -525,6 +528,7 @@ struct MainShellScreen: View {
         case .myTeams: ScoreboardPage(kind: .myTeams)
         case .league(let k): ScoreboardPage(kind: .league(k))
         case .search: SearchView()
+        case .news: NewsScreen()
         case .legends: LegendsHomeView().featureIntro(.legends)
         case .play: PlayHubView().featureIntro(.play)
         case .predict: PredictView().featureIntro(.predict)

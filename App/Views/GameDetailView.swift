@@ -438,8 +438,11 @@ struct GameDetailView: View {
     /// (cancelled, no onEnded) springs back by itself and the card never stays half-pulled. The axis locks after
     /// the first 10 pt: sideways = paging (the card never moves down), down = close.
     private struct PullState { var axis: Int = 0; var y: CGFloat = 0 }   // axis 0 = undecided, 1 = down, 2 = other
-    @GestureState(resetTransaction: Transaction(animation: .spring(response: 0.32, dampingFraction: 0.86))) private var pullState = PullState()
-    private var pull: CGFloat { pullState.y }
+    /// Build 20 (owner 11:21: swiping between games got stuck): the pull is a UIKit pan that only BEGINS for a
+    /// downward drag at the top of the page and runs alongside the scroll views, so a sideways swipe is never
+    /// held by it (the SwiftUI DragGesture of build 19 sat on the page's scroll view and blocked the pager).
+    @State private var pullY: CGFloat = 0
+    private var pull: CGFloat { pullY }
     /// Where the scroll content really starts on screen (frame top + automatic content inset), so the
     /// header buttons always sit just under the status bar whatever the container does with safe areas.
     @State private var scrollTop: CGFloat = 0
@@ -575,7 +578,7 @@ struct GameDetailView: View {
         }
         #endif
         .scrollIndicators(.hidden)
-        .simultaneousGesture(pullGesture)
+        .gesture(pullGesture)
         .scrollPosition($scrollPos)
         .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, v in scrollMem.y = v }
         .contentMargins(.top, barH, for: .scrollContent)
@@ -893,25 +896,17 @@ struct GameDetailView: View {
     /// one pull-to-close gesture on the whole page (header or content, when scrolled to the top), read in GLOBAL
     /// coordinates (the bouncing scroll view carried the local frame along with the finger, so the pull never got
     /// past the threshold), closing at ~25% of the height or on a quick flick.
-    private var pullGesture: some Gesture {
-        DragGesture(minimumDistance: 10, coordinateSpace: .global)
-            .updating($pullState) { v, st, _ in
-                guard topInset != nil else { return }
-                if st.axis == 0 {
-                    let down = v.translation.height > 0 && abs(v.translation.height) > abs(v.translation.width) * 1.3
-                    st.axis = down && scrollMem.y <= 2 ? 1 : 2
-                }
-                if st.axis == 1 { st.y = max(0, v.translation.height) * 0.6 }
+    private var pullGesture: PullToClose {
+        PullToClose(enabled: topInset != nil, atTop: { [scrollMem] in scrollMem.y <= 2 }) { y in
+            if y == 0 { withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) { pullY = 0 } }
+            else { var t = Transaction(); t.disablesAnimations = true; withTransaction(t) { pullY = y } }
+        } onEnd: { dy, vy in
+            let threshold = min(220, max(120, viewH * 0.25))
+            if scrollMem.y <= 4, dy > threshold || vy > 900 {
+                Haptics.select()
+                dismiss()
             }
-            .onEnded { v in
-                guard topInset != nil, scrollMem.y <= 4 else { return }
-                let vertical = v.translation.height > 0 && abs(v.translation.height) > abs(v.translation.width) * 1.3
-                let threshold = min(220, max(120, viewH * 0.25))
-                if vertical, v.translation.height > threshold || v.predictedEndTranslation.height > 300 || v.velocity.height > 900 {
-                    Haptics.select()
-                    dismiss()
-                }
-            }
+        }
     }
 
     /// "1st Half" / "2nd Half" under a live soccer minute.
@@ -1790,5 +1785,48 @@ struct FirstMeetingCard: View {
         }
         .frame(maxWidth: .infinity)
         .card(padding: 20)
+    }
+}
+
+
+/// Build 20: pull-down-to-close as a UIKit pan that begins only for a downward drag while the page is at its top,
+/// and recognises together with the scroll views (never blocks the sideways pager).
+struct PullToClose: UIGestureRecognizerRepresentable {
+    var enabled: Bool
+    var atTop: () -> Bool
+    var onChange: (CGFloat) -> Void
+    var onEnd: (CGFloat, CGFloat) -> Void
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator(self) }
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let p = UIPanGestureRecognizer()
+        p.maximumNumberOfTouches = 1
+        p.cancelsTouchesInView = false
+        p.delegate = context.coordinator
+        return p
+    }
+    func updateUIGestureRecognizer(_ r: UIPanGestureRecognizer, context: Context) {
+        context.coordinator.parent = self
+        r.isEnabled = enabled
+    }
+    func handleUIGestureRecognizerAction(_ r: UIPanGestureRecognizer, context: Context) {
+        let t = r.translation(in: r.view).y
+        switch r.state {
+        case .changed: onChange(max(0, t) * 0.6)
+        case .ended: onEnd(t, r.velocity(in: r.view).y); onChange(0)
+        case .cancelled, .failed: onChange(0)
+        default: break
+        }
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var parent: PullToClose
+        init(_ p: PullToClose) { parent = p }
+        func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+            guard let p = g as? UIPanGestureRecognizer else { return false }
+            let v = p.velocity(in: p.view)
+            return v.y > 0 && v.y > abs(v.x) * 1.3 && parent.atTop()
+        }
+        func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith o: UIGestureRecognizer) -> Bool { true }
     }
 }

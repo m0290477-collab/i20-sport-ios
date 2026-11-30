@@ -1469,6 +1469,10 @@ extension L {
         "Classic": "الكلاسيكي",
         "Joined %@": "انضم %@",
         "Left %@": "غادر %@",
+        // Build 20
+        "Add %@": "إضافة %@",
+        "Customize leagues": "تخصيص الدوريات",
+        "Remove %@": "إزالة %@",
         // b19-end
     ]
 }
