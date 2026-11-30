@@ -38,6 +38,23 @@ enum B13PagingLegacy {
     }
 }
 
+/// Build 14 diagnosis (debug only): `-rowexp N` turns one piece of the league-page game row off to measure what each
+/// costs while a long list scrolls in: 1 crest long-press menus, 2 the row's context menu, 3 the first-show rise,
+/// 5 crests (empty circles), 6 all of these. 0 / absent = the real row.
+enum RowExp {
+    static let value: Int = {
+        #if DEBUG
+        UserDefaults.standard.integer(forKey: "rowexp")
+        #else
+        0
+        #endif
+    }()
+    static var noCrestMenu: Bool { value == 1 || value == 6 }
+    static var noRowMenu: Bool { value == 2 || value == 6 }
+    static var noStagger: Bool { value == 3 || value == 6 }
+    static var noCrests: Bool { value == 5 || value == 6 }
+}
+
 #if DEBUG
 /// Build 9 simulator performance probe (debug builds only). Launch with `-perf YES` (and `-legacy YES` for the
 /// build-8 code paths: no launch gate, launch work not deferred, blur bars). It drives the app by itself and prints
@@ -88,6 +105,7 @@ enum PerfProbe {
     /// Drives the measurements once Home is up.
     static func run(store: DataStore, router: Router) async {
         guard enabled else { return }
+        if UserDefaults.standard.bool(forKey: "perfnhl") { await nhlOnly(store: store, router: router); return }
         // Home ready: the first followed league shows games (snapshot or network) and the gate is gone.
         let t0 = Date()
         while Date().timeIntervalSince(t0) < 15 {
@@ -170,6 +188,29 @@ enum PerfProbe {
             mark("tab_switch_ms")
             router.page = .league(k)
         }
+    }
+
+    /// Build 14: NHL league page Upcoming only, three passes (down and back), for the row experiments.
+    private static func nhlOnly(store: DataStore, router: Router) async {
+        try? await Task.sleep(for: .seconds(3))
+        let k = "hockey/nhl"
+        router.go(.league(k))
+        await store.loadViews(leagues: [k], day: .upcoming)
+        await store.loadStandings(k)
+        try? await Task.sleep(for: .seconds(2.5))
+        NotificationCenter.default.post(name: .perfLeagueDay, object: DayTab.upcoming)
+        try? await Task.sleep(for: .seconds(2))
+        for pass in 1...3 {
+            let mon = FrameMonitor(); mon.start()
+            NotificationCenter.default.post(name: .perfScrollLeague, object: "down")
+            try? await Task.sleep(for: .seconds(2.4))
+            NotificationCenter.default.post(name: .perfScrollLeague, object: "up")
+            try? await Task.sleep(for: .seconds(2.4))
+            let (f, h) = mon.stop()
+            report("nhlx\(pass)_frames", Double(f)); report("nhlx\(pass)_hitches", Double(h))
+            try? await Task.sleep(for: .seconds(0.8))
+        }
+        report("nhlx_rows", Double(store.games(k, .upcoming).count))
     }
 
     static var scrollRequest = 0

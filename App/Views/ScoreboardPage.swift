@@ -117,9 +117,9 @@ struct ScoreboardPage: View {
         #endif
         .task(id: pickedDay) { await loadDated() }
         .task(id: "hot|\(leagues.sorted())|\(onScreen)") {
-            // Build 14: who's hot is worked out in the background a little after Home is up (cached for 3 h).
+            // Build 14: who's hot is worked out in the background once Home has settled (cached for 3 h; past days on disk).
             guard case .home = kind, onScreen else { return }
-            try? await Task.sleep(for: .seconds(4))
+            try? await Task.sleep(for: .seconds(8))
             guard !Task.isCancelled else { return }
             await HotStore.shared.load(leagues: store.prefs.homeLeagues)
         }
@@ -314,7 +314,7 @@ struct ScoreboardPage: View {
                     Button { Haptics.select(); router.open(games, at: g) } label: { row(g, showLeague: showLeague) }
                         .buttonStyle(PressableRowStyle())
                         .gameTransitionSource(g.id, ns: gameNS)
-                        .contextMenu {
+                        .rowMenu(enabled: !RowExp.noRowMenu) {
                             if g.sport.isTeamSport {
                                 ForEach(g.competitors) { c in
                                     Button { router.push(TeamRef(leagueKey: g.leagueKey, teamId: c.id)) } label: {
@@ -334,7 +334,7 @@ struct ScoreboardPage: View {
                         }
                         .goalHaptic(g, tick: g.state == .pre ? 0 : (store.scoreTick[g.id] ?? 0), on: store.prefs.goalHaptics)
                 }
-                .staggerIn("rows-\(day.rawValue)-\(games.first?.leagueKey ?? "")", index: i)
+                .staggerIn(RowExp.noStagger ? "" : "rows-\(day.rawValue)-\(games.first?.leagueKey ?? "")", index: i)
                 .h3Segment(.middle)
                 .id("row-" + g.id)
             }
@@ -596,5 +596,13 @@ extension View {
     @ViewBuilder
     func goalHaptic(_ g: Game, tick: Int, on: Bool) -> some View {
         if g.state == .pre { self } else { self.sensoryFeedback(.impact(weight: .heavy), trigger: tick) { _, _ in on } }
+    }
+}
+
+extension View {
+    /// Debug row experiments (`-rowexp 2`): the same row without its context menu.
+    @ViewBuilder
+    func rowMenu<M: View>(enabled: Bool, @ViewBuilder _ items: () -> M) -> some View {
+        if enabled { self.contextMenu { items() } } else { self }
     }
 }

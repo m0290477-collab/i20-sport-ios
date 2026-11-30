@@ -54,7 +54,7 @@ struct StakesLine: View {
                     let c: Color = o.result == .w ? DS.mint : (o.result == .l ? DS.coralText : DS.mist)
                     HStack(spacing: 5) {
                         Text(Stakes.label(o.result)).font(.system(size: compact ? 12 : 13, weight: .heavy)).foregroundStyle(c)
-                        Text("→").font(.system(size: compact ? 12 : 13, weight: .bold)).foregroundStyle(DS.slate)
+                        Text(L.isArabic ? "←" : "→").font(.system(size: compact ? 12 : 13, weight: .bold)).foregroundStyle(DS.slate)
                         Text(Ordinal.text(o.rank)).font(.num(compact ? 13 : 14, .heavy)).foregroundStyle(DS.pearl)
                         if o.zoneChanged, let z = o.zone {
                             Circle().fill(Color(hex: o.zoneHex ?? "7C878D")).frame(width: 6, height: 6)
@@ -77,14 +77,15 @@ struct StakesCard: View {
     let game: Game
     let detail: GameDetail?
 
-    private var tables: [StandingsTable] {
-        if let s = store.standings[game.leagueKey], !s.isEmpty { return s }
-        return detail?.standings ?? []
+    /// The table the Table card above shows (the game page's own standings) when it has the numbers; else the league's.
+    private func stakesFor(_ c: Competitor) -> Stakes? {
+        if let d = detail?.standings, !d.isEmpty, let s = Stakes.compute(game: game, teamId: c.id, tables: d) { return s }
+        return Stakes.compute(game: game, teamId: c.id, tables: store.standings[game.leagueKey] ?? [])
     }
 
     var body: some View {
         let sides = [game.leftSide, game.rightSide].compactMap { $0 }
-        let stakes = sides.compactMap { c in Stakes.compute(game: game, teamId: c.id, tables: tables).map { (c, $0) } }
+        let stakes = sides.compactMap { c in stakesFor(c).map { (c, $0) } }
         let facts = sides.map { c in (c, store.teamPage(game.leagueKey, c.id).map { StreakFacts.facts(teamId: c.id, schedule: $0.schedule, sport: game.sport, max: 3) } ?? []) }
         Group {
             if !stakes.isEmpty || facts.contains(where: { !$0.1.isEmpty }) {
@@ -123,44 +124,65 @@ struct StakesCard: View {
     }
 }
 
-/// Summary of a finished game: "First win vs Arsenal since 2019" and the winner's run, when there is something to say.
+/// Summary of a finished game: "First win vs Arsenal since 2019" and the winner's run (both sides' runs after a
+/// draw), when there is something to say.
 struct ResultFactsCard: View {
     @Environment(DataStore.self) private var store
     let game: Game
     let detail: GameDetail?
     let mc: MatchCenterData?
 
+    private var subjects: [Competitor] {
+        if let w = game.competitors.first(where: { B14.result(game, teamId: $0.id) == .w }) { return [w] }
+        return game.competitors.count == 2 ? game.competitors : []
+    }
+
+    private func runs(_ c: Competitor, max: Int) -> [StreakFact] {
+        guard let p = store.teamPage(game.leagueKey, c.id) else { return [] }
+        // The schedule may not have this result yet: put it in so the run counts it.
+        var s = p.schedule
+        if let i = s.firstIndex(where: { $0.id == game.id }) { s[i] = game } else { s.append(game) }
+        return StreakFacts.facts(teamId: c.id, schedule: s, sport: game.sport, max: max)
+    }
+
     var body: some View {
-        let winner = game.competitors.first { B14.result(game, teamId: $0.id) == .w }
-        let first = winner.flatMap { w in StreakFacts.firstWin(teamId: w.id, game: game, meetings: detail?.previousMeetings ?? [], mc: mc?.h2hMatches ?? []) }
-        let runs: [StreakFact] = winner.flatMap { w in
-            store.teamPage(game.leagueKey, w.id).map { p in
-                // The schedule may not have this game yet: put it in so the run counts it.
-                var s = p.schedule
-                if !s.contains(where: { $0.id == game.id }) { s.append(game) } else if let i = s.firstIndex(where: { $0.id == game.id }) { s[i] = game }
-                return StreakFacts.facts(teamId: w.id, schedule: s, sport: game.sport, max: 2)
-            }
-        } ?? []
-        let all = ([first].compactMap { $0 } + runs)
+        let list = subjects
+        let rows: [(Competitor, [StreakFact])] = list.map { c in
+            let first = StreakFacts.firstWin(teamId: c.id, game: game, meetings: detail?.previousMeetings ?? [], mc: mc?.h2hMatches ?? [])
+            return (c, [first].compactMap { $0 } + runs(c, max: list.count == 1 ? 2 : 2))
+        }.filter { !$0.1.isEmpty }
         Group {
-            if let w = winner, !all.isEmpty {
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack(spacing: 8) {
-                        TeamLogo(url: w.logoURL, size: 22, fallbackText: w.abbreviation)
-                        Text(L.f("%@ by the numbers", w.displayShort)).font(.rounded(17, .heavy)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.8)
-                        Spacer(minLength: 0)
+            if !rows.isEmpty {
+                VStack(alignment: .leading, spacing: 12) {
+                    if list.count == 1, let w = list.first {
+                        HStack(spacing: 8) {
+                            TeamLogo(url: w.logoURL, size: 22, fallbackText: w.abbreviation)
+                            Text(L.f("%@ by the numbers", w.displayShort)).font(.rounded(17, .heavy)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.8)
+                            Spacer(minLength: 0)
+                        }
+                        StreakChips(facts: rows[0].1)
+                    } else {
+                        Text(L.s("By the numbers")).font(.rounded(17, .heavy)).foregroundStyle(DS.pearl)
+                        ForEach(rows, id: \.0.id) { r in
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack(spacing: 8) {
+                                    TeamLogo(url: r.0.logoURL, size: 20, fallbackText: r.0.abbreviation)
+                                    Text(r.0.displayShort).font(.system(size: 14.5, weight: .bold)).foregroundStyle(DS.mist).lineLimit(1)
+                                }
+                                StreakChips(facts: r.1)
+                            }
+                        }
                     }
-                    StreakChips(facts: all)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .card(tint: DS.mint.opacity(0.25))
             }
         }
         .task(id: game.id) {
-            guard game.state == .post, let w = game.competitors.first(where: { B14.result(game, teamId: $0.id) == .w }) else { return }
+            guard game.state == .post else { return }
             try? await Task.sleep(for: .milliseconds(450))
             guard !Task.isCancelled else { return }
-            await store.loadTeamPage(game.leagueKey, teamId: w.id)
+            for c in subjects { await store.loadTeamPage(game.leagueKey, teamId: c.id) }
         }
     }
 }

@@ -164,6 +164,7 @@ struct TeamLogo: View {
     /// not at 480 px; fewer bytes to decode, scale and keep in memory while rows scroll in.
     private var decodePx: Int { B13Legacy.on ? 480 : (size <= 48 ? 160 : 480) }
     var body: some View {
+        if RowExp.noCrests, size <= 48 { Circle().fill(Color.white.opacity(0.12)).frame(width: size, height: size) } else {
         CachedImage(urls: TeamLogo.candidates(url), maxPixel: decodePx) {
             if fallbackText.isEmpty, let sport {
                 SportBadge(sport: sport, color: fallbackColor ?? DS.s3, size: size)
@@ -173,6 +174,7 @@ struct TeamLogo: View {
             }
         }
         .frame(width: size, height: size)
+        }
     }
     var fallbackColor: Color? = nil
     private var fallbackFill: AnyShapeStyle {

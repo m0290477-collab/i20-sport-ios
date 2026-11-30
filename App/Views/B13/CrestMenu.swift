@@ -6,7 +6,7 @@ private struct CrestMenu: ViewModifier {
     let leagueKey: String
     let sport: Sport
     func body(content: Content) -> some View {
-        if let c, sport.isTeamSport, !c.id.isEmpty {
+        if let c, sport.isTeamSport, !c.id.isEmpty, !RowExp.noCrestMenu {
             // Build 13 (scroll perf): nothing here reads the store; the menu items are their own view, built
             // only when the menu opens.
             content.contextMenu { CrestMenuItems(c: c, leagueKey: leagueKey) } preview: {

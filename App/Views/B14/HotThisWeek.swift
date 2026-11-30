@@ -52,9 +52,9 @@ struct HotThisWeekCard: View {
                         .padding(2).background(Circle().fill(DS.night)).offset(x: 4, y: 4)
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(p.name).font(.system(size: 16, weight: .semibold)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(p.name).font(.system(size: 16, weight: .semibold)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.65)
                     Text([p.teamName, LeagueCatalog.league(p.leagueKey)?.name(L.language)].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
-                        .font(.system(size: 12.5, weight: .medium)).foregroundStyle(DS.slate).lineLimit(1)
+                        .font(.system(size: 12.5, weight: .medium)).foregroundStyle(DS.slate).lineLimit(1).minimumScaleFactor(0.7)
                 }
                 Spacer(minLength: 6)
                 VStack(alignment: .trailing, spacing: 1) {

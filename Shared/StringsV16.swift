@@ -31,6 +31,7 @@ extension L {
         "First win vs %@ since %d": "أول فوز على %@ منذ %d",
         "First win vs %@ in %d meetings": "أول فوز على %@ في %d مواجهات",
         "%@ by the numbers": "%@ بالأرقام",
+        "By the numbers": "بالأرقام",
         "Who's hot this week": "الأبرز هذا الأسبوع",
         "Last 7 days": "آخر 7 أيام",
         "goals in %d game": "أهداف في %d مباراة",

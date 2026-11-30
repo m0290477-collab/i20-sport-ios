@@ -961,6 +961,8 @@ struct GameDetailView: View {
             else { EmptyCard(title: L.s("No data yet")).card() }
         case .stats:
             VStack(spacing: 14) {
+                // Build 14: US sports open on Stats (no Summary tab): the result facts sit on top.
+                if g.sport != .soccer, g.state == .post, !hidden, g.sport.isTeamSport, g.competitors.count == 2 { ResultFactsCard(game: g, detail: detail, mc: mc) }
                 if let m = mc, !hidden, !m.topStats.isEmpty {
                     MatchStatsCard(game: g, mc: m, homeColor: DS.pearl.opacity(0.85), awayColor: DS.sky)   // v3: pearl vs sky, team colour stays in the header halo
                     if !m.momentum.isEmpty { MomentumCanvasCard(points: m.momentum, homeColor: homeColor, awayColor: awayColor) }

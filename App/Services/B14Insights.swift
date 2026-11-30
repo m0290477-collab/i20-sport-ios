@@ -225,6 +225,12 @@ struct Stakes: Hashable {
             return gp > 0 ? (w + 0.5 * t) / gp : 0
         }
         guard let mine = table.rows.first(where: { $0.teamId == teamId }) else { return nil }
+        // A table without the numbers (some embedded tables carry only ranks): say nothing rather than guess.
+        func has(_ i: Int?) -> Bool { i.flatMap { mine.values[safe: $0] }.flatMap { Double($0.replacingOccurrences(of: "+", with: "")) } != nil }
+        switch mode {
+        case .points3, .points2: guard has(ptsI) else { return nil }
+        case .pct: guard has(wI), has(lI) else { return nil }
+        }
         let base = table.rows.map(key)
         func zone(_ rank: Int) -> StandingsZone? { table.zones.first { $0.ranks.contains(rank) } }
         let nowZone = zone(mine.rank)
@@ -303,7 +309,7 @@ struct RawGoal: Codable, Hashable, Sendable {
     let penalty: Bool
 }
 
-struct BoardGame: Sendable {
+struct BoardGame: Codable, Sendable {
     let game: Game
     let leaders: [RawLeader]
     let goals: [RawGoal]
@@ -328,6 +334,28 @@ actor MonthBoards {
         let v = await t.value
         inFlight[k] = nil
         if !v.isEmpty { cache[k] = (Date(), v) }
+        return v
+    }
+
+    /// Build 14 (who's hot): one day of a league. Days that are over (two or more days back) never change, so they
+    /// are kept on disk for good; only yesterday and today go to the network again.
+    func day(_ league: String, _ date: Date) async -> [BoardGame] {
+        let dk = ESPNDate.dayKey(date)
+        let k = league + "|" + dk
+        if let c = cache[k], Date().timeIntervalSince(c.0) < 1800 { return c.1 }
+        let settled = date < Calendar.current.date(byAdding: .day, value: -1, to: Calendar.current.startOfDay(for: Date()))!
+        if settled, let disk = await DiskCache.shared.read([BoardGame].self, key: "b14day|" + k) {
+            cache[k] = (Date(), disk.value); return disk.value
+        }
+        let host = ESPNClient.isRelayLeague(league) ? "https://srv.irqus.com/i20/sb/site" : "https://site.api.espn.com/apis/site/v2/sports"
+        let v: [BoardGame] = await Task.detached(priority: .utility) { () -> [BoardGame] in
+            guard let j = try? await ESPNClient.shared.get("\(host)/\(league)/scoreboard?dates=\(dk)&limit=300") else { return [] }
+            return MonthBoards.parse(j, league: league)
+        }.value
+        cache[k] = (Date(), v)
+        if settled, !v.isEmpty, v.allSatisfy({ $0.game.state == .post || $0.game.state == .postponed }) {
+            await DiskCache.shared.write(v, key: "b14day|" + k)
+        }
         return v
     }
 
@@ -426,25 +454,22 @@ final class HotStore {
 
     nonisolated static func compute(_ leagues: [String], now: Date = Date()) async -> [HotPlayer] {
         let from = now.addingTimeInterval(-7 * 86_400)
-        let months = Array(Set([B14.monthKey(from), B14.monthKey(now)])).sorted()
-        let perLeague: [(Int, [HotPlayer])] = await withTaskGroup(of: (Int, [HotPlayer]).self) { group in
-            for (i, l) in leagues.enumerated() {
-                group.addTask {
-                    var games: [BoardGame] = []
-                    for m in months { games += await MonthBoards.shared.games(l, month: m) }
-                    let week = games.filter { $0.game.state == .post && $0.game.date >= from && $0.game.date <= now }
-                    return (i, HotStore.rank(week, league: l))
-                }
-            }
-            var r: [(Int, [HotPlayer])] = []
-            for await x in group { r.append(x) }
-            return r.sorted { $0.0 < $1.0 }
+        let cal = Calendar.current
+        let days = (0...7).compactMap { cal.date(byAdding: .day, value: -$0, to: now) }
+        // One league after the other, one day at a time (small answers, cached), at low priority.
+        var all: [HotPlayer] = []
+        for l in leagues {
+            var games: [BoardGame] = []
+            for d in days { games += await MonthBoards.shared.day(l, d) }
+            var seen = Set<String>()
+            let week = games.filter { $0.game.state == .post && $0.game.date >= from && $0.game.date <= now && seen.insert($0.game.id).inserted }
+            all += HotStore.rank(week, league: l)
         }
-        // Round-robin across leagues: the best of each first.
+        // Hottest first across sports (each sport's number scaled to a big week), at most three per league.
         var out: [HotPlayer] = []
-        var lists = perLeague.map(\.1)
-        while out.count < 8, lists.contains(where: { !$0.isEmpty }) {
-            for i in lists.indices where !lists[i].isEmpty && out.count < 8 { out.append(lists[i].removeFirst()) }
+        var per: [String: Int] = [:]
+        for p in all.sorted(by: { $0.score > $1.score }) where out.count < 8 && per[p.leagueKey, default: 0] < 3 {
+            out.append(p); per[p.leagueKey, default: 0] += 1
         }
         return out
     }
@@ -465,7 +490,7 @@ final class HotStore {
             return acc.values.filter { $0.total >= 2 }.map { a in
                 HotPlayer(name: a.name, athleteId: a.id, leagueKey: league, teamId: a.teamId, teamName: a.team?.displayShort ?? "",
                           teamLogo: a.team?.logoURL, headshot: nil, kind: "goals", total: a.total, games: a.games.count, values: [], detail: nil,
-                          score: a.total * 10 + Double(a.games.count))
+                          score: a.total / 3 + 0.02 * Double(a.games.count))
             }.sorted { $0.score > $1.score }.prefix(3).map { $0 }
         }
         let stat: String = league.hasPrefix("basketball/") ? "points" : (league == "hockey/nhl" ? "points" : "")
@@ -482,7 +507,7 @@ final class HotStore {
                 let avg = a.total / Double(max(1, a.games.count))
                 return HotPlayer(name: a.name, athleteId: a.id, leagueKey: league, teamId: a.teamId, teamName: a.team?.displayShort ?? "",
                                  teamLogo: a.team?.logoURL, headshot: a.head, kind: basketball ? "points" : "hockeyPoints", total: a.total,
-                                 games: a.games.count, values: a.values, detail: nil, score: basketball ? avg + Double(a.games.count) : a.total * 5)
+                                 games: a.games.count, values: a.values, detail: nil, score: basketball ? avg / 32 + 0.03 * Double(a.games.count) : a.total / 7)
             }.sorted { $0.score > $1.score }.prefix(3).map { $0 }
         }
         if league == "football/nfl" {
@@ -494,7 +519,7 @@ final class HotStore {
                     let t = team(bg.game, l.teamId)
                     out.append(HotPlayer(name: l.name, athleteId: l.athleteId, leagueKey: league, teamId: l.teamId, teamName: t?.displayShort ?? "",
                                          teamLogo: t?.logoURL, headshot: l.headshot, kind: "yards", total: l.value, games: 1, values: [Int(l.value)],
-                                         detail: l.stat, score: l.value / bar * 10))
+                                         detail: l.stat, score: l.value / bar * 0.75))
                 }
             }
             var seen = Set<String>()

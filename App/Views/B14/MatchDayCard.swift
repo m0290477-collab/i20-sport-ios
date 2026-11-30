@@ -61,7 +61,8 @@ struct MatchDayCard: View {
                 topLine(g)
                 teams(g)
                 scorers(g)
-                if g.state == .pre, let st = Stakes.compute(game: g, teamId: teamId, tables: store.standings[g.leagueKey] ?? []), !st.settled {
+                if g.state == .pre, let st = (store.details[g.id]?.standings).flatMap({ Stakes.compute(game: g, teamId: teamId, tables: $0) })
+                    ?? Stakes.compute(game: g, teamId: teamId, tables: store.standings[g.leagueKey] ?? []), !st.settled {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(L.s("What's at stake")).overlineStyle()
                         StakesLine(stakes: st, compact: true)

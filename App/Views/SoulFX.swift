@@ -78,7 +78,7 @@ private struct StaggerIn: ViewModifier {
     @State private var shown: Bool
     init(list: String, index: Int) {
         self.list = list; self.index = index
-        _shown = State(initialValue: MainActor.assumeIsolated { StaggerSession.done.contains(list) })
+        _shown = State(initialValue: list.isEmpty || MainActor.assumeIsolated { StaggerSession.done.contains(list) })
     }
     func body(content: Content) -> some View {
         content
