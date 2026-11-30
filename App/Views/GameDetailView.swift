@@ -469,7 +469,20 @@ struct GameDetailView: View {
         if tab != t { tab = t }
     }
 
+    /// Build 19 (owner, IMG_8966): a finished/live game whose head-to-head data came back empty drops the H2H tab.
+    private var h2hEmpty: Bool {
+        guard g.state != .pre else { return false }
+        if let m = mc, (m.h2h?.reduce(0, +) ?? 0) > 0 || !m.h2hMatches.isEmpty || (m.form.count == 2 && !m.form[0].isEmpty) { return false }
+        if let d = detail { return !HeadToHeadCard.hasContent(d) }
+        return gaveUp
+    }
+
     private var tabs: [DetailTab] {
+        let t = tabsAll
+        return h2hEmpty ? t.filter { $0 != .h2h } : t
+    }
+
+    private var tabsAll: [DetailTab] {
         guard g.sport.isTeamSport else { return g.state == .pre ? [.preview, .results] : [.results] }
         switch g.sport {
         // Head-to-head lives at the bottom of Stats once the game has started (keeps the row to five pills).
@@ -1006,6 +1019,7 @@ struct GameDetailView: View {
                 else if store.isOffline { OfflineCard { Task { await store.loadDetail(game, force: true) } }.card() }
                 else if gaveUp { FirstMeetingCard(game: g) }
                 else { SkeletonCard(lines: 4) }
+                if mc == nil, let d = detail, !HeadToHeadCard.hasContent(d), g.state == .pre { FirstMeetingCard(game: g) }
                 if g.sport == .soccer { TeamCompareCard(game: g, homeColor: homeColor, awayColor: awayColor) }
             }
         case .stats:
