@@ -7,14 +7,21 @@ struct TeamPageView: View {
     @Environment(Router.self) private var router
     @Environment(\.dismiss) private var dismiss
     let ref: TeamRef
-    @State private var section: TeamSection = .overview
+    @State private var section: TeamSection
+
+    init(ref: TeamRef) {
+        self.ref = ref
+        _section = State(initialValue: Self.sections(ref.leagueKey).first ?? .schedule)
+    }
     @State private var calendarNote: String?
 
     enum TeamSection: Hashable {
-        case overview, schedule, results, roster
+        case overview, stats, transfers, schedule, results, roster
         var title: String {
             switch self {
             case .overview: return L.s("Overview")
+            case .stats: return L.s("Stats")
+            case .transfers: return L.s("Transfers")
             case .schedule: return L.s("Schedule")
             case .results: return L.s("Results")
             case .roster: return L.s("Roster")
@@ -57,6 +64,13 @@ struct TeamPageView: View {
         return Color(hex: TeamColor.usable(c?.colorHex, c?.altColorHex))
     }
     private var key: String { ref.leagueKey + "#" + ref.teamId }
+    /// Build 15: football clubs get Overview + Transfers, US teams (NFL / NBA / NHL / MLB) a Stats hub first.
+    private var sections: [TeamSection] { Self.sections(ref.leagueKey) }
+    static func sections(_ leagueKey: String) -> [TeamSection] {
+        if CentreStore.supports(leagueKey) { return [.overview, .transfers, .schedule, .results, .roster] }
+        if TeamHub.supports(leagueKey) { return [.stats, .schedule, .results, .roster] }
+        return [.schedule, .results, .roster]
+    }
 
     #if DEBUG
     @State private var debugScroll = ScrollPosition(edge: .top)
@@ -66,12 +80,14 @@ struct TeamPageView: View {
         ScrollView {
             VStack(spacing: 14) {
                 header
-                PillTabs(items: CentreStore.supports(ref.leagueKey) ? [TeamSection.overview, .schedule, .results, .roster] : [TeamSection.schedule, .results, .roster],
-                         selection: $section) { $0.title }
+                PillTabs(items: sections, selection: $section) { $0.title }
                 Group {
                     switch section {
                     case .overview:
                         if let n = page?.team.name ?? seed?.name { TeamOverviewCards(leagueKey: ref.leagueKey, teamName: n, color: color) } else { Color.clear.frame(height: 220) }
+                    case .stats: TeamHubSection(leagueKey: ref.leagueKey, teamId: ref.teamId, color: color)
+                    case .transfers:
+                        if let n = page?.team.name ?? seed?.name { TeamTransfersSection(leagueKey: ref.leagueKey, teamName: n, color: color) } else { SkeletonCard(lines: 4) }
                     case .schedule: games(upcoming: true)
                     case .results:
                         VStack(spacing: 14) {
@@ -107,9 +123,15 @@ struct TeamPageView: View {
         .onChange(of: page?.team.id) { _, v in if v != nil { PerfProbe.endAfterFrame("team_first_ms") } }
         #endif
         .task {
-            if !CentreStore.supports(ref.leagueKey), section == .overview { section = .schedule }
+            // Build 15: US teams open on their Stats hub; leagues without either open on the schedule.
+            if !sections.contains(section) { section = sections.first ?? .schedule }
             #if DEBUG
-            if UserDefaults.standard.string(forKey: "teamtab") == "results" { section = .results }
+            switch UserDefaults.standard.string(forKey: "teamtab") {
+            case "results": section = .results
+            case "stats" where sections.contains(.stats): section = .stats
+            case "transfers" where sections.contains(.transfers): section = .transfers
+            default: break
+            }
             #endif
             async let sb: Void = store.loadViews(leagues: [ref.leagueKey], day: .today)
             async let st: Void = store.loadStandings(ref.leagueKey)

@@ -65,6 +65,29 @@ struct TeamTrophy: Codable, Hashable, Identifiable {
     var last: String?
 }
 
+/// Build 15: one move of a club (in or out), with the other club.
+struct TeamTransfer: Codable, Hashable, Identifiable {
+    var id: String { (incoming ? "in|" : "out|") + playerId + "|" + clubId + "|" + (date?.timeIntervalSince1970.description ?? "") }
+    var incoming: Bool
+    var playerId: String
+    var name: String
+    var position: String?
+    var date: Date?
+    var clubId: String
+    var club: String
+    var fee: Double?
+    var free: Bool
+    var loan: Bool
+    var photo: URL? { playerId.isEmpty ? nil : URL(string: "https://images.fotmob.com/image_resources/playerimages/\(playerId).png") }
+    var crest: URL? { clubId.isEmpty ? nil : URL(string: "https://images.fotmob.com/image_resources/logo/teamlogo/\(clubId).png") }
+    var feeText: String {
+        if loan { return L.s("Loan") }
+        if free { return L.s("Free") }
+        if let f = fee, f > 0 { return Money.short(f) }
+        return L.s("Undisclosed")
+    }
+}
+
 struct TeamCentre: Codable, Hashable {
     var last10: [FormGame]
     var upcoming: [DifficultyFixture]
@@ -76,6 +99,8 @@ struct TeamCentre: Codable, Hashable {
     var players: [SquadPlayer]
     var tablePos: Int?
     var trophies: [TeamTrophy]? = nil
+    /// Build 15: the club's moves in / out (relay, from the free data).
+    var transfers: [TeamTransfer]? = nil
 
     var goalsFor: Int { last10.reduce(0) { $0 + $1.gf } }
     var goalsAgainst: Int { last10.reduce(0) { $0 + $1.ga } }
@@ -149,12 +174,18 @@ final class CentreStore {
                         rating: p["rating"].double, goals: p["goals"].int ?? 0, assists: p["assists"].int ?? 0, age: p["age"].int)
         }
         let ts = j["topScorer"]
-        let c = TeamCentre(last10: last, upcoming: up, injured: inj, topScorerName: ts["name"].string, topScorerId: ts["id"].string,
+        var c = TeamCentre(last10: last, upcoming: up, injured: inj, topScorerName: ts["name"].string, topScorerId: ts["id"].string,
                            topScorerGoals: ts["goals"].int, topScorerAssists: ts["assists"].int, players: pl, tablePos: j["tablePos"].int,
                            trophies: j["trophies"].array.compactMap { (t: J) -> TeamTrophy? in
                                guard let n = t["name"].string, let w = t["won"].int, w > 0 else { return nil }
                                return TeamTrophy(name: n, won: w, runnerup: t["runnerup"].int ?? 0, last: t["last"].string)
                            })
+        c.transfers = j["transfers"].array.compactMap { (t: J) -> TeamTransfer? in
+            guard let n = t["name"].string, !n.isEmpty else { return nil }
+            return TeamTransfer(incoming: t["dir"].string == "in", playerId: t["playerId"].string ?? "", name: n, position: t["pos"].string,
+                                date: t["date"].string.flatMap { MCDate.parse($0) }, clubId: t["clubId"].string ?? "", club: t["club"].string ?? "",
+                                fee: t["fee"].double, free: t["free"].bool ?? false, loan: t["loan"].bool ?? false)
+        }
         fetchedAt[k] = Date()
         if teams[id] != c { teams[id] = c }
         await DiskCache.shared.write(c, key: k)

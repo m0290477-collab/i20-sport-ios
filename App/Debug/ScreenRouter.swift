@@ -133,7 +133,10 @@ enum ScreenRouter {
             if let n = UserDefaults.standard.string(forKey: "nick") { PredictStore.shared.nickname = n }
             router.tool = .predict
         case "builder": router.tool = .builder
-        case "team": router.teamSheet = TeamRef(leagueKey: "soccer/esp.1", teamId: "86")
+        case "team":
+            // `-teamleague football/nfl -teamid 12 -teamtab stats` any team page (default Real Madrid).
+            router.teamSheet = TeamRef(leagueKey: UserDefaults.standard.string(forKey: "teamleague") ?? "soccer/esp.1",
+                                       teamId: UserDefaults.standard.string(forKey: "teamid") ?? "86")
         case "player":
             // `-pfm <id> -pname <name> -pleague <key>`: any football player by the free-data id (P2 profile).
             if let fm = UserDefaults.standard.string(forKey: "pfm") {
