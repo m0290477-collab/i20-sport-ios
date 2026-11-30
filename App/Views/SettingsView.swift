@@ -128,6 +128,11 @@ struct SettingsView: View {
                         siteRow("camera.fill", Theme.gold, L.s("Photo credits"), "credits")
                         RowDivider()
                         siteRow("questionmark.circle.fill", DS.mint, L.s("Support"), "support")
+                        RowDivider()
+                        Button { if let u = URL(string: "mailto:support@i24i.com") { UIApplication.shared.open(u) } } label: {
+                            row("envelope.fill", DS.sky, L.s("Email support"), "support@i24i.com", chevron: true)
+                        }
+                        .buttonStyle(PressableRowStyle())
                     }
                     if PerfGate.enabled {
                         GroupCard {

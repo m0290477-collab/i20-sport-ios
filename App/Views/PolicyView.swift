@@ -19,7 +19,7 @@ struct PolicyView: View {
         ("Children", "The app is suitable for all ages and does not knowingly collect personal information from anyone."),
         ("Your choices", "Turn alerts off in Settings → Notifications, or remove a single subscription by swiping it. Deleting the app removes everything stored on your phone; tokens on our server stop working and are deleted."),
         ("Changes", "If this policy changes, the new version will appear in the app with a new effective date."),
-        ("Contact", "Questions about privacy: m0290477@gmail.com")
+        ("Contact", "Questions about privacy: support@i24i.com")
     ]
     static let privacyAr: [(String, String)] = [
         ("من نحن", "i24 سبورت تطبيق نتائج رياضية للآيفون. توضّح هذه السياسة ما يتعامل معه التطبيق وخادمنا، وما لا يفعلانه أبداً."),
@@ -32,7 +32,7 @@ struct PolicyView: View {
         ("الأطفال", "التطبيق مناسب لكل الأعمار ولا يجمع عن قصد معلومات شخصية من أي أحد."),
         ("خياراتك", "أطفئ التنبيهات من الإعدادات ← الإشعارات، أو احذف اشتراكاً واحداً بالسحب. حذف التطبيق يزيل كل ما على جهازك، وتتوقف الرموز على خادمنا وتُحذف."),
         ("التغييرات", "إذا تغيّرت السياسة ستظهر النسخة الجديدة في التطبيق بتاريخ سريان جديد."),
-        ("التواصل", "لأسئلة الخصوصية: m0290477@gmail.com")
+        ("التواصل", "لأسئلة الخصوصية: support@i24i.com")
     ]
     static let termsEn: [(String, String)] = [
         ("Using i24 Sport", "i24 Sport is free to use for personal, non-commercial purposes. By using the app you agree to these terms."),
@@ -42,7 +42,7 @@ struct PolicyView: View {
         ("Content and trademarks", "Team names, crests and competition names belong to their owners and are used only to identify teams and competitions. Legend photos are used under their free licences, credited in Credits & Licenses. Trophy illustrations are our own generic designs."),
         ("No warranty", "The app is provided as is, without warranties of any kind. To the extent allowed by law we are not liable for losses arising from its use."),
         ("Changes", "We may update the app and these terms. The current version is always available in the app."),
-        ("Contact", "m0290477@gmail.com")
+        ("Contact", "support@i24i.com")
     ]
     static let termsAr: [(String, String)] = [
         ("استخدام i24 سبورت", "التطبيق مجاني للاستخدام الشخصي غير التجاري. باستخدامه توافق على هذه الشروط."),
@@ -52,7 +52,7 @@ struct PolicyView: View {
         ("المحتوى والعلامات", "أسماء الفرق وشعاراتها وأسماء البطولات ملك لأصحابها وتُستخدم للتعريف فقط. صور الأساطير مستخدمة وفق تراخيصها الحرة ومذكورة في الحقوق والتراخيص. رسوم الكؤوس تصاميم عامة خاصة بنا."),
         ("بلا ضمان", "يُقدَّم التطبيق كما هو دون أي ضمانات. وفي حدود القانون لسنا مسؤولين عن أي خسارة ناتجة عن استخدامه."),
         ("التغييرات", "قد نحدّث التطبيق وهذه الشروط، والنسخة الحالية متاحة دائماً في التطبيق."),
-        ("التواصل", "m0290477@gmail.com")
+        ("التواصل", "support@i24i.com")
     ]
 
     private var items: [(String, String)] {

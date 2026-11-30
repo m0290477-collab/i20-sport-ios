@@ -1488,6 +1488,7 @@ extension L {
         "All competitions": "كل المسابقات",
         "Privacy policy online": "سياسة الخصوصية على الموقع",
         "%d red cards": "%d بطاقات حمراء",
+        "Email support": "راسل الدعم",
         // b19-end
     ]
 }
