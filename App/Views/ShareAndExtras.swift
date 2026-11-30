@@ -239,10 +239,6 @@ enum FixtureCalendar {
 // MARK: - Goal-only local notifications (from polling; no push server)
 
 enum GoalAlerts {
-    static func requestPermission() async -> Bool {
-        (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false
-    }
-
     /// Called when a followed live game's score changes. Spoiler mode wins: no alert for hidden teams.
     static func notify(_ g: Game, prefs: UserPrefs) {
         guard !prefs.hidesScore(for: g), let a = g.leftSide, let h = g.rightSide else { return }
@@ -256,12 +252,3 @@ enum GoalAlerts {
     }
 }
 
-/// Shown when the last refresh failed: data on screen comes from the offline cache.
-struct OfflineBanner: View {
-    var body: some View {
-        Label(L.s("Offline — showing saved scores"), systemImage: "wifi.slash")
-            .font(.rounded(12, .semibold))
-            .padding(.horizontal, 12).padding(.vertical, 6)
-            .background(Capsule().fill(Color.orange.opacity(0.35)))
-    }
-}

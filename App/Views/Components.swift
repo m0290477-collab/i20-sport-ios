@@ -231,34 +231,6 @@ struct PlayerDot: View {
 
 // MARK: - Segmented text control (Yesterday | Today | Upcoming)
 
-struct TextSegments<T: Hashable>: View {
-    let items: [T]
-    @Binding var selection: T
-    let title: (T) -> String
-    var body: some View {
-        HStack(spacing: 2) {
-            ForEach(items, id: \.self) { item in
-                Button {
-                    withAnimation(Theme.spring) { selection = item }
-                    Haptics.select()
-                } label: {
-                    Text(title(item))
-                        .font(.system(size: 15, weight: item == selection ? .semibold : .medium))
-                        .foregroundStyle(item == selection ? DS.pearl : DS.mist)
-                        .lineLimit(1).minimumScaleFactor(0.7)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 10)
-                        .background(RoundedRectangle(cornerRadius: 17, style: .continuous).fill(item == selection ? DS.s3 : .clear)
-                            .shadow(color: .black.opacity(item == selection ? 0.3 : 0), radius: 7, y: 3))
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .padding(3)
-    }
-}
-
 /// Pill tabs used on the game page (selected = white capsule, black text).
 /// Fits the row in one line when it can (equal spacing, no scrolling); otherwise scrolls and keeps the
 /// selected pill in view.
@@ -415,28 +387,6 @@ struct EmptyCard: View {
     }
 }
 
-struct SectionHeader: View {
-    let title: String
-    var logo: URL? = nil
-    var systemImage: String? = nil
-    var action: (() -> Void)? = nil
-    var body: some View {
-        Button { action?() } label: {
-            HStack(spacing: 10) {
-                if let systemImage { I20Icon(systemImage, size: 15, weight: .bold).foregroundStyle(Theme.gold) }
-                if let logo { TeamLogo(url: logo, size: 22) }
-                Text(title).font(.rounded(18, .bold)).lineLimit(1)
-                if action != nil { I20Icon("chevron.forward", size: 13, weight: .bold).foregroundStyle(Theme.tertiary) }
-                Spacer()
-            }
-            .padding(.top, 14).padding(.bottom, 2)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(action == nil)
-    }
-}
-
 /// Spoiler-mode score: shows a soft dash until tapped. Values change with a gentle numeric crossfade
 /// (only when `animated`; list rows stay static so recycled rows never show half-drawn digits).
 struct SpoilerScore: View {
@@ -514,7 +464,6 @@ struct PageChrome: ViewModifier {
 extension View {
     func pageChrome(icon: String = "chevron.backward") -> some View { modifier(PageChrome(icon: icon)) }
 }
-
 
 /// A league's logo: the small dark variant, and while it loads (or if it never does) the league's initials on
 /// its own colour, never an empty grey disc.

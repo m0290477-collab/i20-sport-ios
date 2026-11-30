@@ -30,66 +30,7 @@ struct InfoPage: View {
     }
 }
 
-/// Our monogram badge (used where the data has no photo).
-struct Monogram: View {
-    let name: String
-    var size: CGFloat = 96
-    var tint: Color = Theme.brand
-    var symbol: String? = nil
-    var body: some View {
-        ZStack {
-            Circle().fill(LinearGradient(colors: [tint.opacity(0.55), tint.opacity(0.15)], startPoint: .topLeading, endPoint: .bottomTrailing))
-            Circle().strokeBorder(tint.opacity(0.7), lineWidth: 2)
-            if let symbol {
-                I20Icon(symbol, size: size * 0.38, weight: .bold).foregroundStyle(.white)
-            } else {
-                Text(name.split(separator: " ").prefix(2).compactMap(\.first).map(String.init).joined())
-                    .font(.rounded(size * 0.36, .heavy)).foregroundStyle(.white)
-            }
-        }
-        .frame(width: size, height: size)
-        .accessibilityHidden(true)
-    }
-}
-
-private struct HeroBlock<Art: View>: View {
-    let title: String
-    let subtitle: String
-    let tint: Color
-    @ViewBuilder var art: () -> Art
-    var body: some View {
-        VStack(spacing: 12) {
-            art()
-            Text(title).font(.rounded(28, .heavy)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7)
-            if !subtitle.isEmpty {
-                Text(subtitle).font(.rounded(15, .semibold)).foregroundStyle(Theme.secondary).multilineTextAlignment(.center)
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 22)
-        .background(CardBackground(tint: tint, radius: 30))
-    }
-}
-
 struct Fact { let title: String; let value: String; var sub: String? = nil }
-
-struct FactGrid: View {
-    let facts: [Fact]
-    var body: some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-            ForEach(Array(facts.enumerated()), id: \.offset) { _, f in
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(f.title).font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary)
-                    Text(f.value).font(.num(20, .heavy)).monospacedDigit().lineLimit(2).minimumScaleFactor(0.6)
-                    if let s = f.sub, !s.isEmpty { Text(s).font(.rounded(12, .medium)).foregroundStyle(Theme.secondary).lineLimit(2) }
-                }
-                .frame(maxWidth: .infinity, minHeight: 78, alignment: .topLeading)
-                .padding(12)
-                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.white.opacity(0.06)))
-            }
-        }
-    }
-}
 
 /// Tappable row used on the game page for referee / venue / coach.
 struct InfoLinkRow: View {

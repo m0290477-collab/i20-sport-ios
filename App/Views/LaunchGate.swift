@@ -239,26 +239,6 @@ struct LaunchGateView: View {
     }
 }
 
-/// i20 Halo logotype: dotless ı with the coral live dot (breathes once when `breathe` flips).
-struct HaloMark: View {
-    var size: CGFloat
-    var breathe: Bool
-    var body: some View {
-        Text("\u{0131}20")
-            .font(.system(size: size, weight: .heavy, design: .rounded))
-            .foregroundStyle(DS.pearl)
-            .overlay(alignment: .topLeading) {
-                Circle().fill(DS.coral)
-                    .frame(width: size * 0.2, height: size * 0.2)
-                    .shadow(color: DS.coral.opacity(breathe ? 0.9 : 0.5), radius: size * (breathe ? 0.22 : 0.1))
-                    .scaleEffect(breathe ? 1.3 : 1)
-                    .offset(x: size * 0.055, y: size * 0.02)
-            }
-            .shadow(color: DS.emerald.opacity(0.35), radius: size * 0.25)
-            .environment(\.layoutDirection, .leftToRight)
-    }
-}
-
 /// Build 13: the featured game as a small card — league, crest + full name on both sides, centre = kick-off
 /// (day + local time), live score + minute, or final score (winner bright, loser dimmed).
 struct GateMatchCard: View {

@@ -96,29 +96,6 @@ struct GlassSegmented<T: Hashable>: View {
     }
 }
 
-/// Glass chip (filters): brighter glass when selected.
-struct GlassChip: View {
-    let title: String
-    var glyph: String? = nil
-    var selected: Bool
-    var tint: Color = DS.emerald
-    let action: () -> Void
-    var body: some View {
-        Button(action: { Haptics.select(); withAnimation(DS.Motion.tap) { action() } }) {
-            HStack(spacing: 6) {
-                if let glyph { Glyph(name: glyph, size: 15) }
-                Text(title).font(.system(size: 14.5, weight: .semibold)).lineLimit(1)
-            }
-            .foregroundStyle(selected ? DS.pearl : DS.mist)
-            .padding(.horizontal, 14).frame(height: 36)
-            .background(Capsule().fill(selected ? tint.opacity(0.30) : Color.clear))
-            .i20Glass(Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-}
-
 /// Page background that steps aside on a main screen (the shell's section backdrop shows instead).
 struct MainAwareBase: View {
     var color: Color = Theme.base

@@ -5,10 +5,10 @@ extension L {
     static let ar9: [String: String] = [
         "Menu": "القائمة", "Quiz": "الاختبار", "More": "المزيد",
         "1 game later": "مباراة واحدة لاحقاً", "%d games later": "%d مباريات لاحقاً",
-        "Profile not available yet": "الملف الشخصي غير متاح بعد", "Open profile": "افتح الملف الشخصي",
+        "Profile not available yet": "الملف الشخصي غير متاح بعد",
         "Players": "اللاعبون", "Updated just now": "تم التحديث الآن", "vs %@": "ضد %@",
         "Results only": "النتائج فقط", "Results only · final scores, no live updates": "النتائج فقط · النتائج النهائية بلا تحديث مباشر",
-        "How it works": "كيف يعمل", "Closes the tips": "يغلق النصائح", "Show tips again": "أظهر النصائح مجدداً",
+        "How it works": "كيف يعمل", "Show tips again": "أظهر النصائح مجدداً",
         "Tips will show again": "ستظهر النصائح مجدداً", "Add a widget": "أضف ودجت",
         // Legends
         "1 · Browse the greatest of all time": "١ · تصفّح أعظم الأساطير", "Legends from every sport, with their real numbers.": "أساطير من كل رياضة بأرقامهم الحقيقية.",

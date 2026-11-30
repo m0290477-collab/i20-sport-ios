@@ -1,22 +1,5 @@
 import SwiftUI
 
-/// Small capsule that confirms a header action ("Pinned to Lock Screen").
-struct HeaderToast: View {
-    let text: String
-    var symbol: String = "checkmark.circle.fill"
-    var body: some View {
-        HStack(spacing: 6) {
-            I20Icon(symbol, size: 12, weight: .bold).foregroundStyle(Theme.brand)
-            Text(text).font(.rounded(13, .bold)).foregroundStyle(.white)
-        }
-        .padding(.horizontal, 12).padding(.vertical, 7)
-        .background(Capsule().fill(DS.s2))
-        .overlay(Capsule().strokeBorder(Color.white.opacity(0.12)))
-        .shadow(color: .black.opacity(0.35), radius: 8, y: 3)
-        .allowsHitTesting(false)
-    }
-}
-
 /// One-time explanation bubble under a header button. Shown once per key; tips queue so only one
 /// appears at a time (the Lock Screen tip first, then the bell on a later visit).
 @MainActor

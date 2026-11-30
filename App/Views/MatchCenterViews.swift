@@ -79,50 +79,6 @@ enum EventIcon: String, CaseIterable {
 
 // MARK: - Lineup with ratings (positions from the data's own layout)
 
-struct RatedPitch: View {
-    let side: MCSide
-    let color: Color
-    let potm: String?
-    var onPlayer: (MCPlayer) -> Void = { _ in }
-
-    var body: some View {
-        GeometryReader { geo in
-            ZStack {
-                RoundedRectangle(cornerRadius: 16).fill(LinearGradient(colors: [Color(red: 0.10, green: 0.36, blue: 0.20), Color(red: 0.07, green: 0.28, blue: 0.16)], startPoint: .top, endPoint: .bottom))
-                PitchMarkings().stroke(Color.white.opacity(0.22), lineWidth: 1.2)
-                ForEach(side.starters) { p in
-                    // Layout y: 0 = own goal → draw goalkeeper at the bottom.
-                    face(p)
-                        .position(x: (p.x ?? 0.5) * geo.size.width, y: (1 - (p.y ?? 0.5)) * (geo.size.height - 50) + 25)
-                        .onTapGesture { onPlayer(p) }
-                }
-            }
-        }
-        .frame(height: 480)
-        .environment(\.layoutDirection, .leftToRight)
-    }
-
-    private func face(_ p: MCPlayer) -> some View {
-        VStack(spacing: 2) {
-            ZStack(alignment: .topTrailing) {
-                PlayerFaceAsync(name: p.name, number: p.number, color: color, size: 38, photoId: p.id)
-                if let r = p.rating { RatingBadge(rating: r, star: p.name == potm).offset(x: 10, y: -6) }
-            }
-            .overlay(alignment: .bottomLeading) {
-                HStack(spacing: 1) {
-                    ForEach(Array(p.events.compactMap(EventIcon.from).prefix(3).enumerated()), id: \.offset) { _, e in
-                        I20Icon(e.symbol, size: 8, weight: .bold).foregroundStyle(e.color)
-                    }
-                    if p.subOut != nil { I20Icon("arrow.down", size: 8, weight: .heavy).foregroundStyle(.red) }
-                }
-                .padding(2).background(Capsule().fill(.black.opacity(0.55))).offset(x: -12, y: 6)
-            }
-            Text("\(p.number) \(p.name.split(separator: " ").last.map(String.init) ?? p.name)")
-                .font(.system(size: 10, weight: .semibold)).lineLimit(1).frame(width: 74)
-        }
-    }
-}
-
 struct PlayerFaceAsync: View {
     let name: String
     let number: String
@@ -188,66 +144,6 @@ struct UnavailableGrid: View {
 
 // MARK: - Momentum, shot map, top stats
 
-struct MomentumChart: View {
-    let points: [(Int, Double)]
-    let homeColor: Color
-    let awayColor: Color
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(L.s("Match momentum")).font(.rounded(18, .heavy))
-            Chart {
-                ForEach(Array(points.enumerated()), id: \.offset) { _, p in
-                    BarMark(x: .value("Min", p.0), y: .value("Momentum", p.1))
-                        .foregroundStyle(p.1 >= 0 ? homeColor : awayColor)
-                }
-                RuleMark(y: .value("0", 0)).foregroundStyle(Theme.hairline)
-            }
-            .chartYAxis(.hidden)
-            .chartXAxis { AxisMarks(values: [0, 45, 90]) { AxisValueLabel() } }
-            .frame(height: 110)
-        }
-        .environment(\.layoutDirection, .leftToRight)
-        .card()
-    }
-}
-
-struct ShotMapView: View {
-    let shots: [MCShot]
-    let homeId: String
-    let homeColor: Color
-    let awayColor: Color
-    @State private var selected: MCShot?
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(L.s("Shot map")).font(.rounded(18, .heavy))
-            GeometryReader { geo in
-                // Pitch coordinates are 0…105 × 0…68 (attacking right); home left→right, away mirrored.
-                ZStack {
-                    RoundedRectangle(cornerRadius: 12).fill(Color(red: 0.08, green: 0.30, blue: 0.17))
-                    PitchMarkingsH().stroke(Color.white.opacity(0.22), lineWidth: 1)
-                    ForEach(shots) { s in
-                        let home = s.teamId == homeId
-                        let x = home ? s.x / 105 : 1 - s.x / 105
-                        let y = home ? s.y / 68 : 1 - s.y / 68
-                        Circle()
-                            .fill(s.type == "Goal" ? (home ? homeColor : awayColor) : Color.clear)
-                            .overlay(Circle().stroke(home ? homeColor : awayColor, lineWidth: 1.5))
-                            .frame(width: 8 + 26 * s.xg, height: 8 + 26 * s.xg)
-                            .position(x: x * geo.size.width, y: y * geo.size.height)
-                            .onTapGesture { selected = s }
-                    }
-                }
-            }
-            .frame(height: 200)
-            if let s = selected {
-                Text("\(s.minute)' \(s.player) · xG \(String(format: "%.2f", s.xg)) · \(s.type)").font(.rounded(12, .regular)).foregroundStyle(Theme.secondary)
-            }
-        }
-        .environment(\.layoutDirection, .leftToRight)
-        .card()
-    }
-}
-
 struct PitchMarkingsH: Shape {
     func path(in r: CGRect) -> Path {
         var p = Path(); let i = r.insetBy(dx: 6, dy: 6)
@@ -259,58 +155,5 @@ struct PitchMarkingsH: Shape {
     }
 }
 
-struct TopStatsCard: View {
-    let stats: [MCStat]
-    let homeColor: Color
-    let awayColor: Color
-    var flip: Bool = false
-    var body: some View {
-        VStack(spacing: 14) {
-            Text(L.s("Top stats")).cardTitle()
-            ForEach(stats) { s in
-                let a = Double(s.away) ?? 0, h = Double(s.home) ?? 0
-                StatBar(stat: TeamStat(key: s.key, label: L.s(s.title), away: s.away, home: s.home, awayValue: a, homeValue: h), awayColor: awayColor, homeColor: homeColor, flip: flip)
-            }
-        }
-        .card()
-    }
-}
-
 // MARK: - Facts timeline (events with icons)
 
-struct FactsTimeline: View {
-    let events: [MCEvent]
-    let homeColor: Color
-    let awayColor: Color
-    var body: some View {
-        let shown = events.filter { ["Goal", "Card", "Substitution", "Half", "MissedPenalty"].contains($0.type) }
-        if !shown.isEmpty {
-            VStack(spacing: 8) {
-                ForEach(shown) { e in
-                    HStack {
-                        if e.isHome { row(e).frame(maxWidth: .infinity, alignment: .leading) } else { Spacer() }
-                        Text(e.type == "Half" ? "HT" : "\(e.minute)'").font(.num(12, .bold)).monospacedDigit().frame(width: 38)
-                            .padding(4).background(Capsule().fill(Color.white.opacity(0.1)))
-                        if !e.isHome && e.type != "Half" { row(e).frame(maxWidth: .infinity, alignment: .trailing) } else { Spacer() }
-                    }
-                }
-            }
-            .environment(\.layoutDirection, .leftToRight)
-            .card()
-        }
-    }
-    private func row(_ e: MCEvent) -> some View {
-        let icon: EventIcon? = e.type == "Goal" ? .goal : e.type == "Card" ? EventIcon.from(e.card ?? "yellow") : e.type == "Substitution" ? .sub : e.type == "MissedPenalty" ? .missedPenalty : nil
-        return HStack(spacing: 6) {
-            if let i = icon { I20Icon(i.symbol, size: 12, weight: .regular).foregroundStyle(i.color) }
-            VStack(alignment: .leading, spacing: 0) {
-                Text(e.player ?? "").font(.rounded(12, .semibold))
-                if let a = e.assist { Text(L.s("Assist") + " " + a).font(.rounded(11, .regular)).foregroundStyle(Theme.tertiary) }
-            }
-            // The event carries the score before the goal; show the score after it.
-            if e.type == "Goal", let h = e.homeScore, let a = e.awayScore {
-                Text(e.isHome ? "\(h + 1)–\(a)" : "\(h)–\(a + 1)").font(.num(12, .heavy)).monospacedDigit()
-            }
-        }
-    }
-}

@@ -367,46 +367,6 @@ struct UnderlineTabs<T: Hashable>: View {
     }
 }
 
-/// Filter chip: white when selected, quiet glass otherwise.
-struct DSChip: View {
-    let title: String
-    var selected: Bool
-    var dot: Bool = false
-    var action: () -> Void
-    var body: some View {
-        Button(action: { Haptics.select(); action() }) {
-            HStack(spacing: 6) {
-                Text(title).font(.system(size: 15, weight: .semibold))
-                if dot { LiveDot(size: 6) }
-            }
-            .foregroundStyle(selected ? DS.night : DS.mist)
-            .padding(.horizontal, 15).frame(height: 36)
-            .background(Capsule().fill(selected ? AnyShapeStyle(DS.pearl) : AnyShapeStyle(Color.white.opacity(0.06))))
-            .overlay(Capsule().strokeBorder(selected ? Color.clear : DS.hairline))
-        }
-        .buttonStyle(.plain)
-    }
-}
-
-/// Round 44-pt header button with one of our icons (search, leagues, share, close …).
-struct RoundGlyphButton: View {
-    let glyph: String
-    var active: Bool = false
-    var size: CGFloat = 44
-    let action: () -> Void
-    var body: some View {
-        Button(action: action) {
-            Glyph(name: glyph, size: size * 0.48)
-                .foregroundStyle(active ? DS.mint : DS.pearl)
-                .frame(width: size, height: size)
-                .background(Circle().fill(active ? DS.emerald.opacity(0.16) : Color.white.opacity(0.07)))
-                .overlay(Circle().strokeBorder(active ? DS.mint.opacity(0.25) : DS.hairline))
-                .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-    }
-}
-
 // MARK: - Layout direction in presentations
 
 extension View {

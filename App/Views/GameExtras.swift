@@ -3,49 +3,6 @@ import SwiftUI
 
 // MARK: - Win probability (ESPN `winprobability`, US sports)
 
-struct WinProbabilityCard: View {
-    let game: Game
-    let values: [Double]          // home win % after each play
-    let awayColor: Color
-    let homeColor: Color
-
-    var body: some View {
-        let last = values.last ?? 0.5
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text(L.s("Win Probability")).font(.rounded(18, .heavy))
-                Spacer()
-                Text("\(game.home?.abbreviation ?? "") \(Int((last * 100).rounded()))%")
-                    .font(.num(15, .bold)).monospacedDigit().foregroundStyle(homeColor)
-            }
-            Chart {
-                ForEach(Array(values.enumerated()), id: \.offset) { i, v in
-                    AreaMark(x: .value("Play", i), yStart: .value("Base", 0.5), yEnd: .value("Home", v))
-                        .foregroundStyle(v >= 0.5 ? homeColor.opacity(0.35) : awayColor.opacity(0.35))
-                    LineMark(x: .value("Play", i), y: .value("Home", v))
-                        .foregroundStyle(.white)
-                        .lineStyle(StrokeStyle(lineWidth: 1.5))
-                }
-                RuleMark(y: .value("Even", 0.5)).foregroundStyle(Theme.hairline)
-            }
-            .chartYScale(domain: 0...1)
-            .chartXAxis(.hidden)
-            .chartYAxis {
-                AxisMarks(values: [0, 0.5, 1]) { v in
-                    AxisValueLabel {
-                        if let d = v.as(Double.self) {
-                            Text(d == 1 ? (game.home?.abbreviation ?? "") : d == 0 ? (game.away?.abbreviation ?? "") : "50%")
-                        }
-                    }
-                }
-            }
-            .frame(height: 150)
-        }
-        .environment(\.layoutDirection, .leftToRight)
-        .card()
-    }
-}
-
 // MARK: - 30-second catch-up (finished games; built only from play-by-play / key events)
 
 struct CatchUpCard: View {
