@@ -1050,7 +1050,7 @@ struct GameDetailView: View {
             PreviewTab(game: g, mc: mc, detail: detail, gaveUp: gaveUp, homeColor: homeColor, awayColor: awayColor, offline: store.isOffline)
         case .facts: factsTab
         case .h2h:
-            VStack(spacing: 14) {
+            LazyVStack(spacing: 14) {   // build 17: cards build as they scroll in (tab switch)
                 if g.state == .pre { KeyAngleCard(game: g, mc: mc, detail: detail) }
                 if mc != nil || detail != nil { H2HV2(game: g, mc: mc, detail: detail, homeColor: DS.pearl.opacity(0.85), awayColor: DS.sky) }
                 else if store.isOffline { OfflineCard { Task { await store.loadDetail(game, force: true) } }.card() }
@@ -1063,7 +1063,7 @@ struct GameDetailView: View {
             if let wp = detail?.winProbability, wp.count > 2, !hidden { WinProbCanvasCard(game: g, values: wp, awayColor: awayColor, homeColor: homeColor) }
             else { EmptyCard(title: L.s("No data yet")).card() }
         case .stats:
-            VStack(spacing: 14) {
+            LazyVStack(spacing: 14) {   // build 17: cards build as they scroll in (tab switch)
                 // Build 14: US sports open on Stats (no Summary tab): the result facts sit on top.
                 if g.sport != .soccer, g.state == .post, !hidden, g.sport.isTeamSport, g.competitors.count == 2 { ResultFactsCard(game: g, detail: detail, mc: mc) }
                 if let m = mc, !hidden, !m.topStats.isEmpty {
@@ -1110,7 +1110,7 @@ struct GameDetailView: View {
 extension GameDetailView {
     @ViewBuilder
     var factsTab: some View {
-        VStack(spacing: 14) {
+        LazyVStack(spacing: 14) {   // build 17: cards build as they scroll in (tab switch)
             let hiddenNow = store.scoreHidden(g)
             if FeatureFlags.moments, !hiddenNow, let m = MomentFactory.latest(game: g, detail: detail) { MomentPlayer(game: g, moment: m).id(m.id) }
             if g.state == .post, let d = detail, !hiddenNow { CatchUpCard(game: g, detail: d) }
@@ -1425,7 +1425,9 @@ struct PlaysTab: View {
     @State private var showAll: Set<Int> = []
 
     var body: some View {
-        VStack(spacing: 10) {
+        // Build 17 (device: game tab taps 150–270 ms): up to 120 play cards were built at once on every switch to
+        // Plays; now only the ones on screen (lazy inside the page's lazy stack).
+        LazyVStack(spacing: 10) {
             Segmented(items: [false, true], selection: $keyOnly) { $0 ? L.s("Key Plays") : L.s("All Plays") }
             let base = game.sport == .soccer ? PlayText.fillPeriods(plays.filter { !PlayText.isNoise($0) }) : plays.filter { !PlayText.isNoise($0) }
             // Key Plays keep half time / full time as anchors (with the score) between the goals and cards.
@@ -1440,7 +1442,7 @@ struct PlaysTab: View {
                 ForEach(periods, id: \.period) { grp in
                     let open = keyOnly || showAll.contains(grp.period)
                     let minor = grp.plays.filter { game.sport == .soccer && PlayText.isMinor($0) }.count
-                    VStack(alignment: .leading, spacing: 8) {
+                    LazyVStack(alignment: .leading, spacing: 8) {
                         Text(Self.periodTitle(grp.period, game: game)).font(.rounded(15, .heavy)).foregroundStyle(Theme.secondary)
                             .padding(.top, 6).padding(.leading, 4)
                         ForEach(Self.keyed(grp.plays.filter { open || game.sport != .soccer || !PlayText.isMinor($0) }), id: \.0) { _, p in card(p) }
