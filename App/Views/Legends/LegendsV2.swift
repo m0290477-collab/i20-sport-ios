@@ -117,9 +117,7 @@ struct LegendsHomeView: View {
     @Environment(LegendsStore.self) private var store
     @Environment(Router.self) private var router
     @State private var sport: String? = nil
-    /// Build 10: sport → category (position, weight class …) → region chips; lists ordered by real honours.
-    @State private var category: String? = nil
-    @State private var region: String? = nil
+    /// Build 19: sport chips only; each sport lists its top three by real honours.
     @State private var selectedLegend: Legend?
     @State private var selectedMatchup: Matchup?
     @State private var showQuiz = false
@@ -194,10 +192,9 @@ struct LegendsHomeView: View {
                 actions
                 EraTimeline(legends: store.all) { selectedLegend = $0 }
                 chips
-                if let sport, !store.categories(for: sport).isEmpty { categoryChips(sport) }
-                regionChips
+                // Build 19 (owner): no region / category chips — three legends per sport, ranked 1-3.
                 ForEach(sports.filter { sport == nil || $0.id == sport }) { s in
-                    let list = store.ranked(sport: s.id, category: sport == nil ? nil : category, region: region)
+                    let list = store.ranked(sport: s.id)
                     if !list.isEmpty {
                         Section {
                             VStack(alignment: .leading, spacing: 10) {
@@ -211,10 +208,7 @@ struct LegendsHomeView: View {
                         } header: { sportHeader(s, count: list.count) }
                     }
                 }
-                if sports.allSatisfy({ s in (sport == nil || s.id == sport) ? store.ranked(sport: s.id, category: sport == nil ? nil : category, region: region).isEmpty : true }) {
-                    Text(L.s("No legends here yet. Try another region.")).font(.rounded(15, .semibold)).foregroundStyle(Theme.secondary)
-                        .frame(maxWidth: .infinity).padding(.vertical, 20)
-                }
+
     }
 
     /// Build 11: the great rivalries (moved here from the menu), grouped by sport, filtered by the sport chips.
@@ -291,52 +285,15 @@ struct LegendsHomeView: View {
         }
     }
 
-    private func categoryChips(_ sport: String) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                smallChip(L.s("All"), on: category == nil) { category = nil }
-                ForEach(store.categories(for: sport)) { c in smallChip(c.name, on: category == c.id) { category = c.id } }
-            }
-        }
-    }
-
-    private var regionChips: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                smallChip(L.s("World"), on: region == nil, icon: "globe") { region = nil }
-                ForEach(store.regions.filter { r in store.all.contains { ($0.regionTags ?? [$0.region].compactMap { $0 }).contains(r.id) && (sport == nil || $0.sport == sport) } }) { r in
-                    smallChip(r.name, on: region == r.id) { region = r.id }
-                }
-            }
-        }
-    }
-
-    private func smallChip(_ title: String, on: Bool, icon: String? = nil, _ action: @escaping () -> Void) -> some View {
-        Button { action(); Haptics.select() } label: {
-            HStack(spacing: 5) {
-                if let icon { I20Icon(icon, size: 11, weight: .bold) }
-                Text(title).font(.rounded(13, .bold))
-            }
-            .padding(.horizontal, 12).padding(.vertical, 7)
-            .foregroundStyle(on ? Color.black : Color.white)
-            .background(Capsule().fill(on ? HOF.gold.opacity(0.85) : Color.white.opacity(0.06)))
-            .overlay(Capsule().strokeBorder(on ? Color.clear : HOF.gold.opacity(0.25)))
-        }
-        .buttonStyle(.plain)
-    }
-
     /// "World Cups · Ballons d'Or · …": the selected category's basis, else the honours behind the top legend's rank.
     private func basisLine(_ sport: String, _ list: [Legend]) -> String? {
-        if let c = category, self.sport == sport, let b = store.categories(for: sport).first(where: { $0.id == c })?.basis {
-            return b.replacingOccurrences(of: ", then ", with: " · ").replacingOccurrences(of: ", ", with: " · ").replacingOccurrences(of: " ثم ", with: " · ")
-        }
         let labels = (list.first?.rankBasis ?? []).prefix(4).map(\.label)
         return labels.isEmpty ? nil : labels.joined(separator: " · ")
     }
 
     private func chip(_ id: String?, _ title: String, _ icon: String) -> some View {
         let on = sport == id
-        return Button { sport = id; category = nil; Haptics.select() } label: {
+        return Button { sport = id; Haptics.select() } label: {
             HStack(spacing: 6) {
                 I20Icon(icon, size: 13, weight: .bold)
                 Text(title).font(.rounded(14, .bold))
@@ -461,7 +418,12 @@ struct EraTimeline: View {
                                 ForEach(group.prefix(4)) { l in
                                     Button { open(l) } label: {
                                         HStack(spacing: 6) {
-                                            GradedPortrait(legend: l, corner: 15).frame(width: 30, height: 30).clipShape(Circle())
+                                            // Build 19 (scroll stall): a plain small photo decoded at display size (no grading passes).
+                                            CachedImage(urls: URL(string: l.photo.url).map { [$0] } ?? [], contentMode: .fill, fillAlignment: .top) {
+                                                Text(String(l.nameEn.prefix(1))).font(.rounded(12, .heavy)).foregroundStyle(HOF.gold.opacity(0.6))
+                                                    .frame(maxWidth: .infinity, maxHeight: .infinity).background(DS.s3)
+                                            }
+                                            .frame(width: 30, height: 30).clipShape(Circle())
                                             Text(l.nameEn.split(separator: " ").last.map(String.init) ?? l.name).font(.rounded(11, .bold)).lineLimit(1)
                                         }
                                         .frame(width: 88, alignment: .leading)
@@ -1479,13 +1441,21 @@ struct LegendsQuizView: View {
 struct QuizBuilder {
     let store: LegendsStore
 
+    /// Build 19: a mode that runs short (the Hall of Fame keeps 3 legends per sport now) is topped up with
+    /// "Guess the legend" questions, so a game always has its 10 questions and never ends at 0.
     func build(_ m: LegendsQuizView.Mode, count: Int = 10) -> [LegendsQuizView.Q] {
+        var out: [LegendsQuizView.Q]
         switch m {
-        case .more: return more(count)
-        case .guess: return guess(count)
-        case .career: return career(count)
-        case .year: return year(count)
+        case .more: out = more(count)
+        case .guess: out = guess(count)
+        case .career: out = career(count)
+        case .year: out = year(count)
         }
+        if out.count < count, m != .guess {
+            let used = Set(out.compactMap { $0.subject?.id })
+            out += guess(count * 2).filter { !used.contains($0.answer) }.prefix(count - out.count)
+        }
+        return Array(out.prefix(count))
     }
 
     private func more(_ n: Int) -> [LegendsQuizView.Q] {
@@ -1503,6 +1473,26 @@ struct QuizBuilder {
                 break
             }
             if out.count >= n { break }
+        }
+        // Build 19: then same-sport pairs on a number both legends carry (counts only: higher is more).
+        if out.count < n {
+            let bySport = Dictionary(grouping: store.all, by: \.sport)
+            var pairs: [(Legend, Legend, LegendStat, LegendStat)] = []
+            for (_, ls) in bySport where ls.count >= 2 {
+                for x in 0..<ls.count { for y in (x + 1)..<ls.count {
+                    let a = ls[x], b = ls[y]
+                    for sa in a.shownStats where !sa.key.lowercased().contains("era") && !sa.key.lowercased().contains("avg") {
+                        if let sb = b.stat(sa.key), sb.value != 0, sb.value != sa.value, sb.labelEn == sa.labelEn { pairs.append((a, b, sa, sb)); break }
+                    }
+                } }
+            }
+            for (a, b, sa, sb) in pairs.shuffled() where out.count < n {
+                let flip = Bool.random()
+                out.append(LegendsQuizView.Q(prompt: L.f("Who has more: %@?", sa.label),
+                                 pair: flip ? (b, a, sb.value, sa.value, sa.label) : (a, b, sa.value, sb.value, sa.label),
+                                 answer: sa.value > sb.value ? a.id : b.id,
+                                 fact: "\(a.name) \(sa.display) · \(b.name) \(sb.display)"))
+            }
         }
         return out
     }
