@@ -41,6 +41,9 @@ public enum RelayHost {
         guard let u = URL(string: primary + "health") else { return }
         var req = URLRequest(url: u); req.timeoutInterval = 3
         let ok = ((try? await URLSession.shared.data(for: req))?.1 as? HTTPURLResponse)?.statusCode == 200
+        setPrimary(ok)
+    }
+    private static func setPrimary(_ ok: Bool) {
         lock.lock(); primaryOK = ok; if ok { downUntil = .distantPast }; lock.unlock()
     }
 }

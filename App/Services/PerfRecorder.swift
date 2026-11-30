@@ -62,7 +62,7 @@ final class PerfRecorder: @unchecked Sendable {
     @MainActor func start() {
         guard PerfGate.enabled, !started else { return }
         started = true
-        base = RelayClient.shared.base
+        // build 20: base follows RelayHost (primary / fallback)
         device = RelayClient.shared.deviceId
         let bi = Bundle.main.infoDictionary
         var u = utsname(); uname(&u)
