@@ -1102,8 +1102,8 @@ extension GameDetailView {
             else if detail == nil { BoardFactsCard(game: g, hidden: hiddenNow) }
             if let m = mc, !hiddenNow { FanRatingsCard(game: g, mc: m, homeColor: homeColor, awayColor: awayColor) }
             if let m = mc {
-                UnavailableGrid(title: (m.home?.name ?? "") + " · " + L.s("Injured and suspended"), players: m.home?.unavailable ?? [], color: homeColor)
-                UnavailableGrid(title: (m.away?.name ?? "") + " · " + L.s("Injured and suspended"), players: m.away?.unavailable ?? [], color: awayColor)
+                UnavailableGrid(title: (m.home?.name ?? "") + " · " + L.s("Injured and suspended"), players: m.home?.unavailable ?? [], color: homeColor, leagueKey: g.leagueKey)
+                UnavailableGrid(title: (m.away?.name ?? "") + " · " + L.s("Injured and suspended"), players: m.away?.unavailable ?? [], color: awayColor, leagueKey: g.leagueKey)
             }
             // Build 19: headlines naming either club (after the videos and the match data).
             NewsCard(leagueKey: g.leagueKey, names: [g.home?.name, g.away?.name].compactMap { $0 })

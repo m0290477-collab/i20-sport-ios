@@ -85,10 +85,10 @@ struct LineupTabV3: View {
             .card(padding: 10)
 
             coachCard
-            substitutes(side, color: color, teamId: teamId)
+            // Build 19 (owner): one Bench card, two columns — players who came on first (arrow + minute + rating).
             bench(side, color: color, teamId: teamId)
-            if !side.unavailable.isEmpty { UnavailableGrid(title: L.s("Injured and suspended"), players: side.unavailable, color: color) }
-            if mode == .rating { EventLegend() }
+            if !side.unavailable.isEmpty { UnavailableGrid(title: L.s("Injured and suspended"), players: side.unavailable, color: color, leagueKey: game.leagueKey) }
+            EventLegend()
         }
     }
 
@@ -175,61 +175,34 @@ struct LineupTabV3: View {
         }
     }
 
-    // MARK: substitutes (came on) and bench (did not)
-
-    @ViewBuilder private func substitutes(_ side: MCSide, color: Color, teamId: String?) -> some View {
-        let came = side.subs.filter { $0.subIn != nil }.sorted { ($0.subIn ?? 0) < ($1.subIn ?? 0) }
-        if !came.isEmpty {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(L.s("Substitutes")).font(.rounded(18, .heavy)).padding(.bottom, 4)
-                ForEach(came) { p in
-                    let off = side.starters.first { $0.subOut == p.subIn }
-                    PlayerLink(ref: ref(p, teamId: teamId)) {
-                        HStack(spacing: 10) {
-                            PlayerFaceAsync(name: p.name, number: p.number, color: color, size: 36, photoId: p.id)
-                            VStack(alignment: .leading, spacing: 2) {
-                                HStack(spacing: 5) {
-                                    I20Icon("arrow.up", size: 10, weight: .black).foregroundStyle(Theme.brand)
-                                    Text(p.name).font(.rounded(15, .semibold)).lineLimit(1)
-                                    NewBadge(name: p.name, team: side.name, size: 9)
-                                }
-                                if let o = off {
-                                    HStack(spacing: 5) {
-                                        I20Icon("arrow.down", size: 10, weight: .black).foregroundStyle(Theme.live)
-                                        Text(o.name).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary).lineLimit(1)
-                                    }
-                                }
-                            }
-                            Spacer(minLength: 4)
-                            if let m = p.subIn { Text("\(m)'").font(.num(14, .heavy)).monospacedDigit().foregroundStyle(Theme.secondary) }
-                            if let r = p.rating { RatingBadge(rating: r).scaleEffect(1.2).padding(.horizontal, 3) }
-                        }
-                        .frame(minHeight: 50).contentShape(Rectangle())
-                    }
-                    .buttonStyle(PressableRowStyle())
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .card()
-        }
-    }
+    // MARK: bench (came on first, then unused)
 
     @ViewBuilder private func bench(_ side: MCSide, color: Color, teamId: String?) -> some View {
-        let unused = side.subs.filter { $0.subIn == nil }
-        if !unused.isEmpty {
+        let came = side.subs.filter { $0.subIn != nil }.sorted { ($0.subIn ?? 0) < ($1.subIn ?? 0) }
+        let all = came + side.subs.filter { $0.subIn == nil }
+        if !all.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
                 Text(L.s("Bench")).font(.rounded(18, .heavy))
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 10, alignment: .leading), GridItem(.flexible(), spacing: 10, alignment: .leading)], spacing: 12) {
-                    ForEach(unused) { p in
+                    ForEach(all) { p in
                         PlayerLink(ref: ref(p, teamId: teamId)) {
                             HStack(spacing: 8) {
                                 PlayerFaceAsync(name: p.name, number: p.number, color: color, size: 36, photoId: p.id)
+                                    .overlay(alignment: .topTrailing) {
+                                        if let r = p.rating { RatingBadge(rating: r).offset(x: 10, y: -4) }
+                                    }
                                 VStack(alignment: .leading, spacing: 1) {
                                     HStack(spacing: 4) {
-                                        Text((p.number.isEmpty ? "" : p.number + " ") + Self.short(p.name)).font(.rounded(14, .bold)).lineLimit(1).minimumScaleFactor(0.85)
+                                        Text((p.number.isEmpty ? "" : p.number + " ") + Self.short(p.name)).font(.rounded(14, .bold)).lineLimit(1).minimumScaleFactor(0.8)
                                         NewBadge(name: p.name, team: side.name, size: 8)
                                     }
-                                    if let pos = p.pos { Text(SlotPicker.position(pos)).font(.rounded(11, .semibold)).foregroundStyle(Theme.tertiary) }
+                                    HStack(spacing: 4) {
+                                        if let m = p.subIn {
+                                            I20Icon("arrow.up", size: 9, weight: .black).foregroundStyle(Theme.brand)
+                                            Text("\(m)'").font(.num(11, .heavy)).monospacedDigit().foregroundStyle(Theme.secondary)
+                                        }
+                                        if let pos = p.pos { Text(SlotPicker.position(pos)).font(.rounded(11, .semibold)).foregroundStyle(Theme.tertiary).lineLimit(1) }
+                                    }
                                 }
                                 Spacer(minLength: 0)
                             }
@@ -252,8 +225,12 @@ struct LineupTabV3: View {
 
     /// The player page this lineup entry opens (pushed by the sheet's own navigation stack), if the player is known.
     private func ref(_ p: MCPlayer, teamId: String?) -> PlayerRef? {
-        guard let e = PlayerMatch.espn(p, in: espnLineups, teamId: teamId) else { return nil }
-        return PlayerRef(leagueKey: game.leagueKey, athleteId: e.id, name: e.name)
+        if let e = PlayerMatch.espn(p, in: espnLineups, teamId: teamId) {
+            return PlayerRef(leagueKey: game.leagueKey, athleteId: e.id, name: e.name)
+        }
+        // Build 19: predicted / not-yet-matched lineups open the match-centre profile by its own id.
+        guard !p.id.hasPrefix("n|"), !p.id.isEmpty else { return nil }
+        return PlayerRef(leagueKey: game.leagueKey, athleteId: "fm" + p.id, name: p.name, fmId: p.id)
     }
 }
 
@@ -296,26 +273,63 @@ struct BadgePitch: View {
         .environment(\.layoutDirection, .leftToRight)
     }
 
+    /// Build 19 (owner): event badges on the face, our own dark style. Goal ball bottom-right (count), assist boot
+    /// bottom-left, own goal red ball, card top-left, sub-off arrow + minute above, captain "C" before the name,
+    /// mode chip (rating by default; star for the player of the match) top-right.
     private func face(_ p: MCPlayer) -> some View {
-        VStack(spacing: 2) {
+        let ev = p.events.compactMap(EventIcon.from)
+        let goals = ev.filter { $0 == .goal }.count, assists = ev.filter { $0 == .assist }.count
+        let own = ev.contains(.ownGoal)
+        let card: EventIcon? = ev.contains(.red) ? .red : ev.contains(.secondYellow) ? .secondYellow : ev.contains(.yellow) ? .yellow : nil
+        return VStack(spacing: 2) {
+            if let m = p.subOut {
+                HStack(spacing: 1) {
+                    I20Icon("arrow.down", size: 7, weight: .heavy).foregroundStyle(DS.coral)
+                    Text("\(m)'").font(.system(size: 8.5, weight: .heavy)).monospacedDigit().foregroundStyle(DS.pearl)
+                }
+                .padding(.horizontal, 3).frame(height: 12).background(Capsule().fill(Color.black.opacity(0.55)))
+            } else {
+                Color.clear.frame(height: 12)
+            }
             PlayerFaceAsync(name: p.name, number: p.number, color: color, size: 40, photoId: p.id)
                 .overlay(alignment: .topTrailing) { badge(p).offset(x: 14, y: -6) }
-                // Build 18: joined in the last 30 days.
-                .overlay(alignment: .bottomTrailing) { NewBadge(name: p.name, team: side.name, size: 7).offset(x: 16, y: 2) }
-                .overlay(alignment: .bottomLeading) {
-                    let icons = p.events.compactMap(EventIcon.from).prefix(3)
-                    if !icons.isEmpty || p.subOut != nil {
-                        HStack(spacing: 1) {
-                            ForEach(Array(icons.enumerated()), id: \.offset) { _, e in
-                                I20Icon(e.symbol, size: 8, weight: .bold).foregroundStyle(e.color)
-                            }
-                            if p.subOut != nil { I20Icon("arrow.down", size: 8, weight: .heavy).foregroundStyle(.red) }
-                        }
-                        .padding(2).background(Capsule().fill(.black.opacity(0.55))).offset(x: -12, y: 6)
+                .overlay(alignment: .topLeading) {
+                    if let card {
+                        RoundedRectangle(cornerRadius: 1.5).fill(card == .yellow ? Color.yellow : card == .secondYellow ? Color.orange : Color.red)
+                            .frame(width: 8, height: 11).overlay(RoundedRectangle(cornerRadius: 1.5).strokeBorder(Color.black.opacity(0.35), lineWidth: 0.6))
+                            .offset(x: -3, y: -2)
                     }
                 }
-            Text("\(p.number) \(p.name.split(separator: " ").last.map(String.init) ?? p.name)")
-                .font(.system(size: 10, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8).frame(width: 76)
+                .overlay(alignment: .bottomTrailing) {
+                    if goals > 0 || own {
+                        HStack(spacing: 1) {
+                            if goals > 0 { I20Icon(EventIcon.goal.symbol, size: 9, weight: .bold).foregroundStyle(.white) }
+                            if goals > 1 { Text("\(goals)").font(.system(size: 8, weight: .heavy)).foregroundStyle(.white) }
+                            if own { I20Icon(EventIcon.ownGoal.symbol, size: 9, weight: .bold).foregroundStyle(DS.coral) }
+                        }
+                        .padding(2).background(Capsule().fill(Color.black.opacity(0.65))).offset(x: 8, y: 4)
+                    } else {
+                        NewBadge(name: p.name, team: side.name, size: 7).offset(x: 16, y: 2)
+                    }
+                }
+                .overlay(alignment: .bottomLeading) {
+                    if assists > 0 {
+                        HStack(spacing: 1) {
+                            I20Icon(EventIcon.assist.symbol, size: 8, weight: .bold).foregroundStyle(DS.mint)
+                            if assists > 1 { Text("\(assists)").font(.system(size: 8, weight: .heavy)).foregroundStyle(.white) }
+                        }
+                        .padding(2).background(Capsule().fill(Color.black.opacity(0.65))).offset(x: -8, y: 4)
+                    }
+                }
+            HStack(spacing: 2) {
+                if p.captain {
+                    Text("C").font(.system(size: 8, weight: .black)).foregroundStyle(Color.black)
+                        .frame(width: 11, height: 11).background(Circle().fill(DS.champagne))
+                }
+                Text("\(p.number) \(p.name.split(separator: " ").last.map(String.init) ?? p.name)")
+                    .font(.system(size: 10, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .frame(width: 80)
         }
     }
 

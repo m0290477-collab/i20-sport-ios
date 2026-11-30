@@ -114,31 +114,42 @@ struct UnavailableGrid: View {
     let title: String
     let players: [MCUnavailable]
     let color: Color
+    /// Build 19: with a league, each row opens the player's profile (match-centre id).
+    var leagueKey: String? = nil
     var body: some View {
         if !players.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
                 Text(title).font(.rounded(18, .heavy))
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+                LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)], spacing: 12) {
                     ForEach(players) { p in
-                        HStack(spacing: 8) {
-                            PlayerFaceAsync(name: p.name, number: p.number ?? "", color: color, size: 34)
-                                .overlay(alignment: .bottomTrailing) {
-                                    Image(systemName: p.type.contains("susp") ? "rectangle.portrait.fill" : "cross.case.fill")
-                                        .font(.system(size: 9)).foregroundStyle(p.type.contains("susp") ? .red : .white)
-                                        .padding(2).background(Circle().fill(.black.opacity(0.6)))
+                        PlayerLink(ref: ref(p)) {
+                            HStack(spacing: 8) {
+                                PlayerFaceAsync(name: p.name, number: p.number ?? "", color: color, size: 34, photoId: p.id.hasPrefix("u|") ? nil : p.id)
+                                    .overlay(alignment: .bottomTrailing) {
+                                        Image(systemName: p.type.contains("susp") ? "rectangle.portrait.fill" : "cross.case.fill")
+                                            .font(.system(size: 9)).foregroundStyle(p.type.contains("susp") ? .red : .white)
+                                            .padding(2).background(Circle().fill(.black.opacity(0.6)))
+                                    }
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(p.name).font(.rounded(12, .semibold)).lineLimit(1)
+                                    Text(p.type.contains("susp") ? L.s("Suspended") : L.s("Injured")).font(.rounded(11, .regular)).foregroundStyle(Theme.secondary)
+                                    if let r = p.expectedReturn { Text(L.returnText(r)).font(.rounded(11, .regular)).foregroundStyle(Theme.tertiary).lineLimit(1) }
                                 }
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(p.name).font(.rounded(12, .semibold)).lineLimit(1)
-                                Text(p.type.contains("susp") ? L.s("Suspended") : L.s("Injured")).font(.rounded(11, .regular)).foregroundStyle(Theme.secondary)
-                                if let r = p.expectedReturn { Text(L.returnText(r)).font(.rounded(11, .regular)).foregroundStyle(Theme.tertiary).lineLimit(1) }
+                                Spacer(minLength: 0)
                             }
-                            Spacer(minLength: 0)
+                            .contentShape(Rectangle())
                         }
                     }
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .card()
         }
+    }
+
+    private func ref(_ p: MCUnavailable) -> PlayerRef? {
+        guard let k = leagueKey, !p.id.hasPrefix("u|"), !p.id.isEmpty else { return nil }
+        return PlayerRef(leagueKey: k, athleteId: "fm" + p.id, name: p.name, fmId: p.id)
     }
 }
 

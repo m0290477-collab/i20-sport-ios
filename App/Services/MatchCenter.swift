@@ -4,7 +4,7 @@ import Foundation
 /// fetched through our relay (cached + rate-limited centrally). The game page falls back to the
 /// basic data when this is unavailable. Never labelled with a provider name in the UI.
 struct MCPlayer: Hashable, Identifiable { let id: String; let name: String; let number: String; let rating: Double?; let x: Double?; let y: Double?; let events: [String]; let subIn: Int?; let subOut: Int?
-    var age: Int? = nil; var flag: String? = nil; var country: String? = nil; var value: Double? = nil; var pos: String? = nil }
+    var age: Int? = nil; var flag: String? = nil; var country: String? = nil; var value: Double? = nil; var pos: String? = nil; var captain: Bool = false }
 struct MCUnavailable: Hashable, Identifiable { let id: String; let name: String; let number: String?; let type: String; let expectedReturn: String?; var flag: String? = nil }
 struct MCSide: Hashable { let id: String; let name: String; let formation: String?; let lineupType: String?; let starters: [MCPlayer]; let subs: [MCPlayer]; let unavailable: [MCUnavailable] }
 struct MCShot: Hashable, Identifiable {
@@ -121,7 +121,7 @@ final class MatchCenterStore {
                                 subIn: subs.first { $0["type"].string == "subIn" }?["time"].int,
                                 subOut: subs.first { $0["type"].string == "subOut" }?["time"].int,
                                 age: p["age"].int, flag: p["flag"].string, country: p["country"].string,
-                                value: p["value"].double.flatMap { $0 > 0 ? $0 : nil }, pos: p["pos"].string)
+                                value: p["value"].double.flatMap { $0 > 0 ? $0 : nil }, pos: p["pos"].string, captain: p["captain"].bool ?? false)
             }
             return MCSide(id: s["id"].string ?? "", name: s["name"].string ?? "", formation: s["formation"].string, lineupType: s["lineupType"].string,
                           starters: s["starters"].array.map(pl), subs: s["subs"].array.map(pl),
