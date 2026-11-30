@@ -16,7 +16,7 @@ final class MenuShortcuts {
     static let shared = MenuShortcuts()
     static let all: [MainSection] = [.legends]
     private static let key = "b20.menu.hiddenShortcuts"
-    private(set) var hidden: Set<String> = Set(UserDefaults.standard.stringArray(forKey: key) ?? [])
+    private(set) var hidden: Set<String> = Set(UserDefaults.standard.stringArray(forKey: MenuShortcuts.key) ?? [])
     static func id(_ s: MainSection) -> String { String(describing: s) }
     func shown(_ s: MainSection) -> Bool { !hidden.contains(Self.id(s)) }
     func set(_ s: MainSection, shown: Bool) {

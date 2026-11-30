@@ -226,7 +226,7 @@ final class Router {
 
     /// Switch the main screen in place (closes the menu, pops any detail screens).
     func go(_ s: MainSection) {
-        if showMenu { showMenu = false }
+        if showMenu { withAnimation(MenuMotion.close) { showMenu = false } }   // build 20: the panel springs back into the pill
         if !path.isEmpty { path = NavigationPath() }
         // Build 12: Predict, Quiz and My XI are panes of Play (no screens of their own).
         if MainSection.playGames.contains(s) {
