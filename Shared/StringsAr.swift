@@ -557,7 +557,6 @@ extension L {
         "Rising sweep": "نغمة صاعدة",
         "Rivalries": "المنافسات",
         "Rookie": "مبتدئ",
-        "Rose": "وردي",
         "Royal": "ملكي",
         "Scores stay hidden until you tap them": "تبقى النتائج مخفية حتى تضغط عليها",
         "See results": "النتيجة",
@@ -815,7 +814,6 @@ extension L {
         "Just for fun · no money": "للمتعة فقط · بلا مال",
         "Build & share": "ابنِ وشارك",
         "Done deals": "صفقات منجزة",
-        "Halo (default)": "هالة (افتراضي)",
         "Summary": "الملخص",
         "Lineups": "التشكيلات",
         "Live pin": "التثبيت المباشر",
@@ -1469,6 +1467,9 @@ extension L {
         "Videos": "فيديوهات",
         "News": "الأخبار",
         "Play %@": "تشغيل %@",
+        "Pitch (default)": "الملعب (الافتراضي)",
+        "Night": "ليلي",
+        "Classic": "الكلاسيكي",
         // b19-end
     ]
 }

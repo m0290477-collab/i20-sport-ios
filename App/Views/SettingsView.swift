@@ -294,9 +294,11 @@ struct LanguageSheet: View {
 enum AppIcons {
     struct Option: Identifiable, Hashable { let id: String?; let title: String; var preview: String }
     static var all: [Option] {
-        [Option(id: nil, title: L.s("Halo (default)"), preview: "IconPreview-Default")] +
-        [("Blue", L.s("Ocean")), ("Purple", L.s("Royal")), ("Gold", L.s("Gold")), ("Sunset", L.s("Sunset")),
-         ("Cyan", L.s("Ice")), ("Pink", L.s("Rose")), ("Mono", L.s("Mono"))]
+        // Build 19 (owner): the pitch icon is the default; every alternate is the same design in its own palette,
+        // plus the earlier i20 icon as Classic.
+        [Option(id: nil, title: L.s("Pitch (default)"), preview: "IconPreview-Default")] +
+        [("Night", L.s("Night")), ("Ocean", L.s("Ocean")), ("Royal", L.s("Royal")), ("Gold", L.s("Gold")), ("Sunset", L.s("Sunset")),
+         ("Ice", L.s("Ice")), ("Mono", L.s("Mono")), ("Classic", L.s("Classic"))]
             .map { Option(id: "AppIcon-" + $0.0, title: $0.1, preview: "IconPreview-" + $0.0) }
     }
     @MainActor static var current: Option {
