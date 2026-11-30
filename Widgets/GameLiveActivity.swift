@@ -26,7 +26,7 @@ struct GameLiveActivity: Widget {
                 Text(s.hidden ? "–" : "\(sides.left.score)-\(sides.right.score)").font(.caption2.weight(.heavy)).monospacedDigit()
             }
             .widgetURL(url(a))
-            .keylineTint(LAGameBody.emerald)
+            .keylineTint(laRivalry(a) != nil ? Rivalry.gold : LAGameBody.emerald)   // build 20: gold keyline for a rivalry
         }
     }
 

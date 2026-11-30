@@ -109,8 +109,8 @@ struct LAPreGame: View {
     }
 }
 
-/// The game body shared by the Lock Screen and the expanded Dynamic Island (build 19, i20's own design):
-///   i20 · LEAGUE
+/// The game body shared by the Lock Screen and the expanded Dynamic Island (build 19, i24's own design):
+///   i24 · LEAGUE
 ///  [crest]   2   ( ● 67:12 )   1   [crest]
 ///   Name                            Name
 ///  ▍ last play (one line)
@@ -129,9 +129,10 @@ struct LAGameBody: View {
         let pre = !state.isLive && !state.isFinal && attrs.kickoff != nil
         VStack(spacing: 8) {
             HStack(spacing: 6) {
-                Text("i20").font(.system(size: 12, weight: .black, design: .rounded)).italic().foregroundStyle(Self.mint)
+                Text("i24").font(.system(size: 12, weight: .black, design: .rounded)).italic().foregroundStyle(Self.mint)
                 Capsule().fill(Color.white.opacity(0.25)).frame(width: 1, height: 10)
-                Text(attrs.leagueName.uppercased()).font(.system(size: 11.5, weight: .heavy, design: .rounded)).tracking(0.6)
+                // Build 20: a great rivalry shows its own name (El Clásico …) in champagne.
+                Text((laRivalry(attrs)?.name ?? attrs.leagueName).uppercased()).font(.system(size: 11.5, weight: .heavy, design: .rounded)).tracking(0.6)
                     .foregroundStyle(Self.champagne.opacity(0.9)).lineLimit(1).minimumScaleFactor(0.7)
                 Spacer(minLength: 0)
             }
@@ -201,6 +202,11 @@ struct LAGameBody: View {
     }
 }
 
+/// Build 20: the rivalry this activity's game is, if any.
+func laRivalry(_ a: GameActivityAttributes) -> Rivalry? {
+    Rivalry.find(a.homeName ?? a.homeAbbr, a.awayName ?? a.awayAbbr, sport: String(a.leagueKey.split(separator: "/").first ?? ""))
+}
+
 /// Lock Screen / banner presentation. Background: the home side's colour as a deep gradient.
 struct LockScreenGame: View {
     let attrs: GameActivityAttributes
@@ -217,7 +223,11 @@ struct LockScreenGame: View {
                 ZStack(alignment: .bottom) {
                     Color(red: 0.043, green: 0.071, blue: 0.086)
                     LinearGradient(colors: [home.opacity(0.26), .clear, away.opacity(0.26)], startPoint: .leading, endPoint: .trailing)
-                    LinearGradient(colors: [LAGameBody.emerald.opacity(0), LAGameBody.emerald.opacity(0.7), LAGameBody.emerald.opacity(0)], startPoint: .leading, endPoint: .trailing)
+                    if laRivalry(attrs) != nil {
+                        LinearGradient(colors: [Rivalry.gold.opacity(0.18), .clear], startPoint: .top, endPoint: .bottom)
+                    }
+                    let line = laRivalry(attrs) != nil ? Rivalry.gold : LAGameBody.emerald
+                    LinearGradient(colors: [line.opacity(0), line.opacity(0.8), line.opacity(0)], startPoint: .leading, endPoint: .trailing)
                         .frame(height: 1.5)
                 }
             )

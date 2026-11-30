@@ -420,6 +420,20 @@ struct ScoreboardPage: View {
 
     @ViewBuilder
     private func row(_ g: Game, showLeague: Bool) -> some View {
+        // Build 20 (owner 11:23): a great rivalry's row gets the champagne keyline, a slow glint and its name.
+        if let r = Rivalry.of(g) {
+            rowCore(g, showLeague: showLeague)
+                .padding(.top, 9).padding(.bottom, 2)
+                .rivalryGold(r, radius: 14)
+                .overlay(alignment: .top) { RivalryChip(rivalry: r).offset(y: -4) }
+                .padding(.horizontal, 5).padding(.vertical, 6)
+        } else {
+            rowCore(g, showLeague: showLeague)
+        }
+    }
+
+    @ViewBuilder
+    private func rowCore(_ g: Game, showLeague: Bool) -> some View {
         if g.sport.isTeamSport, g.competitors.count == 2 {
             if B13Legacy.on { H3GameRow(game: g, showDay: day == .upcoming, showLeague: showLeague) }
             else { H3GameRow(game: g, showDay: day == .upcoming, showLeague: showLeague).equatable() }

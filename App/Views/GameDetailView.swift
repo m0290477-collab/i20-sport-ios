@@ -829,6 +829,8 @@ struct GameDetailView: View {
             Text(([card ? nil : LeagueCatalog.league(g.leagueKey)?.name(L.language), GameText.note(g), g.venue].compactMap { $0 }.filter { !$0.isEmpty }).joined(separator: " · "))
                 .font(.system(size: 11, weight: .medium)).foregroundStyle(DS.mist).lineLimit(1).minimumScaleFactor(0.8)
                 .padding(.horizontal, 6.5)
+            // Build 20 (owner 11:23): a great rivalry gets its name in champagne.
+            if let r = Rivalry.of(g) { RivalryChip(rivalry: r).scaleEffect(1.2).padding(.vertical, 2) }
             if g.sport.isTeamSport, g.competitors.count == 2 {
                 HStack(alignment: .top, spacing: 0) {
                     bigSide(g.leftSide)
@@ -890,6 +892,15 @@ struct GameDetailView: View {
         }
         .padding(.horizontal, 11)
         .padding(.top, headerTopPad).padding(.bottom, 6.5)
+        .background(alignment: .top) {
+            // Build 20: champagne wash behind a rivalry's header (other games unchanged).
+            if Rivalry.of(g) != nil {
+                LinearGradient(colors: [Rivalry.gold.opacity(0.26), Rivalry.goldDeep.opacity(0.10), .clear], startPoint: .top, endPoint: .bottom)
+                    .padding(.top, -240)
+                    .overlay(alignment: .bottom) { Rectangle().fill(LinearGradient(colors: [.clear, Rivalry.gold.opacity(0.5), .clear], startPoint: .leading, endPoint: .trailing)).frame(height: 0.75) }
+                    .allowsHitTesting(false)
+            }
+        }
         .background(alignment: .top) {
             headerBackground.opacity(card ? 0 : 1).padding(.top, -240)
                 // Build 9: parallax: the team-colour wash moves at ~60% of the scroll speed.
