@@ -702,7 +702,8 @@ actor WeatherService {
             let diff = abs(d.timeIntervalSince(g.date))
             if best == nil || diff < best!.1 { best = (i, diff) }
         }
-        guard let (i, diff) = best, diff < 5400 else { return nil }
+        guard let b = best, b.1 < 5400 else { return nil }
+        let i = b.0
         return MatchWeather(indoor: false, tempC: j["hourly"]["temperature_2m"][i].double,
                             code: j["hourly"]["weather_code"][i].int, rain: j["hourly"]["precipitation_probability"][i].int)
     }
