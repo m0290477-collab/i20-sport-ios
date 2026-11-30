@@ -189,7 +189,13 @@ final class StreamDelay {
 
     /// Remember every fresh snapshot so we can show the one from `delay` seconds ago.
     func record(_ g: Game, _ d: GameDetail?) {
+        // Build 14 (audit: up to 400 full details kept per game for everyone): only while a delay is set, and only
+        // as far back as the delay needs.
+        let s = delay(g.id)
+        guard s > 0 else { if history[g.id] != nil { history[g.id] = nil }; return }
         var h = history[g.id] ?? []
+        let keepFrom = Date().addingTimeInterval(-(s + 20))
+        if let k = h.firstIndex(where: { $0.0 >= keepFrom }), k > 1 { h.removeFirst(k - 1) }
         h.append((Date(), g, d))
         if h.count > 400 { h.removeFirst(h.count - 400) }
         history[g.id] = h

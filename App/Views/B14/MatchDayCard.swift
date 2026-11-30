@@ -224,8 +224,9 @@ struct MatchDayCard: View {
             weather = await WeatherService.shared.forecast(g, lat: info?.lat, lon: info?.lon, city: info?.city)
         }
         while !Task.isCancelled, self.g.state == .pre, self.g.date.timeIntervalSinceNow < 3 * 3600, lineup(self.g) == nil {
-            try? await Task.sleep(for: .seconds(300))
+            try? await Task.sleep(for: .seconds(300 * Heat.factor))
             guard !Task.isCancelled else { return }
+            await DataStore.shared.waitForForeground()
             if g.sport == .soccer { await MatchCenterStore.shared.load(self.g) }
             await store.loadDetail(self.g)
         }

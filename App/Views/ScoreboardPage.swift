@@ -29,6 +29,8 @@ struct ScoreboardPage: View {
 
     /// Only the screen on show polls.
     private var onScreen: Bool {
+        // Build 14 (audit): a list under the open game card is not on screen (no 5 s live refresh under the card).
+        guard router.gameSheet == nil else { return false }
         switch kind {
         case .home: return router.main == .home
         case .myTeams: return router.main == .myTeams
@@ -124,6 +126,14 @@ struct ScoreboardPage: View {
         }
         #endif
         .task(id: pickedDay) { await loadDated() }
+        .task(id: "vis|\(leagues.sorted())|\(onScreen)") {
+            // Build 14 (audit): the relay refetches only leagues on screen.
+            guard onScreen else { return }
+            let ls = leagues
+            store.showLeagues(ls)
+            while !Task.isCancelled { try? await Task.sleep(for: .seconds(3600)) }
+            store.hideLeagues(ls)
+        }
         .task(id: "hot|\(leagues.sorted())|\(onScreen)") {
             // Build 14: who's hot is worked out in the background once Home has settled (cached for 3 h; past days on disk).
             guard case .home = kind, onScreen else { return }

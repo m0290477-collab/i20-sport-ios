@@ -315,7 +315,11 @@ struct CachedImage<Placeholder: View>: View {
                     }
                     // Build 10: the photo shows at once (plain top-centre framing); the face-aware crop replaces it
                     // when Vision answers (never holds the picture back).
-                    withAnimation(.easeInOut(duration: 0.2)) { image = FaceCrop.quick(img, url: u, maxPixel: maxPixel) }
+                    // Build 14 (audit): the quick crop renders off the main thread.
+                    let mp = maxPixel
+                    let quick = await Task.detached(priority: .userInitiated) { FaceCrop.quick(img, url: u, maxPixel: mp) }.value
+                    guard !Task.isCancelled else { return }
+                    withAnimation(.easeInOut(duration: 0.2)) { image = quick }
                     let framed = await FaceCrop.framed(img, url: u, maxPixel: maxPixel)
                     if !Task.isCancelled { image = framed }
                     return

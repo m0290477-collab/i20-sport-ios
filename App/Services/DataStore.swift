@@ -82,7 +82,7 @@ final class DataStore {
         switch day {
         case .today: return 60
         case .yesterday: return 1800
-        case .upcoming: return 600
+        case .upcoming: return 3600   // build 14 (audit): month-sized answers, refetched hourly
         }
     }
 
@@ -200,18 +200,25 @@ final class DataStore {
     /// from disk into memory once Home has settled, so a menu switch draws the cached page in its first frame and only
     /// refreshes in the background.
     func warmFromDisk(leagues: [String]) async {
+        // Everything is read first, then published in one assignment per dictionary (one re-render, not forty).
+        var boards: [String: ESPNClient.Scoreboard] = [:], tables: [String: [StandingsTable]] = [:], at: [String: Date] = [:]
         for l in leagues {
             for d in DayTab.allCases {
                 let key = sbKey(l, d)
                 if scoreboards[key] == nil, let disk = await cache.read(ESPNClient.Scoreboard.self, key: "sb|" + key) {
-                    if scoreboards[key] == nil { scoreboards[key] = disk.value; fetchedAt[key] = disk.savedAt }
+                    boards[key] = disk.value; at[key] = disk.savedAt
                 }
             }
             let sk = "st|" + l
             if standings[l] == nil, let disk = await cache.read([StandingsTable].self, key: sk) {
-                if standings[l] == nil { standings[l] = disk.value; fetchedAt[sk] = disk.savedAt }
+                tables[l] = disk.value; at[sk] = disk.savedAt
             }
         }
+        boards = boards.filter { scoreboards[$0.key] == nil }
+        tables = tables.filter { standings[$0.key] == nil }
+        if !boards.isEmpty { scoreboards.merge(boards) { a, _ in a } }
+        if !tables.isEmpty { standings.merge(tables) { a, _ in a } }
+        for (k, v) in at where fetchedAt[k] == nil { fetchedAt[k] = v }
     }
 
     func loadStandings(_ league: String, force: Bool = false) async {
@@ -230,6 +237,11 @@ final class DataStore {
     /// Build 14 (game-card paging): neighbours' details fetched ahead land here, unobserved, and move into `details`
     /// when their page is built. A write to the observed `details` re-renders every game page alive, so prefetches
     /// that landed mid-swipe used to cost frames on the page being swiped.
+    @ObservationIgnored private var diskWrites: [String: Date] = [:]
+    /// Build 14 (audit): leagues on screen right now (lists and the open game card). The relay only refetches these.
+    @ObservationIgnored var visibleLeagues: [String: Int] = [:]
+    func showLeagues(_ ls: [String]) { for l in ls { visibleLeagues[l, default: 0] += 1 } }
+    func hideLeagues(_ ls: [String]) { for l in ls { let n = (visibleLeagues[l] ?? 1) - 1; visibleLeagues[l] = n > 0 ? n : nil } }
     @ObservationIgnored private var warmDetails: [String: (GameDetail, Date)] = [:]
 
     func prefetchDetail(_ game: Game) async {
@@ -262,19 +274,26 @@ final class DataStore {
             do { d = try await api.summary(game.leagueKey, eventId: game.eventId, base: game, onlyIfChanged: polling) }
             catch ESPNClient.ClientError.notModified { await MainActor.run { self.fetchedAt[key] = Date(); self.failures = 0 }; return }
             catch { await MainActor.run { self.failures += 1 }; return }
-            await MainActor.run { self.failures = 0 }
-            await MainActor.run {
+            // Build 14 (audit: deep compare on main + a disk write every 2 s): the compare runs here, off the main
+            // thread; an unchanged answer only stamps the time, and the disk copy is written at most every 30 s while
+            // live (always once the game is over).
+            let old = await MainActor.run { self.failures = 0; return self.details[game.id] }
+            let same = old.map { DataStore.sameContent($0, d) } ?? false
+            if same { await MainActor.run { self.fetchedAt[key] = Date() }; return }
+            let write = await MainActor.run { () -> Bool in
                 if let old = self.details[game.id] {
                     if old.game.competitors.map({ $0.score ?? "" }) != d.game.competitors.map({ $0.score ?? "" }) {
                         self.scoreTick[game.id, default: 0] += 1
                     }
                     Self.detectEvents(old: old, new: d)
                 }
-                // Diffed publish: an identical answer never touches the observed dictionary (no re-render).
-                if let old = self.details[game.id], Self.sameContent(old, d) {} else { self.details[game.id] = d }
+                self.details[game.id] = d
                 self.fetchedAt[key] = Date()
+                let due = d.game.state != .live || Date().timeIntervalSince(self.diskWrites[key] ?? .distantPast) > 30
+                if due { self.diskWrites[key] = Date() }
+                return due
             }
-            await cache.write(d, key: key)
+            if write { await cache.write(d, key: key) }
         }
     }
 
@@ -323,7 +342,7 @@ final class DataStore {
     func pollDelay(base: Double) -> Duration {
         var b = base
         if RelayClient.shared.isConnected && base < 30 { b = 30 }   // the relay pings us on every real change
-        b = min(60, b * pow(2, Double(min(failures, 5))))
+        b = min(60, b * pow(2, Double(min(failures, 5)))) * Heat.factor
         return .milliseconds(Int(b * Double.random(in: 0.85...1.15) * 1000))
     }
 
@@ -347,7 +366,8 @@ final class DataStore {
             guard live else { return }
             // With the relay connected this is only a safety net (changes arrive over the one shared stream).
             // Build 9: ~2 s for every league with live data (same as football); the relay stream still pushes changes at once.
-            let base: Double = RelayClient.shared.isConnected ? 6 : 2
+            // Build 14 (audit / heat): 4 s without the relay, 20 s with it (the relay pushes changes at once), slower when hot.
+            let base: Double = (RelayClient.shared.isConnected ? 20 : 4) * Heat.factor
             try? await Task.sleep(for: .milliseconds(Int(min(60, base * pow(2, Double(min(failures, 4)))) * Double.random(in: 0.9...1.1) * 1000)))
             guard !Task.isCancelled else { return }
             await waitForForeground()
@@ -356,7 +376,7 @@ final class DataStore {
     }
 
     /// Equal apart from read time / raw clock seconds (the soccer minute ticks locally from the older anchor).
-    static func sameContent(_ a: GameDetail, _ b: GameDetail) -> Bool {
+    nonisolated static func sameContent(_ a: GameDetail, _ b: GameDetail) -> Bool {
         var x = a, y = b
         x.game.fetchedAt = nil; y.game.fetchedAt = nil
         if x.game.sport == .soccer { x.game.clockSeconds = nil; y.game.clockSeconds = nil }

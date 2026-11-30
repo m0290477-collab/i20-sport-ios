@@ -56,6 +56,7 @@ struct GradedPortrait: View {
                         Image(uiImage: img).resizable().scaledToFill()
                             .frame(width: geo.size.width, height: geo.size.height).clipped()
                             .blur(radius: 22).saturation(0.8).overlay(Color.black.opacity(0.35))
+                            .drawingGroup()   // build 14 (audit): the blurred backdrop is drawn once, not per frame while paging
                         let w = CGFloat(img.cgImage?.width ?? 1) / scale, h = CGFloat(img.cgImage?.height ?? 1) / scale
                         let fit = min(1, min(geo.size.width * 0.86 / max(w, 1), geo.size.height * 0.8 / max(h, 1)))
                         Image(uiImage: img).resizable().interpolation(.high)
@@ -67,7 +68,7 @@ struct GradedPortrait: View {
                     } else {
                         Image(uiImage: img).resizable().interpolation(.high).scaledToFill()
                             .frame(width: geo.size.width, height: geo.size.height, alignment: .top).clipped()
-                            .modifier(OptionalKenBurns(on: drift))
+                            .modifier(OptionalKenBurns(on: drift && !Heat.constrained))
                     }
                 } else {
                     LinearGradient(colors: [DS.s3, DS.night], startPoint: .top, endPoint: .bottom)
@@ -129,7 +130,11 @@ struct LegendsHomeView: View {
 
     private var sports: [LegendSport] { (store.file?.sports ?? []).filter { s in store.all.contains { $0.sport == s.id } } }
 
-    private var featured: [Legend] {
+    /// Build 14 (audit: same crash class as the b13 game card): the carousel pages over a snapshot taken once, so a
+    /// store update never changes the paging view's pages mid-swipe.
+    @State private var featuredSnap: [Legend] = []
+    private var featured: [Legend] { featuredSnap.isEmpty ? featuredLive : featuredSnap }
+    private var featuredLive: [Legend] {
         let all = store.all
         guard !all.isEmpty else { return [] }
         let day = Calendar.current.ordinality(of: .day, in: .year, for: Date()) ?? 1
@@ -244,6 +249,9 @@ struct LegendsHomeView: View {
             }
         }
         .tabViewStyle(.page(indexDisplayMode: .never))
+        .task(id: store.all.count) {
+            if featuredSnap.isEmpty, !featuredLive.isEmpty { featuredSnap = featuredLive }
+        }
         .frame(height: 440)
         .overlay(alignment: .bottom) {
             HStack(spacing: 6) {

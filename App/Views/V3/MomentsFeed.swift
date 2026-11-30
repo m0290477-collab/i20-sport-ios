@@ -187,7 +187,8 @@ struct MomentsFeedView: View {
             await load(force: false)
             loadedOnce = true
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(30))
+                try? await Task.sleep(for: .seconds(30 * Heat.factor))
+                await DataStore.shared.waitForForeground()
                 guard !Task.isCancelled, games.contains(where: \.isLive) else { continue }
                 await load(force: false, liveOnly: true)
             }

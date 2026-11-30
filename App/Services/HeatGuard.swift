@@ -9,6 +9,15 @@ enum Heat {
     static var constrained: Bool {
         ProcessInfo.processInfo.isLowPowerModeEnabled || hot
     }
+    /// Polling multiplier: 1 normally, 2 when fair or Low Power, 4 when serious, 8 when critical.
+    static var factor: Double {
+        switch ProcessInfo.processInfo.thermalState {
+        case .critical: return 8
+        case .serious: return 4
+        case .fair: return 2
+        default: return ProcessInfo.processInfo.isLowPowerModeEnabled ? 2 : 1
+        }
+    }
     /// Thermal state serious or critical: no prefetch, no Vision, no glows, clocks tick every 5 s.
     static var hot: Bool {
         let t = ProcessInfo.processInfo.thermalState
@@ -35,9 +44,19 @@ final class Ticker {
             MainActor.assumeIsolated { Ticker.shared.stop() }
         })
         observers.append(nc.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated { Ticker.shared.start() }
+            MainActor.assumeIsolated { if Ticker.shared.users > 0 { Ticker.shared.start() } }
         })
-        start()
+    }
+
+    /// Build 14 (audit): the clock only runs while a ticking label is on screen.
+    @ObservationIgnored private(set) var users = 0
+    func retain() {
+        users += 1
+        if users == 1 { now = Date(); if UIApplication.shared.applicationState != .background { start() } }
+    }
+    func release() {
+        users = max(0, users - 1)
+        if users == 0 { stop() }
     }
 
     func start() {
@@ -65,5 +84,17 @@ struct Ticking<Content: View>: View {
     @ViewBuilder var content: (Date) -> Content
     var body: some View {
         content(every >= 30 ? Ticker.shared.slow : Ticker.shared.now)
+            .onAppear { Ticker.shared.retain() }
+            .onDisappear { Ticker.shared.release() }
+    }
+}
+
+/// Build 14 (audit): whether the game page a view sits in is the one on show (neighbours in the pager are alive but
+/// not on show). On-device writing (match story, key angle) runs only on the page on show.
+private struct PageCurrentKey: EnvironmentKey { static let defaultValue = true }
+extension EnvironmentValues {
+    var i20PageCurrent: Bool {
+        get { self[PageCurrentKey.self] }
+        set { self[PageCurrentKey.self] = newValue }
     }
 }

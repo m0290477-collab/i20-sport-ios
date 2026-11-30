@@ -1,5 +1,6 @@
 import Foundation
 import UIKit
+import ActivityKit
 
 /// Client for the self-hosted i20 relay (server/ in this repo, deployed at https://srv.irqus.com/i20/).
 /// The relay polls the feed centrally every ~1–2 s for live games and tells open apps over SSE the
@@ -115,14 +116,18 @@ final class RelayClient {
 
     private func refreshLeague(_ league: String) async {
         guard let store else { return }
+        // Build 14 (audit: every followed league refetched on every change, on screen or not): only leagues on screen.
+        guard store.visibleLeagues[league] != nil
+            || Activity<GameActivityAttributes>.activities.contains(where: { $0.attributes.leagueKey == league }) else { return }
         let key = "l|" + league
         let since = Date().timeIntervalSince(lastRefresh[key] ?? .distantPast)
-        if since > 5 {
+        let gap = 5 * Heat.factor
+        if since > gap {
             lastRefresh[key] = Date()
             await store.loadScoreboard(league, .today, force: true)
         } else if !trailing.contains(key) {
             trailing.insert(key)
-            try? await Task.sleep(for: .seconds(5 - since))
+            try? await Task.sleep(for: .seconds(gap - since))
             trailing.remove(key)
             lastRefresh[key] = Date()
             await store.loadScoreboard(league, .today, force: true)

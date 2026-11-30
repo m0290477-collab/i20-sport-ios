@@ -373,8 +373,9 @@ struct MomentsTab: View {
             await moments.load(game, force: true)
             // Live: the counts refresh every 12 s while this tab is open (one small request, nothing else polls).
             while game.isLive, !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(12))
+                try? await Task.sleep(for: .seconds(12 * Heat.factor))
                 guard !Task.isCancelled else { break }
+                await DataStore.shared.waitForForeground()
                 await moments.load(game)
             }
         }

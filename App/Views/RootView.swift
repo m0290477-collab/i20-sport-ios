@@ -379,7 +379,7 @@ struct RootView: View {
             PerfProbe.firstFrame()
             #endif
         }
-        .onChange(of: router.main) { _, _ in Haptics.select() }
+        // Build 14 (audit): no extra haptic on every section switch (the tap that caused it already ticked).
         .fullScreenCover(item: $router.gameSheet) { ctx in Group {
             GameSheet(context: ctx).drawerHost(level: 1)
         }.appDirection().featureIntroHost() }

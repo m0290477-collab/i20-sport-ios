@@ -96,6 +96,7 @@ struct KeyAngleCard: View {
     let mc: MatchCenterData?
     let detail: GameDetail?
     @State private var smart: String?
+    @Environment(\.i20PageCurrent) private var pageCurrent
     var body: some View {
         if let f = KeyAngle.facts(game, mc: mc, detail: detail) {
             VStack(alignment: .leading, spacing: 10) {
@@ -114,7 +115,10 @@ struct KeyAngleCard: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .card(tint: Color(red: 0.55, green: 0.5, blue: 1).opacity(0.5))
-            .task(id: f.lines.count) {
+            .task(id: "\(f.lines.count)|\(pageCurrent)") {
+                guard pageCurrent, !Heat.constrained else { return }
+                try? await Task.sleep(for: .seconds(2))
+                guard !Task.isCancelled else { return }
                 if let t = await KeyAngle.rewrite(game.id + "|\(f.lines.count)", f) { withAnimation(Theme.ease) { smart = t } }
             }
         }

@@ -141,6 +141,7 @@ struct MatchStoryCard: View {
     let mc: MatchCenterData?
     @State private var lines: [String]?
     @State private var failed = false
+    @Environment(\.i20PageCurrent) private var pageCurrent
 
     var body: some View {
         if game.state == .post, MatchStory.available, !failed {
@@ -166,10 +167,12 @@ struct MatchStoryCard: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .card(tint: DS.lilac.opacity(0.35))
-            .task(id: game.id + (game.leftSide?.score ?? "") + (game.rightSide?.score ?? "") + "\(mc?.events.count ?? -1)") {
+            .task(id: game.id + (game.leftSide?.score ?? "") + (game.rightSide?.score ?? "") + "\(pageCurrent)") {
                 if let c = MatchStory.cached(game) { lines = c; return }
-                // Let the page settle first (never compete with the open animation or first paint).
-                try? await Task.sleep(for: .milliseconds(700))
+                // Build 14 (audit / heat): only on the page on show, after it has settled for 2 s, never when hot.
+                guard pageCurrent else { return }
+                if Heat.constrained { failed = true; return }
+                try? await Task.sleep(for: .seconds(2))
                 guard !Task.isCancelled else { return }
                 if let t = await MatchStory.generate(game, detail: detail, mc: mc) { lines = t } else if lines == nil { failed = true }
             }

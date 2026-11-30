@@ -7,7 +7,10 @@ struct MCPlayer: Hashable, Identifiable { let id: String; let name: String; let 
     var age: Int? = nil; var flag: String? = nil; var country: String? = nil; var value: Double? = nil; var pos: String? = nil }
 struct MCUnavailable: Hashable, Identifiable { let id: String; let name: String; let number: String?; let type: String; let expectedReturn: String?; var flag: String? = nil }
 struct MCSide: Hashable { let id: String; let name: String; let formation: String?; let lineupType: String?; let starters: [MCPlayer]; let subs: [MCPlayer]; let unavailable: [MCUnavailable] }
-struct MCShot: Hashable, Identifiable { let id = UUID(); let teamId: String; let player: String; let x: Double; let y: Double; let minute: Int; let xg: Double; let type: String; let onTarget: Bool
+struct MCShot: Hashable, Identifiable {
+    /// Build 14 (audit): content-derived id, so an unchanged shot list compares equal and never republishes.
+    var id: String { "\(teamId)|\(minute)|\(added ?? 0)|\(player)|\(x)|\(y)" }
+    let teamId: String; let player: String; let x: Double; let y: Double; let minute: Int; let xg: Double; let type: String; let onTarget: Bool
     var added: Int? = nil; var situation: String? = nil; var shotType: String? = nil; var goalY: Double? = nil; var goalZ: Double? = nil; var ownGoal = false; var playerId: String? = nil
     var isGoal: Bool { type == "Goal" }
 }
@@ -111,7 +114,7 @@ final class MatchCenterStore {
             guard s.exists else { return nil }
             func pl(_ p: J) -> MCPlayer {
                 let subs = p["subs"].array
-                return MCPlayer(id: p["id"].string ?? UUID().uuidString, name: p["name"].string ?? "", number: p["number"].string ?? "",
+                return MCPlayer(id: p["id"].string ?? ("n|" + (p["name"].string ?? "") + "|" + (p["number"].string ?? "")), name: p["name"].string ?? "", number: p["number"].string ?? "",
                                 rating: p["rating"].double, x: p["x"].double, y: p["y"].double,
                                 events: p["events"].array.compactMap(\.string),
                                 subIn: subs.first { $0["type"].string == "subIn" }?["time"].int,
@@ -122,7 +125,7 @@ final class MatchCenterStore {
             return MCSide(id: s["id"].string ?? "", name: s["name"].string ?? "", formation: s["formation"].string, lineupType: s["lineupType"].string,
                           starters: s["starters"].array.map(pl), subs: s["subs"].array.map(pl),
                           unavailable: s["unavailable"].array.map { u in
-                              MCUnavailable(id: u["id"].string ?? UUID().uuidString, name: u["name"].string ?? "", number: u["number"].string,
+                              MCUnavailable(id: u["id"].string ?? ("u|" + (u["name"].string ?? "")), name: u["name"].string ?? "", number: u["number"].string,
                                             type: u["type"].string ?? "injury", expectedReturn: u["expectedReturn"].string, flag: u["flag"].string)
                           })
         }

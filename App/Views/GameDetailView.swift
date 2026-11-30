@@ -93,7 +93,10 @@ struct GameSheet: View {
         }
         .background(DS.ink.ignoresSafeArea())
         .onChange(of: pos) { o, n in if o != nil, n != nil, o != n { Haptics.select() } }
-        .onAppear { TipsCenter.shared.inGameCard = true; if TipsCenter.shared.showing != nil { TipsCenter.shared.showing = nil } }
+        .onAppear {
+            TipsCenter.shared.inGameCard = true; if TipsCenter.shared.showing != nil { TipsCenter.shared.showing = nil }
+            DataStore.shared.showLeagues(Array(Set(games.map(\.leagueKey))))
+        }
         #if DEBUG
         .onReceive(NotificationCenter.default.publisher(for: .perfPage)) { _ in
             if let n = games[safe: index + 1] { withAnimation(.easeInOut(duration: 0.35)) { pos = n.id } }
@@ -118,7 +121,10 @@ struct GameSheet: View {
             if fast { pos = g.id } else { withAnimation(.easeInOut(duration: 0.22)) { pos = g.id } }
         }
         #endif
-        .onDisappear { TipsCenter.shared.inGameCard = false }
+        .onDisappear {
+            TipsCenter.shared.inGameCard = false
+            DataStore.shared.hideLeagues(Array(Set(games.map(\.leagueKey))))
+        }
         .task(id: SettleKey(pos: pos, idle: idle)) {
             // Only at rest: the page on show becomes current, then (a frame later) its neighbours build. A swipe that
             // starts cancels this before anything changes.
@@ -133,8 +139,16 @@ struct GameSheet: View {
             }
             try? await Task.sleep(for: .milliseconds(140))
             guard !Task.isCancelled else { return }
+            // Build 14 (audit): far pages go first, then one neighbour per frame (next, then previous), never two full
+            // pages built in one frame.
             let keep = Set([ci - 1, ci, ci + 1].compactMap { games[safe: $0]?.id })
-            if live != keep { withTransaction(t) { live = keep } }
+            if !live.isSubset(of: keep) { withTransaction(t) { live.formIntersection(keep) } }
+            for n in [ci + 1, ci - 1] {
+                guard let id = games[safe: n]?.id, !live.contains(id) else { continue }
+                try? await Task.sleep(for: .milliseconds(50))
+                guard !Task.isCancelled, idle else { return }
+                withTransaction(t) { _ = live.insert(id) }
+            }
             // Then warm the neighbours' data (no views).
             if B13PagingLegacy.on {
                 try? await Task.sleep(for: .milliseconds(700))
@@ -162,6 +176,7 @@ struct GameSheet: View {
         Group {
             if live.contains(g.id) {
                 GameDetailView(game: g, isCurrent: g.id == settled, topInset: 0, bottomInset: bottom, card: true)
+                    .environment(\.i20PageCurrent, g.id == settled)
             } else {
                 GameCardPeek(game: g)
             }
@@ -617,7 +632,7 @@ struct GameDetailView: View {
         .task(id: isCurrent && g.isLive) {
             // Match-centre extras refresh on their own slower cadence (cached on the relay).
             while isCurrent && g.isLive && !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(15))
+                try? await Task.sleep(for: .seconds(15 * Heat.factor)); await DataStore.shared.waitForForeground()
                 await MatchCenterStore.shared.load(game)
             }
         }
@@ -1320,6 +1335,14 @@ enum StatFormat {
 // MARK: - Play-by-play
 
 struct PlaysTab: View {
+    /// Build 14 (audit): rows keyed by the play's own id (a new play on top no longer rebuilds every row).
+    static func keyed(_ ps: [Play]) -> [(String, Play)] {
+        var seen: [String: Int] = [:]
+        return ps.map { p in
+            let n = seen[p.id, default: 0]; seen[p.id] = n + 1
+            return (n == 0 ? p.id : p.id + "#\(n)", p)
+        }
+    }
     let game: Game
     let plays: [Play]
     let awayColor: Color
@@ -1347,7 +1370,7 @@ struct PlaysTab: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(Self.periodTitle(grp.period, game: game)).font(.rounded(15, .heavy)).foregroundStyle(Theme.secondary)
                             .padding(.top, 6).padding(.leading, 4)
-                        ForEach(Array(grp.plays.filter { open || game.sport != .soccer || !PlayText.isMinor($0) }.enumerated()), id: \.offset) { _, p in card(p) }
+                        ForEach(Self.keyed(grp.plays.filter { open || game.sport != .soccer || !PlayText.isMinor($0) }), id: \.0) { _, p in card(p) }
                         if minor > 0 {
                             Button {
                                 withAnimation(Theme.ease) { if open { showAll.remove(grp.period) } else { showAll.insert(grp.period) } }
