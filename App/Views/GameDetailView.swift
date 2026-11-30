@@ -379,9 +379,13 @@ struct GameDetailView: View {
     @State private var autoTab = true
     @State private var autoSet: DetailTab?
     /// 0 = full header, 1 = compact bar fully shown (continuous, from the scroll offset).
-    @State private var collapse: CGFloat = 0
+    /// Build 17 (device: body.game 1096 evaluations, game · scroll 9% dropped): the two scroll-driven values live in
+    /// their own observable box, read only by the small modifiers that fade the header and the compact bar, so a
+    /// scroll no longer re-evaluates the whole page (header + every card of the tab) up to 40 times.
+    @State private var hs = GameHeaderScroll()
+    private var collapse: CGFloat { hs.collapse }
     /// 1 = big header fully visible, 0 = faded (it is under the compact bar).
-    @State private var headerFade: CGFloat = 1
+    private var headerFade: CGFloat { hs.headerFade }
     /// Visible height of the page's scroll view (content is at least this tall, so the header can always fully collapse).
     @State private var viewH: CGFloat = 800
     @State private var headerH: CGFloat = 360
@@ -505,7 +509,7 @@ struct GameDetailView: View {
         ScrollView {
             LazyVStack(spacing: 14, pinnedViews: [.sectionHeaders]) {
                 header
-                    .opacity(reduceMotion ? (collapse > 0 ? 0 : 1) : headerFade)
+                    .modifier(GameHeaderFade(hs: hs, reduceMotion: reduceMotion))
                     .padding(.top, -barH)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height.rounded() } action: { headerH = $0 }
                 Section {
@@ -516,7 +520,7 @@ struct GameDetailView: View {
                 } header: {
                     PillTabs(items: tabs, selection: $tab) { $0.title }
                         .padding(.bottom, 4)
-                        .background((card ? DS.night : Theme.base).opacity(collapse > 0.02 ? 1 : 0))   // build 15: opaque (nothing shows through)
+                        .modifier(GameTabsBackdrop(hs: hs, color: card ? DS.night : Theme.base))   // build 15: opaque (nothing shows through)
                 }
                 #if DEBUG
                 Color.clear.frame(height: 1).id("dbg-bottom")
@@ -543,13 +547,13 @@ struct GameDetailView: View {
             let y = geo.contentOffset.y + geo.contentInsets.top
             let r = collapseRange
             return ((min(max((y - r.lowerBound) / (r.upperBound - r.lowerBound), 0), 1)) * 20).rounded() / 20
-        } action: { _, v in collapse = v }
+        } action: { _, v in if hs.collapse != v { hs.collapse = v } }
         .onScrollGeometryChange(for: CGFloat.self) { geo in
             // The big header fades out as it slides under the bar, so the two never show at once.
             let y = geo.contentOffset.y + geo.contentInsets.top
             let end = collapseRange.lowerBound, start = end - 90
             return ((1 - min(max((y - start) / (end - start), 0), 1)) * 20).rounded() / 20
-        } action: { _, v in headerFade = v }
+        } action: { _, v in if hs.headerFade != v { hs.headerFade = v } }
         .onScrollGeometryChange(for: CGFloat.self) { $0.containerSize.height.rounded() } action: { _, v in
             if abs(v - viewH) >= 1 { viewH = v }
         }
@@ -602,12 +606,8 @@ struct GameDetailView: View {
         }
         .overlay(alignment: .top) {
             compactHeader
-                .opacity(collapse)
-                .offset(y: reduceMotion ? 0 : (1 - collapse) * -8)
-                .animation(nil, value: collapse)
-                .allowsHitTesting(collapse > 0.6)
+                .modifier(GameCompactFade(hs: hs, reduceMotion: reduceMotion))
                 .ignoresSafeArea(edges: topInset == nil ? [] : .top)
-                .accessibilityHidden(collapse < 0.6)
         }
         .background(card ? Color.clear : Theme.base, ignoresSafeAreaEdges: .all)
         .offset(y: pull)
@@ -1141,6 +1141,32 @@ extension GameDetailView {
                 .buttonStyle(.plain).font(.rounded(18, .heavy))
             }
         }
+    }
+}
+
+/// Build 17: scroll-driven header values (see `GameDetailView.hs`).
+@MainActor @Observable final class GameHeaderScroll {
+    var collapse: CGFloat = 0
+    var headerFade: CGFloat = 1
+}
+private struct GameHeaderFade: ViewModifier {
+    let hs: GameHeaderScroll; let reduceMotion: Bool
+    func body(content: Content) -> some View { content.opacity(reduceMotion ? (hs.collapse > 0 ? 0 : 1) : hs.headerFade) }
+}
+private struct GameTabsBackdrop: ViewModifier {
+    let hs: GameHeaderScroll; let color: Color
+    func body(content: Content) -> some View { content.background(color.opacity(hs.collapse > 0.02 ? 1 : 0)) }
+}
+private struct GameCompactFade: ViewModifier {
+    let hs: GameHeaderScroll; let reduceMotion: Bool
+    func body(content: Content) -> some View {
+        let c = hs.collapse
+        content
+            .opacity(c)
+            .offset(y: reduceMotion ? 0 : (1 - c) * -8)
+            .animation(nil, value: c)
+            .allowsHitTesting(c > 0.6)
+            .accessibilityHidden(c < 0.6)
     }
 }
 
