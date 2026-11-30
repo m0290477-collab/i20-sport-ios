@@ -1,18 +1,26 @@
 'use strict';
 // Build 19 (owner 2026-11-30): official match highlight videos + publisher headlines, $0, no keys.
-//   GET /x/videos?league=&home=&away=&kickoff=<ISO>   official league/club YouTube uploads for one game (channel RSS,
-//                                                     matched by both team names + date); embeddable ones only
-//   GET /x/videos?league=&team=                       recent official uploads that name one club
-//   GET /x/news?league=&team=&player=&q=              publisher RSS headlines naming the team / player
-//   GET /embed?v=<id>                                 the official YouTube embed player, served from our own https
-//                                                     page (a real origin + Referer, so embeds play inside the app);
-//                                                     posts "error" to the app when the video can't play (geo, removed)
-// Nothing is downloaded or re-hosted: the app plays YouTube's own player with its branding; news opens the
-// publisher's page in the in-app browser. Every list is empty (never guessed) when nothing matches.
+// Build 20 media fix (2026-11-30): videos/news came back empty for most teams.
+//   - Channel RSS only carries a channel's newest 15 uploads, mostly Shorts, so a game or a club scrolled out
+//     within hours (PL's channel doesn't post per-match highlights at all). Now: the channel's long-form uploads
+//     playlist (UULF…, no Shorts) + YouTube's public search page, keeping only results from the league's official
+//     channel or the club's own verified channel (club channels are found by name and remembered).
+//   - ESPN RSS answers 403 to the server's IP, so NBA/NFL/NHL/MLB news was empty. Now CBS Sports, Yahoo Sports,
+//     RealGM (NBA), ProFootballTalk (NFL), Sky Sports + BBC (soccer); nickname / city / short-name matching;
+//     /x/news?league= with no team = league top headlines.
+//
+//   GET /x/videos?league=&home=&away=&kickoff=<ISO>   official league/club YouTube uploads for one game
+//   GET /x/videos?league=&team=                       recent official uploads about one club
+//   GET /x/news?league=&team=&team2=&player=          publisher RSS headlines naming the team / player (≤8, 10 days)
+//   GET /x/news?league=                               league top headlines (≤8, 10 days)
+//   GET /embed?v=<id>                                 the official YouTube embed player from our own https page
+// Nothing is downloaded or re-hosted: the app plays YouTube's own player; news opens the publisher's page.
+// Every list is empty (never guessed) when nothing matches.
 
+const https = require('https');
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15';
 
-// Official channels per league (channel RSS needs no API key).
+// Official league channels (verified ids).
 const CH = {
   PL: 'UCG5qGWdu8nIRZqJ_GgDwQ-w', LALIGA: 'UCTv-XvfzLX3i4IGWAm4sbmA', SERIEA: 'UCBJeMCIeLQos7wacox4hmLQ',
   LIGUE1: 'UCQsH5XtIc9hONE1BQjucM0g', MLS: 'UCSZbXT5TLLW_i-5W8FZpFsg', UEFA: 'UCyGa1YEx9ST66rYrJTGIKOw',
@@ -24,110 +32,300 @@ const LEAGUE_CH = {
   'soccer/usa.1': [CH.MLS], 'soccer/uefa.champions': [CH.UEFA], 'soccer/uefa.europa': [CH.UEFA], 'soccer/uefa.europa.conf': [CH.UEFA],
   'soccer/fifa.world': [CH.FIFA], 'basketball/nba': [CH.NBA], 'football/nfl': [CH.NFL], 'hockey/nhl': [CH.NHL], 'baseball/mlb': [CH.MLB],
 };
-// Publisher feeds per sport (free syndication; headline + link + feed thumbnail only).
-const NEWS = {
-  soccer: [['BBC Sport', 'https://feeds.bbci.co.uk/sport/football/rss.xml'], ['ESPN', 'https://www.espn.com/espn/rss/soccer/news']],
-  basketball: [['ESPN', 'https://www.espn.com/espn/rss/nba/news'], ['BBC Sport', 'https://feeds.bbci.co.uk/sport/basketball/rss.xml']],
-  football: [['ESPN', 'https://www.espn.com/espn/rss/nfl/news'], ['BBC Sport', 'https://feeds.bbci.co.uk/sport/american-football/rss.xml']],
-  hockey: [['ESPN', 'https://www.espn.com/espn/rss/nhl/news']],
-  baseball: [['ESPN', 'https://www.espn.com/espn/rss/mlb/news']],
+// Words that help YouTube search land on the official uploads.
+const LEAGUE_WORD = {
+  'soccer/eng.1': 'Premier League', 'soccer/esp.1': 'LALIGA', 'soccer/ita.1': 'Serie A', 'soccer/fra.1': 'Ligue 1', 'soccer/usa.1': 'MLS',
+  'soccer/uefa.champions': 'Champions League', 'soccer/uefa.europa': 'Europa League', 'soccer/uefa.europa.conf': 'Conference League',
+  'soccer/fifa.world': 'FIFA', 'basketball/nba': 'NBA', 'football/nfl': 'NFL', 'hockey/nhl': 'NHL', 'baseball/mlb': 'MLB',
 };
+// Publisher feeds per sport (free syndication; headline + link + feed thumbnail only). All answer 200 from the VPS
+// (checked 2026-11-30); ESPN (403), NBA.com/NHL.com/MLB.com/Guardian (403/404) do not.
+const NEWS = {
+  soccer: [['BBC Sport', 'https://feeds.bbci.co.uk/sport/football/rss.xml'], ['Sky Sports', 'https://www.skysports.com/rss/12040'],
+    ['CBS Sports', 'https://www.cbssports.com/rss/headlines/soccer/']],
+  basketball: [['CBS Sports', 'https://www.cbssports.com/rss/headlines/nba/'], ['Yahoo Sports', 'https://sports.yahoo.com/nba/rss/'],
+    ['RealGM', 'https://www.realgm.com/rss/wiretap/0/0.xml']],
+  football: [['CBS Sports', 'https://www.cbssports.com/rss/headlines/nfl/'], ['Yahoo Sports', 'https://sports.yahoo.com/nfl/rss/'],
+    ['ProFootballTalk', 'https://profootballtalk.nbcsports.com/feed/']],
+  hockey: [['CBS Sports', 'https://www.cbssports.com/rss/headlines/nhl/'], ['Yahoo Sports', 'https://sports.yahoo.com/nhl/rss/']],
+  baseball: [['CBS Sports', 'https://www.cbssports.com/rss/headlines/mlb/'], ['Yahoo Sports', 'https://sports.yahoo.com/mlb/rss/']],
+};
+// League words for ranking soccer headlines on a league's general News screen.
+const LEAGUE_KW = {
+  'soccer/eng.1': ['premier league'], 'soccer/esp.1': ['la liga', 'laliga'], 'soccer/ita.1': ['serie a'], 'soccer/fra.1': ['ligue 1'],
+  'soccer/usa.1': ['mls', 'mls cup'], 'soccer/uefa.champions': ['champions league'], 'soccer/uefa.europa': ['europa league'],
+  'soccer/uefa.europa.conf': ['conference league'], 'soccer/fifa.world': ['world cup'],
+};
+// Google News search as a last resort when publisher feeds name a team fewer than 3 times. Its feed terms say
+// "personal, non-commercial use"; flip to false to drop it.
+const GNEWS_FALLBACK = true;
+// …and only from established sports publishers (Google News also surfaces betting sites and content farms).
+const GNEWS_OK = /^(espn|espn fc|bbc|bbc sport|sky sports|the athletic|the new york times|nytimes|reuters|associated press|ap news|the guardian|cbs sports|yahoo sports|nbc sports|fox sports|usa today|usa today sports|la times|los angeles times|sb nation|bleacher report|sports illustrated|si\.com|the independent|the telegraph|mirror|evening standard|marca|as\.com|as english|diario as|mundo deportivo|sport|goal|goal\.com|football espana|football italia|get french football news|l'equipe|le parisien|la gazzetta dello sport|kicker|mlssoccer\.com|mls|nba\.com|nba|nfl\.com|nfl|nhl\.com|nhl|mlb\.com|mlb|the ringer|the score|thescore|sportsnet|tsn|cbc sports|edmonton journal|the hockey news|pro football talk|profootballtalk|ny post|new york post|ny post sports|washington post|boston globe|chicago tribune|san francisco chronicle|the mercury news|dallas morning news|houston chronicle|miami herald|philadelphia inquirer|nj\.com|arsenal\.com|manchester evening news|liverpool echo|football london|90min|fourfourtwo|transfermarkt|onefootball|real madrid cf|fc barcelona|uefa\.com|uefa|fifa|premier league|laliga|serie a|ligue 1)$/i;
 
 const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
   .replace(/&amp;/g, '&').replace(/[^a-z0-9& ]/g, ' ').replace(/\s+/g, ' ').trim();
 const STOP = new Set(['fc', 'cf', 'afc', 'sc', 'ac', 'club', 'de', 'the', 'city', 'united', 'real', 'athletic', 'sporting', 'and', '&']);
-/// Ways a club is written in a title: full name, without FC etc., its last distinctive word ("Wolverhampton
-/// Wanderers" → "wolverhampton", "wanderers"; "Los Angeles Lakers" → "lakers").
+// A single word that names more than one club / is a place, never an alias on its own.
+const AMBIG = new Set(['manchester', 'milan', 'madrid', 'los', 'angeles', 'la', 'new', 'york', 'san', 'st', 'saint', 'bay', 'golden', 'state',
+  'tampa', 'kansas', 'green', 'las', 'vegas', 'sheffield', 'bristol', 'paris', 'inter', 'olympique', 'borussia', 'bayer', 'west', 'north', 'south',
+  'toronto', 'chicago', 'boston', 'texas', 'washington', 'florida', 'carolina', 'arizona', 'philadelphia', 'detroit', 'houston', 'dallas', 'miami',
+  'atlanta', 'denver', 'seattle', 'minnesota', 'utah', 'portland', 'cleveland', 'phoenix', 'oklahoma', 'memphis', 'orlando', 'indiana', 'sacramento',
+  'charlotte', 'milwaukee', 'brooklyn', 'pittsburgh', 'baltimore', 'cincinnati', 'buffalo', 'jacksonville', 'nashville', 'colorado', 'columbus',
+  'montreal', 'vancouver', 'calgary', 'edmonton', 'ottawa', 'winnipeg', 'tennessee', 'jersey', 'england', 'wanderers', 'rovers', 'town', 'county', 'albion']);
+const KNOWN = { 'manchester united': ['man utd', 'man united'], 'manchester city': ['man city'], 'tottenham hotspur': ['spurs', 'tottenham'],
+  'paris saint germain': ['psg', 'paris sg'], 'internazionale': ['inter', 'inter milan'], 'inter milan': ['inter', 'internazionale'], 'ac milan': ['milan'],
+  'atletico madrid': ['atletico', 'atleti'], 'atletico de madrid': ['atletico', 'atleti'], 'brighton & hove albion': ['brighton'], 'brighton and hove albion': ['brighton'],
+  'wolverhampton wanderers': ['wolves', 'wolverhampton'], 'nottingham forest': ['forest', 'nott m forest'], 'west ham united': ['west ham'],
+  'newcastle united': ['newcastle'], 'real madrid': ['real madrid'], 'real sociedad': ['real sociedad'], 'real betis': ['betis'], 'fc barcelona': ['barcelona', 'barca'],
+  'barcelona': ['barca'], 'bayern munich': ['bayern'], 'borussia dortmund': ['dortmund', 'bvb'], 'bayer leverkusen': ['leverkusen'],
+  'inter miami cf': ['inter miami'], 'inter miami': ['inter miami'], 'la galaxy': ['galaxy'], 'los angeles fc': ['lafc'], 'new york red bulls': ['red bulls'],
+  'new york city fc': ['nycfc'], 'philadelphia 76ers': ['76ers', 'sixers'], 'los angeles lakers': ['la lakers', 'lakers'], 'la clippers': ['clippers'],
+  'los angeles clippers': ['clippers', 'la clippers'], 'golden state warriors': ['warriors', 'golden state'], 'new york knicks': ['knicks'],
+  'new england patriots': ['patriots', 'pats'], 'san francisco 49ers': ['49ers', 'niners'], 'tampa bay buccaneers': ['buccaneers', 'bucs'],
+  'tampa bay lightning': ['lightning', 'bolts'], 'vegas golden knights': ['golden knights'], 'toronto maple leafs': ['maple leafs', 'leafs'],
+  'new york yankees': ['yankees'], 'new york mets': ['mets'], 'los angeles dodgers': ['dodgers'], 'boston red sox': ['red sox'], 'chicago white sox': ['white sox'],
+  'oklahoma city thunder': ['thunder', 'okc'], 'portland trail blazers': ['trail blazers', 'blazers'], 'minnesota timberwolves': ['timberwolves', 'wolves'] };
+/// Ways a club is written in a title: full name, without FC etc., its last distinctive word ("Los Angeles Lakers" → "lakers").
 function aliases(name) {
   const f = fold(name); if (!f) return [];
   const words = f.split(' ').filter((w) => !STOP.has(w));
   const out = new Set([f, words.join(' ')]);
-  if (words.length) { out.add(words[words.length - 1]); if (words[0].length >= 5) out.add(words[0]); }
-  const known = { 'manchester united': ['man utd', 'man united'], 'manchester city': ['man city'], 'tottenham hotspur': ['spurs', 'tottenham'],
-    'paris saint germain': ['psg'], 'internazionale': ['inter'], 'inter milan': ['inter'], 'ac milan': ['milan'], 'atletico madrid': ['atletico', 'atleti'],
-    'brighton & hove albion': ['brighton'], 'wolverhampton wanderers': ['wolves'], 'nottingham forest': ['forest', "nott'm forest"], 'west ham united': ['west ham'],
-    'newcastle united': ['newcastle'], 'real madrid': ['real madrid'], 'real sociedad': ['real sociedad'], 'real betis': ['betis'] };
-  for (const a of (known[f] || [])) out.add(a);
-  return [...out].filter((a) => a.length >= 3);
+  if (words.length) {
+    const last = words[words.length - 1]; if (!AMBIG.has(last)) out.add(last);
+    if (words[0].length >= 5 && !AMBIG.has(words[0])) out.add(words[0]);
+    if (words.length >= 3) out.add(words.slice(-2).join(' '));   // "trail blazers", "maple leafs", "red sox"
+  }
+  for (const a of (KNOWN[f] || KNOWN[words.join(' ')] || [])) out.add(a);
+  // "LA Lakers" / "Lakers" given → also the full city form, so both spellings match.
+  return [...out].filter((a) => a.length >= 3 && !AMBIG.has(a));
 }
 const mentions = (text, name) => { const t = ' ' + fold(text) + ' '; return aliases(name).some((a) => t.includes(' ' + a + ' ')); };
-const unx = (s) => String(s || '').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim();
+/// A player: full name, or the surname when the item also names the player's team.
+function mentionsPlayer(text, name, teams) {
+  const t = ' ' + fold(text) + ' '; const f = fold(name); if (!f) return false;
+  if (t.includes(' ' + f + ' ')) return true;
+  const last = f.split(' ').pop();
+  return last.length >= 4 && f.includes(' ') && t.includes(' ' + last + ' ') && teams.some((tm) => mentions(text, tm));
+}
+const unx = (s) => String(s || '').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&apos;|&#x27;/g, "'")
+  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16))).trim();
 
-function make({ log }) {
-  const cache = new Map();
-  async function cached(key, ttl, fn) {
-    const c = cache.get(key); if (c && Date.now() - c.at < ttl) return c.v;
-    try { const v = await fn(); cache.set(key, { at: Date.now(), v }); if (cache.size > 800) cache.delete(cache.keys().next().value); return v; }
-    catch (e) { if (c) return c.v; throw e; }
+function make({ log = () => {} } = {}) {
+  const cache = new Map(); const inflight = new Map();
+  /// Cached with in-flight sharing; a failure is remembered for `negTtl` (no hammering a 403) and an old value is served instead.
+  async function cached(key, ttl, fn, negTtl = 5 * 60000) {
+    const c = cache.get(key);
+    if (c && Date.now() - c.at < (c.err ? negTtl : ttl)) { if (c.err) throw c.err; return c.v; }
+    if (inflight.has(key)) return inflight.get(key);
+    const p = (async () => {
+      try { const v = await fn(); cache.set(key, { at: Date.now(), v }); if (cache.size > 1500) cache.delete(cache.keys().next().value); return v; }
+      catch (e) { if (c && !c.err) { cache.set(key, { at: Date.now() - ttl + negTtl, v: c.v }); return c.v; } cache.set(key, { at: Date.now(), err: e }); throw e; }
+      finally { inflight.delete(key); }
+    })();
+    inflight.set(key, p); return p;
   }
-  async function text(url, ms = 9000) {
-    const ac = new AbortController(); const to = setTimeout(() => ac.abort(), ms);
-    try { const r = await fetch(url, { headers: { 'User-Agent': UA }, signal: ac.signal }); if (!r.ok) { const e = new Error('HTTP ' + r.status); e.status = r.status; throw e; } return await r.text(); }
-    finally { clearTimeout(to); }
+  /// GET with a big header budget (YouTube's headers overflow fetch's 16 KB limit).
+  function get(url, ms = 9000, headers = {}) {
+    return new Promise((resolve, reject) => {
+      const req = https.get(url, { maxHeaderSize: 262144, headers: { 'User-Agent': UA, 'Accept-Language': 'en-US,en;q=0.9', ...headers } }, (r) => {
+        if (r.statusCode >= 300 && r.statusCode < 400 && r.headers.location) { r.resume(); return resolve(get(new URL(r.headers.location, url).href, ms, headers)); }
+        let b = ''; r.setEncoding('utf8'); r.on('data', (d) => { b += d; if (b.length > 4e6) req.destroy(new Error('too big')); });
+        r.on('end', () => (r.statusCode === 200 ? resolve(b) : reject(Object.assign(new Error('HTTP ' + r.statusCode), { status: r.statusCode }))));
+      });
+      req.setTimeout(ms, () => req.destroy(new Error('timeout'))); req.on('error', reject);
+    });
   }
-  const feed = (cid) => cached('yt:' + cid, 15 * 60000, async () => {
-    const x = await text(`https://www.youtube.com/feeds/videos.xml?channel_id=${cid}`);
+
+  // ── videos ────────────────────────────────────────────────────────────────────────────────────────────────
+  /// A channel's long-form uploads (UULF playlist: no Shorts), newest 15.
+  const feed = (cid) => cached('yt:' + cid, 20 * 60000, async () => {
+    const x = await get(`https://www.youtube.com/feeds/videos.xml?playlist_id=UULF${cid.slice(2)}`);
     const channel = unx((x.match(/<author>\s*<name>([\s\S]*?)<\/name>/) || [])[1]);
     return [...x.matchAll(/<entry>([\s\S]*?)<\/entry>/g)].map((m) => {
       const e = m[1];
       return { videoId: (e.match(/<yt:videoId>([\w-]+)<\/yt:videoId>/) || [])[1], title: unx((e.match(/<title>([\s\S]*?)<\/title>/) || [])[1]),
-        published: (e.match(/<published>([^<]+)<\/published>/) || [])[1], channel,
+        published: (e.match(/<published>([^<]+)<\/published>/) || [])[1], channel, channelId: cid, exact: true,
         thumb: (e.match(/<media:thumbnail url="([^"]+)"/) || [])[1] || null, desc: unx((e.match(/<media:description>([\s\S]*?)<\/media:description>/) || [])[1]).slice(0, 400) };
     }).filter((v) => v.videoId && v.title);
   });
+  const ago = (s) => {   // "19h ago", "2 days ago", "Streamed 3w ago" → ISO (approximate)
+    const m = String(s || '').match(/(\d+)\s*(second|minute|hour|day|week|month|year|sec|min|mo|s|m|h|d|w|y)s?\b/i); if (!m) return null;
+    const u = m[2].toLowerCase(); const n = +m[1];
+    const ms = /^(mo|month)/.test(u) ? 30 * 864e5 : /^(y|year)/.test(u) ? 365 * 864e5 : /^(w|week)/.test(u) ? 7 * 864e5 : /^(d|day)/.test(u) ? 864e5
+      : /^(h|hour)/.test(u) ? 36e5 : /^(m|min)/.test(u) ? 6e4 : 1e3;
+    return new Date(Date.now() - n * ms).toISOString();
+  };
+  const secs = (s) => String(s || '').split(':').reduce((a, x) => a * 60 + (+x || 0), 0);
+  /// YouTube's public search page (no key). sp: EgIIBA%3D%3D = uploaded this month, EgIIAw%3D%3D = this week.
+  const search = (query, sp = 'EgIIBA%253D%253D') => cached('ys:' + sp + ':' + query, 45 * 60000, async () => {
+    const h = await get(`https://www.youtube.com/results?search_query=${encodeURIComponent(query)}${sp ? '&sp=' + sp : ''}`, 10000, { Cookie: 'CONSENT=YES+1; SOCS=CAI' });
+    const m = h.match(/ytInitialData\s*=\s*(\{[\s\S]*?\});\s*<\/script>/); if (!m) throw new Error('no ytInitialData');
+    const out = [];
+    (function walk(o) {
+      if (!o || typeof o !== 'object') return;
+      if (o.videoRenderer) {
+        const v = o.videoRenderer; const own = (v.ownerText && v.ownerText.runs && v.ownerText.runs[0]) || {};
+        out.push({ videoId: v.videoId, title: ((v.title && v.title.runs) || []).map((r) => r.text).join(''), channel: own.text || '',
+          channelId: (own.navigationEndpoint && own.navigationEndpoint.browseEndpoint && own.navigationEndpoint.browseEndpoint.browseId) || '',
+          verified: JSON.stringify(v.ownerBadges || []).includes('VERIFIED'), published: ago(v.publishedTimeText && v.publishedTimeText.simpleText),
+          approx: true, len: secs(v.lengthText && v.lengthText.simpleText), live: !v.lengthText, desc: '', thumb: null });
+        return;
+      }
+      if (o.channelRenderer) {
+        const c = o.channelRenderer;
+        out.push({ kind: 'channel', channel: (c.title && c.title.simpleText) || '', channelId: c.channelId || '', verified: JSON.stringify(c.ownerBadges || []).includes('VERIFIED') });
+        return;
+      }
+      if (Array.isArray(o)) { for (const x of o) walk(x); return; }
+      for (const k in o) walk(o[k]);
+    })(JSON.parse(m[1]));
+    return out.filter((v) => v.kind === 'channel' ? v.channelId : (v.videoId && v.title && v.published));
+  }, 10 * 60000);
+
+  // Club channels found by name in search results (verified + name is the club's own), remembered per club.
+  const clubCh = new Map();   // fold(team) → { id, name, at }
+  const FANWORD = /\b(fan|fans|nation|news|talk|tv|daily|central|report|network|podcast|highlights?|hq|world|zone|insider|xtra|extra|reels?|clips?|live|media|show|reacts?|official fan|universe|empire|army|family|fam|today|nba|nfl|nhl|mlb|espn|sports?|sky|bein|dazn|tnt|fox|cbs|nbc|bleacher|hoh)\b/;
+  function isClubChannel(v, team) {
+    if (!v.verified || !team) return false;
+    const n = fold(v.channel).replace(/\b(fc|cf|afc|sc|official|oficial|ufficiale|officiel)\b/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!n || FANWORD.test(n) || n.split(' ').length > 4) return false;
+    const al = aliases(team); const f = fold(team).replace(/\b(fc|cf|afc|sc)\b/g, ' ').replace(/\s+/g, ' ').trim();
+    if (n === f || al.includes(n)) return true;
+    // "Los Angeles Lakers" channel for team "Lakers": channel ends with the club's nickname and only adds a city.
+    return al.some((a) => a.length >= 4 && n.endsWith(' ' + a) && n.split(' ').length - a.split(' ').length <= 2);
+  }
+  /// The club's own channel via YouTube's channel search (verified + name is the club's), remembered a week.
+  const clubChannel = (team, league) => cached('cc:' + fold(team), 7 * 864e5, async () => {
+    const k = clubCh.get(fold(team)); if (k) return k;
+    const sport = { soccer: 'football club', basketball: 'NBA', football: 'NFL', hockey: 'NHL', baseball: 'MLB' }[String(league).split('/')[0]] || '';
+    const r = await search(`${team} ${sport}`.trim(), 'EgIQAg%253D%253D');
+    const c = r.filter((v) => v.kind === 'channel').slice(0, 6).find((v) => isClubChannel(v, team));
+    if (c) rememberClub(c, team);
+    return clubCh.get(fold(team)) || null;
+  }, 864e5).catch(() => null);
+  function rememberClub(v, team) { const k = fold(team); if (!clubCh.has(k) || clubCh.get(k).id !== v.channelId) { clubCh.set(k, { id: v.channelId, name: v.channel, at: Date.now() }); log('b20m club channel', team, '→', v.channel, v.channelId); } }
+
   /// oEmbed answers 401 when the uploader disabled embedding; those never reach the app.
   const embeddable = (id) => cached('oe:' + id, 12 * 3600000, async () => {
-    try { const r = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent('https://www.youtube.com/watch?v=' + id)}`, { headers: { 'User-Agent': UA } }); return r.ok; }
-    catch { return false; }
+    try { await get(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent('https://www.youtube.com/watch?v=' + id)}`, 6000); return true; }
+    catch (e) { return e.status ? false : null; }   // null = couldn't ask (network); don't cache as "no"
   });
-  const isShort = (v) => /#shorts?\b/i.test(v.title + ' ' + v.desc);
-  const highlightWord = /highlight|resumen|résumé|sintesi|goals|all goals|extended|recap|game highlights/i;
+  const SHORTISH = /#shorts?\b/i;
+  const NOT_HL = /\blive\b|pre-?match|press conference|preview|previa|🔴|podcast|countdown|fantasy|fpl|watchalong|reaction|predictions?|picks|betting|odds/i;
+  const highlightWord = /highlight|resumen|résumé|resume|sintesi|goals|all goals|extended|full game|game highlights|(?<!\d)\d{1,2}\s*[-–]\s*\d{1,2}(?!\d)/i;
+  /// "… 2017/18 | Resumen", "Arsenal v Man City 2025/26": a classic re-upload, not this season's game.
+  const retro = (t) => { const now = new Date(); const cur = now.getUTCMonth() >= 6 ? now.getUTCFullYear() : now.getUTCFullYear() - 1;
+    return [...String(t).matchAll(/(?<!\d)((?:19|20)\d\d)\s*[\/-]\s*(\d\d)(?!\d)/g)].some((m) => +m[1] < cur) || /\b(classic|throwback|on this day|years ago|minimatch)\b/i.test(t); };
   const out = (v) => ({ videoId: v.videoId, title: v.title, published: v.published, channel: v.channel, thumb: v.thumb || `https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg` });
 
-  async function videosFor(league, home, away, kickoff, team) {
-    const chans = LEAGUE_CH[league] || []; if (!chans.length) return [];
-    const lists = await Promise.all(chans.map((c) => feed(c).catch(() => [])));
-    const all = lists.flat();
-    const ko = Date.parse(kickoff || '');
-    let pick;
-    if (home && away) {
-      pick = all.filter((v) => {
-        if (isShort(v) || /\blive\b|pre-?match|press conference|preview|🔴/i.test(v.title)) return false;
-        const t = Date.parse(v.published);
-        if (Number.isFinite(ko) && (t < ko - 2 * 3600000 || t > ko + 4 * 86400000)) return false;
-        const txt = v.title + ' ' + v.desc;
-        return mentions(v.title, home) && mentions(v.title, away) || (mentions(txt, home) && mentions(txt, away) && highlightWord.test(v.title));
-      });
-      pick.sort((a, b) => (highlightWord.test(b.title) - highlightWord.test(a.title)) || (Date.parse(b.published) - Date.parse(a.published)));
-      pick = pick.slice(0, 3);
-    } else if (team) {
-      pick = all.filter((v) => !isShort(v) && Date.now() - Date.parse(v.published) < 14 * 86400000 && mentions(v.title, team)).slice(0, 6);
-    } else pick = [];
-    const ok = await Promise.all(pick.map((v) => embeddable(v.videoId)));
-    return pick.filter((_, i) => ok[i]).map(out);
+  async function candidates(league, teams, queries, sp) {
+    const official = new Set(LEAGUE_CH[league] || []);
+    const known = (await Promise.all(teams.map((t) => clubChannel(t, league)))).filter(Boolean);
+    const [feeds, results] = await Promise.all([
+      Promise.all([...official, ...known.map((k) => k.id)].map((c) => feed(c).catch(() => []))),
+      Promise.all(queries.map((qq) => search(qq, sp).catch((e) => { log('b20m search', qq, e.message); return []; }))),
+    ]);
+    const res = results.flat().filter((v) => v.kind !== 'channel');
+    for (const v of res) for (const t of teams) if (isClubChannel(v, t)) { rememberClub(v, t); v.club = t; }
+    const clubIds = new Set([...clubCh.values()].filter((k) => teams.some((t) => clubCh.get(fold(t)) === k)).map((k) => k.id));
+    for (const k of known) clubIds.add(k.id);
+    const seen = new Set(); const all = [];
+    for (const v of [...feeds.flat(), ...res]) {
+      if (seen.has(v.videoId)) continue;
+      if (!(official.has(v.channelId) || clubIds.has(v.channelId) || v.club)) continue;
+      if (v.len && v.len < 70) continue;          // Shorts / clips under ~a minute
+      if (v.live || SHORTISH.test(v.title + ' ' + v.desc) || NOT_HL.test(v.title) || retro(v.title)) continue;
+      seen.add(v.videoId); v.league = official.has(v.channelId); all.push(v);
+    }
+    return all;
   }
 
+  async function videosFor(league, home, away, kickoff, team) {
+    if (!LEAGUE_CH[league]) return [];
+    const W = LEAGUE_WORD[league] || '';
+    let pick;
+    if (home && away) {
+      const ko = Date.parse(kickoff || '');
+      const recent = !Number.isFinite(ko) || Date.now() - ko < 25 * 864e5;
+      const sp = recent ? 'EgIIBA%253D%253D' : '';
+      const all = await candidates(league, [home, away], [`${home} vs ${away} highlights`, `${W} ${away} ${home} highlights`.trim()], sp);
+      pick = all.filter((v) => {
+        const t = Date.parse(v.published); const slack = v.approx ? 1.2 * 864e5 : 0;
+        if (Number.isFinite(ko) && (t < ko - 2 * 3600000 - slack || t > ko + 5 * 864e5 + slack)) return false;
+        if (!highlightWord.test(v.title)) return false;   // a game's videos are its highlights, not training / interviews
+        const hT = mentions(v.title, home), aT = mentions(v.title, away);
+        const clubH = v.club === home || (v.channelId === (clubCh.get(fold(home)) || {}).id);
+        const clubA = v.club === away || (v.channelId === (clubCh.get(fold(away)) || {}).id);
+        const descBoth = (hT || aT) && mentions(v.title + ' ' + v.desc, home) && mentions(v.title + ' ' + v.desc, away);
+        return (hT && aT) || (clubH && aT) || (clubA && hT) || descBoth;
+      });
+      const both = (v) => +(mentions(v.title, home) && mentions(v.title, away));
+      pick.sort((a, b) => (both(b) - both(a)) || (b.league - a.league) || (Date.parse(b.published) - Date.parse(a.published)));
+      pick = pick.slice(0, 4);
+    } else if (team) {
+      const all = await candidates(league, [team], [`${team} highlights`, `${W} ${team} highlights`.trim()], 'EgIIBA%253D%253D');
+      pick = all.filter((v) => Date.now() - Date.parse(v.published) < 21 * 864e5 && (mentions(v.title, team) || (v.club === team || clubCh.get(fold(team))?.id === v.channelId)));
+      pick.sort((a, b) => (highlightWord.test(b.title) - highlightWord.test(a.title)) || (Date.parse(b.published) - Date.parse(a.published)));
+      pick = pick.slice(0, 10);
+    } else return [];
+    const ok = await Promise.all(pick.map((v) => embeddable(v.videoId)));
+    return pick.filter((_, i) => ok[i] !== false).slice(0, team && !home ? 6 : 3).map(out);
+  }
+  const videosCached = (league, home, away, kickoff, team) => {
+    const ko = Date.parse(kickoff || ''); const done = Number.isFinite(ko) && Date.now() - ko > 6 * 3600000;
+    return cached(`vf:${league}|${fold(home)}|${fold(away)}|${kickoff}|${fold(team)}`, done ? 60 * 60000 : 20 * 60000,
+      () => videosFor(league, home, away, kickoff, team)).then((v) => {
+      // an empty answer is retried sooner (uploads land an hour or two after the final whistle)
+      const e = cache.get(`vf:${league}|${fold(home)}|${fold(away)}|${kickoff}|${fold(team)}`); if (!v.length && e && !e.empty) { e.at -= (done ? 50 : 10) * 60000; e.empty = true; } return v;
+    });
+  };
+
+  // ── news ──────────────────────────────────────────────────────────────────────────────────────────────────
   const newsFeed = (src, url) => cached('nf:' + url, 15 * 60000, async () => {
-    const x = await text(url);
-    return [...x.matchAll(/<item>([\s\S]*?)<\/item>/g)].map((m) => {
+    const x = await get(url, 9000);
+    return [...x.matchAll(/<item[\s>]([\s\S]*?)<\/item>/g)].map((m) => {
       const i = m[1];
       const link = unx((i.match(/<link>([\s\S]*?)<\/link>/) || [])[1]);
-      return { title: unx((i.match(/<title>([\s\S]*?)<\/title>/) || [])[1]), desc: unx((i.match(/<description>([\s\S]*?)<\/description>/) || [])[1]).replace(/<[^>]+>/g, '').slice(0, 300),
-        link, source: src, published: (() => { const d = new Date(unx((i.match(/<pubDate>([\s\S]*?)<\/pubDate>/) || [])[1])); return isNaN(d) ? null : d.toISOString(); })(),
+      const source = unx((i.match(/<source[^>]*>([\s\S]*?)<\/source>/) || [])[1]).replace(/\s+/g, ' ') || src;
+      let title = unx((i.match(/<title>([\s\S]*?)<\/title>/) || [])[1]).replace(/\s+/g, ' ');
+      if (source !== src && title.endsWith(' - ' + source)) title = title.slice(0, -(source.length + 3));
+      return { title, desc: unx((i.match(/<description>([\s\S]*?)<\/description>/) || [])[1]).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 300),
+        link, source, published: (() => { const d = new Date(unx((i.match(/<pubDate>([\s\S]*?)<\/pubDate>/) || [])[1])); return isNaN(d) ? null : d.toISOString(); })(),
         thumb: (i.match(/<media:thumbnail[^>]*url="([^"]+)"/) || i.match(/<media:content[^>]*url="([^"]+)"/) || i.match(/<enclosure[^>]*url="([^"]+)"/) || [])[1] || null };
-    }).filter((n) => n.title && /^https:\/\//.test(n.link) && !/\/(sounds|iplayer|programmes)\//.test(n.link));
+    }).filter((n) => n.title && /^https:\/\//.test(n.link) && !/\/(sounds|iplayer|programmes|betting)\//.test(n.link)
+      && !/latest .*news from|wiretap$|^(live|watch live)\b/i.test(n.title));
   });
-  async function newsFor(league, names) {
+  const SPORT_WORD = { soccer: 'football', basketball: 'NBA', football: 'NFL', hockey: 'NHL', baseball: 'MLB' };
+  async function newsFor(league, teams, player) {
     const sport = String(league || '').split('/')[0];
-    const feeds = NEWS[sport] || []; if (!feeds.length || !names.length) return [];
-    const lists = await Promise.all(feeds.map(([s, u]) => newsFeed(s, u).catch(() => [])));
+    const feeds = NEWS[sport] || []; if (!feeds.length) return [];
+    const lists = await Promise.all(feeds.map(([s, u]) => newsFeed(s, u).catch((e) => { log('b20m news', s, e.message); return []; })));
+    const fresh = (n) => !n.published || Date.now() - Date.parse(n.published) < 10 * 864e5;
+    const match = (n) => { const t = n.title + ' ' + n.desc; return teams.some((tm) => mentions(t, tm)) || (player && mentionsPlayer(t, player, teams)); };
+    let items = lists.flat().filter(fresh);
+    if (teams.length || player) {
+      items = items.filter(match);
+      if (GNEWS_FALLBACK && items.length < 3) {
+        const q = player ? `"${player}"` : `"${teams[0]}" ${SPORT_WORD[sport] || ''}`;
+        const g = await newsFeed('Google News', `https://news.google.com/rss/search?q=${encodeURIComponent(q.trim() + ' when:10d')}&hl=en-US&gl=US&ceid=US:en`).catch(() => []);
+        items = items.concat(g.filter(fresh).filter((n) => GNEWS_OK.test(n.source) && match({ title: n.title, desc: '' })));
+      }
+    } else if (LEAGUE_KW[league]) {
+      const kw = LEAGUE_KW[league]; const hit = (n) => kw.some((k) => (' ' + fold(n.title + ' ' + n.desc) + ' ').includes(' ' + k + ' '));
+      items = items.filter(hit).concat(league === 'soccer/eng.1' ? items.filter((n) => !hit(n) && n.source !== 'CBS Sports') : []);
+      if (GNEWS_FALLBACK && items.length < 5) {
+        const g = await newsFeed('Google News', `https://news.google.com/rss/search?q=${encodeURIComponent('"' + LEAGUE_WORD[league] + '" when:3d')}&hl=en-US&gl=US&ceid=US:en`).catch(() => []);
+        items = items.concat(g.filter(fresh).filter((n) => GNEWS_OK.test(n.source) && hit(n)));
+      }
+    }
     const seen = new Set();
-    return lists.flat()
-      .filter((n) => names.some((nm) => mentions(n.title + ' ' + n.desc, nm)))
-      .filter((n) => { const k = fold(n.title).slice(0, 60); if (seen.has(k)) return false; seen.add(k); return true; })
-      .filter((n) => !n.published || Date.now() - Date.parse(n.published) < 10 * 86400000)
-      .sort((a, b) => Date.parse(b.published || 0) - Date.parse(a.published || 0))
-      .slice(0, 6).map(({ desc, ...n }) => n);
+    items = items.filter((n) => { const k = fold(n.title).slice(0, 60); if (seen.has(k)) return false; seen.add(k); return true; });
+    if (teams.length || player) items.sort((a, b) => Date.parse(b.published || 0) - Date.parse(a.published || 0));
+    else {   // league headlines: newest first, but no single publisher fills the screen
+      items.sort((a, b) => Date.parse(b.published || 0) - Date.parse(a.published || 0));
+      const per = new Map(); items = items.filter((n) => { const c = (per.get(n.source) || 0) + 1; per.set(n.source, c); return c <= 4; });
+    }
+    return items.slice(0, 8).map(({ desc, ...n }) => n);
   }
 
   const json = (res, code, obj, cache = 'public, max-age=600') => {
@@ -149,22 +347,24 @@ setTimeout(function(){if(!window.YT||!YT.Player)post('error:load')},8000);
   const routes = {
     'GET /x/videos': async (req, res, url) => {
       try {
-        const v = await videosFor(q(url, 'league', 40), q(url, 'home'), q(url, 'away'), q(url, 'kickoff', 30), q(url, 'team'));
-        json(res, 200, { videos: v });
-      } catch (e) { json(res, 200, { videos: [] }, 'no-store'); }
+        const v = await videosCached(q(url, 'league', 40), q(url, 'home'), q(url, 'away'), q(url, 'kickoff', 30), q(url, 'team'));
+        json(res, 200, { videos: v }, v.length ? 'public, max-age=900' : 'public, max-age=120');
+      } catch (e) { log('b20m videos', e.message); json(res, 200, { videos: [] }, 'no-store'); }
     },
     'GET /x/news': async (req, res, url) => {
       try {
-        const names = ['team', 'team2', 'player'].map((k) => q(url, k)).filter(Boolean);
-        json(res, 200, { news: await newsFor(q(url, 'league', 40), names) });
-      } catch (e) { json(res, 200, { news: [] }, 'no-store'); }
+        const teams = ['team', 'team2'].map((k) => q(url, k)).filter(Boolean);
+        const n = await cached(`nw:${q(url, 'league', 40)}|${teams.map(fold).join(',')}|${fold(q(url, 'player'))}`, 10 * 60000,
+          () => newsFor(q(url, 'league', 40), teams, q(url, 'player')));
+        json(res, 200, { news: n }, n.length ? 'public, max-age=600' : 'public, max-age=120');
+      } catch (e) { log('b20m news', e.message); json(res, 200, { news: [] }, 'no-store'); }
     },
     'GET /embed': (req, res, url) => {
       const id = String(url.searchParams.get('v') || ''); if (!/^[\w-]{6,20}$/.test(id)) { res.writeHead(400); return res.end('bad'); }
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=86400' }); res.end(EMBED(id));
     },
   };
-  return { routes, videosFor, newsFor };
+  return { routes, videosFor, newsFor, candidates, clubChannel };
 }
 
 module.exports = { make, aliases, mentions };
