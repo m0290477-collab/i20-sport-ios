@@ -31,6 +31,10 @@ struct SettingsView: View {
         MaybeNavigationStack {
             ScrollView {
                 VStack(spacing: 12) {
+                    // Build 19: the big title scrolls with the rows (it used to float over them in a clear inset).
+                    if isMain {
+                        MainTitle(title: L.s("Settings"), glyph: "settings", tint: DS.mist).padding(.horizontal, 2)
+                    }
                     GroupCard {
                         Button { Haptics.select(); showFavourites = true } label: {
                             HStack(spacing: 12) {
@@ -150,9 +154,7 @@ struct SettingsView: View {
             }
             .background(MainAwareBase())
             .safeAreaInset(edge: .top, spacing: 0) {
-                if isMain {
-                    MainTitle(title: L.s("Settings"), glyph: "settings", tint: DS.mist).padding(.horizontal, 16)
-                } else {
+                if !isMain {
                     HStack(spacing: 14) {
                         CircleIconButton(systemImage: "chevron.backward", size: 44) { dismiss() }
                             .accessibilityLabel(L.s("Back"))

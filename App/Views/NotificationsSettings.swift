@@ -79,6 +79,7 @@ struct NotificationsView: View {
     @Environment(DataStore.self) private var store
     @Environment(Router.self) private var router
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.i20Main) private var isMain
     @State private var showQuiet = false
     @State private var showCustomize = false
     @State private var debugSport: NotifSport? = {
@@ -92,6 +93,10 @@ struct NotificationsView: View {
         @Bindable var store = store
         ScrollView {
             VStack(spacing: 12) {
+                // Build 19: as a main screen the big title scrolls with the content (no clear overlay on rows).
+                if isMain {
+                    SheetHeader(title: L.s("Alerts")).padding(.horizontal, -2)
+                }
                 MatchAlertsMasterCard()
                 TestPushRow()
                 GroupLabel(text: L.s("General"))
@@ -168,8 +173,11 @@ struct NotificationsView: View {
         .background(MainAwareBase())
         .toolbar(.hidden, for: .navigationBar)
         .safeAreaInset(edge: .top, spacing: 0) {
-            SheetHeader(title: L.s("Alerts"), leading: AnyView(CircleIconButton(systemImage: "chevron.backward", size: 44) { dismiss() }))
-                .padding(.horizontal, 12)
+            if !isMain {
+                SheetHeader(title: L.s("Alerts"), leading: AnyView(CircleIconButton(systemImage: "chevron.backward", size: 44) { dismiss() }))
+                    .padding(.horizontal, 12)
+                    .background(Theme.base.ignoresSafeArea(edges: .top))
+            }
         }
         // Quiet hours: a small bottom drawer (pull down to close).
         .onChange(of: showQuiet) { _, on in if on { showQuiet = false; DrawerCenter.shared.present(height: 0.5, onClose: { MatchAlerts.scheduleSync() }) { QuietHoursSheet() } } }
