@@ -93,6 +93,28 @@ final class PerfRecorder: @unchecked Sendable {
                 _ = await PerfRecorder.shared.flush()
             }
         }
+        // Build 17: CPU split into idle (no touch / navigation for 4 s+) and active, in 4 s windows, per screen.
+        Task.detached(priority: .utility) {
+            var last = PerfRecorder.cpuSeconds(), lastT = CACurrentMediaTime()
+            while true {
+                try? await Task.sleep(for: .seconds(4))
+                let c = PerfRecorder.cpuSeconds(), t = CACurrentMediaTime()
+                PerfRecorder.shared.cpuWindow(cpu: c - last, wall: t - lastT)
+                last = c; lastT = t
+            }
+        }
+    }
+
+    struct CPUAgg { var idleCPU = 0.0, idleWall = 0.0, activeCPU = 0.0, activeWall = 0.0 }
+    private var cpuAgg: [String: CPUAgg] = [:]
+    /// One 4 s window: idle when the last touch / navigation is older than the window plus 4 s.
+    func cpuWindow(cpu: Double, wall: Double) {
+        lock.lock(); defer { lock.unlock() }
+        guard active, wall > 1, wall < 20 else { return }
+        let idle = CACurrentMediaTime() - lastActionAt > wall + 4
+        var a = cpuAgg[route, default: CPUAgg()]
+        if idle { a.idleCPU += cpu; a.idleWall += wall } else { a.activeCPU += cpu; a.activeWall += wall }
+        cpuAgg[route] = a
     }
 
     private func setActive(_ v: Bool) { lock.lock(); active = v; lock.unlock(); HangWatchdog.shared.reset() }
@@ -172,12 +194,12 @@ final class PerfRecorder: @unchecked Sendable {
         return await flush(force: true)
     }
 
-    private struct Batch { var events: [[String: Any]]; var spans: [String: SpanAgg]; var hitch: [String: HitchAgg]; var lost: Int }
+    private struct Batch { var events: [[String: Any]]; var spans: [String: SpanAgg]; var hitch: [String: HitchAgg]; var lost: Int; var cpu: [String: CPUAgg] = [:] }
 
     private func take() -> Batch {
         lock.lock(); defer { lock.unlock() }
-        let b = Batch(events: events, spans: spans, hitch: hitchAgg, lost: lost)
-        events = []; spans = [:]; hitchAgg = [:]; lost = 0
+        let b = Batch(events: events, spans: spans, hitch: hitchAgg, lost: lost, cpu: cpuAgg)
+        events = []; spans = [:]; hitchAgg = [:]; lost = 0; cpuAgg = [:]
         return b
     }
 
@@ -201,7 +223,15 @@ final class PerfRecorder: @unchecked Sendable {
     func flush(force: Bool = false) async -> Bool {
         guard started else { return false }
         let b = take()
-        if !force, b.events.isEmpty, b.hitch.isEmpty, b.spans.values.allSatisfy({ $0.n == 0 }) { return true }
+        if !force, b.events.isEmpty, b.hitch.isEmpty, b.spans.values.allSatisfy({ $0.n == 0 }) {
+            // Build 17: an idle batch (CPU windows only) goes at most every 2 minutes (the radio stays asleep).
+            if b.cpu.isEmpty { return true }
+            let recent = lock.withLock { Date().timeIntervalSince(lastFlush) < 120 }
+            if recent {
+                lock.withLock { for (k, v) in b.cpu { var a = cpuAgg[k, default: CPUAgg()]; a.idleCPU += v.idleCPU; a.idleWall += v.idleWall; a.activeCPU += v.activeCPU; a.activeWall += v.activeWall; cpuAgg[k] = a } }
+                return true
+            }
+        }
         let now = Date()
         let cpu = Self.cpuSeconds()
         let (interval, cpuPct, seq, r, base0) = stamp(now: now, cpu: cpu)
@@ -215,6 +245,11 @@ final class PerfRecorder: @unchecked Sendable {
         body["mem_mb"] = Self.footprintMB()
         body["thermal"] = ["nominal", "fair", "serious", "critical"][min(3, ProcessInfo.processInfo.thermalState.rawValue)]
         body["low_power"] = ProcessInfo.processInfo.isLowPowerModeEnabled
+        // Build 17: CPU % per screen, idle (no touch for 4 s+) vs in use.
+        body["cpu_split"] = b.cpu.mapValues { a -> [String: Any] in
+            ["idle_pct": a.idleWall > 0 ? (a.idleCPU / a.idleWall * 1000).rounded() / 10 : NSNull(), "idle_s": Int(a.idleWall.rounded()),
+             "active_pct": a.activeWall > 0 ? (a.activeCPU / a.activeWall * 1000).rounded() / 10 : NSNull(), "active_s": Int(a.activeWall.rounded())]
+        }
         body["events"] = b.events
         body["lost"] = b.lost
         body["spans"] = b.spans.mapValues { s -> [String: Any] in

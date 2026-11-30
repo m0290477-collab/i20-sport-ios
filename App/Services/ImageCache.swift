@@ -141,8 +141,27 @@ actor ImageCache {
 
     /// Mirrored photos are stored per size class (a small face file must never stand in for a hero portrait).
     private func diskPath(_ url: URL, _ maxPixel: Int) -> URL {
-        ImageCache.mirrorURL(url, maxPixel: maxPixel) == nil ? file(url)
+        if ImageCache.sizedURL(url, maxPixel: maxPixel) != url { return file(URL(string: url.absoluteString + "#w\(ImageCache.sizeBucket(maxPixel))") ?? url) }
+        return ImageCache.mirrorURL(url, maxPixel: maxPixel) == nil ? file(url)
             : file(URL(string: url.absoluteString + (maxPixel > 600 ? "#mirror-l" : "#mirror-s")) ?? url)
+    }
+
+    /// Build 17 (device: 99 NFL headshots, 26 MB, max decode 120 ms): pictures are asked for at the size they are
+    /// drawn. ESPN pictures (`a.espncdn.com/i/…`) go through ESPN's own resizer at our size bucket (600 × 436 px,
+    /// 232 KB → 160 px, 19 KB), cached on the relay like every other picture. Other hosts are already small.
+    nonisolated static func sizeBucket(_ px: Int) -> Int {
+        [96, 160, 240, 320, 480, 640, 960].first { $0 >= px } ?? 960
+    }
+    nonisolated static func sizedURL(_ url: URL, maxPixel: Int) -> URL {
+        guard url.host == "a.espncdn.com", maxPixel < 600, url.path.hasPrefix("/i/"),
+              url.path.hasSuffix(".png") || url.path.hasSuffix(".jpg"), url.query == nil else { return url }
+        return URL(string: "https://a.espncdn.com/combiner/i?img=\(url.path)&w=\(sizeBucket(maxPixel))") ?? url
+    }
+
+    /// Build 17: the decode size for a picture drawn `side` points across (3× screens), in the same buckets.
+    nonisolated static func pixels(forSide side: CGFloat) -> Int {
+        guard side > 0 else { return 0 }
+        return min(480, sizeBucket(Int((side * 3).rounded(.up))))
     }
 
     /// Build 12: puts a mirrored photo on disk without decoding it (prefetch: no memory churn).
@@ -193,7 +212,7 @@ actor ImageCache {
                     return img
                 }
             }
-            var req = URLRequest(url: ImageCache.fetchURL(url))
+            var req = URLRequest(url: ImageCache.sizedURL(ImageCache.fetchURL(url), maxPixel: maxPixel))
             req.setValue("i20Sport/1.0 (https://i20i.com)", forHTTPHeaderField: "User-Agent") // Wikimedia asks for a UA
             guard let (d, r) = try? await Upstream.data(for: req, session: ImageCache.session),
                   (r as? HTTPURLResponse)?.statusCode ?? 200 < 400,
@@ -219,17 +238,22 @@ struct CachedImage<Placeholder: View>: View {
     @ViewBuilder var placeholder: () -> Placeholder
     /// Decode size in pixels (default 480: crests and faces). Big portraits pass their display size × 3.
     var maxPixel: Int = 480
+    /// Build 17: no size given → decoded (and fetched) at the size the view is drawn (measured), max 480 px.
+    var autoPx = false
+    @State private var side: CGFloat = 0
+    private var px: Int { autoPx ? (ImageCache.pixels(forSide: side) == 0 ? 0 : ImageCache.pixels(forSide: side)) : maxPixel }
     @State private var image: UIImage?
     /// Build 13: which request `image` answers — a reused view (rows, launch gate) never shows the previous
     /// URL's picture (it showed Alavés' crest for Real Madrid while the next one loaded).
     @State private var imageKey: String = ""
-    private var requestKey: String { (urls.first?.absoluteString ?? "") + "#\(maxPixel)" }
+    private var requestKey: String { (urls.first?.absoluteString ?? "") + "#\(px)" }
 
     init(_ url: URL?, contentMode: ContentMode = .fit, fillAlignment: Alignment = .center, @ViewBuilder placeholder: @escaping () -> Placeholder) {
         self.urls = url.map { [$0] } ?? []
         self.contentMode = contentMode
         self.fillAlignment = fillAlignment
         self.placeholder = placeholder
+        self.autoPx = true
     }
 
     init(_ url: URL?, contentMode: ContentMode = .fit, fillAlignment: Alignment = .center, maxPixel: Int, @ViewBuilder placeholder: @escaping () -> Placeholder) {
@@ -253,6 +277,7 @@ struct CachedImage<Placeholder: View>: View {
         self.contentMode = contentMode
         self.fillAlignment = fillAlignment
         self.placeholder = placeholder
+        self.autoPx = true
     }
 
     /// Build 10: a face picture (fill, top-aligned) is framed around the face (head and shoulders), app-wide.
@@ -261,14 +286,18 @@ struct CachedImage<Placeholder: View>: View {
 
     private var ready: UIImage? {
         if let image, imageKey == requestKey { return image }
-        if faceMode { return urls.lazy.compactMap { FaceCrop.cached($0, maxPixel: maxPixel) }.first }
-        return urls.lazy.compactMap { ImageCache.shared.cached($0, maxPixel: maxPixel) }.first
+        let p = px == 0 ? 480 : px
+        if faceMode { return urls.lazy.compactMap { FaceCrop.cached($0, maxPixel: p) }.first }
+        return urls.lazy.compactMap { ImageCache.shared.cached($0, maxPixel: p) }.first
     }
 
     var body: some View {
         // Build 14 (list scroll): a picture already in memory draws as is — no load task is created for it (a week
         // of fixtures is two crests a row, every row that scrolls in used to start and finish two tasks).
-        if !faceMode, let image = ready { picture(image) } else { loading }
+        Group { if !faceMode, let image = ready { picture(image) } else { loading } }
+            .onGeometryChange(for: Int.self) { ImageCache.pixels(forSide: max($0.size.width, $0.size.height)) } action: { v in
+                if autoPx, v != ImageCache.pixels(forSide: side) { side = CGFloat(v) / 3 }
+            }
     }
 
     @ViewBuilder
@@ -307,7 +336,8 @@ struct CachedImage<Placeholder: View>: View {
         }
         .task(id: requestKey) {
             let k = requestKey
-            if ready != nil { return }
+            let maxPixel = px
+            if ready != nil || maxPixel == 0 { return }   // auto size: waits for the first layout
             for u in urls {
                 if let img = await ImageCache.shared.image(u, maxPixel: maxPixel) {
                     guard !Task.isCancelled else { return }

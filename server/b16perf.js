@@ -59,7 +59,7 @@ function make({ dataDir, log, allow }) {
 
   function summary(since, device, top) {
     const files = fs.readdirSync(dir).filter((x) => x.endsWith('.jsonl') && (!device || x === safeId(device) + '.jsonl'));
-    const nav = {}, hang = {}, hitch = {}, net = {}, span = {}, devices = {}, hangList = [], mx = [], mxdiag = [], marks = [];
+    const nav = {}, hang = {}, hitch = {}, net = {}, span = {}, devices = {}, hangList = [], mx = [], mxdiag = [], marks = [], cpus = {};
     let batches = 0;
     for (const f of files) {
       const st = fs.statSync(path.join(dir, f)); if (st.mtimeMs < since) continue;
@@ -96,6 +96,12 @@ function make({ dataDir, log, allow }) {
           else if (e.t === 'mxdiag') mxdiag.push({ at: b.at, build: b.build, raw: e.raw });
           else if (e.t === 'mark') marks.push({ at: b.at, build: b.build, device: b.device, route: e.route, action: e.action });
         }
+        // Build 17: CPU per screen, idle vs in use (seconds-weighted).
+        for (const [k, c] of Object.entries(b.cpu_split || {})) {
+          const a = bump(cpus, k, () => ({ idle_cpu: 0, idle_s: 0, active_cpu: 0, active_s: 0 }));
+          if (typeof c.idle_pct === 'number') { a.idle_cpu += c.idle_pct * c.idle_s; a.idle_s += c.idle_s; }
+          if (typeof c.active_pct === 'number') { a.active_cpu += c.active_pct * c.active_s; a.active_s += c.active_s; }
+        }
         for (const h of b.hitches || []) {
           const k = h.route + ' · ' + h.kind;
           const a = bump(hitch, k, () => ({ frames: 0, dropped: 0, hitches: 0, hitch_ms: 0, dur_ms: 0, worst_ms: 0, hz: 0 }));
@@ -120,8 +126,10 @@ function make({ dataDir, log, allow }) {
       .sort((a, b) => b.main_ms - a.main_ms);
     for (const d of Object.values(devices)) { d.cpu_p50 = pct(d.cpu, 0.5); d.cpu_p90 = pct(d.cpu, 0.9); delete d.cpu; }
     hangList.sort((a, b) => b.ms - a.ms);
+    const cpu = Object.entries(cpus).map(([screen, a]) => ({ screen, idle_pct: a.idle_s ? r1(a.idle_cpu / a.idle_s) : null, idle_s: a.idle_s,
+      active_pct: a.active_s ? r1(a.active_cpu / a.active_s) : null, active_s: a.active_s })).sort((a, b) => (b.idle_s + b.active_s) - (a.idle_s + a.active_s));
     return { since: new Date(since).toISOString(), batches, devices, routes: routes.slice(0, top), hangs: hangs.slice(0, top), worst_hangs: hangList.slice(0, Math.min(top, 15)),
-      hitches: hitches.slice(0, top), requests: requests.slice(0, top), spans: spans.slice(0, top), metrickit: mx.slice(-3), diagnostics: mxdiag.slice(-5), marks: marks.slice(-10) };
+      hitches: hitches.slice(0, top), requests: requests.slice(0, top), spans: spans.slice(0, top), metrickit: mx.slice(-3), diagnostics: mxdiag.slice(-5), marks: marks.slice(-10), cpu: cpu.slice(0, top) };
   }
 
   const routes = {

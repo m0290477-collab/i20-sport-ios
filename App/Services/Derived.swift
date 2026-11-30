@@ -174,15 +174,33 @@ actor FaceBoxes {
         batch.removeFirst(list.count)
         scheduled = false
         if !batch.isEmpty { scheduled = true; Task { await self.flush() } }
-        struct A: Decodable { let boxes: [String: [Double]?] }
+        struct A: Decodable { let boxes: [String: [Double]?]; let pending: [String]? }
         let q = list.map { "u=" + ($0.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "-._~"))) ?? $0) }.joined(separator: "&")
-        let a = await Derived.fetch("x/faces?" + q, A.self, timeout: 4)
+        let a = await Derived.fetch("x/faces?wait=0&" + q, A.self, timeout: 4)
+        // Build 17 (device: /x/faces took ~1.6 s): the relay never waits now. A picture it has not framed yet comes
+        // back as `pending` (it works on it behind); the photo is already on screen with the plain crop, and the box
+        // is asked for once more a little later. Pending is not "no answer", so the phone never runs Vision for it.
+        var retry: [String] = []
         for u in list {
             var r: [Double]?? = nil
             if let ans = a, let v = ans.boxes[u] { r = .some(v) }
+            else if let ans = a, ans.pending?.contains(u) == true, (tries[u] ?? 0) < 2 { retry.append(u); tries[u, default: 0] += 1; continue }
+            else if a != nil { r = .some(nil) }   // answered without a box after retries: plain crop
             if let r { known[u] = r }
             for c in waiting.removeValue(forKey: u) ?? [] { c.resume(returning: r) }
         }
+        if !retry.isEmpty {
+            let again = retry
+            Task {
+                try? await Task.sleep(for: .seconds(2.5))
+                await self.requeue(again)
+            }
+        }
         if known.count > 4000 { known.removeAll() }
+    }
+    private var tries: [String: Int] = [:]
+    private func requeue(_ us: [String]) {
+        for u in us where !batch.contains(u) { batch.append(u) }
+        if !scheduled { scheduled = true; Task { await self.flush() } }
     }
 }

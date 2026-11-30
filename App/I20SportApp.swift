@@ -66,6 +66,13 @@ struct I20SportApp: App {
                     }
                     MatchAlerts.refreshOnLaunch()
                     MatchDay.onLaunch(store: store)
+                    // Build 17 (device: Home → followed player 1.56 s, /pp/player 1.4 s cold): followed players'
+                    // profiles are asked for once in the background, so the relay holds them warm before the tap.
+                    let fmIds = store.prefs.followedPlayers.filter { $0.source == "fm" }.map(\.playerId).prefix(12)
+                    Task.detached(priority: .background) {
+                        try? await Task.sleep(for: .seconds(8))
+                        for id in fmIds { _ = await RelayClient.shared.get("pp/player", ["id": id], timeout: 10); try? await Task.sleep(for: .milliseconds(400)) }
+                    }
                 }
         }
         .onChange(of: phase) { _, p in

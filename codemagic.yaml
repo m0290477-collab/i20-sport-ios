@@ -179,8 +179,9 @@ workflows:
                 local PID=$(pgrep -f "I20Sport.app/I20Sport" | head -1)
                 echo "== $NAME pid=$PID args: $*" >> "$OUT/cpu.txt"
                 ( for i in $(seq 1 $DUR); do ps -o %cpu= -o rss= -p "$PID" >> "$OUT/cpu.txt"; sleep 1; done ) &
-                sudo sample "$PID" "$DUR" 1 -mayDie -file "$OUT/sample_$NAME.txt" > /dev/null 2>&1 || echo "SAMPLE FAILED $NAME" >> "$OUT/errors.txt"
-                wait
+                local CPUPID=$!
+                sudo -n sample "$PID" "$DUR" 1 -mayDie -file "$OUT/sample_$NAME.txt" > /dev/null 2>&1 || echo "SAMPLE FAILED $NAME" >> "$OUT/errors.txt"
+                wait $CPUPID
                 xcrun simctl io "$UDID" screenshot "$OUT/$P$NAME.png" || true
               }
               shoot 00_warmup 25 -screen home
