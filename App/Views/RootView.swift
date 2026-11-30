@@ -178,19 +178,21 @@ final class Router {
         return ([Self.perfName(main)] + perfPush).joined(separator: "/")
     }
     static func perfName(_ s: MainSection) -> String {
-        switch s {
-        case .league(let k): "league:" + k
-        default: String(describing: s)
-        }
+        if case .league(let k) = s { return "league:" + k }
+        return String(describing: s)
     }
     static func perfName(push v: Any) -> String {
-        switch v {
-        case is TeamRef: "team"
-        case is PlayerRef: "player"
-        case let d as DetailRoute:
-            switch d { case .legend: "legend"; case .bracket: "bracket"; case .credits: "credits"; case .privacy: "privacy" }
-        default: String(describing: type(of: v)).lowercased()
+        if v is TeamRef { return "team" }
+        if v is PlayerRef { return "player" }
+        if let d = v as? DetailRoute {
+            switch d {
+            case .legend: return "legend"
+            case .bracket: return "bracket"
+            case .credits: return "credits"
+            case .privacy: return "privacy"
+            }
         }
+        return String(describing: type(of: v)).lowercased()
     }
     private static func perfFit(_ a: [String], _ n: Int) -> [String] {
         a.count == n ? a : a.count > n ? Array(a.prefix(n)) : a + Array(repeating: "detail", count: n - a.count)

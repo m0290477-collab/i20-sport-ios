@@ -315,7 +315,10 @@ enum PerfNav {
     private static func finish(timedOut: Bool, superseded: Bool = false) {
         guard let p = pending else { return }
         pending = nil
-        func ms(_ t: Double?) -> Any { t.map { Int((($0 - p.tap) * 1000).rounded()) } ?? NSNull() }
+        func ms(_ t: Double?) -> Any {
+            guard let t else { return NSNull() }
+            return Int(((t - p.tap) * 1000).rounded())
+        }
         var e: [String: Any] = ["t": "nav", "route": p.route, "from": p.from, "tap_to_call_ms": Int(((p.start - p.tap) * 1000).rounded()),
                                 "frame_ms": ms(p.frame), "appear_ms": ms(p.appear),
                                 "content_ms": reportsContent(p.route) ? ms(p.content) : ms(p.frame)]
@@ -397,7 +400,10 @@ enum PerfTouch {
         let id = ObjectIdentifier(w)
         guard !installed.contains(id) else { return }
         installed.insert(id)
-        w.addGestureRecognizer(PerfTouchObserver())
+        let g = PerfTouchObserver(target: nil, action: nil)
+        g.cancelsTouchesInView = false; g.delaysTouchesBegan = false; g.delaysTouchesEnded = false
+        g.delegate = g
+        w.addGestureRecognizer(g)
     }
 }
 
@@ -406,12 +412,6 @@ final class PerfTouchObserver: UIGestureRecognizer, UIGestureRecognizerDelegate 
     private var origin: CGPoint = .zero
     private var moved = false
     private var horizontal = false
-
-    init() {
-        super.init(target: nil, action: nil)
-        cancelsTouchesInView = false; delaysTouchesBegan = false; delaysTouchesEnded = false
-        delegate = self
-    }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
         if let t = touches.first, numberOfTouches <= 1 { origin = t.location(in: view); moved = false; horizontal = false }
@@ -533,10 +533,10 @@ final class HangWatchdog: @unchecked Sendable {
 enum MainStack {
     nonisolated(unsafe) private static var mainPort: thread_t = 0
     private static let maxFrames = 96
-    nonisolated(unsafe) private static let buf = UnsafeMutablePointer<UInt>.allocate(capacity: maxFrames)
+    private static let buf = UnsafeMutablePointer<UInt>.allocate(capacity: maxFrames)
     /// arm_thread_state64_t: x0–x28, fp, lr, sp, pc, cpsr + pad = 34 × 64 bit.
-    nonisolated(unsafe) private static let state = UnsafeMutablePointer<UInt64>.allocate(capacity: 34)
-    nonisolated(unsafe) private static let pair = UnsafeMutablePointer<UInt>.allocate(capacity: 2)
+    private static let state = UnsafeMutablePointer<UInt64>.allocate(capacity: 34)
+    private static let pair = UnsafeMutablePointer<UInt>.allocate(capacity: 2)
 
     static func captureMainPort() { if Thread.isMainThread { mainPort = mach_thread_self() } }
 

@@ -270,7 +270,11 @@ struct ScoreboardPage: View {
     private struct Section: Identifiable { let id: String; let games: [Game]; let mine: Bool }
 
     private var perfName: String {
-        switch kind { case .home: "home"; case .myTeams: "myTeams"; case .league(let k): "league:" + k }
+        switch kind {
+        case .home: return "home"
+        case .myTeams: return "myTeams"
+        case .league(let k): return "league:" + k
+        }
     }
     /// Build 16 perf: the screen shows its first content (games, or a settled empty / error state).
     private var perfHasContent: Bool {
