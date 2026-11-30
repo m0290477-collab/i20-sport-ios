@@ -412,6 +412,8 @@ struct ScoreboardPage: View {
                         .goalHaptic(g, tick: g.state == .pre ? 0 : (store.scoreTick[g.id] ?? 0), on: store.prefs.goalHaptics)
                 }
                 // Build 14 (owner: rows ghosted / day switch fades): rows draw at full opacity at once, no rise-and-fade.
+                // Build 20 (owner: more life): only the very first list after launch rises in, staggered, once.
+                .launchStagger(i)
                 .h3Segment(.middle)
                 .id("row-" + g.id)
             }
@@ -684,4 +686,34 @@ extension View {
     func rowMenu<M: View>(enabled: Bool, @ViewBuilder _ items: () -> M) -> some View {
         if enabled { self.contextMenu { items() } } else { self }
     }
+}
+
+
+/// Build 20: the first rows after launch fade up one after another (within the first 3 s of the app's life, first
+/// 10 rows, once). Day / league switches and later loads draw at once. None with Reduce Motion.
+private struct LaunchStagger: ViewModifier {
+    let index: Int
+    @MainActor static let start = Date()
+    @State private var shown: Bool
+    init(index: Int) {
+        self.index = index
+        let fresh = index < 10 && Date().timeIntervalSince(Self.start) < 8 && !UIAccessibility.isReduceMotionEnabled
+        _shown = State(initialValue: !fresh)
+    }
+    func body(content: Content) -> some View {
+        content
+            .opacity(shown ? 1 : 0)
+            .offset(y: shown ? 0 : 8)
+            .task {
+                guard !shown else { return }
+                // Under the launch gate the rise would be unseen: it waits for the gate to lift.
+                var n = 0
+                while LaunchGate.shared.visible && n < 80 { try? await Task.sleep(for: .milliseconds(50)); n += 1 }
+                withAnimation(.easeOut(duration: 0.32).delay(Double(index) * 0.035)) { shown = true }
+            }
+    }
+}
+
+extension View {
+    func launchStagger(_ i: Int) -> some View { modifier(LaunchStagger(index: i)) }
 }
