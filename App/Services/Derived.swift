@@ -6,7 +6,8 @@ import Observation
 // The derived numbers the phone used to work out itself — live table, what's at stake, streak facts,
 // face crop boxes — come ready from the relay (server/b15derive.js). The call sites stay the same: each one asks
 // here first and only when the relay has no answer (yet, or at all) does the phone's own code run, as a silent
-// fallback. Answers are per-key observable slices, so a landing answer redraws only the view that asked for it.
+// fallback. Build 18 (review, verified): every ask here is non-blocking — the call returns at once (cached slice or
+// nil → the phone's own result is drawn), the relay is asked in the background (3 s cap) and the slice swaps in. Answers are per-key observable slices, so a landing answer redraws only the view that asked for it.
 
 @MainActor
 @Observable
@@ -36,7 +37,7 @@ final class Derived {
         Task { @MainActor in await work(); self.inFlight.remove(key) }
     }
 
-    nonisolated static func fetch<T: Decodable>(_ path: String, _ type: T.Type, timeout: TimeInterval = 6) async -> T? {
+    nonisolated static func fetch<T: Decodable>(_ path: String, _ type: T.Type, timeout: TimeInterval = 3) async -> T? {
         guard let url = URL(string: base + path) else { return nil }
         var req = URLRequest(url: url); req.timeoutInterval = timeout
         req.setValue("application/json", forHTTPHeaderField: "Accept")

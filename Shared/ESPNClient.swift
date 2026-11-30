@@ -604,13 +604,18 @@ public struct ESPNClient: Sendable {
         let k = leagueKey.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "-._~"))) ?? leagueKey
         guard let url = URL(string: "https://srv.irqus.com/i20/x/table?base=1&league=" + k) else { return nil }
         var req = URLRequest(url: url)
-        req.timeoutInterval = 6
+        // Build 18 (review): short wait. The table on screen comes from the disk copy meanwhile (DataStore.loadStandings).
+        req.timeoutInterval = 2.5
         req.setValue("application/json", forHTTPHeaderField: "Accept")
         let t0 = PerfHooks.now()
         let res = try? await session.data(for: req)
         PerfHooks.net(url, via: "relay", status: (res?.1 as? HTTPURLResponse)?.statusCode ?? -1, bytes: res?.0.count ?? 0, since: t0)
-        guard let (d, r) = res, (r as? HTTPURLResponse)?.statusCode == 200,
-              let a = PerfHooks.span("json.codable", { try? JSONDecoder().decode(RelayTables.self, from: d) }), !a.tables.isEmpty else { return nil }
+        guard let (d, r) = res, (r as? HTTPURLResponse)?.statusCode == 200 else {
+            // No answer at all (timeout / down): skip the relay for a minute instead of waiting on it for every table.
+            if res == nil { await Self.gate.fail() }
+            return nil
+        }
+        guard let a = PerfHooks.span("json.codable", { try? JSONDecoder().decode(RelayTables.self, from: d) }), !a.tables.isEmpty else { return nil }
         return a.tables
     }
 

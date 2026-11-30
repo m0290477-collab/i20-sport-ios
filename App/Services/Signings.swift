@@ -126,12 +126,36 @@ final class Signings {
         return !tx.isDisjoint(with: ty)
     }
 
-    /// One club's signings (its team page), straight from the relay.
+    /// Build 18 (review): the club's last answer (memory, then disk), drawn at once while the relay is asked again.
+    @ObservationIgnored private var teamCache: [String: [Signing]] = [:]
+    private func teamFile(_ k: String) -> URL {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("i20-sign-" + k.replacingOccurrences(of: "/", with: "_") + ".json")
+    }
+    func cachedTeam(_ leagueKey: String, teamId: String) -> [Signing]? {
+        let k = leagueKey + "#" + teamId
+        if let hit = teamCache[k] { return hit }
+        guard let d = try? Data(contentsOf: teamFile(k)), let list = try? JSONDecoder().decode([Signing].self, from: d) else { return nil }
+        teamCache[k] = list
+        return list
+    }
+
+    /// One club's signings (its team page) from the relay (6 s cap); the answer is kept for the next visit.
     func team(_ leagueKey: String, teamId: String, name: String) async -> [Signing]? {
+        let list = await fetchTeam(leagueKey, teamId: teamId, name: name)
+        if let list {
+            let k = leagueKey + "#" + teamId
+            teamCache[k] = list
+            if let d = try? JSONEncoder().encode(list) { try? d.write(to: teamFile(k), options: .atomic) }
+        }
+        return list
+    }
+
+    private func fetchTeam(_ leagueKey: String, teamId: String, name: String) async -> [Signing]? {
         var c = URLComponents(url: RelayClient.shared.base.appendingPathComponent("x/signings/team"), resolvingAgainstBaseURL: false)!
         c.queryItems = [URLQueryItem(name: "league", value: leagueKey), URLQueryItem(name: "team", value: teamId), URLQueryItem(name: "name", value: name)]
         guard let url = c.url else { return nil }
-        var req = URLRequest(url: url); req.timeoutInterval = 15
+        var req = URLRequest(url: url); req.timeoutInterval = 6
         guard let (d, r) = try? await URLSession.shared.data(for: req), (r as? HTTPURLResponse)?.statusCode == 200,
               let a = try? JSONDecoder().decode(Answer.self, from: d) else { return nil }
         return a.items.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
@@ -230,6 +254,7 @@ struct TeamSigningsCard: View {
         }
         .card(padding: 14)
         .task(id: Signings.shared.version) {
+            if items == nil, let cached = Signings.shared.cachedTeam(leagueKey, teamId: teamId) { items = cached }
             if let list = await Signings.shared.team(leagueKey, teamId: teamId, name: teamName) { items = list }
             else if items == nil { items = [] }
         }
