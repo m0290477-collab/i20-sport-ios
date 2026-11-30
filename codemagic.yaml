@@ -64,7 +64,7 @@ workflows:
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            $( [ "$SHOTS" = "23" ] && echo "SWIFT_OPTIMIZATION_LEVEL=-O" ) \
+            $( [ "$SHOTS" = "23" ] && echo "SWIFT_OPTIMIZATION_LEVEL=-O SWIFT_COMPILATION_MODE=wholemodule" ) \
             build 2>&1 | tee /tmp/xcodebuild.log | xcpretty || { grep -E "error:" /tmp/xcodebuild.log | head -80; exit 1; }
           mkdir -p "$CM_BUILD_DIR/screens"
           grep -E "warning:" /tmp/xcodebuild.log | sort -u | head -200 > "$CM_BUILD_DIR/screens/build_warnings.txt" || true
