@@ -20,6 +20,7 @@
 			<key>CFBundleURLSchemes</key><array><string>i20sport</string></array>
 		</dict>
 	</array>
+	<key>CADisableMinimumFrameDurationOnPhone</key><true/>
 	<key>LSRequiresIPhoneOS</key><true/>
 	<key>NSPhotoLibraryAddUsageDescription</key><string>Save score cards to your photo library.</string>
 	<key>NSCalendarsWriteOnlyAccessUsageDescription</key><string>Add your team's fixtures to your calendar.</string>

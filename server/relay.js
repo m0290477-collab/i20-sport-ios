@@ -255,7 +255,13 @@ async function pollLeague(league) {
         st.snap.set(u.id, now);
       }
     }
-    if (changed.size) broadcast({ type: 'changed', league, eventIds: [...changed] }, (c) => c.leagues.has(league));
+    // Build 15: the board the phone would download next is already in memory (served compact by /x/site), and the
+    // change itself travels as a small diff (score / clock / status) so lists patch without a refetch.
+    if (!fmId) { try { b15.seed(league, day, grp, j); } catch (x) { log('b15 seed', x.message); } }
+    if (changed.size) {
+      const diffs = INDIVIDUAL.test(league) ? [] : (j.events || []).filter((e) => changed.has(e.id)).map(b15.diffOf).filter(Boolean);
+      broadcast({ type: 'changed', league, eventIds: [...changed], diffs }, (c) => c.leagues.has(league));
+    }
     st.live = live; st.failures = 0;
     st.next = Date.now() + (live ? LIVE_MS : IDLE_MS);
   } catch (err) {
@@ -1308,6 +1314,10 @@ const b10 = require('./b10').make({ fetchJSON, UA: UA_MC, FM, cached, send: (res
 b10.setCacheDel((k) => cache.delete(k));
 Object.assign(routes, b10.routes);
 
+// Build 15: compact scoreboard / summary for the phone (pruned, resized crests, gzip + ETag) and live diffs.
+const b15 = require('./b15').make({ SITE, UA, log });
+Object.assign(routes, b15.routes);
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   let p = url.pathname.replace(/^\/i20/, '') || '/';
@@ -1316,6 +1326,7 @@ const server = http.createServer(async (req, res) => {
   const ip = req.headers['x-real-ip'] || req.socket.remoteAddress;
   // Photos come in bursts (a legends grid): their own, larger budget.
   if (p === '/img' ? !allow('img:' + ip, 900, 10000) : !allow('ip:' + ip, 120, 10000)) return send(res, 429, { error: 'rate limited' });
+  if (!h && req.method === 'GET' && p.startsWith('/x/site/')) { if (await b15.handle(p, url, req, res)) return; }
   if (!h && req.method === 'GET' && p.startsWith('/sb/')) { if (await fmsb.handle(p, url, send, res)) return; }
   if (!h) return send(res, 404, { error: 'not found' });
   try { await h(req, res, url); } catch (e) { log('route', p, e.message); if (!res.headersSent) send(res, 500, { error: 'internal' }); }
