@@ -63,6 +63,26 @@ enum ScreenRouter {
                 if let h = await PlayerSearch.search(n).first { p.followedPlayers.append(h.player) }
             }
         }
+        // Build 22 QA: `-menuleagues N` follows N leagues (long names included), `-menuteams N` follows N teams.
+        if let n = Int(UserDefaults.standard.string(forKey: "menuleagues") ?? "") {
+            let pool = ["soccer/afc.champions", "soccer/eng.1", "basketball/mens-college-basketball", "soccer/esp.1", "soccer/uefa.champions",
+                        "soccer/ita.1", "basketball/nba", "football/nfl", "soccer/fm.519", "soccer/fifa.worldq.uefa", "soccer/ger.1",
+                        "soccer/fra.1", "soccer/ksa.1", "soccer/conmebol.libertadores", "soccer/fm.524"]
+            p.followedLeagues = Array(pool.prefix(max(1, n)))
+            p.menuHidden = []
+        }
+        if let n = Int(UserDefaults.standard.string(forKey: "menuteams") ?? "") {
+            func t(_ id: String, _ l: String, _ name: String, _ ab: String, _ c: String) -> FollowedTeam {
+                FollowedTeam(teamId: id, leagueKey: l, name: name, abbreviation: ab,
+                             logoURL: URL(string: "https://a.espncdn.com/i/teamlogos/\(l.hasPrefix("soccer") ? "soccer" : String(l.split(separator: "/")[1]))/500/\(id).png"), colorHex: c)
+            }
+            let teams = [t("929", "soccer/afc.champions", "Al Hilal", "HIL", "1C31CE"), t("359", "soccer/eng.1", "Arsenal", "ARS", "E20520"),
+                         t("86", "soccer/esp.1", "Real Madrid", "RMA", "FEBE10"), t("83", "soccer/esp.1", "Barcelona", "BAR", "A50044"),
+                         t("110", "soccer/ita.1", "Internazionale", "INT", "0068A8"), t("364", "soccer/eng.1", "Liverpool", "LIV", "C8102E"),
+                         t("13", "basketball/nba", "Los Angeles Lakers", "LAL", "552583"), t("2", "basketball/nba", "Boston Celtics", "BOS", "008348"),
+                         t("12", "football/nfl", "Kansas City Chiefs", "KC", "E31837"), t("817", "soccer/afc.champions", "Al Nassr", "NSR", "F7F316")]
+            p.followedTeams = Array(teams.prefix(max(0, n)))
+        }
         if UserDefaults.standard.bool(forKey: "matchday") { p.matchDay = true }
         // Build 11: `-demoleague football/nfl` puts a league first on Home for the shot.
         if let k = UserDefaults.standard.string(forKey: "demoleague") {

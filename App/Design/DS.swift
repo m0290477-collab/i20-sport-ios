@@ -125,6 +125,20 @@ struct Glyph: View {
     var size: CGFloat = 19.5
     var on: Bool = false
     var body: some View {
+        // Build 22: "sf:<symbol>" draws an SF Symbol in the same box (News = newspaper.fill, never the old cross glyph).
+        if name.hasPrefix("sf:") {
+            Image(systemName: String(name.dropFirst(3)))
+                .resizable()
+                .scaledToFit()
+                .fontWeight(.semibold)
+                .frame(width: size * 0.92, height: size * 0.92)
+                .frame(width: size, height: size)
+                .accessibilityHidden(true)
+        } else {
+            asset
+        }
+    }
+    private var asset: some View {
         Image(on && Glyph.hasOn.contains(name) ? "ic.\(name).duo" : "ic.\(name)")
             .renderingMode(.template)
             .resizable()

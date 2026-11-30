@@ -17,8 +17,11 @@ struct PillAnchorKey: PreferenceKey {
 
 enum MenuPanel {
     static let radius: CGFloat = 26
-    /// ≈ 248 pt on a 440-pt screen.
-    static func width(_ screen: CGFloat) -> CGFloat { min(300, max(226, (screen * 0.564).rounded())) }
+    /// Build 22 (owner IMG_9017): fixed 0.69 × screen width (left edge ≈ 30 % from the left, right edge under the
+    /// pill as before) — never measured from the text. ≈ 304 pt on a 440-pt screen.
+    static func width(_ screen: CGFloat) -> CGFloat { (screen * 0.69).rounded() }
+    /// The header pill never takes more than ~55 % of the screen; past that its label truncates.
+    static func pillCap(_ screen: CGFloat) -> CGFloat { (screen * 0.55).rounded() }
 }
 
 /// Drawn over the whole main shell. Only the pill (closed) or the panel + a tap-to-close catcher (open) take touches.
@@ -30,7 +33,8 @@ struct MenuMorphLayer: View {
 
     var body: some View {
         let open = router.showMenu
-        let maxH = max(260, size.height - rect.minY - 95)
+        // Build 22: the panel hugs its rows; it scrolls inside only past ~80 % of the screen height.
+        let maxH = max(260, min(size.height * 0.8, size.height - rect.minY - 40))
         ZStack(alignment: .topTrailing) {
             if open {
                 Color.black.opacity(0.06)
@@ -94,6 +98,8 @@ struct MenuMorphLayer: View {
             SectionPillLabel()
                 .frame(width: rect.width, height: rect.height)
                 .contentShape(Capsule())
+                // Build 22 (owner IMG_9012): the pill grows / shrinks with its label on a spring.
+                .animation(.spring(response: 0.34, dampingFraction: 0.86), value: rect.width)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(L.f("Menu, %@", SectionPillLabel.title(router.main)))
@@ -115,23 +121,20 @@ struct SectionPillLabel: View {
                     Glyph(name: s.glyph, size: 18, on: true)
                 }
             }
-            Text(Self.title(s))
-                .font(.system(size: 14.5, weight: .bold))
-                .lineLimit(1)
-                .minimumScaleFactor(0.72)
-            Glyph(name: "down", size: 12.5).opacity(0.8)
+            .fixedSize()
+            // Build 22: full name when it fits under the pill's cap, else the short name, then "…".
+            FitName(full: s.title, short: Self.title(s), font: .system(size: 14.5, weight: .bold))
+                .layoutPriority(1)
+            Glyph(name: "down", size: 12.5).opacity(0.8).fixedSize()
         }
         .foregroundStyle(DS.pearl)
         .padding(.leading, 10.5).padding(.trailing, 12.5)
         .frame(height: 41.5)
     }
 
-    /// League names run long in a pill: use the short name when the full one would not fit.
+    /// The short name of what is on screen (fallback when the full name does not fit the pill's cap).
     static func title(_ s: MainSection) -> String {
-        if case .league(let k) = s, let d = LeagueCatalog.league(k) {
-            let n = d.name(L.language)
-            return n.count > 18 && !L.isArabic ? d.shortEn : n
-        }
+        if case .league(let k) = s, let d = LeagueCatalog.league(k) { return d.menuName(L.language) }
         return s.title
     }
 }

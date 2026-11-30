@@ -35,9 +35,6 @@ struct C5Menu: View {
     @Environment(DataStore.self) private var store
     @Environment(Router.self) private var router
     private var status: LeagueStatus { LeagueStatus.shared }
-    @State private var shortcuts = MenuShortcuts.shared
-    @State private var editing = false
-    @Environment(\.layoutDirection) private var dir
     /// Room the panel may take; the list hugs its content below this and scrolls above it.
     let maxHeight: CGFloat
     @State private var contentH: CGFloat = C5Menu.lastHeight
@@ -48,17 +45,11 @@ struct C5Menu: View {
         static let icon: CGFloat = 22
         static let iconCol: CGFloat = 28
         static let inset: CGFloat = 10
-        static let headerH: CGFloat = 64
+        static let headerH: CGFloat = 76
         static let t3 = Color.white.opacity(0.45)
     }
     /// Remembered between openings so the panel opens at its final height in the first frame.
     nonisolated(unsafe) static var lastHeight: CGFloat = 0
-
-    private var nick: String { PredictStore.shared.nickname.trimmingCharacters(in: .whitespaces) }
-    private var initials: String {
-        let s = nick.split(separator: " ").prefix(2).compactMap(\.first).map(String.init).joined()
-        return s.isEmpty ? "i24" : s.uppercased()
-    }
 
     var body: some View {
         let listMax = max(120, maxHeight - M.headerH)
@@ -69,15 +60,10 @@ struct C5Menu: View {
                 VStack(spacing: 0) {
                     row(.search, glyph: "search", title: L.s("Search"))
                     row(.home, glyph: "home", title: L.s("Home"), sub: homeLine, live: liveGames > 0)
-                    row(.myTeams, glyph: "star_on", title: L.s("My Teams"))
-                    ForEach(MenuShortcuts.all, id: \.self) { s in
-                        if shortcuts.shown(s) { shortcutRow(s) }
-                    }
-                    row(.news, symbol: "newspaper.fill", title: L.s("News"))
+                    // Build 22: My Teams, Legends and News moved to the icon bar; the list is Search, Home, leagues.
                     leagues
-                    if editing { editExtras }
                 }
-                .padding(.bottom, 8)
+                .padding(.bottom, 6)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height.rounded() } action: { v in
                     contentH = v; C5Menu.lastHeight = v
                 }
@@ -85,57 +71,43 @@ struct C5Menu: View {
             .scrollIndicators(h > listMax ? .visible : .hidden)
             .scrollBounceBehavior(.basedOnSize)
             .frame(height: min(h, listMax))
+            // Scrolls inside only when the rows exceed the room; then the last rows fade out at the bottom edge.
+            .mask {
+                VStack(spacing: 0) {
+                    Rectangle()
+                    if h > listMax { LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 28) }
+                }
+            }
         }
-        .animation(.snappy(duration: 0.22), value: editing)
-        .animation(.snappy(duration: 0.22), value: shortcuts.hidden)
         .accessibilityAddTraits(.isModal)
     }
 
     /// First-ever opening: the height from the row count, so the panel never opens empty and then grows.
     private var estimate: CGFloat {
         let leaguesN = store.prefs.homeLeagues.filter { LeagueCatalog.league($0) != nil }.count
-        let n = 4 + MenuShortcuts.all.filter { shortcuts.shown($0) }.count + leaguesN
-        return CGFloat(n) * M.rowH + 8
+        let n = 2 + leaguesN
+        return CGFloat(n) * M.rowH + 6
     }
 
     // MARK: header row
 
-    private var anyLive: Bool { store.prefs.homeLeagues.contains { status.live($0, store: store) > 0 } }
     private var liveGames: Int { store.prefs.homeLeagues.reduce(0) { $0 + status.live($1, store: store) } }
 
+    /// Build 22 (approved mock v4): one glass capsule bar, six monochrome SF Symbols — My Teams, Legends, News,
+    /// Games, Settings, Edit. No i24 badge, no "Edit" text, no colours. Edit opens Customize (leagues & teams).
     private var top: some View {
-        HStack(spacing: 10) {
-            Text(initials).font(.system(size: 17, weight: .semibold, design: .rounded)).foregroundStyle(.white)
-                .lineLimit(1).minimumScaleFactor(0.6)
-                .frame(width: 44, height: 44)
-                .background(Circle().fill(Color.white.opacity(0.22)))
-            Spacer(minLength: 2)
-            headerIcon("play", label: L.s("Play"), dot: anyLive, on: router.main == .play || MainSection.playGames.contains(router.main)) { router.go(.play) }
-            headerIcon("settings", label: L.s("Settings"), dot: false, on: router.main == .settings) { router.go(.settings) }
-            Button { editing.toggle() } label: {
-                Text(editing ? L.s("Done") : L.s("Edit")).font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(.white.opacity(editing ? 1 : 0.55))
-                    .padding(.horizontal, 4).frame(height: 44).contentShape(Rectangle())
-            }
-            .buttonStyle(PressableRowStyle())
-        }
-        .padding(.leading, 14).padding(.trailing, 16)
+        let playOn = router.main == .play || MainSection.playGames.contains(router.main)
+        return MenuIconBar(items: [
+            .init(id: "teams", symbol: "star.fill", label: L.s("My Teams"), selected: router.main == .myTeams) { router.go(.myTeams) },
+            .init(id: "legends", symbol: "medal", label: L.s("Legends"), selected: router.main == .legends) { router.go(.legends) },
+            .init(id: "news", symbol: "newspaper", label: L.s("News"), selected: router.main == .news) { router.go(.news) },
+            .init(id: "games", symbol: "gamecontroller", label: L.isArabic ? "الألعاب" : "Games", selected: playOn) { router.go(.play) },
+            .init(id: "settings", symbol: "gearshape.fill", label: L.s("Settings"), selected: router.main == .settings) { router.go(.settings) },
+            .init(id: "edit", symbol: "pencil", label: L.s("Edit"), selected: router.main == .customize) { router.go(.customize) },
+        ])
+        .padding(.horizontal, 12)
+        .padding(.top, 12).padding(.bottom, 12)
         .frame(height: M.headerH)
-    }
-
-    private func headerIcon(_ g: String, label: String, dot: Bool, on: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Glyph(name: g, size: 22, on: on).foregroundStyle(.white.opacity(on ? 1 : 0.55))
-                .frame(width: 36, height: 44)
-                .overlay(alignment: .topTrailing) {
-                    if dot {
-                        Circle().fill(DS.coral).frame(width: 8, height: 8).offset(x: -2, y: 9)
-                    }
-                }
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(PressableRowStyle())
-        .accessibilityLabel(label)
     }
 
     // MARK: rows
@@ -153,56 +125,15 @@ struct C5Menu: View {
         .accessibilityAddTraits(isOn(s) ? .isSelected : [])
     }
 
-    private func shortcutRow(_ s: MainSection) -> some View {
-        HStack(spacing: 0) {
-            if editing {
-                Button { shortcuts.set(s, shown: false) } label: {
-                    Image(systemName: "minus.circle.fill").font(.system(size: 20)).foregroundStyle(.white, DS.coral)
-                        .frame(width: 34, height: M.rowH)
-                }
-                .buttonStyle(.plain)
-                .padding(.leading, 6)
-                .accessibilityLabel(L.f("Remove %@", s.title))
-                .transition(.scale.combined(with: .opacity))
-            }
-            row(s, glyph: s.glyph, title: s.title).disabled(editing)
-        }
-    }
-
-    @ViewBuilder private var editExtras: some View {
-        let hiddenOnes = MenuShortcuts.all.filter { !shortcuts.shown($0) }
-        Rectangle().fill(Color.white.opacity(0.12)).frame(height: 0.5).padding(.vertical, 6).padding(.horizontal, 20)
-        ForEach(hiddenOnes, id: \.self) { s in
-            Button { shortcuts.set(s, shown: true) } label: {
-                rowBody(on: false, title: L.f("Add %@", s.title), sub: nil, live: false) {
-                    Image(systemName: "plus.circle.fill").font(.system(size: 20)).foregroundStyle(.white, DS.emerald)
-                }
-            }
-            .buttonStyle(PressableRowStyle())
-        }
-        Button { editing = false; router.go(.customize) } label: {
-            rowBody(on: false, title: L.s("Customize leagues"), sub: nil, live: false) {
-                Glyph(name: "filter", size: 20).foregroundStyle(.white)
-            }
-        }
-        .buttonStyle(PressableRowStyle())
-    }
-
-    private func rowBody<I: View>(on: Bool, title: String, sub: String?, live: Bool, @ViewBuilder icon: () -> I) -> some View {
+    private func rowBody<I: View>(on: Bool, title: String, short: String? = nil, sub: String?, live: Bool, @ViewBuilder icon: () -> I) -> some View {
         let hasSub = !(sub ?? "").isEmpty
         return HStack(spacing: 14) {
-            icon().frame(width: M.icon, height: M.icon).frame(width: M.iconCol)
+            icon().frame(width: M.icon, height: M.icon).frame(width: M.iconCol).fixedSize()
             VStack(alignment: .leading, spacing: 1) {
-                // Long names run to the panel edge and fade out there (no "…").
-                Text(title).font(.system(size: 17, weight: .semibold)).foregroundStyle(.white)
-                    .lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                // Build 22 (owner IMG_9014-9016): the label takes the width left after the fixed icon slot and never
+                // pushes the row wider: full name when it fits, else the short name (80 % scale, then "…").
+                FitName(full: title, short: short ?? title).foregroundStyle(.white)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .clipped()
-                    .mask(HStack(spacing: 0) {
-                        Rectangle()
-                        LinearGradient(colors: [.black, .clear], startPoint: dir == .rightToLeft ? .trailing : .leading,
-                                       endPoint: dir == .rightToLeft ? .leading : .trailing).frame(width: 22)
-                    })
                 if let sub, hasSub {
                     HStack(spacing: 4) {
                         if live { LiveDot(size: 6) }
@@ -212,7 +143,8 @@ struct C5Menu: View {
                 }
             }
         }
-        .padding(.leading, 12).padding(.trailing, 6)
+        .padding(.leading, 12).padding(.trailing, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .frame(height: hasSub ? M.rowSubH : M.rowH)
         .background(Capsule(style: .continuous).fill(on ? Color.white.opacity(0.12) : .clear).frame(height: 46))
         .padding(.horizontal, M.inset)
@@ -237,7 +169,7 @@ struct C5Menu: View {
         let live = status.live(l.key, store: store)
         let on = router.main == .league(l.key)
         return Button { router.go(.league(l.key)) } label: {
-            rowBody(on: on, title: l.name(L.language), sub: statusLine(l, live: live), live: live > 0) {
+            rowBody(on: on, title: l.name(L.language), short: l.menuName(L.language), sub: statusLine(l, live: live), live: live > 0) {
                 LeagueLogo(league: l, size: M.icon)
             }
         }
@@ -265,7 +197,7 @@ struct NewsScreen: View {
         let keys = Array(store.prefs.homeLeagues.filter { LeagueCatalog.league($0) != nil }.prefix(10))
         ScrollView {
             LazyVStack(spacing: 11) {
-                MainTitle(title: L.s("News"), glyph: "timeline", tint: DS.mint)
+                MainTitle(title: L.s("News"), glyph: "sf:newspaper.fill", tint: DS.mint)
                 if keys.isEmpty {
                     NewsCard(leagueKey: "", names: [], title: L.s("Latest"), limit: 15, path: "x/news/latest", emptyText: L.s("No news right now"))
                 }

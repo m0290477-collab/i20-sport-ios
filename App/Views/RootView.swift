@@ -76,7 +76,7 @@ enum MainSection: Hashable {
         case .myTeams: "star_on"
         case .league: "leagues"
         case .search: "search"
-        case .news: "timeline"
+        case .news: "sf:newspaper.fill"
         case .legends: "legends"
         case .play: "play"
         case .predict: "predict"
@@ -569,8 +569,8 @@ struct MainHeader: View {
             }
             .accessibilityLabel(L.s("Jump to a date"))
             // Build 21: an invisible copy keeps the pill's place; the live pill is drawn by MenuMorphLayer.
-            SectionPillLabel()
-                .frame(maxWidth: 183.5)
+            // Build 22 (owner IMG_9012): hugs its label (no fixed wide capsule), capped at ~55 % of the screen.
+            HugCapLayout(cap: MenuPanel.pillCap(headerW > 0 ? headerW : 440)) { SectionPillLabel() }
                 .hidden()
                 .anchorPreference(key: PillAnchorKey.self, value: .bounds) { $0 }
                 .accessibilityHidden(true)
@@ -578,7 +578,10 @@ struct MainHeader: View {
         .padding(.horizontal, MainHeader.sidePad)
         .padding(.top, 3.5).padding(.bottom, 7.5)
         .frame(height: 54)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width.rounded() } action: { headerW = $0 }
+        .animation(.spring(response: 0.34, dampingFraction: 0.86), value: router.main)
     }
+    @State private var headerW: CGFloat = 0
 }
 
 /// Big section title under the header with its icon and the "?" that re-opens the section's intro
