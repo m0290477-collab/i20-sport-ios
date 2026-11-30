@@ -52,6 +52,8 @@ struct ScoreboardPage: View {
                     welcome
                 } else {
                     if case .home = kind, day == .today, pickedDay == nil {
+                        // Build 14 (owner item 1): a followed team's match day opens on its big card.
+                        if let md = MatchDayPick.pick(store: store) { MatchDayCard(game: md.0, teamId: md.1).id("matchday-" + md.0.id).padding(.bottom, 12) }
                         if !store.prefs.followedPlayers.isEmpty { YourPlayersCard().padding(.bottom, 12) }
                         if !store.prefs.followedTeams.isEmpty { MyTeamsSummaryCard().padding(.bottom, 12) }
                     }
@@ -83,6 +85,8 @@ struct ScoreboardPage: View {
                         }
                         Color.clear.frame(height: 14).h3Segment(.bottom)
                     }
+                    // Build 14 (owner item 4): who's hot this week, after the day's games (a lazy child: built when it scrolls in).
+                    if case .home = kind, day == .today, pickedDay == nil { HotThisWeekCard().id("hot") }
                     if case .league(let k) = kind, let def = LeagueCatalog.league(k) {
                         // Build 13 (owner: league pages stutter): each extra is its own lazy child (built when it
                         // scrolls in), not one big block built in a single frame.
@@ -100,8 +104,25 @@ struct ScoreboardPage: View {
         .onAppear {
             if let d = UserDefaults.standard.string(forKey: "day").flatMap(DayTab.init(rawValue:)) { day = d }
         }
+        .task {
+            // Build 14 screenshots: `-homescroll hot` scrolls Home to the who's-hot card once it has data.
+            guard case .home = kind, UserDefaults.standard.string(forKey: "homescroll") == "hot" else { return }
+            for _ in 0..<40 {
+                try? await Task.sleep(for: .seconds(1))
+                if !HotStore.shared.players.isEmpty { break }
+            }
+            try? await Task.sleep(for: .seconds(1))
+            proxy.scrollTo("hot", anchor: .top)
+        }
         #endif
         .task(id: pickedDay) { await loadDated() }
+        .task(id: "hot|\(leagues.sorted())|\(onScreen)") {
+            // Build 14: who's hot is worked out in the background a little after Home is up (cached for 3 h).
+            guard case .home = kind, onScreen else { return }
+            try? await Task.sleep(for: .seconds(4))
+            guard !Task.isCancelled else { return }
+            await HotStore.shared.load(leagues: store.prefs.homeLeagues)
+        }
         .onChange(of: router.homeJump) { _, _ in
             // Calendar pick of today: back to Home's own Today.
             if pickedDay == nil, day != .today { day = .today }
@@ -119,6 +140,12 @@ struct ScoreboardPage: View {
         }
         .task(id: "\(leagues.sorted())|\(day.rawValue)|\(onScreen)") {
             await store.loadViews(leagues: leagues, day: day)
+            // Build 14: every crest this list (and a league page's table) will draw, decoded before it scrolls in.
+            if onScreen {
+                var logos = leagues.flatMap { store.games($0, day) }.flatMap { $0.competitors.map(\.logoURL) }
+                if case .league(let k) = kind { logos += (store.standings[k] ?? []).flatMap { $0.rows.map(\.logoURL) } }
+                ImageCache.warmCrests(logos)
+            }
             #if DEBUG
             if UserDefaults.standard.string(forKey: "tab") == "table", case .league = kind {
                 try? await Task.sleep(for: .seconds(3))
@@ -305,7 +332,7 @@ struct ScoreboardPage: View {
                                 }
                             }
                         }
-                        .sensoryFeedback(.impact(weight: .heavy), trigger: store.scoreTick[g.id] ?? 0) { _, _ in store.prefs.goalHaptics }
+                        .goalHaptic(g, tick: g.state == .pre ? 0 : (store.scoreTick[g.id] ?? 0), on: store.prefs.goalHaptics)
                 }
                 .staggerIn("rows-\(day.rawValue)-\(games.first?.leagueKey ?? "")", index: i)
                 .h3Segment(.middle)
@@ -562,3 +589,12 @@ struct NextFixtures: View {
 }
 
 
+
+extension View {
+    /// Build 14: the goal haptic only on rows that can score (live / finished). Pre-game rows — a week of fixtures on
+    /// Upcoming — no longer each carry a feedback generator.
+    @ViewBuilder
+    func goalHaptic(_ g: Game, tick: Int, on: Bool) -> some View {
+        if g.state == .pre { self } else { self.sensoryFeedback(.impact(weight: .heavy), trigger: tick) { _, _ in on } }
+    }
+}

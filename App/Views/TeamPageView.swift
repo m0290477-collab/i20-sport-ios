@@ -60,6 +60,10 @@ struct TeamPageView: View {
                     case .schedule: games(upcoming: true)
                     case .results:
                         VStack(spacing: 14) {
+                            // Build 14 (owner item 5): the month in one shareable card.
+                            if page != nil, ref.leagueKey.hasPrefix("soccer/") || ["basketball/nba", "basketball/wnba", "hockey/nhl", "football/nfl"].contains(ref.leagueKey) {
+                                MonthRecapCard(leagueKey: ref.leagueKey, teamId: ref.teamId, color: color)
+                            }
                             if let p = page { SeasonPositionCard(leagueKey: ref.leagueKey, teamId: ref.teamId, schedule: p.schedule, color: color) }
                             games(upcoming: false)
                         }
@@ -104,6 +108,11 @@ struct TeamPageView: View {
                 .padding(.top, 40)
             Text(page?.team.displayName ?? " ").font(.rounded(28, .bold)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8)
             Text(summaryLine).font(.rounded(15, .medium)).foregroundStyle(.white.opacity(0.75)).lineLimit(1).minimumScaleFactor(0.8)
+            // Build 14 (owner item 3): the team's runs ("Unbeaten in 7", "Won 3 in a row").
+            if let p = page {
+                let facts = StreakFacts.facts(teamId: ref.teamId, schedule: p.schedule.map { store.freshest($0) }, sport: p.schedule.first?.sport ?? .soccer, max: 3)
+                if !facts.isEmpty { StreakChips(facts: facts).padding(.horizontal, 20).fixedSize(horizontal: false, vertical: true) }
+            }
             HStack(spacing: 10) {
                 if let t = page?.team {
                     let following = store.prefs.isFollowing(teamId: t.id, leagueKey: t.leagueKey)

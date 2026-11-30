@@ -1,0 +1,232 @@
+import SwiftUI
+
+// MARK: - Build 14 match day mode (owner item 1)
+//
+// On a followed team's match day Home opens with one big card: countdown, the weather at the ground, what's at stake
+// and the team's run, the lineup once it is out. During the game the same card is the live card (score, ticking
+// clock, scorers); after the final whistle it shows the result for three hours. Tap = the game card.
+
+enum MatchDayPick {
+    /// The followed team's game to feature today: live first, then the next kick-off today, then a result from
+    /// the last three hours.
+    @MainActor static func pick(store: DataStore) -> (Game, String)? {
+        let followed = store.prefs.followedTeams
+        guard !followed.isEmpty else { return demo(store: store) }
+        let now = Date()
+        let games = store.myTeamsGames(.today).filter { $0.sport.isTeamSport && $0.competitors.count == 2 }
+        func team(_ g: Game) -> String? {
+            g.competitors.first { c in followed.contains { $0.teamId == c.id && $0.leagueKey == g.leagueKey } }?.id
+        }
+        let order = games.sorted { a, b in
+            if a.isLive != b.isLive { return a.isLive }
+            return a.date < b.date
+        }
+        if let g = order.first(where: { $0.isLive }), let t = team(g) { return (g, t) }
+        if let g = order.first(where: { $0.state == .pre && Calendar.current.isDateInToday($0.date) }), let t = team(g) { return (g, t) }
+        if let g = order.last(where: { $0.state == .post && now.timeIntervalSince($0.date) < 6 * 3600 }), let t = team(g) { return (g, t) }
+        return demo(store: store)
+    }
+
+    /// Debug screenshots (`-matchdaydemo pre|live|post`): any game of the right kind on Home, its left side as "ours".
+    @MainActor private static func demo(store: DataStore) -> (Game, String)? {
+        #if DEBUG
+        guard let want = UserDefaults.standard.string(forKey: "matchdaydemo"), !want.isEmpty else { return nil }
+        let pool = store.prefs.homeLeagues.flatMap { k in DayTab.allCases.flatMap { store.games(k, $0) } }
+            .filter { $0.sport.isTeamSport && $0.competitors.count == 2 }
+        let st: GameState = want == "live" ? .live : (want == "post" ? .post : .pre)
+        let g = pool.first(where: { $0.state == st && $0.sport == .soccer }) ?? pool.first(where: { $0.state == st }) ?? pool.first
+        if let g, let id = g.leftSide?.id { return (g, id) }
+        #endif
+        return nil
+    }
+}
+
+struct MatchDayCard: View {
+    @Environment(DataStore.self) private var store
+    @Environment(Router.self) private var router
+    let game: Game
+    let teamId: String
+    @State private var weather: MatchWeather?
+
+    private var g: Game { store.freshest(game) }
+    private var mc: MatchCenterData? { MatchCenterStore.shared.data[game.id] }
+    private var hidden: Bool { store.scoreHidden(g) }
+
+    var body: some View {
+        let g = self.g
+        let left = Color(hex: TeamColor.usable(g.leftSide?.colorHex, g.leftSide?.altColorHex))
+        let right = Color(hex: TeamColor.usable(g.rightSide?.colorHex, g.rightSide?.altColorHex))
+        Button { Haptics.select(); router.open([g], at: g) } label: {
+            VStack(alignment: .leading, spacing: 14) {
+                topLine(g)
+                teams(g)
+                scorers(g)
+                if g.state == .pre, let st = Stakes.compute(game: g, teamId: teamId, tables: store.standings[g.leagueKey] ?? []), !st.settled {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(L.s("What's at stake")).overlineStyle()
+                        StakesLine(stakes: st, compact: true)
+                    }
+                }
+                if g.state != .post, let lu = lineup(g) { lineupBlock(lu) }
+                TeamStreakChips(leagueKey: g.leagueKey, teamId: teamId, sport: g.sport, max: 3)
+            }
+            .padding(18)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 28, style: .continuous).fill(DS.night)
+                    RoundedRectangle(cornerRadius: 28, style: .continuous)
+                        .fill(LinearGradient(colors: [left.opacity(0.55), right.opacity(0.55)], startPoint: .topLeading, endPoint: .topTrailing))
+                        .mask(LinearGradient(colors: [.black, .black.opacity(0.25)], startPoint: .top, endPoint: .bottom))
+                }
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 28, style: .continuous)
+                    .strokeBorder(g.isLive ? DS.coral.opacity(0.75) : Color.white.opacity(0.14), lineWidth: g.isLive ? 1.5 : 1)
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        }
+        .buttonStyle(PressableRowStyle())
+        .accessibilityHint(L.s("Opens the game"))
+        .task(id: game.id) { await load() }
+    }
+
+    // MARK: parts
+
+    private func topLine(_ g: Game) -> some View {
+        HStack(spacing: 8) {
+            if g.isLive {
+                LiveCapsule(text: L.s("Live"), size: 12)
+            } else {
+                Text(g.state == .post ? L.s("Full time") : L.s("Match day")).overlineStyle(g.state == .post ? DS.mist : DS.champagne)
+            }
+            Text(LeagueCatalog.league(g.leagueKey)?.name(L.language) ?? "").font(.system(size: 13, weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1)
+            Spacer(minLength: 6)
+            if g.state == .pre, let w = weather {
+                HStack(spacing: 5) {
+                    Image(systemName: w.symbol).symbolRenderingMode(.multicolor).font(.system(size: 14, weight: .semibold))
+                    if let t = w.temp { Text(t).font(.num(14, .bold)).foregroundStyle(DS.pearl) } else { Text(w.text).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(DS.pearl) }
+                    if let r = w.rain, r >= 20 { Text("\(r)%").font(.num(12, .semibold)).foregroundStyle(DS.sky) }
+                }
+                .padding(.horizontal, 10).frame(height: 28)
+                .background(Capsule().fill(Color.black.opacity(0.25)))
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel(L.s("Weather at kick-off") + ": " + [w.text, w.temp].compactMap { $0 }.joined(separator: ", "))
+            }
+        }
+    }
+
+    private func teams(_ g: Game) -> some View {
+        HStack(alignment: .center, spacing: 8) {
+            side(g.leftSide)
+            VStack(spacing: 6) {
+                switch g.state {
+                case .pre:
+                    Text(GameText.time(g.date)).font(.num(26, .heavy)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.6)
+                    TimelineView(.periodic(from: .now, by: g.date.timeIntervalSinceNow < 3600 ? 1 : 30)) { ctx in
+                        let p = KickoffCard.parts(to: g.date, now: ctx.date)
+                        Text(p.days.map { $0 + " " + p.clock } ?? p.clock).font(.num(15, .bold)).monospacedDigit().foregroundStyle(DS.champagne)
+                            .lineLimit(1).minimumScaleFactor(0.6)
+                    }
+                default:
+                    let lt = hidden ? ResultTone.plain : GameText.tone(g.leftSide, in: g), rt = hidden ? ResultTone.plain : GameText.tone(g.rightSide, in: g)
+                    HStack(spacing: 8) {
+                        SpoilerScore(text: g.leftSide?.score ?? "0", hidden: hidden, size: 40, tone: lt, animated: true) { store.revealed.insert(g.id) }
+                        Text("–").font(.num(24, .medium)).foregroundStyle(DS.slate)
+                        SpoilerScore(text: g.rightSide?.score ?? "0", hidden: hidden, size: 40, tone: rt, animated: true) { store.revealed.insert(g.id) }
+                    }
+                    .fixedSize()
+                    if g.isLive { LiveClockPill(game: g, size: 14) }
+                    else { Text(GameText.status(g)).font(.system(size: 13, weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1) }
+                }
+            }
+            .frame(width: 128)
+            side(g.rightSide)
+        }
+        .environment(\.layoutDirection, .leftToRight)
+    }
+
+    /// Scorers under the live / final score (football), ours first.
+    @ViewBuilder
+    private func scorers(_ g: Game) -> some View {
+        if g.state != .pre, !hidden, let goals = g.goals, !goals.isEmpty {
+            let mine = goals.filter { $0.teamId == teamId }, theirs = goals.filter { $0.teamId != teamId }
+            let line = { (gs: [RowGoal]) in gs.map { $0.name + " " + $0.minute + ($0.ownGoal ? " (" + L.s("OG") + ")" : "") }.joined(separator: ", ") }
+            VStack(alignment: .leading, spacing: 3) {
+                if !mine.isEmpty { Label(line(mine), systemImage: "soccerball").foregroundStyle(DS.pearl) }
+                if !theirs.isEmpty { Label(line(theirs), systemImage: "soccerball").foregroundStyle(DS.mist) }
+            }
+            .font(.system(size: 13, weight: .medium)).lineLimit(2)
+        }
+    }
+
+    private func side(_ c: Competitor?) -> some View {
+        VStack(spacing: 8) {
+            if let c {
+                TeamLogo(url: c.logoURL, size: 60, fallbackText: c.abbreviation)
+                    .frame(width: 66, height: 66)
+                    .overlay(alignment: .topTrailing) {
+                        if c.id == teamId {
+                            Glyph(name: "star_on", size: 12).foregroundStyle(DS.mint).padding(3).background(Circle().fill(DS.night)).offset(x: 4, y: -2)
+                        }
+                    }
+                Text(c.displayShort).font(.system(size: 15.5, weight: .bold)).foregroundStyle(DS.pearl)
+                    .lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.75)
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private struct LineupInfo { let title: String; let formation: String?; let names: [String] }
+
+    /// Our team's starting XI: confirmed from the match centre or the summary; predicted only when labelled so.
+    private func lineup(_ g: Game) -> LineupInfo? {
+        guard g.sport == .soccer else { return nil }
+        let ours = g.home?.id == teamId
+        if let m = mc, let side = ours ? m.home : m.away, side.starters.count >= 11 {
+            let names = side.starters.map { p in p.name.split(separator: " ").last.map(String.init) ?? p.name }
+            if side.lineupType == "predicted" {
+                return g.date.timeIntervalSinceNow < 3 * 3600 ? LineupInfo(title: L.s("Predicted lineup"), formation: side.formation, names: names) : nil
+            }
+            return LineupInfo(title: L.s("Lineup is out"), formation: side.formation, names: names)
+        }
+        if let l = store.details[g.id]?.lineups.first(where: { $0.teamId == teamId }), l.starters.count >= 11 {
+            let names = l.starters.map { $0.shortName.isEmpty ? $0.name : $0.shortName }
+            return LineupInfo(title: L.s("Lineup is out"), formation: l.formation, names: names)
+        }
+        return nil
+    }
+
+    private func lineupBlock(_ lu: LineupInfo) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Text(lu.title).overlineStyle(DS.mint)
+                if let f = lu.formation { Text(f).font(.num(12, .bold)).foregroundStyle(DS.mist) }
+            }
+            Text(lu.names.joined(separator: " · "))
+                .font(.system(size: 13.5, weight: .medium)).foregroundStyle(DS.pearl.opacity(0.85))
+                .lineLimit(3).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    // MARK: data
+
+    private func load() async {
+        let g = self.g
+        async let st: Void = store.loadStandings(g.leagueKey)
+        // Lineups come about an hour before kick-off: check the game now and every few minutes until it starts.
+        if g.sport == .soccer { await MatchCenterStore.shared.load(g) }
+        if g.state != .post, g.date.timeIntervalSinceNow < 3 * 3600 { await store.loadDetail(g) }
+        await st
+        if g.state == .pre {
+            let info = mc?.info
+            weather = await WeatherService.shared.forecast(g, lat: info?.lat, lon: info?.lon, city: info?.city)
+        }
+        while !Task.isCancelled, self.g.state == .pre, self.g.date.timeIntervalSinceNow < 3 * 3600, lineup(self.g) == nil {
+            try? await Task.sleep(for: .seconds(300))
+            guard !Task.isCancelled else { return }
+            if g.sport == .soccer { await MatchCenterStore.shared.load(self.g) }
+            await store.loadDetail(self.g)
+        }
+    }
+}

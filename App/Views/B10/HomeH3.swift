@@ -166,7 +166,7 @@ struct H3GameRow: View, Equatable {
                 Capsule().fill(DS.coral).frame(width: 3).padding(.vertical, 12)
             }
         }
-        .goalFlash(game, left: GameRow.color(game.leftSide), right: GameRow.color(game.rightSide))
+        .modifier(RowGoalFlash(game: game))
         .contentShape(Rectangle())
     }
 
@@ -346,5 +346,16 @@ struct H3Divider: View {
     var body: some View {
         Rectangle().fill(Color.white.opacity(inset ? 0.08 : 0.10)).frame(height: 1)
             .padding(.horizontal, inset ? 18 : 0)
+    }
+}
+
+/// Build 14 (league-page scroll): the goal flash (five pieces of state, three overlays) only on rows that can score;
+/// a fixture row stays a plain row until it kicks off.
+private struct RowGoalFlash: ViewModifier {
+    let game: Game
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if game.state == .pre { content }
+        else { content.goalFlash(game, left: GameRow.color(game.leftSide), right: GameRow.color(game.rightSide)) }
     }
 }

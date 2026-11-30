@@ -102,10 +102,28 @@ struct GameSheet: View {
             }
             // Then warm the neighbours' data (no views) so the next swipe lands on data, not skeletons.
             guard let i = context.games.firstIndex(where: { $0.id == current }) else { return }
-            try? await Task.sleep(for: .milliseconds(700))
-            for n in [i + 1, i - 1] {
-                guard !Task.isCancelled, let g = context.games[safe: n] else { continue }
-                await DataStore.shared.loadDetail(g)
+            if B13PagingLegacy.on {
+                try? await Task.sleep(for: .milliseconds(700))
+                for n in [i + 1, i - 1] {
+                    guard !Task.isCancelled, let g = context.games[safe: n] else { continue }
+                    await DataStore.shared.loadDetail(g)
+                }
+                return
+            }
+            // Build 14 (paging dropped frames): crests of the next two games each way decode now, and both neighbours'
+            // data is fetched together right after the page has rested — so it lands while the page is still at rest,
+            // not in the middle of the next swipe, and the next page builds once, with its data, instead of building
+            // with skeletons and then laying out again when the data arrives.
+            ImageCache.warmCrests([i - 2, i - 1, i + 1, i + 2].compactMap { context.games[safe: $0] }.flatMap { $0.competitors.map(\.logoURL) })
+            try? await Task.sleep(for: .milliseconds(120))
+            guard !Task.isCancelled else { return }
+            let near = [i + 1, i - 1].compactMap { context.games[safe: $0] }
+            let ds = DataStore.shared, mcs = MatchCenterStore.shared
+            await withTaskGroup(of: Void.self) { group in
+                for g in near {
+                    group.addTask { await ds.loadDetail(g) }
+                    if g.sport == .soccer { group.addTask { await mcs.load(g) } }
+                }
             }
         }
         .preferredColorScheme(.dark)
@@ -991,6 +1009,8 @@ extension GameDetailView {
             let hiddenNow = store.scoreHidden(g)
             if FeatureFlags.moments, !hiddenNow, let m = MomentFactory.latest(game: g, detail: detail) { MomentPlayer(game: g, moment: m).id(m.id) }
             if g.state == .post, let d = detail, !hiddenNow { CatchUpCard(game: g, detail: d) }
+            // Build 14 (owner item 3): "First win vs X since 2019", the winner's run.
+            if g.state == .post, !hiddenNow, g.sport.isTeamSport, g.competitors.count == 2 { ResultFactsCard(game: g, detail: detail, mc: mc) }
             // Build 12: three lines written on the phone (on-device model only; hidden where there is none).
             if g.state == .post, !hiddenNow { MatchStoryCard(game: g, detail: detail, mc: mc) }
             if g.state == .post, !hiddenNow, let m = mc { PlayerOfMatchCard(game: g, mc: m) }

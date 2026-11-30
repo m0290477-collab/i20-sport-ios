@@ -41,6 +41,30 @@ actor ImageCache {
         Task.detached(priority: .utility) { for u in urls.prefix(24) where ImageCache.shared.cached(u) == nil { _ = await ImageCache.shared.image(u) } }
     }
 
+    /// Build 14 (league-page scroll, owner: NHL Upcoming hitched most): decode-ahead of a whole list's crests at the
+    /// size its rows draw them (≤ 48 pt → 160 px), right when the list's data is in. A week of NHL fixtures brings
+    /// all 32 crests at once; without this each one was fetched / decoded while its row scrolled in and swapped in
+    /// with a fade mid-scroll. Already-decoded crests cost one memory lookup; four decodes run at a time.
+    nonisolated static func warmCrests(_ logos: [URL?], maxPixel: Int = 160) {
+        var seen = Set<URL>()
+        let lists: [[URL]] = logos.compactMap { $0 }.filter { seen.insert($0).inserted }.map { TeamLogo.candidates($0) }
+            .filter { l in !l.contains { ImageCache.shared.cached($0, maxPixel: maxPixel) != nil } }
+        guard !lists.isEmpty else { return }
+        Task.detached(priority: .utility) {
+            await withTaskGroup(of: Void.self) { group in
+                for w in 0..<4 {
+                    group.addTask {
+                        var i = w
+                        while i < lists.count {
+                            for u in lists[i] { if await ImageCache.shared.image(u, maxPixel: maxPixel) != nil { break } }
+                            i += 4
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     /// Build 12: disk warm-up from our photo mirror at a size class (Legends portraits), utility priority, one at a time.
     nonisolated static func warm(_ urls: [URL], maxPixel: Int) {
         guard !urls.isEmpty else { return }

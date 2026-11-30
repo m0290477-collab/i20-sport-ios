@@ -26,6 +26,18 @@ enum B13Legacy {
     }
 }
 
+/// Build 14: `-legacy14 YES` (debug only) keeps build 13's neighbour warm-up on the game card (700 ms after rest, one
+/// after the other) for a before/after on paging in the same app.
+enum B13PagingLegacy {
+    @MainActor static var on: Bool {
+        #if DEBUG
+        UserDefaults.standard.bool(forKey: "legacy14")
+        #else
+        false
+        #endif
+    }
+}
+
 #if DEBUG
 /// Build 9 simulator performance probe (debug builds only). Launch with `-perf YES` (and `-legacy YES` for the
 /// build-8 code paths: no launch gate, launch work not deferred, blur bars). It drives the app by itself and prints

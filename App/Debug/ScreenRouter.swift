@@ -69,6 +69,17 @@ enum ScreenRouter {
             p.followedLeagues.removeAll { $0 == k }; p.followedLeagues.insert(k, at: 0)
         }
         store.prefs = p
+        // Build 14: `-matchdaydemo pre|live|post` features a game of that kind on Home's match-day card.
+        if let md = UserDefaults.standard.string(forKey: "matchdaydemo"), !md.isEmpty {
+            let ls = Array(p.homeLeagues.prefix(8))
+            await withTaskGroup(of: Void.self) { group in
+                for k in ls {
+                    group.addTask { await store.loadScoreboard(k, .today) }
+                    if md == "pre" { group.addTask { await store.loadScoreboard(k, .upcoming) } }
+                    if md == "post" { group.addTask { await store.loadScoreboard(k, .yesterday) } }
+                }
+            }
+        }
         if let t = UserDefaults.standard.string(forKey: "toast") {
             Task { try? await Task.sleep(for: .seconds(6)); ToastCenter.shared.show(t, symbol: "bell.fill") }
         }

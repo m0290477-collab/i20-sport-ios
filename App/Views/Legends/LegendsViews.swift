@@ -242,6 +242,15 @@ struct CreditsView: View {
                 }
                 .padding(.horizontal, 16).padding(.vertical, 6)
                 .background(CardBackground(radius: 22))
+                // Build 14: match-day weather forecast (free licence, attribution required).
+                Text(L.s("Weather forecast")).font(.rounded(17, .heavy)).padding(.top, 22).padding(.bottom, 8).padding(.horizontal, 4)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Open-Meteo.com").font(.rounded(16, .semibold))
+                    Text("CC BY 4.0").font(.rounded(13, .medium)).foregroundStyle(Theme.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16).padding(.vertical, 16)
+                .background(CardBackground(radius: 22))
             }
             .padding(.horizontal, 16).padding(.bottom, 32)
         }
