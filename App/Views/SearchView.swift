@@ -216,13 +216,9 @@ struct SearchView: View {
             // Team index for search: every league's team list, cached for a week on disk.
             // Four at a time, after the logos had a head start, so the grid never waits behind 20 team lists.
             SearchIndex.shared.warm()
-            try? await Task.sleep(for: .milliseconds(300))
-            let keys = LeagueCatalog.all.filter(\.sport.isTeamSport).map(\.key)
-            for chunk in stride(from: 0, to: keys.count, by: 4) {
-                await withTaskGroup(of: Void.self) { g in
-                    for k in keys[chunk..<min(chunk + 4, keys.count)] { g.addTask { await store.loadTeams(k) } }
-                }
-            }
+            // Build 17: after the screen and the keyboard have settled, in one write (see DataStore.loadTeamsBatch).
+            try? await Task.sleep(for: .milliseconds(900))
+            await store.loadTeamsBatch(LeagueCatalog.all.filter(\.sport.isTeamSport).map(\.key))
         }
     }
 

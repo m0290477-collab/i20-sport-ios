@@ -96,13 +96,17 @@ struct TransferCenterView: View {
                     if filter == .all, query.isEmpty, let big = week.filter({ !$0.loan && ($0.fee ?? 0) > 0 }).max(by: { ($0.fee ?? 0) < ($1.fee ?? 0) }) { hero(big) }
                     if filter == .all, query.isEmpty { balance }
                     Text(L.s("Latest")).font(.rounded(13, .heavy)).foregroundStyle(Theme.secondary).padding(.horizontal, 6).padding(.top, 4)
-                    if shown.isEmpty {
+                    // Build 17 (device: Transfers open / scroll hangs ~140 ms): the list is worked out once per render
+                    // (it was filtered + sorted again for every row's divider check), and rows build as they scroll in.
+                    let list = Array(shown.prefix(60))
+                    if list.isEmpty {
                         EmptyCard(title: filter == .myTeams ? L.s("No moves for your teams yet") : L.s("Nothing matches")).card()
                     } else {
-                        VStack(spacing: 0) {
-                            ForEach(shown.prefix(60)) { m in
+                        let lastId = list.last?.id
+                        LazyVStack(spacing: 0) {
+                            ForEach(list) { m in
                                 Button { open(m) } label: { TransferRow(move: m) }.buttonStyle(PressableRowStyle())
-                                if m.id != shown.prefix(60).last?.id { Rectangle().fill(Theme.hairline).frame(height: 1) }
+                                if m.id != lastId { Rectangle().fill(Theme.hairline).frame(height: 1) }
                             }
                         }
                         .padding(.horizontal, 14).padding(.vertical, 4)

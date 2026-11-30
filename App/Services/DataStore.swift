@@ -358,6 +358,23 @@ final class DataStore {
         }
     }
 
+    /// Build 17 (device: search tap hangs 150–166 ms): Search used to load ~100 team lists one by one, each one a
+    /// write to `teams` that re-rendered Search (and every reader) while the user was tapping. Disk copies now land
+    /// in one write; only lists older than a week go to the network (four at a time, as before).
+    func loadTeamsBatch(_ leagues: [String]) async {
+        var add: [String: [TeamInfo]] = [:]
+        for l in leagues where teams[l] == nil {
+            if let disk = await cache.read([TeamInfo].self, key: "tm|" + l) { add[l] = disk.value; fetchedAt["tm|" + l] = disk.savedAt }
+        }
+        if !add.isEmpty { teams.merge(add) { old, _ in old } }
+        let stale = leagues.filter { Date().timeIntervalSince(fetchedAt["tm|" + $0] ?? .distantPast) > 7 * 86_400 }
+        for chunk in stride(from: 0, to: stale.count, by: 4) {
+            await withTaskGroup(of: Void.self) { g in
+                for k in stale[chunk..<min(chunk + 4, stale.count)] { g.addTask { await self.loadTeams(k) } }
+            }
+        }
+    }
+
     func loadTeamPage(_ league: String, teamId: String, force: Bool = false) async {
         let id = league + "#" + teamId, key = "tp|" + id
         if teamPages[id] == nil, let disk = await cache.read(TeamPage.self, key: key) {
