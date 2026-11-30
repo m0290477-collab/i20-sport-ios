@@ -1455,7 +1455,7 @@ Object.assign(routes, b16perf.routes);
 // Build 18: new signings (soccer transfer feed + US league transactions, polled every 15 min, pushed on change).
 const b18sign = require('./b18sign').make({ fetchJSON, UA_MC, FM, fmDate, findTeamId, sim, broadcast, log, dataDir: DATA, UA, fmLeague, tableRows, cached });
 Object.assign(routes, b18sign.routes);
-const b19media = require('./b19media').make({ log });   // build 19: official highlight videos + headlines
+const b19media = require('./b19media').make({ log, broadcast, dataDir: DATA });   // build 19: official highlight videos + headlines (fast poll + WebSub + /events push since 2026-11-30)
 Object.assign(routes, b19media.routes);
 
 const server = http.createServer(async (req, res) => {
@@ -1475,5 +1475,6 @@ const server = http.createServer(async (req, res) => {
 if (require.main === module) {
   server.listen(PORT, HOST, () => log(`i20 relay on ${HOST}:${PORT} · apns ${apnsEnabled() ? 'ON' : 'off'} · leagues ${DEFAULT_LEAGUES.length}`));
   loop();
+  b19media.start();
 }
 module.exports = { logoFile, samePlayer, matchDayCheck, playerAlerts, subFor, cleanSub, endGameSubs, subsStore, onMatchEvent, tokens, unitEvents, snapOf, ALL_KINDS, DEFAULT_KINDS, inQuiet, alertText, server, trimMatch, findMatch, findMatchLegacy, teamSim, teamTokens, soundFor, EVENT_SOUND, sim, sig, matchEvents, leagueCentre, teamCentre, fmDate };

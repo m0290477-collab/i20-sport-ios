@@ -14,10 +14,20 @@
 //   GET /x/news?league=&team=&team2=&player=          publisher RSS headlines naming the team / player (≤8, 10 days)
 //   GET /x/news?league=                               league top headlines (≤8, 10 days)
 //   GET /embed?v=<id>                                 the official YouTube embed player from our own https page
+// Fast media (2026-11-30): publisher RSS + league YouTube channel feeds are polled every 30–60 s (jittered) with
+// conditional requests (ETag / If-Modified-Since, body-hash short-circuit), per-host backoff on 429/5xx/network;
+// YouTube WebSub (pubsubhubbub.appspot.com, free) pushes official-channel uploads within seconds. New items go out
+// on /events as {type:'news'|'video'} and land in:
+//   GET /x/news/latest?league=&limit=&since=          newest publisher headlines (no team needed), newest first
+//   GET /x/videos/latest?league=&limit=&since=        newest official league-channel uploads (no Shorts), newest first
+//   GET /x/media/stats                                poll health + measured delay (first seen − published)
+//   GET|POST /x/websub                                WebSub verification / notifications
+// Google News links are resolved to the publisher's own URL when Google answers (cached), else left as is.
 // Nothing is downloaded or re-hosted: the app plays YouTube's own player; news opens the publisher's page.
 // Every list is empty (never guessed) when nothing matches.
 
 const https = require('https');
+const crypto = require('crypto'); const zlib = require('zlib'); const fs = require('fs'); const path = require('path');
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15';
 
 // Official league channels (verified ids).
@@ -110,16 +120,17 @@ function mentionsPlayer(text, name, teams) {
 const unx = (s) => String(s || '').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&apos;|&#x27;/g, "'")
   .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16))).trim();
 
-function make({ log = () => {} } = {}) {
+function make({ log = () => {}, broadcast = () => {}, dataDir = null } = {}) {
   const cache = new Map(); const inflight = new Map();
   /// Cached with in-flight sharing; a failure is remembered for `negTtl` (no hammering a 403) and an old value is served instead.
-  async function cached(key, ttl, fn, negTtl = 5 * 60000) {
+  /// `gen` (optional): the entry is stale as soon as the source generation moves (a polled feed got a new item).
+  async function cached(key, ttl, fn, negTtl = 5 * 60000, gen) {
     const c = cache.get(key);
-    if (c && Date.now() - c.at < (c.err ? negTtl : ttl)) { if (c.err) throw c.err; return c.v; }
+    if (c && (gen === undefined || c.gen === gen) && Date.now() - c.at < (c.err ? negTtl : ttl)) { if (c.err) throw c.err; return c.v; }
     if (inflight.has(key)) return inflight.get(key);
     const p = (async () => {
-      try { const v = await fn(); cache.set(key, { at: Date.now(), v }); if (cache.size > 1500) cache.delete(cache.keys().next().value); return v; }
-      catch (e) { if (c && !c.err) { cache.set(key, { at: Date.now() - ttl + negTtl, v: c.v }); return c.v; } cache.set(key, { at: Date.now(), err: e }); throw e; }
+      try { const v = await fn(); cache.set(key, { at: Date.now(), v, gen }); if (cache.size > 1500) cache.delete(cache.keys().next().value); return v; }
+      catch (e) { if (c && !c.err) { cache.set(key, { at: Date.now() - ttl + negTtl, v: c.v, gen }); return c.v; } cache.set(key, { at: Date.now(), err: e }); throw e; }
       finally { inflight.delete(key); }
     })();
     inflight.set(key, p); return p;
@@ -136,10 +147,73 @@ function make({ log = () => {} } = {}) {
     });
   }
 
-  // ── videos ────────────────────────────────────────────────────────────────────────────────────────────────
-  /// A channel's long-form uploads (UULF playlist: no Shorts), newest 15.
-  const feed = (cid) => cached('yt:' + cid, 20 * 60000, async () => {
-    const x = await get(`https://www.youtube.com/feeds/videos.xml?playlist_id=UULF${cid.slice(2)}`);
+
+  // ── fast upstream layer ───────────────────────────────────────────────────────────────────────────────────
+  const hosts = new Map();   // host → { until, fails, last }
+  const hostOf = (u) => { try { return new URL(u).host; } catch { return ''; } };
+  const blockedUntil = (u) => { const h = hosts.get(hostOf(u)); return h && h.until > Date.now() ? h.until : 0; };
+  function hostFail(u, why, retryAfter) {
+    const k = hostOf(u); const h = hosts.get(k) || { fails: 0 }; h.fails++; h.last = String(why);
+    const ra = Number(retryAfter); const base = ra > 0 ? Math.min(ra, 1800) * 1000 : Math.min(15 * 60000, 30000 * 2 ** (h.fails - 1));
+    h.until = Date.now() + base * (0.85 + Math.random() * 0.3); hosts.set(k, h);
+    if (h.fails <= 3 || h.fails % 10 === 0) log('b21 backoff', k, why, Math.round(base / 1000) + 's', 'x' + h.fails);
+  }
+  const hostOk = (u) => { const k = hostOf(u); if (hosts.has(k)) hosts.delete(k); };
+  /// Conditional GET (If-None-Match / If-Modified-Since), gzip, ≤3 redirects. Resolves { status, body, etag, lm, retryAfter }.
+  function cget(url, prev = {}, ms = 8000, extra = {}, hops = 0) {
+    return new Promise((resolve, reject) => {
+      const headers = { 'User-Agent': UA, 'Accept-Language': 'en-US,en;q=0.9', 'Accept-Encoding': 'gzip', ...extra };
+      if (prev.etag) headers['If-None-Match'] = prev.etag;
+      if (prev.lm) headers['If-Modified-Since'] = prev.lm;
+      const req = https.get(url, { maxHeaderSize: 262144, headers }, (r) => {
+        if (r.statusCode >= 300 && r.statusCode < 400 && r.statusCode !== 304 && r.headers.location && hops < 3) {
+          r.resume(); return resolve(cget(new URL(r.headers.location, url).href, prev, ms, extra, hops + 1));
+        }
+        const chunks = []; let n = 0;
+        r.on('data', (d) => { chunks.push(d); n += d.length; if (n > 4e6) req.destroy(new Error('too big')); });
+        r.on('end', () => {
+          let buf = Buffer.concat(chunks);
+          try { if (/gzip/i.test(r.headers['content-encoding'] || '')) buf = zlib.gunzipSync(buf); } catch (e) { return reject(e); }
+          resolve({ status: r.statusCode, body: buf.toString('utf8'), etag: r.headers.etag || null, lm: r.headers['last-modified'] || null, retryAfter: r.headers['retry-after'] });
+        });
+      });
+      req.setTimeout(ms, () => req.destroy(new Error('timeout'))); req.on('error', reject);
+    });
+  }
+  const sha = (x) => crypto.createHash('sha1').update(x).digest('base64url');
+
+  // Polled feeds. A feed's first good read only primes it (nothing is "new" at boot); later reads push what is new.
+  const polled = new Map();   // url → feed state
+  const gen = { news: 0, yt: 0 };
+  const stats = { delays: [], pushed: { news: 0, video: 0 }, websub: { notes: 0, bad: 0, verified: {} }, started: null };
+  const seenNews = new Map();  // fold(title)|link → first-seen ms (across feeds: one story, one push)
+  const seenVid = new Map();   // videoId → { at, via }
+  const ytExtra = new Map();   // channelId → Map(videoId → item) (WebSub arrivals the cached feed has not caught up with)
+  const trim = (m, n) => { while (m.size > n) m.delete(m.keys().next().value); };
+  const sportLeagues = (sport) => Object.keys(LEAGUE_WORD).filter((l) => l.startsWith(sport + '/'));
+  const chLeagues = (cid) => Object.keys(LEAGUE_CH).filter((l) => LEAGUE_CH[l].includes(cid));
+  function recordDelay(kind, src, it, via) {
+    const pub = Date.parse(it.published || ''); if (!Number.isFinite(pub)) return;
+    const d = Math.round((Date.now() - pub) / 1000); if (d > 6 * 3600 || d < -600) return;   // older = a re-dated story, not a new one
+    stats.delays.push({ kind, src, title: String(it.title).slice(0, 90), published: it.published, seen: new Date().toISOString(), delaySec: d, via });
+    if (stats.delays.length > 200) stats.delays.shift();
+  }
+  const toClients = (leagues) => (c) => !c.leagues || c.leagues.size === 0 || leagues.some((l) => c.leagues.has(l));
+
+  function parseNews(src, x) {
+    return [...x.matchAll(/<item[\s>]([\s\S]*?)<\/item>/g)].map((m) => {
+      const i = m[1];
+      const link = unx((i.match(/<link>([\s\S]*?)<\/link>/) || [])[1]);
+      const source = unx((i.match(/<source[^>]*>([\s\S]*?)<\/source>/) || [])[1]).replace(/\s+/g, ' ') || src;
+      let title = unx((i.match(/<title>([\s\S]*?)<\/title>/) || [])[1]).replace(/\s+/g, ' ');
+      if (source !== src && title.endsWith(' - ' + source)) title = title.slice(0, -(source.length + 3));
+      return { title, desc: unx((i.match(/<description>([\s\S]*?)<\/description>/) || [])[1]).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 300),
+        link, source, published: (() => { const d = new Date(unx((i.match(/<pubDate>([\s\S]*?)<\/pubDate>/) || [])[1])); return isNaN(d) ? null : d.toISOString(); })(),
+        thumb: (i.match(/<media:thumbnail[^>]*url="([^"]+)"/) || i.match(/<media:content[^>]*url="([^"]+)"/) || i.match(/<enclosure[^>]*url="([^"]+)"/) || [])[1] || null };
+    }).filter((n) => n.title && /^https:\/\//.test(n.link) && !/\/(sounds|iplayer|programmes|betting)\//.test(n.link)
+      && !/latest .*news from|wiretap$|^(live|watch live)\b/i.test(n.title));
+  }
+  function parseYT(cid, x) {
     const channel = unx((x.match(/<author>\s*<name>([\s\S]*?)<\/name>/) || [])[1]);
     return [...x.matchAll(/<entry>([\s\S]*?)<\/entry>/g)].map((m) => {
       const e = m[1];
@@ -147,7 +221,191 @@ function make({ log = () => {} } = {}) {
         published: (e.match(/<published>([^<]+)<\/published>/) || [])[1], channel, channelId: cid, exact: true,
         thumb: (e.match(/<media:thumbnail url="([^"]+)"/) || [])[1] || null, desc: unx((e.match(/<media:description>([\s\S]*?)<\/media:description>/) || [])[1]).slice(0, 400) };
     }).filter((v) => v.videoId && v.title);
-  });
+  }
+  const newsKey = (n) => fold(n.title).slice(0, 60);
+  const pubNews = (n, f) => ({ id: sha(n.link).slice(0, 12), title: n.title, link: n.link, source: n.source, published: n.published, thumb: n.thumb,
+    sport: f.sport, seen: n.seen ? new Date(n.seen).toISOString() : null });
+  const LIVEISH = /🔴|\blive\b|livestream|watchalong|premiere/i;
+  const pubVid = (v) => ({ videoId: v.videoId, title: v.title, published: v.published, channel: v.channel, channelId: v.channelId, leagues: chLeagues(v.channelId),
+    thumb: v.thumb || `https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg`, seen: seenVid.get(v.videoId) ? new Date(seenVid.get(v.videoId).at).toISOString() : null });
+  const videoOk = (v) => !SHORTISH.test(v.title + ' ' + (v.desc || '')) && !LIVEISH.test(v.title);
+
+  function ingestNews(f, items) {
+    const now = Date.now(); const fresh = [];
+    for (const n of items) {
+      const k = newsKey(n);
+      if (!seenNews.has(k)) { seenNews.set(k, now); if (f.primed) fresh.push(n); }
+      n.seen = seenNews.get(k);
+    }
+    trim(seenNews, 4000);
+    f.items = items; f.primed = true;
+    if (!fresh.length) return;
+    gen.news++;
+    for (const n of fresh) {
+      recordDelay('news', f.src, n, 'poll');
+      if (Date.now() - Date.parse(n.published || 0) > 36 * 3600000) continue;   // an old story re-surfacing is not news
+      stats.pushed.news++;
+      broadcast({ type: 'news', sport: f.sport, leagues: sportLeagues(f.sport), item: pubNews(n, f) }, toClients(sportLeagues(f.sport)));
+    }
+    log('b21 news +' + fresh.length, f.src, f.sport);
+  }
+  async function ingestVideos(cid, items, via, primed) {
+    const fresh = [];
+    for (const v of items) {
+      if (!seenVid.has(v.videoId)) { seenVid.set(v.videoId, { at: Date.now(), via }); if (primed) fresh.push(v); }
+    }
+    trim(seenVid, 6000);
+    if (!fresh.length) return;
+    gen.yt++;
+    for (const v of fresh) {
+      recordDelay('video', v.channel || cid, v, via);
+      if (!videoOk(v) || Date.now() - Date.parse(v.published || 0) > 2 * 864e5) continue;
+      if ((await embeddable(v.videoId)) === false) continue;
+      stats.pushed.video++;
+      broadcast({ type: 'video', leagues: chLeagues(cid), item: pubVid(v) }, toClients(chLeagues(cid)));
+    }
+    log('b21 video +' + fresh.length, via, cid);
+  }
+
+  async function pollOne(f) {
+    const until = blockedUntil(f.url); if (until) return until - Date.now() + 500;
+    if (f.slowUntil > Date.now()) return f.slowUntil - Date.now();
+    f.polls++; const t0 = Date.now();
+    try {
+      const r = await cget(f.url, f, 8000);
+      f.ms = Date.now() - t0; f.last = r.status; f.at = Date.now();
+      if (r.status === 304) { f.n304++; hostOk(f.url); return null; }
+      if (r.status === 429 || r.status >= 500) { f.errors++; hostFail(f.url, r.status, r.retryAfter); return blockedUntil(f.url) - Date.now() + 500; }
+      if (r.status !== 200) { f.errors++; f.slowUntil = Date.now() + 10 * 60000; return null; }   // 403 / 404: this url only, slowly
+      hostOk(f.url); f.ok = Date.now(); f.etag = r.etag; f.lm = r.lm;
+      const h = sha(r.body); if (h === f.hash) { f.same++; return null; }
+      f.hash = h; f.n200++;
+      if (f.kind === 'news') ingestNews(f, parseNews(f.src, r.body));
+      else { const items = parseYT(f.cid, r.body); f.items = items; const was = f.primed; f.primed = true; await ingestVideos(f.cid, items, 'poll', was); }
+    } catch (e) { f.errors++; f.last = e.message; hostFail(f.url, e.message); return blockedUntil(f.url) - Date.now() + 500; }
+    return null;
+  }
+  let running = false;
+  function schedule(f, wait) {
+    clearTimeout(f.timer);
+    f.timer = setTimeout(async () => {
+      const w = await pollOne(f).catch(() => null);
+      schedule(f, w != null ? Math.max(w, 5000) : f.every[0] + Math.random() * (f.every[1] - f.every[0]));
+    }, wait);
+    if (f.timer.unref) f.timer.unref();
+  }
+  function addFeed(o) {
+    if (polled.has(o.url)) return polled.get(o.url);
+    const f = { items: [], primed: false, polls: 0, n200: 0, n304: 0, same: 0, errors: 0, etag: null, lm: null, hash: null, at: 0, ok: 0, slowUntil: 0, ...o };
+    polled.set(f.url, f); return f;
+  }
+  for (const [sport, list] of Object.entries(NEWS)) for (const [src, url] of list) addFeed({ url, kind: 'news', src, sport, every: [30000, 60000] });
+  const ytUrl = (cid) => `https://www.youtube.com/feeds/videos.xml?playlist_id=UULF${cid.slice(2)}`;
+  for (const cid of new Set(Object.values(CH))) addFeed({ url: ytUrl(cid), kind: 'yt', cid, src: cid, every: [45000, 60000] });
+  const kick = (cid, ms) => { const f = polled.get(ytUrl(cid)); if (f && running) schedule(f, ms); };
+
+  // ── YouTube WebSub ────────────────────────────────────────────────────────────────────────────────────────
+  const HUB = 'https://pubsubhubbub.appspot.com/subscribe';
+  const WEBSUB_BASE = (process.env.WEBSUB_BASE || 'https://i24i.com/srv').replace(/\/+$/, '');
+  const topicOf = (cid) => `https://www.youtube.com/xml/feeds/videos.xml?channel_id=${cid}`;
+  let secret = null;
+  function websubSecret() {
+    if (secret) return secret;
+    const f = dataDir && path.join(dataDir, 'websub.secret');
+    try { if (f && fs.existsSync(f)) secret = fs.readFileSync(f, 'utf8').trim(); } catch {}
+    if (!secret) { secret = crypto.randomBytes(24).toString('hex'); try { if (f) fs.writeFileSync(f, secret, { mode: 0o600 }); } catch {} }
+    return secret;
+  }
+  function hubPost(cid, mode = 'subscribe') {
+    const body = new URLSearchParams({ 'hub.callback': `${WEBSUB_BASE}/x/websub?c=${cid}`, 'hub.topic': topicOf(cid), 'hub.verify': 'async',
+      'hub.mode': mode, 'hub.secret': websubSecret(), 'hub.lease_seconds': '432000' }).toString();
+    return new Promise((resolve) => {
+      const r = https.request(HUB, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Content-Length': Buffer.byteLength(body), 'User-Agent': UA } }, (x) => {
+        x.resume(); x.on('end', () => resolve(x.statusCode));
+      });
+      r.setTimeout(10000, () => r.destroy(new Error('timeout'))); r.on('error', () => resolve(0)); r.end(body);
+    });
+  }
+  async function subscribeAll() {
+    for (const cid of new Set(Object.values(CH))) {
+      const st = stats.websub.verified[cid];
+      if (st && st.expires - Date.now() > 36 * 3600000) continue;
+      const code = await hubPost(cid); if (code !== 202 && code !== 204) log('b21 websub subscribe', cid, code);
+      await new Promise((r) => setTimeout(r, 300));
+    }
+  }
+  /// Shorts answer 200 on /shorts/<id>; long-form videos redirect to /watch.
+  const isShort = (id) => cached('sh:' + id, 7 * 864e5, () => new Promise((resolve) => {
+    const r = https.request(`https://www.youtube.com/shorts/${id}`, { method: 'HEAD', headers: { 'User-Agent': UA, Cookie: 'CONSENT=YES+1; SOCS=CAI' } }, (x) => { x.resume(); resolve(x.statusCode === 200); });
+    r.setTimeout(6000, () => r.destroy()); r.on('error', () => resolve(null)); r.end();
+  }));
+  async function onNotify(xml) {
+    for (const m of xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)) {
+      const e = m[1];
+      const v = { videoId: (e.match(/<yt:videoId>([\w-]+)<\/yt:videoId>/) || [])[1], channelId: (e.match(/<yt:channelId>([\w-]+)<\/yt:channelId>/) || [])[1],
+        title: unx((e.match(/<title>([\s\S]*?)<\/title>/) || [])[1]), published: (e.match(/<published>([^<]+)<\/published>/) || [])[1],
+        channel: unx((e.match(/<author>\s*<name>([\s\S]*?)<\/name>/) || [])[1]), desc: '', thumb: null, exact: true, via: 'websub' };
+      if (!v.videoId || !v.channelId || !Object.values(CH).includes(v.channelId)) continue;
+      kick(v.channelId, 20000);   // the cached feed catches up later; it also supplies the description
+      if (seenVid.has(v.videoId) || Date.now() - Date.parse(v.published || 0) > 2 * 864e5) continue;
+      if ((await isShort(v.videoId)) !== false) continue;   // Shorts (or unknown) never reach the lists
+      const mp = ytExtra.get(v.channelId) || new Map(); mp.set(v.videoId, v); trim(mp, 30); ytExtra.set(v.channelId, mp);
+      await ingestVideos(v.channelId, [v], 'websub', true);
+    }
+  }
+  /// A channel's items: its polled feed (newest 15 long-form) + WebSub arrivals not in it yet.
+  function channelItems(cid) {
+    const f = polled.get(ytUrl(cid)); const base = (f && f.items) || [];
+    const ids = new Set(base.map((v) => v.videoId));
+    return [...[...(ytExtra.get(cid) || new Map()).values()].filter((v) => !ids.has(v.videoId)), ...base];
+  }
+
+  // ── Google News links → publisher URL ─────────────────────────────────────────────────────────────────────
+  const GN_COOKIE = { Cookie: 'CONSENT=YES+1; SOCS=CAI' };
+  const gnResolve = (link) => {
+    const id = (String(link).match(/^https:\/\/news\.google\.com\/(?:rss\/)?articles\/([\w-]+)/) || [])[1];
+    if (!id) return Promise.resolve(link);
+    return cached('gn:' + id, 30 * 864e5, async () => {
+      if (blockedUntil('https://news.google.com/')) throw new Error('backoff');
+      const p = await cget(`https://news.google.com/articles/${id}?hl=en-US&gl=US&ceid=US:en`, {}, 8000, GN_COOKIE);
+      if (p.status !== 200) { if (p.status === 429 || p.status >= 500) hostFail('https://news.google.com/', p.status, p.retryAfter); throw new Error('HTTP ' + p.status); }
+      const sg = (p.body.match(/data-n-a-sg="([^"]+)"/) || [])[1], ts = (p.body.match(/data-n-a-ts="([^"]+)"/) || [])[1];
+      if (!sg || !ts) throw new Error('no sig');
+      const inner = `["garturlreq",[["X","X",["X","X"],null,null,1,1,"US:en",null,1,null,null,null,null,null,0,1],"X","X",1,[1,1,1],1,1,null,0,0,null,0],"${id}",${ts},"${sg}"]`;
+      const body = 'f.req=' + encodeURIComponent(JSON.stringify([[['Fbv4je', inner, null, 'generic']]]));
+      const txt = await new Promise((resolve, reject) => {
+        const r = https.request('https://news.google.com/_/DotsSplashUi/data/batchexecute', { method: 'POST', headers: { 'User-Agent': UA,
+          'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8', 'Content-Length': Buffer.byteLength(body), ...GN_COOKIE } }, (x) => {
+          let b = ''; x.setEncoding('utf8'); x.on('data', (d) => { b += d; }); x.on('end', () => (x.statusCode === 200 ? resolve(b) : reject(new Error('HTTP ' + x.statusCode))));
+        });
+        r.setTimeout(8000, () => r.destroy(new Error('timeout'))); r.on('error', reject); r.end(body);
+      });
+      const j = JSON.parse(txt.split('\n\n')[1]); const u = JSON.parse(j[0][2])[1];
+      if (!/^https?:\/\//.test(u)) throw new Error('no url');
+      return u.replace(/^http:\/\//, 'https://');
+    }, 6 * 3600000).catch(() => link);
+  };
+  /// Resolve up to `n` Google News links, waiting at most `ms` (the rest stay Google links and resolve in the background).
+  async function resolveLinks(items, n = 8, ms = 3500) {
+    const todo = items.slice(0, n).filter((x) => /^https:\/\/news\.google\.com\//.test(x.link));
+    if (!todo.length) return items;
+    const all = Promise.all(todo.map(async (x) => { const u = await gnResolve(x.link); if (u !== x.link) x.link = u; }));
+    await Promise.race([all, new Promise((r) => setTimeout(r, ms))]);
+    return items;
+  }
+
+  // ── videos ────────────────────────────────────────────────────────────────────────────────────────────────
+  /// A channel's long-form uploads (UULF playlist: no Shorts), newest 15.
+  /// League channels come from the 30–60 s poller (+ WebSub); club channels are read on demand (3 min).
+  const feed = (cid) => {
+    const f = polled.get(ytUrl(cid));
+    if (f && f.primed && Date.now() - f.ok < 15 * 60000) return Promise.resolve(channelItems(cid));
+    return cached('yt:' + cid, 3 * 60000, async () => {
+      const r = await cget(ytUrl(cid), {}, 9000);
+      if (r.status !== 200) throw Object.assign(new Error('HTTP ' + r.status), { status: r.status });
+      return parseYT(cid, r.body);
+    });
+  };
   const ago = (s) => {   // "19h ago", "2 days ago", "Streamed 3w ago" → ISO (approximate)
     const m = String(s || '').match(/(\d+)\s*(second|minute|hour|day|week|month|year|sec|min|mo|s|m|h|d|w|y)s?\b/i); if (!m) return null;
     const u = m[2].toLowerCase(); const n = +m[1];
@@ -274,27 +532,29 @@ function make({ log = () => {} } = {}) {
   const videosCached = (league, home, away, kickoff, team) => {
     const ko = Date.parse(kickoff || ''); const done = Number.isFinite(ko) && Date.now() - ko > 6 * 3600000;
     return cached(`vf:${league}|${fold(home)}|${fold(away)}|${kickoff}|${fold(team)}`, done ? 60 * 60000 : 20 * 60000,
-      () => videosFor(league, home, away, kickoff, team)).then((v) => {
+      () => videosFor(league, home, away, kickoff, team), 5 * 60000, gen.yt).then((v) => {
       // an empty answer is retried sooner (uploads land an hour or two after the final whistle)
       const e = cache.get(`vf:${league}|${fold(home)}|${fold(away)}|${kickoff}|${fold(team)}`); if (!v.length && e && !e.empty) { e.at -= (done ? 50 : 10) * 60000; e.empty = true; } return v;
     });
   };
 
   // ── news ──────────────────────────────────────────────────────────────────────────────────────────────────
-  const newsFeed = (src, url) => cached('nf:' + url, 15 * 60000, async () => {
-    const x = await get(url, 9000);
-    return [...x.matchAll(/<item[\s>]([\s\S]*?)<\/item>/g)].map((m) => {
-      const i = m[1];
-      const link = unx((i.match(/<link>([\s\S]*?)<\/link>/) || [])[1]);
-      const source = unx((i.match(/<source[^>]*>([\s\S]*?)<\/source>/) || [])[1]).replace(/\s+/g, ' ') || src;
-      let title = unx((i.match(/<title>([\s\S]*?)<\/title>/) || [])[1]).replace(/\s+/g, ' ');
-      if (source !== src && title.endsWith(' - ' + source)) title = title.slice(0, -(source.length + 3));
-      return { title, desc: unx((i.match(/<description>([\s\S]*?)<\/description>/) || [])[1]).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 300),
-        link, source, published: (() => { const d = new Date(unx((i.match(/<pubDate>([\s\S]*?)<\/pubDate>/) || [])[1])); return isNaN(d) ? null : d.toISOString(); })(),
-        thumb: (i.match(/<media:thumbnail[^>]*url="([^"]+)"/) || i.match(/<media:content[^>]*url="([^"]+)"/) || i.match(/<enclosure[^>]*url="([^"]+)"/) || [])[1] || null };
-    }).filter((n) => n.title && /^https:\/\//.test(n.link) && !/\/(sounds|iplayer|programmes|betting)\//.test(n.link)
-      && !/latest .*news from|wiretap$|^(live|watch live)\b/i.test(n.title));
-  });
+  /// Publisher feeds come from the 30–60 s poller; anything else (Google News searches) is read on demand, 5 min,
+  /// with its own conditional request.
+  const newsFeed = (src, url) => {
+    const f = polled.get(url);
+    if (f && f.primed && Date.now() - f.ok < 15 * 60000) return Promise.resolve(f.items);
+    const prev = {};
+    return cached('nf:' + url, f ? 60000 : 5 * 60000, async () => {
+      if (blockedUntil(url)) throw new Error('backoff');
+      const r = await cget(url, prev, 9000);
+      if (r.status === 429 || r.status >= 500) { hostFail(url, r.status, r.retryAfter); throw new Error('HTTP ' + r.status); }
+      if (r.status !== 200) throw Object.assign(new Error('HTTP ' + r.status), { status: r.status });
+      hostOk(url); const items = parseNews(src, r.body);
+      if (f) ingestNews(f, items);
+      return items;
+    });
+  };
   const SPORT_WORD = { soccer: 'football', basketball: 'NBA', football: 'NFL', hockey: 'NHL', baseball: 'MLB' };
   async function newsFor(league, teams, player) {
     const sport = String(league || '').split('/')[0];
@@ -325,12 +585,49 @@ function make({ log = () => {} } = {}) {
       items.sort((a, b) => Date.parse(b.published || 0) - Date.parse(a.published || 0));
       const per = new Map(); items = items.filter((n) => { const c = (per.get(n.source) || 0) + 1; per.set(n.source, c); return c <= 4; });
     }
-    return items.slice(0, 8).map(({ desc, ...n }) => n);
+    items = items.slice(0, 8).map(({ desc, seen, ...n }) => ({ ...n }));
+    return resolveLinks(items);
+  }
+
+  // ── newest-first lists (no team needed) ────────────────────────────────────────────────────────────────────
+  function latestNews(league, limit, since) {
+    const sport = league ? String(league).split('/')[0] : '';
+    const fs_ = [...polled.values()].filter((f) => f.kind === 'news' && (!sport || f.sport === sport));
+    let items = fs_.flatMap((f) => f.items.map((n) => ({ n, f })));
+    if (LEAGUE_KW[league]) {
+      const kw = LEAGUE_KW[league]; const hit = items.filter(({ n }) => kw.some((k) => (' ' + fold(n.title + ' ' + n.desc) + ' ').includes(' ' + k + ' ')));
+      if (hit.length >= 3) items = hit;
+    }
+    const t = (x) => Date.parse(x.n.published || '') || x.n.seen || 0;
+    items.sort((a, b) => t(b) - t(a));
+    const seen = new Set(); const sinceT = Date.parse(since || '');
+    return items.filter(({ n }) => { const k = newsKey(n); if (seen.has(k)) return false; seen.add(k); return true; })
+      .filter((x) => !Number.isFinite(sinceT) || t(x) > sinceT).filter((x) => Date.now() - t(x) < 10 * 864e5)
+      .slice(0, limit).map(({ n, f }) => pubNews(n, f));
+  }
+  async function latestVideos(league, limit, since) {
+    const chs = league ? (LEAGUE_CH[league] || []) : [...new Set(Object.values(CH))];
+    const sinceT = Date.parse(since || '');
+    const seen = new Set();
+    let items = chs.flatMap((c) => channelItems(c)).filter((v) => { if (seen.has(v.videoId)) return false; seen.add(v.videoId); return true; })
+      .filter(videoOk).filter((v) => !Number.isFinite(sinceT) || Date.parse(v.published) > sinceT);
+    items.sort((a, b) => Date.parse(b.published) - Date.parse(a.published));
+    items = items.slice(0, limit + 6);
+    const ok = await Promise.race([Promise.all(items.map((v) => embeddable(v.videoId))), new Promise((r) => setTimeout(() => r(null), 4000))]);
+    return items.filter((_, i) => !ok || ok[i] !== false).slice(0, limit).map(pubVid);
   }
 
   const json = (res, code, obj, cache = 'public, max-age=600') => {
     res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': cache }); res.end(JSON.stringify(obj));
   };
+  const lastUpdate = (kind) => { const t = Math.max(0, ...[...polled.values()].filter((f) => f.kind === kind).map((f) => f.at)); return t ? new Date(t).toISOString() : null; };
+  function etagJson(req, res, obj) {
+    const body = JSON.stringify(obj); const tag = '"' + sha(body).slice(0, 22) + '"';
+    const h = { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=5, must-revalidate', ETag: tag, 'Access-Control-Allow-Origin': '*', 'Access-Control-Expose-Headers': 'ETag' };
+    const inm = String(req.headers['if-none-match'] || '');
+    if (inm && inm.split(',').map((x) => x.trim().replace(/^W\//, '')).includes(tag)) { res.writeHead(304, h); return res.end(); }
+    res.writeHead(200, h); res.end(body);
+  }
   const q = (url, k, n = 80) => String(url.searchParams.get(k) || '').normalize('NFC').replace(/[^\p{L}\p{N}_\-:.\/#,+ '&]/gu, '').slice(0, n);
 
   const EMBED = (id) => `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
@@ -348,23 +645,77 @@ setTimeout(function(){if(!window.YT||!YT.Player)post('error:load')},8000);
     'GET /x/videos': async (req, res, url) => {
       try {
         const v = await videosCached(q(url, 'league', 40), q(url, 'home'), q(url, 'away'), q(url, 'kickoff', 30), q(url, 'team'));
-        json(res, 200, { videos: v }, v.length ? 'public, max-age=900' : 'public, max-age=120');
+        json(res, 200, { videos: v }, 'public, max-age=15');
       } catch (e) { log('b20m videos', e.message); json(res, 200, { videos: [] }, 'no-store'); }
     },
     'GET /x/news': async (req, res, url) => {
       try {
         const teams = ['team', 'team2'].map((k) => q(url, k)).filter(Boolean);
         const n = await cached(`nw:${q(url, 'league', 40)}|${teams.map(fold).join(',')}|${fold(q(url, 'player'))}`, 10 * 60000,
-          () => newsFor(q(url, 'league', 40), teams, q(url, 'player')));
-        json(res, 200, { news: n }, n.length ? 'public, max-age=600' : 'public, max-age=120');
+          () => newsFor(q(url, 'league', 40), teams, q(url, 'player')), 5 * 60000, gen.news);
+        json(res, 200, { news: n }, 'public, max-age=15');
       } catch (e) { log('b20m news', e.message); json(res, 200, { news: [] }, 'no-store'); }
+    },
+    'GET /x/news/latest': (req, res, url) => {
+      const lim = Math.max(1, Math.min(50, parseInt(url.searchParams.get('limit'), 10) || 20));
+      const n = latestNews(q(url, 'league', 40), lim, q(url, 'since', 40));
+      etagJson(req, res, { news: n, updated: lastUpdate('news') });
+    },
+    'GET /x/videos/latest': async (req, res, url) => {
+      try {
+        const lim = Math.max(1, Math.min(50, parseInt(url.searchParams.get('limit'), 10) || 20));
+        const v = await latestVideos(q(url, 'league', 40), lim, q(url, 'since', 40));
+        etagJson(req, res, { videos: v, updated: lastUpdate('yt') });
+      } catch (e) { log('b21 videos/latest', e.message); json(res, 200, { videos: [] }, 'no-store'); }
+    },
+    'GET /x/media/stats': (req, res) => {
+      const d = stats.delays.map((x) => x.delaySec).sort((a, b) => a - b);
+      const med = (arr) => (arr.length ? arr[Math.floor(arr.length / 2)] : null);
+      const by = (k) => stats.delays.filter((x) => x.kind === k).map((x) => x.delaySec).sort((a, b) => a - b);
+      json(res, 200, { started: stats.started, pushed: stats.pushed,
+        delay: { all: { n: d.length, medianSec: med(d) }, news: { n: by('news').length, medianSec: med(by('news')) }, video: { n: by('video').length, medianSec: med(by('video')) } },
+        recent: stats.delays.slice(-25).reverse(),
+        websub: { notes: stats.websub.notes, bad: stats.websub.bad, verified: Object.keys(stats.websub.verified).length, channels: new Set(Object.values(CH)).size },
+        backoff: [...hosts.entries()].map(([h, x]) => ({ host: h, fails: x.fails, last: x.last, untilSec: Math.max(0, Math.round((x.until - Date.now()) / 1000)) })),
+        feeds: [...polled.values()].map((f) => ({ src: f.src, kind: f.kind, sport: f.sport, last: f.last, polls: f.polls, n200: f.n200, n304: f.n304, same: f.same, errors: f.errors,
+          items: f.items.length, ms: f.ms, agoSec: f.at ? Math.round((Date.now() - f.at) / 1000) : null, validators: !!(f.etag || f.lm) })) }, 'no-store');
+    },
+    'GET /x/websub': (req, res, url) => {
+      const mode = url.searchParams.get('hub.mode'), topic = url.searchParams.get('hub.topic') || '', ch = url.searchParams.get('hub.challenge') || '';
+      const cid = (topic.match(/channel_id=([\w-]+)/) || [])[1];
+      if (mode === 'subscribe' && cid && Object.values(CH).includes(cid) && /^[\w\-.~]{1,200}$/.test(ch)) {
+        const lease = parseInt(url.searchParams.get('hub.lease_seconds'), 10) || 432000;
+        stats.websub.verified[cid] = { at: Date.now(), expires: Date.now() + lease * 1000 };
+        res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end(ch);
+      }
+      res.writeHead(404); res.end();
+    },
+    'POST /x/websub': (req, res) => {
+      const chunks = []; let n = 0;
+      req.on('data', (d) => { n += d.length; if (n > 512 * 1024) req.destroy(); else chunks.push(d); });
+      req.on('end', () => {
+        res.writeHead(204); res.end();
+        const body = Buffer.concat(chunks);
+        const sig = String(req.headers['x-hub-signature'] || '');
+        const want = 'sha1=' + crypto.createHmac('sha1', websubSecret()).update(body).digest('hex');
+        if (sig.length !== want.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(want))) { stats.websub.bad++; return; }
+        stats.websub.notes++;
+        onNotify(body.toString('utf8')).catch((e) => log('b21 websub', e.message));
+      });
     },
     'GET /embed': (req, res, url) => {
       const id = String(url.searchParams.get('v') || ''); if (!/^[\w-]{6,20}$/.test(id)) { res.writeHead(400); return res.end('bad'); }
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=86400' }); res.end(EMBED(id));
     },
   };
-  return { routes, videosFor, newsFor, candidates, clubChannel };
+  /// Start polling (staggered over the first ~20 s) and WebSub. Not started on require (tests).
+  function start() {
+    if (running) return; running = true; stats.started = new Date().toISOString();
+    let i = 0; for (const f of polled.values()) schedule(f, 500 + (i++) * 900 + Math.random() * 500);
+    setTimeout(() => subscribeAll().catch((e) => log('b21 websub', e.message)), 8000).unref?.();
+    setInterval(() => subscribeAll().catch(() => {}), 12 * 3600000).unref?.();
+  }
+  return { routes, videosFor, newsFor, candidates, clubChannel, start, latestNews, latestVideos, stats };
 }
 
 module.exports = { make, aliases, mentions };
