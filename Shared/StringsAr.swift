@@ -1469,6 +1469,8 @@ extension L {
         "Pitch (default)": "الملعب (الافتراضي)",
         "Night": "ليلي",
         "Classic": "الكلاسيكي",
+        "Joined %@": "انضم %@",
+        "Left %@": "غادر %@",
         // b19-end
     ]
 }

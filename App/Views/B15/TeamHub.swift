@@ -226,43 +226,75 @@ struct TeamTransfersSection: View {
     }
 
     /// Player part opens his profile; the other club (crest + name) opens that club's team page.
+    /// Build 19 (owner): fixed columns, one line each, nothing wraps. Left: photo | name / position · "Joined <date>".
+    /// Right (right-aligned): fee / From|To crest club / "Until <year>". Fields the feed lacks are left out.
     private func row(_ t: TeamTransfer) -> some View {
-        HStack(spacing: 12) {
+        HStack(alignment: .center, spacing: 10) {
             Button {
                 guard !t.playerId.isEmpty else { return }
                 router.push(PlayerRef(leagueKey: leagueKey, athleteId: "fm" + t.playerId, name: t.name, fmId: t.playerId, photo: t.photo))
             } label: {
-                HStack(spacing: 12) {
+                HStack(spacing: 10) {
                     BoxHeadshot(url: t.photo, jersey: nil, color: color).scaleEffect(40 / 28).frame(width: 40, height: 40)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(t.name).font(.rounded(15, .bold)).foregroundStyle(DS.pearl).lineLimit(1)
-                        if let p = t.position, !p.isEmpty { Text(p).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(DS.slate) }
+                        Text(t.name).font(.rounded(15, .bold)).foregroundStyle(DS.pearl).lineLimit(1).truncationMode(.tail)
+                        let line2 = [t.position.flatMap { $0.isEmpty ? nil : $0 },
+                                     t.date.map { L.f(t.incoming ? "Joined %@" : "Left %@", Self.fullDate($0)) }].compactMap { $0 }.joined(separator: " · ")
+                        if !line2.isEmpty {
+                            Text(line2).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(DS.slate).lineLimit(1).minimumScaleFactor(0.85)
+                        }
                     }
                     Spacer(minLength: 0)
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(PressableRowStyle())
-            VStack(alignment: .trailing, spacing: 4) {
-                Button { Links.team(t.club, leagueKey: nil, store: store, router: router) } label: {
-                    HStack(spacing: 5) {
-                        Text(t.incoming ? L.s("From") : L.s("To")).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(DS.slate)
-                        TeamLogo(url: t.crest, size: 16, fallbackText: String(t.club.prefix(3)))
-                        Text(t.club).font(.system(size: 13, weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1)
+            .layoutPriority(1)
+            VStack(alignment: .trailing, spacing: 3) {
+                Text(t.feeText).font(.num(15, .heavy)).monospacedDigit().lineLimit(1)
+                    .foregroundStyle(t.loan ? Color(red: 0.55, green: 0.7, blue: 1) : t.free ? Theme.secondary : Theme.gold)
+                if !t.club.isEmpty {
+                    Button { Links.team(t.club, leagueKey: nil, store: store, router: router) } label: {
+                        HStack(spacing: 4) {
+                            Text(t.incoming ? L.s("From") : L.s("To")).font(.system(size: 11, weight: .semibold)).foregroundStyle(DS.slate)
+                            TeamLogo(url: t.crest, size: 15, fallbackText: String(t.club.prefix(3)))
+                            Text(Self.shortClub(t.club)).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1).truncationMode(.tail)
+                        }
+                        .contentShape(Rectangle())
                     }
-                    .contentShape(Rectangle())
+                    .buttonStyle(PressableRowStyle())
                 }
-                .buttonStyle(PressableRowStyle())
-                HStack(spacing: 6) {
-                    // Build 18: contract length when the feed has it.
-                    if t.incoming, let y = t.until.flatMap({ Int($0.prefix(4)) }) { Text(L.f("Until %@", String(y))).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(DS.mist) }
-                    if let d = t.date { Text(GameText.shortDate(d)).font(.system(size: 11.5, weight: .medium)).foregroundStyle(DS.slate) }
-                    Text(t.feeText).font(.num(15, .heavy)).monospacedDigit()
-                        .foregroundStyle(t.loan ? Color(red: 0.55, green: 0.7, blue: 1) : t.free ? Theme.secondary : Theme.gold)
+                if let y = t.until.flatMap({ Int($0.prefix(4)) }) {
+                    Text(L.f("Until %@", Self.year(y))).font(.system(size: 11, weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1)
                 }
             }
-            .frame(maxWidth: 170, alignment: .trailing)
+            .frame(width: 128, alignment: .trailing)
         }
         .padding(.vertical, 8)
+    }
+
+    private static let dateFmt: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = L.isArabic ? Locale(identifier: "ar_IQ") : Locale(identifier: "en_GB")
+        f.setLocalizedDateFormatFromTemplate("dMMMyyyy")
+        return f
+    }()
+    static func fullDate(_ d: Date) -> String { dateFmt.string(from: d) }
+    static func year(_ y: Int) -> String {
+        let f = NumberFormatter(); f.usesGroupingSeparator = false
+        f.locale = L.isArabic ? Locale(identifier: "ar_IQ") : Locale(identifier: "en_GB")
+        return f.string(from: NSNumber(value: y)) ?? String(y)
+    }
+    /// "Brighton & Hove Albion" -> "Brighton": the first word(s) up to 14 characters, never the suffixes.
+    static func shortClub(_ n: String) -> String {
+        guard n.count > 14 else { return n }
+        let drop: Set<String> = ["FC", "AFC", "CF", "SC", "&", "and"]
+        var out = ""
+        for w in n.split(separator: " ").map(String.init) where !drop.contains(w) {
+            let next = out.isEmpty ? w : out + " " + w
+            if next.count > 14 { break }
+            out = next
+        }
+        return out.isEmpty ? String(n.prefix(14)) : out
     }
 }
