@@ -673,7 +673,7 @@ function trimMatch(j) {
     starters: (t.starters || []).map(pl), subs: (t.subs || []).map(pl),
     unavailable: (t.unavailable || []).map((p) => ({ id: p.id, name: p.name, number: p.shirtNumber, flag: flagOf(p.countryCode), age: typeof p.age === 'number' ? p.age : null, type: p.unavailability?.type, injury: p.unavailability?.injuryId || p.unavailability?.type, expectedReturn: p.unavailability?.expectedReturn })),
   } : null;
-  function pl(p) { return { id: p.id, name: p.name, number: p.shirtNumber, rating: p.performance?.rating ?? null, x: p.verticalLayout?.x, y: p.verticalLayout?.y, potm: false,
+  function pl(p) { return { id: p.id, name: p.name, number: p.shirtNumber, rating: p.performance?.rating ?? null, x: p.verticalLayout?.x, y: p.verticalLayout?.y, potm: false, captain: !!p.isCaptain,
     age: typeof p.age === 'number' ? p.age : null, flag: flagOf(p.countryCode), country: p.countryName || null,
     value: typeof p.marketValue === 'number' && p.marketValue > 0 ? p.marketValue : null, pos: positionOf(p.usualPlayingPositionId ?? p.positionId),
     events: (p.performance?.events || []).map((e) => e.type), subs: (p.performance?.substitutionEvents || []).map((s) => ({ time: s.time, type: s.type })) }; }
@@ -1453,7 +1453,7 @@ setInterval(() => { try { b15d.prewarmFaces(pidx.topIds(4000).map((id) => `https
 const b16perf = require('./b16perf').make({ dataDir: DATA, log, allow });
 Object.assign(routes, b16perf.routes);
 // Build 18: new signings (soccer transfer feed + US league transactions, polled every 15 min, pushed on change).
-const b18sign = require('./b18sign').make({ fetchJSON, UA_MC, FM, fmDate, findTeamId, sim, broadcast, log, dataDir: DATA, UA });
+const b18sign = require('./b18sign').make({ fetchJSON, UA_MC, FM, fmDate, findTeamId, sim, broadcast, log, dataDir: DATA, UA, fmLeague, tableRows, cached });
 Object.assign(routes, b18sign.routes);
 const b19media = require('./b19media').make({ log });   // build 19: official highlight videos + headlines
 Object.assign(routes, b19media.routes);

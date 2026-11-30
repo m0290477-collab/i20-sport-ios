@@ -49,7 +49,7 @@ function parseSentence(s) {
   return out;
 }
 
-function make({ fetchJSON, UA_MC, FM, fmDate, findTeamId, sim, broadcast, log, dataDir, UA }) {
+function make({ fetchJSON, UA_MC, FM, fmDate, findTeamId, sim, broadcast, log, dataDir, UA, fmLeague, tableRows, cached }) {
   const file = path.join(dataDir, 'b18signings.json');
   let state = { soccer: [], us: [], at: null };
   try { state = { ...state, ...JSON.parse(fs.readFileSync(file, 'utf8')) }; } catch {}
@@ -95,6 +95,45 @@ function make({ fetchJSON, UA_MC, FM, fmDate, findTeamId, sim, broadcast, log, d
     return out;
   }
 
+  // Build 19: the worldwide transfer feed answers 401 since 2026-11-30. Same free data from each club's own page
+  // (players in, newest first) for the main leagues, at most every 6 h, one club every 1.5 s. Old rows stay.
+  const SCAN = ['soccer/eng.1', 'soccer/esp.1', 'soccer/ita.1', 'soccer/ger.1', 'soccer/fra.1', 'soccer/eng.2', 'soccer/ned.1', 'soccer/por.1', 'soccer/usa.1', 'soccer/ksa.1'];
+  async function pollSoccerTeams() {
+    if (!fmLeague || !tableRows) return null;
+    if (state.scanAt && Date.now() - Date.parse(state.scanAt) < 6 * 3600000) return null;
+    const since = Date.now() - KEEP_DAYS * DAY;
+    const out = [];
+    for (const key of SCAN) {
+      let rows = [];
+      try { rows = tableRows(await fmLeague(key)); } catch (e) { log('signings scan league', key, e.message); continue; }
+      for (const r of rows) {
+        let t;
+        try {
+          const get = () => fetchJSON(`${FM}/teams?id=${r.id}`, 10000, UA_MC);
+          t = cached ? await cached('tm:' + r.id, 20 * 60000, get) : await get();
+        } catch (e) { log('signings scan team', r.id, e.message); await new Promise((z) => setTimeout(z, 1500)); continue; }
+        for (const x of (t.transfers?.data?.['Players in'] || [])) {
+          const d = fmDate(x.transferDate); if (!d || Date.parse(d) < since || x.contractExtension) continue;
+          const ft = String(x.fee?.feeText || '').toLowerCase();
+          const until = fmDate(x.toDate);
+          out.push({
+            s: 'soccer', n: x.name || '', pid: String(x.playerId || ''), pos: x.position?.label || null, d,
+            to: { id: String(r.id), name: t.details?.name || r.name || '', crest: `https://images.fotmob.com/image_resources/logo/teamlogo/${r.id}.png` },
+            from: x.fromClubId && String(x.fromClubId) !== '2'
+              ? { id: String(x.fromClubId), name: x.fromClubFullName || x.fromClub || '', crest: `https://images.fotmob.com/image_resources/logo/teamlogo/${x.fromClubId}.png` }
+              : null,
+            fee: typeof x.fee?.value === 'number' && x.fee.value > 0 ? x.fee.value : null,
+            free: /free/.test(ft) || null, loan: (!!x.onLoan || /loan/.test(ft)) || null,
+            until: until ? until.slice(0, 10) : null,
+          });
+        }
+        await new Promise((z) => setTimeout(z, 1500));
+      }
+    }
+    state.scanAt = new Date().toISOString();
+    return out;
+  }
+
   async function pollUS() {
     const since = Date.now() - KEEP_DAYS * DAY;
     const out = [];
@@ -130,7 +169,10 @@ function make({ fetchJSON, UA_MC, FM, fmDate, findTeamId, sim, broadcast, log, d
     if (running) return; running = true;
     let added = 0;
     try {
-      try { const r = merge(state.soccer, await pollSoccer()); state.soccer = r.list; added += r.added; } catch (e) { log('signings soccer', e.message); }
+      try { const r = merge(state.soccer, await pollSoccer()); state.soccer = r.list; added += r.added; } catch (e) {
+        log('signings soccer', e.message);
+        try { const f = await pollSoccerTeams(); if (f) { const r = merge(state.soccer, f); state.soccer = r.list; added += r.added; } } catch (e2) { log('signings scan', e2.message); }
+      }
       try { const r = merge(state.us, await pollUS()); state.us = r.list; added += r.added; } catch (e) { log('signings us', e.message); }
       state.at = new Date().toISOString();
       body = null; save();
