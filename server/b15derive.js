@@ -377,10 +377,11 @@ function make({ UA, log, PORT, dataDir = '/data', FACE = process.env.FACE_URL ||
   const saveFaces = () => { faceDirty = 0; fs.promises.writeFile(FACE_FILE, JSON.stringify(faces)).catch(() => {}); };
   setInterval(() => { if (faceDirty) saveFaces(); }, 60000).unref();
   const faceFlight = new Map(); let faceRunning = 0; const faceQueue = [];
-  function faceRun(u) {
+  function faceRun(u, front) {
     if (u in faces) return Promise.resolve(faces[u]);
     if (faceFlight.has(u)) return faceFlight.get(u);
-    const p = new Promise((ok) => faceQueue.push({ u, ok }));
+    // A phone's ask goes ahead of the background prewarm.
+    const p = new Promise((ok) => (front ? faceQueue.unshift({ u, ok }) : faceQueue.push({ u, ok })));
     faceFlight.set(u, p); pump();
     return p;
   }
@@ -394,6 +395,18 @@ function make({ UA, log, PORT, dataDir = '/data', FACE = process.env.FACE_URL ||
         ok(j ? j.box ?? null : undefined);
       }).catch(() => { stats.faceErr++; ok(undefined); }).finally(() => { clearTimeout(to); faceRunning--; faceFlight.delete(u); pump(); });
     }
+  }
+
+  // Build 17: popular players' boxes ahead of time, a few at a time, never more than 300 queued.
+  let prewarmList = [];
+  function prewarmFaces(urls) {
+    prewarmList = urls.filter((u) => !(u in faces));
+    log('face prewarm', prewarmList.length, 'to do');
+    const tick = () => {
+      while (faceQueue.length < 4 && prewarmList.length) { const u = prewarmList.shift(); if (!(u in faces)) faceRun(u).catch(() => {}); }
+      if (prewarmList.length) setTimeout(tick, 400).unref?.();
+    };
+    tick();
   }
 
   // ---------------------------------------------------------------- routes
@@ -455,18 +468,25 @@ function make({ UA, log, PORT, dataDir = '/data', FACE = process.env.FACE_URL ||
     'GET /x/faces': async (req, res, url) => {
       const us = url.searchParams.getAll('u').filter((u) => /^https:\/\/[a-z0-9.\-]+\//i.test(u) && u.length < 600).slice(0, 40);
       stats.faces++;
-      // Known boxes at once; new pictures get up to 1.5 s (the sidecar keeps working on the rest for next time).
+      // Known boxes at once. Build 17 (device: 1.6 s per batch): new pictures get `wait` ms (default 0: the answer
+      // never waits; the sidecar works them out behind and the phone gets them next time). `pending` lists them.
       const out = {};
       const pend = [];
       for (const u of us) { if (u in faces) out[u] = faces[u]; else pend.push(u); }
+      const waitMs = Math.max(0, Math.min(1500, parseInt(url.searchParams.get('wait') || '0', 10) || 0));
+      if (pend.length && !waitMs) {
+        for (const u of pend) faceRun(u, true).catch(() => {});
+        send(req, res, Buffer.from(JSON.stringify({ boxes: out, pending: pend })));
+        return;
+      }
       if (pend.length) {
-        const wait = new Promise((ok) => setTimeout(ok, 1500));
+        const wait = new Promise((ok) => setTimeout(ok, waitMs));
         await Promise.race([Promise.all(pend.map((u) => faceRun(u).then((b) => { if (b !== undefined) out[u] = b; }))), wait]);
       }
       send(req, res, Buffer.from(JSON.stringify({ boxes: out })));
     },
     'GET /x/dstats': (req, res) => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ ...stats, cache: cache.size, out: outCache.size, faces: Object.keys(faces).length, faceQueue: faceQueue.length })); },
   };
-  return { routes, seed, tablesOf, adjust, stakesFor, rankHot, sigOf, liveGames };
+  return { routes, seed, tablesOf, adjust, stakesFor, rankHot, sigOf, liveGames, prewarmFaces };
 }
 module.exports = { make };

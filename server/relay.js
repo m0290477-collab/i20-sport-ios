@@ -489,12 +489,32 @@ function onActivityUpdate(league, e, prev, now) {
 // ---------------------------------------------------------------- match-centre proxy (cached, rate-limited)
 const FM = 'https://www.fotmob.com/api/data';
 const cache = new Map(); // key -> { at, ttl, v }
+// Build 17 (device telemetry: /mc/team 3 of 5 and /mc/league 2 of 3 failed with 503 "busy"): stale-while-revalidate
+// (an expired copy answers at once and refreshes behind), one upstream call per key at a time, and a call over the
+// 3-per-second upstream budget waits for its turn (up to 6 s) instead of failing.
+const cflight = new Map();
+const sleepMs = (ms) => new Promise((r) => setTimeout(r, ms));
+async function upstreamTurn() {
+  for (let i = 0; i < 60; i++) { if (allow('upstream-mc', 3, 1000)) return true; await sleepMs(100 + Math.random() * 60); }
+  return false;
+}
+function refreshCached(key, ttl, fn) {
+  let f = cflight.get(key);
+  if (!f) {
+    f = (async () => {
+      if (!(await upstreamTurn())) { const e = new Error('busy'); e.status = 503; throw e; }
+      const v = await fn(); cache.set(key, { at: Date.now(), ttl, v });
+      if (cache.size > 2000) cache.delete(cache.keys().next().value);
+      return v;
+    })().finally(() => cflight.delete(key));
+    cflight.set(key, f);
+  }
+  return f;
+}
 async function cached(key, ttl, fn) {
   const c = cache.get(key); if (c && Date.now() - c.at < c.ttl) return c.v;
-  if (!allow('upstream-mc', 3, 1000)) { if (c) return c.v; const e = new Error('busy'); e.status = 503; throw e; }
-  const v = await fn(); cache.set(key, { at: Date.now(), ttl, v });
-  if (cache.size > 2000) cache.delete(cache.keys().next().value);
-  return v;
+  if (c && Date.now() - c.at < Math.max(c.ttl * 20, 600000)) { refreshCached(key, ttl, fn).catch(() => {}); return c.v; }   // stale: answer now, refresh behind
+  return refreshCached(key, ttl, fn);
 }
 const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\b(fc|cf|afc|sc|ac|club|de|the)\b/g, '').replace(/[^a-z0-9]/g, '');
 function sim(a, b) { a = norm(a); b = norm(b); if (!a || !b) return 0; if (a === b) return 1; if (a.includes(b) || b.includes(a)) return 0.85; let m = 0; for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] === b[i]) m++; return m / Math.max(a.length, b.length); }
@@ -965,10 +985,21 @@ async function suggest(term) {
   return cached('sg:' + norm(term), 6 * 3600000, () => fetchJSON(`${FM}/search/suggest?term=${encodeURIComponent(term)}&hits=30&lang=en`, 8000, UA_MC));
 }
 const espnCache = new Map();
+// Build 17: stale-while-revalidate (an expired copy answers at once, one refresh per key runs behind).
+const espnFlight = new Map();
+function espnRefresh(key, url) {
+  let f = espnFlight.get(key);
+  if (!f) {
+    f = fetchJSON(url, 8000).then((v) => { espnCache.set(key, { at: Date.now(), v }); if (espnCache.size > 900) espnCache.delete(espnCache.keys().next().value); return v; })
+      .finally(() => espnFlight.delete(key));
+    espnFlight.set(key, f);
+  }
+  return f;
+}
 async function espnCached(key, ttl, url) {
   const c = espnCache.get(key); if (c && Date.now() - c.at < ttl) return c.v;
-  try { const v = await fetchJSON(url, 8000); espnCache.set(key, { at: Date.now(), v }); if (espnCache.size > 500) espnCache.delete(espnCache.keys().next().value); return v; }
-  catch (e) { if (c) return c.v; throw e; }
+  if (c && Date.now() - c.at < 24 * 3600000) { espnRefresh(key, url).catch(() => {}); return c.v; }
+  try { return await espnRefresh(key, url); } catch (e) { if (c) return c.v; throw e; }
 }
 const ESPN_KEY = /^(soccer|basketball|football|hockey|baseball|mma|racing|tennis|golf|cricket|rugby|rugby-league|australian-football|lacrosse|volleyball)\/[a-z0-9.\-]{2,40}$/;
 async function leagueStatus(key) {
@@ -988,6 +1019,25 @@ async function leagueStatus(key) {
   const live = (today?.events || []).filter((e) => e.status?.type?.state === 'in' || (e.competitions || []).some((c) => c.status?.type?.state === 'in')).length;
   return { live, offseason: !upcoming && live === 0 };
 }
+
+// Build 17: league statuses precomputed (see GET /leagues/status).
+const statusMemo = new Map(); const statusSeen = new Map(); const statusFlight = new Map();
+function statusWarm(k) {
+  let f = statusFlight.get(k);
+  if (!f) {
+    f = leagueStatus(k).then((v) => { if (v) statusMemo.set(k, { at: Date.now(), v }); return v; }).finally(() => statusFlight.delete(k));
+    statusFlight.set(k, f);
+  }
+  return f;
+}
+setInterval(async () => {
+  const now = Date.now();
+  for (const [k, at] of statusSeen) {
+    if (now - at > 24 * 3600000) { statusSeen.delete(k); statusMemo.delete(k); continue; }
+    const c = statusMemo.get(k);
+    if (!c || now - c.at > 40000) { try { await statusWarm(k); } catch {} await sleepMs(150); }
+  }
+}, 45000).unref();
 
 const extraRoutes = {
   // Build 9: answers from the in-memory index at once; upstream suggestions are merged when they come back within
@@ -1087,10 +1137,16 @@ const extraRoutes = {
     } catch (e) { send(res, e.status || 502, { error: e.message }); }
   },
   'GET /leagues/status': async (req, res, url) => {
-    const keys = String(url.searchParams.get('keys') || '').split(',').filter((k) => ESPN_KEY.test(k)).slice(0, 40);
-    const out = {};
-    await Promise.all(keys.map(async (k) => { try { const v = await leagueStatus(k); if (v) out[k] = v; } catch {} }));
-    send(res, 200, { leagues: out });
+    // Build 17 (device: 1.5 s): every league's status is kept warm on the relay (refreshed every 45 s for the keys
+    // phones asked for in the last day); the answer comes from memory. A key never seen before gets up to 400 ms,
+    // the rest of it lands in the next ask.
+    const keys = String(url.searchParams.get('keys') || '').split(',').filter((k) => ESPN_KEY.test(k)).slice(0, 60);
+    const out = {}; const cold = [];
+    for (const k of keys) { statusSeen.set(k, Date.now()); const c = statusMemo.get(k); if (c) out[k] = c.v; else cold.push(k); }
+    if (cold.length) {
+      await Promise.race([Promise.all(cold.map((k) => statusWarm(k).then((v) => { if (v) out[k] = v; }).catch(() => {}))), sleepMs(400)]);
+    }
+    send(res, 200, { leagues: out, ...(cold.some((k) => !(k in out)) ? { partial: true } : {}) });
   },
   'GET /mc/video': async (req, res, url) => {
     const id = clean(url.searchParams.get('id'), 12);
@@ -1337,6 +1393,9 @@ const b15hub = require('./b15hub').make({ UA, log });
 Object.assign(routes, b15hub.routes);
 const b15d = require('./b15derive').make({ UA, log, PORT, dataDir: DATA });
 Object.assign(routes, b15d.routes);
+// Build 17: face boxes for the most popular players worked out ahead (never on a phone's wait).
+setTimeout(() => { try { b15d.prewarmFaces(pidx.topIds(4000).map((id) => `https://images.fotmob.com/image_resources/playerimages/${id}.png`)); } catch (e) { log('face prewarm', e.message); } }, 90000);
+setInterval(() => { try { b15d.prewarmFaces(pidx.topIds(4000).map((id) => `https://images.fotmob.com/image_resources/playerimages/${id}.png`)); } catch {} }, 24 * 3600000).unref();
 // Build 16: on-device speed telemetry (POST /perf, GET /perf/summary on the loopback).
 const b16perf = require('./b16perf').make({ dataDir: DATA, log, allow });
 Object.assign(routes, b16perf.routes);

@@ -114,6 +114,7 @@ function make({ fetchJSON, UA, FM, flagOf, cache, dataDir, log }) {
 
   return {
     search, searchTeams, toApi, get: (id) => players.get(String(id)), allTeams: () => [...teams.values()],
+    topIds: (n) => rows.slice(0, n).map((r) => r.e.i),   // build 17: most popular first (league + club rank)
     size: () => players.size, version: () => version, crawling: () => crawling,
     indexRoute: (req, res) => {
       if (!gz) { res.writeHead(503, { 'Content-Type': 'application/json', 'Retry-After': '60' }); return res.end('{"error":"building"}'); }
