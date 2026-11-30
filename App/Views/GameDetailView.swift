@@ -311,6 +311,45 @@ struct GamePageDots: View {
     }
 }
 
+/// Build 19: the game header wash, pre-rendered once per colour pair at a fixed size and stretched to the
+/// header (smooth gradients scale without visible change). Same stops as the old live-drawn version.
+struct StaticWash: View {
+    let left: Color
+    let right: Color
+    @MainActor private static var cache: [String: UIImage] = [:]
+
+    var body: some View {
+        if let img = Self.image(left, right) {
+            Image(uiImage: img).resizable().interpolation(.medium)
+        } else {
+            DS.night
+        }
+    }
+
+    @MainActor static func image(_ left: Color, _ right: Color) -> UIImage? {
+        let key = "\(left)|\(right)"
+        if let hit = cache[key] { return hit }
+        let w: CGFloat = 400, h: CGFloat = 640
+        let view = ZStack {
+            DS.night
+            RadialGradient(colors: [left.opacity(0.42), left.opacity(0.10), .clear], center: .init(x: 0.05, y: 0.25), startRadius: 0, endRadius: 330)
+            RadialGradient(colors: [right.opacity(0.42), right.opacity(0.10), .clear], center: .init(x: 0.95, y: 0.25), startRadius: 0, endRadius: 330)
+        }
+        .mask(LinearGradient(stops: [.init(color: .white, location: 0),
+                                     .init(color: .white.opacity(0.9), location: 0.6),
+                                     .init(color: .clear, location: 1)],
+                             startPoint: .top, endPoint: .bottom))
+        .frame(width: w, height: h)
+        let r = ImageRenderer(content: view)
+        r.scale = 1   // ~1 MB per pair; smooth gradients need no more
+        r.isOpaque = false
+        guard let img = r.uiImage else { return nil }
+        if cache.count > 12 { cache.removeAll() }
+        cache[key] = img
+        return img
+    }
+}
+
 /// The game card's colour: the two teams' colours side by side across the top, fading into night.
 struct GameCardBackground: View {
     let game: Game
@@ -887,19 +926,12 @@ struct GameDetailView: View {
         }
     }
 
-    /// Team-colour wash: away colour on the left, home on the right, soft stripes, fading into black.
+    /// Team-colour wash: away colour on the left, home on the right, fading into black.
+    /// Build 19 (review #1): drawn ONCE into a static image per colour pair (the two radial gradients + mask used to
+    /// be recomposited on every scroll frame under the parallax); the parallax now moves that one flat layer.
     private var headerBackground: some View {
-        // v3: night with each team's colour as a quiet halo from its own side.
-        ZStack {
-            DS.night
-            RadialGradient(colors: [leftColor.opacity(0.42), leftColor.opacity(0.10), .clear], center: .init(x: 0.05, y: 0.25), startRadius: 0, endRadius: 330)
-            RadialGradient(colors: [rightColor.opacity(0.42), rightColor.opacity(0.10), .clear], center: .init(x: 0.95, y: 0.25), startRadius: 0, endRadius: 330)
-        }
-        .mask(LinearGradient(stops: [.init(color: .white, location: 0),
-                                     .init(color: .white.opacity(0.9), location: 0.6),
-                                     .init(color: .clear, location: 1)],
-                             startPoint: .top, endPoint: .bottom))
-        .padding(.bottom, -60)
+        StaticWash(left: leftColor, right: rightColor)
+            .padding(.bottom, -60)
     }
 
     private func bigSide(_ c: Competitor?) -> some View {
@@ -1019,7 +1051,7 @@ struct GameDetailView: View {
     private var content: some View {
         switch tab {
         case .preview:
-            PreviewTab(game: g, mc: mc, detail: detail, gaveUp: gaveUp, homeColor: homeColor, awayColor: awayColor, offline: store.isOffline)
+            PreviewTab(game: g, mc: mc, detail: detail, gaveUp: gaveUp, homeColor: homeColor, awayColor: awayColor, offline: store.isOffline).equatable()
         case .facts: factsTab
         case .h2h:
             LazyVStack(spacing: 14) {   // build 17: cards build as they scroll in (tab switch)
@@ -1039,14 +1071,14 @@ struct GameDetailView: View {
                 if g.sport != .soccer, g.state == .post, !hidden, g.sport.isTeamSport, g.competitors.count == 2 { ResultFactsCard(game: g, detail: detail, mc: mc) }
                 // Build 18 (owner): win probability as one compact line inside Stats (was its own Win % tab).
                 if g.sport != .soccer, let wp = detail?.winProbability, wp.count > 2, !hidden {
-                    WinProbLine(game: g, values: wp, awayColor: awayColor, homeColor: homeColor)
+                    WinProbLine(game: g, values: wp, awayColor: awayColor, homeColor: homeColor).equatable()
                 }
                 if let m = mc, !hidden, !m.topStats.isEmpty {
                     MatchStatsCard(game: g, mc: m, homeColor: DS.pearl.opacity(0.85), awayColor: DS.sky)   // v3: pearl vs sky, team colour stays in the header halo
-                    if !m.momentum.isEmpty { MomentumCanvasCard(points: m.momentum, homeColor: homeColor, awayColor: awayColor) }
+                    if !m.momentum.isEmpty { MomentumCanvasCard(points: m.momentum, homeColor: homeColor, awayColor: awayColor).equatable() }
                     if !m.shots.isEmpty, let hid = m.home?.id {
                         XGRaceCard(shots: m.shots, homeId: hid, homeName: g.home?.shortName ?? "", awayName: g.away?.shortName ?? "", homeColor: homeColor, awayColor: awayColor)
-                        ShotMapCanvasCard(shots: m.shots, homeId: hid, homeName: g.home?.shortName ?? "", awayName: g.away?.shortName ?? "", homeColor: homeColor, awayColor: awayColor)
+                        ShotMapCanvasCard(shots: m.shots, homeId: hid, homeName: g.home?.shortName ?? "", awayName: g.away?.shortName ?? "", homeColor: homeColor, awayColor: awayColor).equatable()
                     }
                     if !m.statGroups.isEmpty { StatGroupsCard(groups: m.statGroups, homeColor: homeColor, awayColor: awayColor) }
                 } else {
@@ -1059,7 +1091,7 @@ struct GameDetailView: View {
         case .plays: PlaysTab(game: g, plays: detail?.plays ?? [], awayColor: awayColor, homeColor: homeColor, hidden: hidden)
         case .lineup:
             if let m = mc, let h = m.home, let a = m.away, h.starters.contains(where: { $0.x != nil }) {
-                LineupTabV3(game: g, home: h, away: a, potm: m.potmName, homeColor: homeColor, awayColor: awayColor, mc: m, espnLineups: detail?.lineups ?? [])
+                LineupTabV3(game: g, home: h, away: a, potm: m.potmName, homeColor: homeColor, awayColor: awayColor, mc: m, espnLineups: detail?.lineups ?? []).equatable()
             } else {
                 LineupTab(game: g, lineups: detail?.lineups ?? [], awayColor: awayColor, homeColor: homeColor)
             }

@@ -232,10 +232,15 @@ struct EventsListCard: View {
 
 // MARK: - Charts (Canvas)
 
-struct MomentumCanvasCard: View {
+struct MomentumCanvasCard: View, Equatable {
     let points: [(Int, Double)]
     let homeColor: Color
     let awayColor: Color
+    /// Build 19 (review #2): unchanged data never re-runs the Canvas.
+    static func == (a: Self, b: Self) -> Bool {
+        a.homeColor == b.homeColor && a.awayColor == b.awayColor && a.points.count == b.points.count
+            && zip(a.points, b.points).allSatisfy { $0.0 == $1.0 && $0.1 == $1.1 }
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             V2CardHeader(symbol: "waveform", tint: Theme.brand, title: L.s("Momentum"))
@@ -299,7 +304,7 @@ struct XGRaceCard: View {
     }
 }
 
-struct ShotMapCanvasCard: View {
+struct ShotMapCanvasCard: View, Equatable {
     let shots: [MCShot]
     let homeId: String
     let homeName: String
@@ -342,7 +347,7 @@ struct ShotMapCanvasCard: View {
 
 /// Build 18 (owner): win probability as one compact row inside Stats (no Win % tab): away % · mini line · home %.
 /// One Canvas pass per update.
-struct WinProbLine: View {
+struct WinProbLine: View, Equatable {
     let game: Game
     let values: [Double]
     let awayColor: Color

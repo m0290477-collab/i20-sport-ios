@@ -6,7 +6,14 @@ import SwiftUI
 // and the head-to-head summary, the table positions of both sides, key players and, for football, the predicted or
 // confirmed lineups. Every card is built from data already on the page; a card with nothing to show is left out.
 
-struct PreviewTab: View {
+/// Build 19 (review #2): Equatable, so a poll that brings the same data never rebuilds the tab. The countdown
+/// ticks inside its own `Ticking` label.
+struct PreviewTab: View, Equatable {
+    static func == (a: Self, b: Self) -> Bool {
+        a.game.id == b.game.id && a.game.state == b.game.state && a.game.date == b.game.date && a.game.competitors == b.game.competitors
+            && a.mc == b.mc && a.detail == b.detail && a.gaveUp == b.gaveUp && a.offline == b.offline
+            && a.homeColor == b.homeColor && a.awayColor == b.awayColor
+    }
     let game: Game
     let mc: MatchCenterData?
     let detail: GameDetail?

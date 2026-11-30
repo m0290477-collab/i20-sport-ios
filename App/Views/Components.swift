@@ -45,14 +45,20 @@ struct ScoreFont: ViewModifier {
 struct CardBackground: View {
     var tint: Color? = nil
     var radius: CGFloat = DS.R.card
+    static let fill = LinearGradient(stops: [
+        .init(color: Color(red: 38 / 255, green: 44 / 255, blue: 47.2 / 255).opacity(0.6466), location: 0),
+        .init(color: Color(red: 12 / 255, green: 18 / 255, blue: 22 / 255).opacity(0.62), location: 0.5),
+        .init(color: Color(red: 12 / 255, green: 18 / 255, blue: 22 / 255).opacity(0.62), location: 1),
+    ], startPoint: .top, endPoint: .bottom)
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         // Build 10 "glass look" without a live blur: a translucent night fill over the section backdrop, a soft
         // top sheen and a light edge (dozens of real blur passes in a scrolling list would heat the phone; the
         // real Liquid Glass is kept for controls, the menu and the one big card per screen).
+        // Build 19 (review #3): the night fill and the top sheen precomposed into ONE gradient fill (same colours:
+        // white 0.07 over #0C1216 at 0.62 = rgb(38,44,47) at 0.647 at the top, plain fill from the middle down).
         ZStack {
-            shape.fill(Color(hex: "0C1216").opacity(0.62))
-            shape.fill(LinearGradient(colors: [Color.white.opacity(0.07), Color.white.opacity(0.0)], startPoint: .top, endPoint: .center))
+            shape.fill(Self.fill)
             if let tint {
                 // Team / league colour only as a quiet halo from the top.
                 shape.fill(RadialGradient(colors: [tint.opacity(0.22), tint.opacity(0.06), .clear],
@@ -165,7 +171,8 @@ struct TeamLogo: View {
     var sport: Sport? = nil
     /// Build 13 (league-page scroll): crests are decoded at the size they are drawn (≤ 48 pt → 160 px),
     /// not at 480 px; fewer bytes to decode, scale and keep in memory while rows scroll in.
-    private var decodePx: Int { B13Legacy.on ? 480 : (size <= 48 ? 160 : 480) }
+    /// Build 19 (review #4): bigger crests too — display size × 3 (header crests 50-90 pt: ~160-270 px, was 480).
+    private var decodePx: Int { B13Legacy.on ? 480 : (size <= 48 ? 160 : ImageCache.pixels(forSide: size)) }
     var body: some View {
         if RowExp.noCrests, size <= 48 { Circle().fill(Color.white.opacity(0.12)).frame(width: size, height: size) } else {
         CachedImage(urls: TeamLogo.candidates(url), maxPixel: decodePx) {

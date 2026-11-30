@@ -32,7 +32,16 @@ enum MoneyShort {
 /// country), a team strip with the matching aggregate, the pitch; then coaches side by side, substitutes with
 /// minute + rating, the bench as a two-column grid, and injured / suspended players. Anything the data lacks
 /// is left out (never a dash).
-struct LineupTabV3: View {
+/// Build 19 (review #2): a live update re-evaluates the lineup only when its own data changed (not on every clock tick).
+struct LineupTabV3: View, Equatable {
+    static func == (a: Self, b: Self) -> Bool {
+        a.game.id == b.game.id && a.game.state == b.game.state && a.home == b.home && a.away == b.away && a.potm == b.potm
+            && a.homeColor == b.homeColor && a.awayColor == b.awayColor && a.espnLineups == b.espnLineups
+            && a.mc?.homeCoachInfo == b.mc?.homeCoachInfo && a.mc?.awayCoachInfo == b.mc?.awayCoachInfo
+            && a.mc?.homeCoach == b.mc?.homeCoach && a.mc?.awayCoach == b.mc?.awayCoach
+            && a.mc?.homeSquad == b.mc?.homeSquad && a.mc?.awaySquad == b.mc?.awaySquad
+    }
+
     let game: Game
     let home: MCSide
     let away: MCSide
