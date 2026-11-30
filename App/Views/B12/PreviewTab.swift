@@ -134,7 +134,12 @@ struct TablePositionsCard: View {
                        points: pts.flatMap { $0 < r.values.count ? r.values[$0] : nil }, color: color,
                        pointsLabel: pts.map { L.s(t.columns[$0].uppercased()) } ?? L.s("PTS"))
         }.sorted { $0.rank < $1.rank }
-        return out.isEmpty ? nil : (t.name, out)
+        // Build 19: the data's own table title can name another competition (a Championship game titled
+        // "English Premier League Standings"): show the game's own competition; keep group/conference names.
+        let own = LeagueCatalog.league(game.leagueKey)?.name(L.language)
+        let sub = ["group", "conference", "division", "pool"].contains { t.name.lowercased().contains($0) }
+        let title = sub ? t.name.replacingOccurrences(of: " Standings", with: "") : (own ?? t.name.replacingOccurrences(of: " Standings", with: ""))
+        return out.isEmpty ? nil : (title, out)
     }
 
     var body: some View {
@@ -143,6 +148,7 @@ struct TablePositionsCard: View {
             VStack(alignment: .leading, spacing: 10) {
                 V2CardHeader(symbol: "list.number", tint: DS.sky, title: L.s("Table"), trailing: name)
                 ForEach(rs) { r in
+                    NavigationLink(value: TeamRef(leagueKey: game.leagueKey, teamId: r.id)) {
                     HStack(spacing: 12) {
                         Text("\(r.rank)").font(.num(22, .heavy)).foregroundStyle(DS.pearl).frame(width: 40, alignment: .leading)
                         TeamLogo(url: r.logo, size: 30, sport: game.sport)
@@ -153,6 +159,9 @@ struct TablePositionsCard: View {
                     }
                     .padding(.vertical, 6).padding(.horizontal, 10)
                     .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(r.color.opacity(0.14)))
+                    .contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressableRowStyle())
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -177,22 +186,25 @@ struct KeyPlayersCard: View {
     let detail: GameDetail?
     let homeColor: Color
     let awayColor: Color
-    struct Pick: Identifiable, Hashable { var id: String { name + line }; let name: String; let line: String; let photo: URL?; let team: String }
+    struct Pick: Identifiable, Hashable { var id: String { name + line }; let name: String; let line: String; let photo: URL?; let team: String; var ref: PlayerRef? = nil }
 
     private func picks(_ c: Competitor?, side: MCSide?) -> [Pick] {
         guard let c else { return [] }
         var out: [Pick] = []
         if game.sport != .soccer, let ls = detail?.leaders?[c.id] {
-            for l in ls.prefix(2) { out.append(Pick(name: l.name, line: [L.s(l.title), l.value].filter { !$0.isEmpty }.joined(separator: " · "), photo: l.headshot, team: c.id)) }
+            for l in ls.prefix(2) { out.append(Pick(name: l.name, line: [L.s(l.title), l.value].filter { !$0.isEmpty }.joined(separator: " · "), photo: l.headshot, team: c.id,
+                                ref: l.athleteId.map { PlayerRef(leagueKey: game.leagueKey, athleteId: $0, name: l.name, photo: l.headshot) })) }
         }
         if game.sport == .soccer {
             if let t = CentreStore.shared.team(game.leagueKey, c.name), let n = t.topScorerName, let g = t.topScorerGoals, g > 0 {
                 out.append(Pick(name: n, line: L.f("%d goals", g) + (t.topScorerAssists.map { $0 > 0 ? " · " + L.f("%d assists", $0) : "" } ?? ""),
-                                photo: CentrePhoto.url(t.topScorerId), team: c.id))
+                                photo: CentrePhoto.url(t.topScorerId), team: c.id,
+                                ref: t.topScorerId.flatMap { $0.isEmpty ? nil : PlayerRef(leagueKey: game.leagueKey, athleteId: "fm" + $0, name: n, fmId: $0, photo: CentrePhoto.url($0)) }))
             }
             // Then the most valuable starter of the predicted / confirmed lineup.
             if let s = side?.starters.filter({ p in !out.contains { $0.name == p.name } }).max(by: { ($0.value ?? 0) < ($1.value ?? 0) }), (s.value ?? 0) > 0 {
-                out.append(Pick(name: s.name, line: s.pos.map { L.s($0) } ?? L.s("Key player"), photo: CentrePhoto.url(s.id), team: c.id))
+                out.append(Pick(name: s.name, line: s.pos.map { L.s($0) } ?? L.s("Key player"), photo: CentrePhoto.url(s.id), team: c.id,
+                                ref: s.id.hasPrefix("n|") ? nil : PlayerRef(leagueKey: game.leagueKey, athleteId: "fm" + s.id, name: s.name, fmId: s.id, photo: CentrePhoto.url(s.id))))
             }
         }
         var seen = Set<String>()
@@ -227,6 +239,7 @@ struct KeyPlayersCard: View {
                 Text(c?.displayShort ?? "").font(.rounded(13, .bold)).foregroundStyle(Theme.secondary).lineLimit(1).minimumScaleFactor(0.7)
             }
             ForEach(ps) { p in
+                PlayerLink(ref: p.ref) {
                 HStack(spacing: 10) {
                     CachedImage(urls: p.photo.map { [$0] } ?? [], contentMode: .fill, fillAlignment: .top) {
                         Text(String(p.name.prefix(1))).font(.rounded(16, .heavy)).foregroundStyle(DS.pearl.opacity(0.6))
@@ -238,6 +251,9 @@ struct KeyPlayersCard: View {
                         Text(p.name).font(.rounded(14, .bold)).foregroundStyle(DS.pearl).lineLimit(2).minimumScaleFactor(0.75)
                         Text(p.line).font(.rounded(12, .medium)).foregroundStyle(Theme.secondary).lineLimit(2).minimumScaleFactor(0.75)
                     }
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
                 }
             }
         }
