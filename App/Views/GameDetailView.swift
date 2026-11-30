@@ -1484,10 +1484,12 @@ struct BoxLayout {
     init(_ tables: [BoxScoreTable]) {
         for (labels, group) in Dictionary(grouping: tables, by: \.labels) {
             let longestName = group.flatMap(\.rows).map(\.name.count).max() ?? 8
-            let name = min(170, max(96, CGFloat(longestName) * 8.2 + 36))
+            // Build 19 (owner: box scores too small, last columns and headers cut): a narrower sticky name column so
+            // more stats show, values at 16 pt, and every column at least as wide as its full header.
+            let name = min(138, max(96, CGFloat(longestName) * 7.6 + 36))
             let cols = labels.indices.map { i -> CGFloat in
-                let chars = max(labels[i].count, group.flatMap(\.rows).map { i < $0.values.count ? $0.values[i].count : 0 }.max() ?? 1)
-                return max(26, CGFloat(chars) * 9.4 + 4)
+                let v = group.flatMap(\.rows).map { i < $0.values.count ? $0.values[i].count : 0 }.max() ?? 1
+                return max(30, max(CGFloat(labels[i].count) * 8.6, CGFloat(v) * 10.2) + 6)
             }
             byLabels[labels] = Cols(name: name, cols: cols)
         }
@@ -1500,8 +1502,8 @@ struct BoxScoreGrid: View {
     let table: BoxScoreTable
     var layout: BoxLayout.Cols? = nil
     @State private var moreRight = true
-    private let rowH: CGFloat = 38
-    private let headH: CGFloat = 22
+    private let rowH: CGFloat = 42
+    private let headH: CGFloat = 26
     private var teamColor: Color {
         let c = game.competitors.first { $0.id == table.teamId }
         return Color(hex: TeamColor.usable(c?.colorHex, c?.altColorHex))
@@ -1515,7 +1517,7 @@ struct BoxScoreGrid: View {
                     NavigationLink(value: PlayerRef(leagueKey: game.leagueKey, athleteId: r.id, name: r.name, photo: r.headshotURL)) {
                         HStack(spacing: 8) {
                             BoxHeadshot(url: r.headshotURL, jersey: r.jersey, color: teamColor)
-                            if layout != nil { Text(r.name).font(.rounded(15, .medium)).lineLimit(1).minimumScaleFactor(0.8) }
+                            if layout != nil { Text(r.name).font(.rounded(15, .medium)).lineLimit(1).minimumScaleFactor(0.75) }
                             else { Text(r.name).font(.rounded(15, .medium)).lineLimit(1).fixedSize() }
                         }
                         .frame(width: layout?.name, height: rowH, alignment: .leading)
@@ -1531,14 +1533,14 @@ struct BoxScoreGrid: View {
                 Grid(alignment: .trailing, horizontalSpacing: 14, verticalSpacing: 0) {
                     GridRow {
                         ForEach(Array(table.labels.enumerated()), id: \.offset) { _, l in
-                            Text(l).font(.rounded(12, .bold)).foregroundStyle(Theme.tertiary).lineLimit(1).fixedSize()
+                            Text(l).font(.rounded(13, .bold)).foregroundStyle(Theme.secondary).lineLimit(1).fixedSize()
                                 .frame(height: headH)
                         }
                     }
                     ForEach(table.rows) { r in
                         GridRow {
                             ForEach(Array(r.values.enumerated()), id: \.offset) { _, v in
-                                Text(v).font(.num(15, .medium)).monospacedDigit().lineLimit(1).fixedSize()
+                                Text(v).font(.num(16, .medium)).monospacedDigit().lineLimit(1).fixedSize()
                                     .frame(height: rowH)
                             }
                         }
@@ -1551,8 +1553,11 @@ struct BoxScoreGrid: View {
                 g.contentOffset.x + g.containerSize.width < g.contentSize.width - 6
             } action: { _, v in moreRight = v }
             .overlay(alignment: .trailing) {
-                LinearGradient(colors: [Color(white: 0.105).opacity(0), DS.s1], startPoint: .leading, endPoint: .trailing)
-                    .frame(width: 30)
+                LinearGradient(colors: [DS.s1.opacity(0), DS.s1.opacity(0.92)], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: 40)
+                    .overlay(alignment: .topTrailing) {
+                        Glyph(name: "chev", size: 13).foregroundStyle(DS.mist).frame(height: headH)
+                    }
                     .allowsHitTesting(false)
                     .opacity(moreRight ? 1 : 0)
                     .animation(.easeOut(duration: 0.15), value: moreRight)
@@ -1566,14 +1571,14 @@ struct BoxScoreGrid: View {
         VStack(alignment: .trailing, spacing: 0) {
             HStack(spacing: 10) {
                 ForEach(Array(table.labels.enumerated()), id: \.offset) { i, lab in
-                    Text(lab).font(.rounded(12, .bold)).foregroundStyle(Theme.tertiary).lineLimit(1)
+                    Text(lab).font(.rounded(13, .bold)).foregroundStyle(Theme.secondary).lineLimit(1).fixedSize()
                         .frame(width: l.cols[safe: i] ?? 34, height: headH, alignment: .trailing)
                 }
             }
             ForEach(table.rows) { r in
                 HStack(spacing: 10) {
                     ForEach(Array(r.values.enumerated()), id: \.offset) { i, v in
-                        Text(v).font(.num(15, i == 0 ? .bold : .medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+                        Text(v).font(.num(16, i == 0 ? .bold : .medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.85)
                             .frame(width: l.cols[safe: i] ?? 34, height: rowH, alignment: .trailing)
                     }
                 }
