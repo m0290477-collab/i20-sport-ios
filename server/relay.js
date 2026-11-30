@@ -86,9 +86,40 @@ async function fetchJSON(url, timeoutMs = 8000, ua = UA) {
   const to = setTimeout(() => ac.abort(), timeoutMs);
   try {
     const r = await fetch(url, { headers: { 'User-Agent': ua, Accept: 'application/json' }, signal: ac.signal });
-    if (!r.ok) { const e = new Error('HTTP ' + r.status); e.status = r.status; throw e; }
+    if (!r.ok) {
+      // 2026-11-30 hotfix: the match-centre JSON API started answering 401 for every call. The same public data is
+      // embedded in the site's own pages (__NEXT_DATA__), so read it from there for the calls that have a page.
+      if ((r.status === 401 || r.status === 403) && /fotmob\.com\/api\/data\//.test(url)) {
+        clearTimeout(to);
+        const v = await fmPageFallback(url, Math.max(timeoutMs, 12000));
+        if (v) return v;
+      }
+      const e = new Error('HTTP ' + r.status); e.status = r.status; throw e;
+    }
     return await r.json();
   } finally { clearTimeout(to); }
+}
+async function fmPageFallback(url, timeoutMs) {
+  let u; try { u = new URL(url); } catch { return null; }
+  const kind = u.pathname.split('/').pop(); const q = u.searchParams;
+  const id = (q.get('id') || q.get('matchId') || '').replace(/[^0-9]/g, '');
+  if (!id) return null;
+  let page, pick;
+  if (kind === 'playerData') { page = `/players/${id}/p`; pick = (pp) => pp.data || (pp.fallback || {})['player:' + id]; }
+  else if (kind === 'teams') { page = `/teams/${id}/overview/t`; pick = (pp) => (pp.fallback || {})['team-' + id]; }
+  else if (kind === 'leagues') { page = `/leagues/${id}/overview/l` + (q.get('season') ? `?season=${encodeURIComponent(q.get('season'))}` : ''); pick = (pp) => { const o = { ...pp }; delete o.appFallback; return o.details ? o : null; }; }
+  else if (kind === 'matchDetails') { page = `/match/${id}`; pick = (pp) => { const o = { ...pp }; delete o.appFallback; return o.general ? o : null; }; }
+  else return null;
+  const ac = new AbortController(); const to = setTimeout(() => ac.abort(), timeoutMs);
+  try {
+    const r = await fetch('https://www.fotmob.com' + page, { headers: { 'User-Agent': UA_MC, Accept: 'text/html' }, signal: ac.signal, redirect: 'follow' });
+    if (!r.ok) return null;
+    const h = await r.text();
+    const m = h.match(/<script id="__NEXT_DATA__" type="application\/json"[^>]*>([\s\S]*?)<\/script>/);
+    if (!m) return null;
+    const pp = JSON.parse(m[1])?.props?.pageProps || {};
+    return pick(pp) || null;
+  } catch { return null; } finally { clearTimeout(to); }
 }
 function send(res, code, obj, extra = {}) {
   const body = JSON.stringify(obj);
@@ -572,7 +603,8 @@ async function findMatch(date, home, away, kickoff) {
   let best = null, score = 0;
   for (const [i, day] of days.entries()) {
     // timezone=UTC: without it the day list follows the caller's location (the VPS got an Asian day and lost evening games).
-    const load = () => cached('dayutc:' + day, 120000, () => fetchJSON(`${FM}/matches?date=${day}&timezone=UTC`, 8000, UA_MC));
+    const load = () => cached('dayutc:' + day, 120000, () => fetchJSON(`${FM}/matches?date=${day}&timezone=UTC`, 8000, UA_MC))
+      .catch((e) => (e.status === 401 || e.status === 403) ? teamDay(day, home, away) : Promise.reject(e));
     const d = i === 0 ? await load() : await load().catch(() => null);   // the main day's errors (busy) reach the app, which retries
     if (!d) continue;
     for (const l of d.leagues || []) for (const m of l.matches || []) {
@@ -590,6 +622,26 @@ async function findMatch(date, home, away, kickoff) {
     if (score >= 1.9) break;                     // exact on the first day: no need to look further
   }
   return best && score >= 1.15 ? { matchId: String(best.id), score: Math.round(score * 100) / 100 } : null;
+}
+// 2026-11-30 hotfix: the day list call answers 401 now. Build the same shape from both clubs' own fixture lists
+// (team search + team page, which still work) for that UTC day.
+async function teamDay(day, home, away) {
+  const out = []; const seen = new Set();
+  for (const name of [home, away]) {
+    if (!name) continue;
+    try {
+      const sg = await cached('sgt:' + norm(name), 6 * 3600e3, () => fetchJSON(`${FM}/search/suggest?term=${encodeURIComponent(name)}&hits=20&lang=en`, 8000, UA_MC));
+      const teams = []; for (const g of (Array.isArray(sg) ? sg : [])) for (const x of (g.suggestions || [])) if (x.type === 'team') teams.push(x);
+      teams.sort((a, b) => teamSim(b.name, name) - teamSim(a.name, name));
+      const t = teams[0]; if (!t || teamSim(t.name, name) < 0.5) continue;
+      const tj = await cached('tm:' + t.id, 20 * 60000, () => fetchJSON(`${FM}/teams?id=${t.id}`, 12000, UA_MC));
+      for (const f of (tj?.fixtures?.allFixtures?.fixtures || [])) {
+        const ts = fmUtc(f); if (ts == null || ymd(new Date(ts)) !== day || seen.has(f.id)) continue;
+        seen.add(f.id); out.push(f);
+      }
+    } catch {}
+  }
+  return { leagues: [{ matches: out }] };
 }
 /// Build-7 matcher, kept only for the before/after comparison in test-match.js.
 async function findMatchLegacy(date, home, away) {
