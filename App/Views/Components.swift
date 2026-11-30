@@ -59,7 +59,10 @@ struct CardBackground: View {
                                           center: .init(x: 0.15, y: 0), startRadius: 0, endRadius: 360))
             }
         }
-        .overlay(shape.strokeBorder(LinearGradient(colors: [Color.white.opacity(0.16), Color.white.opacity(0.05)], startPoint: .top, endPoint: .bottom), lineWidth: 1))
+        // Build 17: solid edge. A gradient-filled stroke is drawn by SwiftUI on the CPU (PaintShapeLayer ->
+        // CGContextDrawLinearGradient) for every card as it appears; ~25% of main-thread time while switching game tabs.
+        // A solid colour stroke stays a GPU shape layer. 0.10 sits between the old 0.16 top / 0.05 bottom.
+        .overlay(shape.strokeBorder(Color.white.opacity(0.10), lineWidth: 1))
     }
 }
 
