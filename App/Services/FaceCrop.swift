@@ -35,6 +35,13 @@ enum FaceCrop {
         let rect: CGRect
         var fromVision = false
         if let known { rect = known }
+        else if let server = await FaceBoxes.shared.box(url) {
+            // Build 15: the box worked out on the relay (normalised); no face there = the plain crop.
+            let W = img.size.width, H = img.size.height
+            if let b = server, b.count == 4 { rect = CGRect(x: b[0] * W, y: b[1] * H, width: b[2] * W, height: b[3] * H) }
+            else { rect = fallbackRect(img) }
+            fromVision = true
+        }
         else if skipVision { rect = fallbackRect(img) }
         else if let r = await visionRect(img) { rect = r; fromVision = true }
         else { rect = fallbackRect(img) }

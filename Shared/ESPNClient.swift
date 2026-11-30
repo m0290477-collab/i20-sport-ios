@@ -181,7 +181,12 @@ public struct ESPNClient: Sendable {
             return k >= from && k <= to && seen.insert(g.id).inserted
         }
         let first = boards[0]
-        return Scoreboard(games: games.sorted { $0.date < $1.date }, seasonEnd: first.seasonEnd, seasonStart: first.seasonStart, logo: first.logo)
+        return Scoreboard(games: Self.inOrder(games), seasonEnd: first.seasonEnd, seasonStart: first.seasonStart, logo: first.logo)
+    }
+
+    /// Build 15: the relay sends day lists already in kick-off order; sorting only when they are not.
+    static func inOrder(_ g: [Game]) -> [Game] {
+        zip(g, g.dropFirst()).allSatisfy { $0.date <= $1.date } ? g : g.sorted { $0.date < $1.date }
     }
 
     /// One request: a single day "YYYYMMDD" or a month "YYYYMM".
@@ -191,7 +196,7 @@ public struct ESPNClient: Sendable {
         let league = j["leagues"][0]
         var games: [Game] = []
         for e in j["events"].array { games += Self.games(fromEvent: e, leagueKey: leagueKey) }
-        return Scoreboard(games: games.sorted { $0.date < $1.date },
+        return Scoreboard(games: Self.inOrder(games),
                           seasonEnd: ESPNDate.parse(league["season"]["endDate"].string),
                           seasonStart: ESPNDate.parse(league["season"]["startDate"].string),
                           logo: league["logos"][0]["href"].url)
@@ -579,6 +584,8 @@ public struct ESPNClient: Sendable {
     // MARK: - Standings
 
     public func standings(_ leagueKey: String) async throws -> [StandingsTable] {
+        // Build 15: tables parsed and sorted on the relay, decoded straight into the model.
+        if Self.fastEnabled, await Self.gate.usable(), let t = await relayTables(leagueKey) { return t }
         let j = try await getFast(leagueKey, "standings", v2: true)
         var groups: [J] = []
         func collect(_ n: J) {
@@ -587,6 +594,18 @@ public struct ESPNClient: Sendable {
         }
         collect(j)
         return Self.standingsTables(fromGroups: groups, leagueKey: leagueKey, embedded: false)
+    }
+
+    private struct RelayTables: Decodable { let tables: [StandingsTable] }
+    private func relayTables(_ leagueKey: String) async -> [StandingsTable]? {
+        let k = leagueKey.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "-._~"))) ?? leagueKey
+        guard let url = URL(string: "https://srv.irqus.com/i20/x/table?base=1&league=" + k) else { return nil }
+        var req = URLRequest(url: url)
+        req.timeoutInterval = 6
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
+        guard let (d, r) = try? await session.data(for: req), (r as? HTTPURLResponse)?.statusCode == 200,
+              let a = try? JSONDecoder().decode(RelayTables.self, from: d), !a.tables.isEmpty else { return nil }
+        return a.tables
     }
 
     /// Column choice per sport, matching the reference layout (spec §11).

@@ -106,7 +106,7 @@ struct TeamHubSection: View {
                         Text(s.value).font(.num(22, .heavy)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.6)
                         Text(s.short).font(.system(size: 12, weight: .bold)).foregroundStyle(DS.mist).lineLimit(1)
                         if let r = s.rank, let of = s.of {
-                            Text(L.f("%@ of %d", Ordinal.string(r), of))
+                            Text(L.f("%@ of %d", Ordinal.text(r), of))
                                 .font(.system(size: 11.5, weight: .semibold))
                                 .foregroundStyle(r <= max(1, of / 5) ? DS.mint : (r > of - max(1, of / 5) ? DS.coral : DS.slate))
                                 .lineLimit(1).minimumScaleFactor(0.7)
@@ -189,14 +189,6 @@ struct TeamHubSection: View {
     }
 
     static let day: DateFormatter = { let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.locale = Locale(identifier: "en_US_POSIX"); return f }()
-}
-
-enum Ordinal {
-    private static let f: NumberFormatter = { let f = NumberFormatter(); f.numberStyle = .ordinal; return f }()
-    static func string(_ n: Int) -> String {
-        f.locale = L.language.locale
-        return f.string(from: NSNumber(value: n)) ?? "\(n)"
-    }
 }
 
 /// Build 15 (owner: "every club needs its own transfers"): players in and out with photo, the other club's crest,

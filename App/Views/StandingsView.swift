@@ -335,9 +335,11 @@ struct SheetNav<Content: View>: View {
 /// Live table: applies the current score of every live soccer match as a provisional result and re-sorts,
 /// so the table moves during the matchday. Rows keep their original rank for the movement arrows.
 enum LiveTable {
-    static func adjust(_ t: StandingsTable, live: [Game], leagueKey: String) -> StandingsTable {
+    @MainActor static func adjust(_ t: StandingsTable, live: [Game], leagueKey: String) -> StandingsTable {
         guard leagueKey.hasPrefix("soccer"), !live.isEmpty,
               let gp = t.columns.firstIndex(of: "GP"), let pts = t.columns.firstIndex(of: "PTS") else { return t }
+        // Build 15: the relay's live table, when it was built from the same scores (the code below is the fallback).
+        if let r = Derived.shared.liveTable(t, live: live, leagueKey: leagueKey) { return r }
         let w = t.columns.firstIndex(of: "W"), d = t.columns.firstIndex(of: "D") ?? t.columns.firstIndex(of: "T"),
             l = t.columns.firstIndex(of: "L"), gd = t.columns.firstIndex(of: "GD")
         var rows = t.rows

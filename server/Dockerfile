@@ -1,6 +1,6 @@
 FROM node:20-alpine
 WORKDIR /app
-COPY package.json relay.js fmsb.js b8.js pindex.js b10.js b12.js b15.js b15hub.js ./
+COPY package.json relay.js fmsb.js b8.js pindex.js b10.js b12.js b15.js b15hub.js b15derive.js ./
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=8787 DATA_DIR=/data
 RUN mkdir -p /data && chown node:node /data
 USER node

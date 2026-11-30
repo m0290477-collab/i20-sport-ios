@@ -24,3 +24,16 @@ services:
     logging:
       driver: json-file
       options: { max-size: "10m", max-file: "3" }
+  # Build 15: face-aware crop boxes for player photos (OpenCV YuNet), only reachable from the relay.
+  face:
+    build: ./face
+    container_name: i20-face
+    restart: always
+    environment:
+      - RELAY=http://relay:8787
+    mem_limit: 256m
+    memswap_limit: 256m
+    cpus: 0.5
+    logging:
+      driver: json-file
+      options: { max-size: "5m", max-file: "2" }

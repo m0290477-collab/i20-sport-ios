@@ -53,6 +53,8 @@ enum StreakFacts {
     /// Up to `max` facts for a team, best first, from its finished games (newest first). Only runs that are
     /// notable make it (3 wins, 4 unbeaten, …), so a quiet run shows nothing rather than filler.
     @MainActor static func facts(teamId: String, schedule: [Game], sport: Sport, max: Int = 4) -> [StreakFact] {
+        // Build 15: the relay's facts for this team; the reckoning below is the fallback.
+        if let league = schedule.first?.leagueKey, !ESPNClient.isRelayLeague(league), let f = Derived.shared.facts(league, teamId: teamId) { return Array(f.prefix(max)) }
         let done = schedule.filter { $0.state == .post && B14.result($0, teamId: teamId) != nil }.sorted { $0.date > $1.date }
         guard done.count >= 3 else { return [] }
         let rs = done.compactMap { B14.result($0, teamId: teamId) }
@@ -189,8 +191,11 @@ struct Stakes: Hashable {
 
     /// Where the team would stand after a win / draw / loss, if every other result stayed as it is. Soccer uses
     /// points (3/1/0) then goal difference, hockey points (2 a win), the US leagues win percentage.
-    static func compute(game: Game, teamId: String, tables: [StandingsTable]) -> Stakes? {
-        guard game.state == .pre, let table = tables.first(where: { t in t.rows.contains { $0.teamId == teamId } }),
+    @MainActor static func compute(game: Game, teamId: String, tables: [StandingsTable]) -> Stakes? {
+        guard game.state == .pre else { return nil }
+        // Build 15: worked out on the relay; the phone's own reckoning below only until (or unless) it answers.
+        if let s = Derived.shared.stakes(game, teamId: teamId) { return s }
+        guard let table = tables.first(where: { t in t.rows.contains { $0.teamId == teamId } }),
               table.rows.count >= 4 else { return nil }
         let cols = table.columns
         let ptsI = cols.firstIndex(of: "PTS"), gdI = cols.firstIndex(of: "GD"), wI = cols.firstIndex(of: "W")
@@ -447,7 +452,10 @@ final class HotStore {
             if Date().timeIntervalSince(disk.savedAt) < 3 * 3600 { key = k; at = disk.savedAt; return }
         }
         if Heat.constrained, !players.isEmpty { key = k; at = Date(); return }   // build 14 (heat): keep the cached board
-        let list = await Task.detached(priority: .utility) { await HotStore.compute(ls) }.value
+        // Build 15: the relay works the week out for everybody; the phone's own download of 8 days is the fallback.
+        let list: [HotPlayer]
+        if let server = await Derived.hot(ls) { list = server }
+        else { list = await Task.detached(priority: .utility) { await HotStore.compute(ls) }.value }
         if !list.isEmpty || players.isEmpty || k != key { if list != players { players = list } }
         key = k; at = Date(); loaded = true
         await DiskCache.shared.write(list, key: dk)

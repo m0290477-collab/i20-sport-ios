@@ -1,0 +1,69 @@
+# i20 face sidecar (build 15, owner: "everything heavy on my server"): face-aware head-and-shoulders crop boxes for
+# round player photos, worked out once here (OpenCV YuNet) instead of Vision on every phone.
+#   GET /box?url=<picture>  ->  {"box": [x, y, w, h]}  (normalised to the picture's width / height; may reach past
+#                                the edges = transparent padding)   or {"box": null} when no face is found.
+# Same framing as the app's FaceCrop.faceRect: face ~47% of the circle, eyes a little above the centre.
+import json, os, threading, urllib.parse, urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import numpy as np, cv2
+
+MODEL = os.environ.get("MODEL", "/app/yunet.onnx")
+RELAY = os.environ.get("RELAY", "http://relay:8787")
+lock = threading.Lock()
+det = cv2.FaceDetectorYN.create(MODEL, "", (320, 320), 0.75, 0.3, 50)
+cv2.setNumThreads(1)
+
+def fetch(u):
+    host = urllib.parse.urlparse(u).hostname or ""
+    src = u if host.endswith("irqus.com") else RELAY + "/x/u?url=" + urllib.parse.quote(u, safe="")
+    req = urllib.request.Request(src, headers={"User-Agent": "i20-face/1.0"})
+    with urllib.request.urlopen(req, timeout=8) as r:
+        return r.read()
+
+def box(data):
+    a = np.frombuffer(data, np.uint8)
+    img = cv2.imdecode(a, cv2.IMREAD_UNCHANGED)
+    if img is None: return None
+    if img.ndim == 2: img = cv2.cvtColor(img, cv2.COLOR_GRAY2BGR)
+    if img.shape[2] == 4:      # cut-out headshots: on mid grey, like a card
+        al = img[:, :, 3:4].astype(np.float32) / 255.0
+        img = (img[:, :, :3].astype(np.float32) * al + 128 * (1 - al)).astype(np.uint8)
+    H, W = img.shape[:2]
+    s = min(1.0, 640.0 / max(W, H))
+    small = cv2.resize(img, (max(1, int(W * s)), max(1, int(H * s)))) if s < 1 else img
+    h, w = small.shape[:2]
+    with lock:
+        det.setInputSize((w, h))
+        _, faces = det.detect(small)
+    if faces is None or len(faces) == 0: return None
+    f = max(faces, key=lambda r: r[2] * r[3])
+    fx, fy, fw, fh = [float(v) / s for v in f[:4]]
+    side = max(fh, fw) / 0.47
+    side = min(side, min(W, H) * 1.15)
+    eyes = fy + fh * 0.42
+    x = fx + fw / 2 - side / 2
+    y = eyes - side * 0.44
+    return [round(x / W, 4), round(y / H, 4), round(side / W, 4), round(side / H, 4)]
+
+class H(BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def do_GET(self):
+        p = urllib.parse.urlparse(self.path)
+        if p.path == "/health":
+            self.send_response(200); self.end_headers(); self.wfile.write(b"ok"); return
+        if p.path != "/box":
+            self.send_response(404); self.end_headers(); return
+        u = (urllib.parse.parse_qs(p.query).get("url") or [""])[0]
+        if not u.startswith("https://"):
+            self.send_response(400); self.end_headers(); return
+        try:
+            b = json.dumps({"box": box(fetch(u))}).encode()
+            self.send_response(200)
+        except Exception as e:
+            b = json.dumps({"error": str(e)[:200]}).encode()
+            self.send_response(502)
+        self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(b))); self.end_headers()
+        self.wfile.write(b)
+
+if __name__ == "__main__":
+    ThreadingHTTPServer(("0.0.0.0", 8791), H).serve_forever()

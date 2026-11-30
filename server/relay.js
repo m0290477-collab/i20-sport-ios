@@ -258,6 +258,7 @@ async function pollLeague(league) {
     // Build 15: the board the phone would download next is already in memory (served compact by /x/site), and the
     // change itself travels as a small diff (score / clock / status) so lists patch without a refetch.
     if (!fmId) { try { b15.seed(league, day, grp, j); } catch (x) { log('b15 seed', x.message); } }
+    if (!grp || grp === '&groups=50') { try { b15d.seed(league, day, j); } catch (x) { log('b15d seed', x.message); } }
     if (changed.size) {
       const diffs = INDIVIDUAL.test(league) ? [] : (j.events || []).filter((e) => changed.has(e.id)).map(b15.diffOf).filter(Boolean);
       broadcast({ type: 'changed', league, eventIds: [...changed], diffs }, (c) => c.leagues.has(league));
@@ -1334,6 +1335,8 @@ const b15 = require('./b15').make({ SITE, UA, log, dataDir: DATA });
 Object.assign(routes, b15.routes);
 const b15hub = require('./b15hub').make({ UA, log });
 Object.assign(routes, b15hub.routes);
+const b15d = require('./b15derive').make({ UA, log, PORT, dataDir: DATA });
+Object.assign(routes, b15d.routes);
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');

@@ -74,8 +74,11 @@ function make({ SITE, UA, log, dataDir = '/data' }) {
     if (live) return 1500;
     return (q.get('dates') || '').length === 6 ? 600000 : 15000;
   }
+  // Day lists leave here already in kick-off order (the phone only checks).
+  const byDate = (j) => (Array.isArray(j?.events) && j.events.length > 1 ? { ...j, events: [...j.events].sort((a, b) => (Date.parse(a.date) || 0) - (Date.parse(b.date) || 0)) } : j);
   function pack(j, rawBytes, keep) {
     const t0 = Date.now();
+    if (keep === KEEP_SB) j = byDate(j);
     const body = Buffer.from(JSON.stringify(prune(j, keep)));
     const gz = zlib.gzipSync(body, { level: 6 });
     const etag = '"' + crypto.createHash('sha1').update(body).digest('hex').slice(0, 20) + '"';
