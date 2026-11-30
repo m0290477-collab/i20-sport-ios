@@ -14,13 +14,10 @@ extension L {
         "Combat": "قتال", "Cricket": "كريكيت", "Rugby": "رغبي", "Rugby League": "رغبي ليغ", "Aussie Rules": "كرة القدم الأسترالية",
         "Lacrosse": "لاكروس", "Volleyball": "كرة الطائرة",
         // Moments
-        "Moments": "اللحظات", "Moments start at kick-off": "اللحظات تبدأ مع صافرة البداية", "No key moments yet": "لا توجد لحظات حاسمة بعد",
-        "Goals, red cards and big plays appear here as cards you can react to.": "الأهداف والبطاقات الحمراء واللقطات الكبيرة تظهر هنا كبطاقات تتفاعل معها.",
+        "Moments": "اللحظات", "No key moments yet": "لا توجد لحظات حاسمة بعد",
         "OWN GOAL": "هدف عكسي", "PENALTY GOAL": "هدف من ركلة جزاء", "PENALTY MISSED": "ركلة جزاء ضائعة", "RED CARD": "بطاقة حمراء",
         "BIG PLAY": "لقطة كبيرة", "TRY": "محاولة", "%d goals": "%d أهداف", "Hottest": "الأكثر تفاعلاً",
-        "Fan heat": "حرارة الجمهور", "Calm": "هادئة", "Warming up": "تسخن", "Hot": "حامية", "On fire": "مشتعلة", "Quick chants": "هتافات سريعة",
         "Fire": "نار", "Wow": "واو", "Applause": "تصفيق", "Funny": "مضحك", "Heartbreak": "حسرة",
-        "Moment of the match": "لحظة المباراة", "Vote": "صوّت", 
         // Match Day + player alerts
         "Match Day": "يوم المباراة", "Match Day & players": "يوم المباراة واللاعبون", "Match Day on": "يوم المباراة مفعّل",
         "Live Activity starts by itself about an hour before your team plays": "يبدأ النشاط المباشر تلقائياً قبل مباراة فريقك بساعة تقريباً",

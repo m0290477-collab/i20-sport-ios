@@ -9,7 +9,7 @@ public enum L {
     public static var isArabic: Bool { language.resolved == .arabic }
 
     /// Every Arabic table, oldest first (a key is looked up in that order).
-    private static let tables: [[String: String]] = [ar, ar2, ar3, ar4, ar5, ar6, ar7, ar8, ar9, ar10, ar11, ar12, ar13, ar14, ar15, ar16, ar17, ar18]
+    private static let tables: [[String: String]] = [ar, ar2, ar3, ar4, ar5, ar6, ar7, ar8, ar9, ar10, ar11, ar12, ar13, ar14, ar15, ar16, ar17, ar18, ar19]
 
     public static func s(_ key: String) -> String {
         guard isArabic else { return key }
@@ -106,31 +106,29 @@ public enum L {
         "Edge": "الأفضلية",
         // Extras
         "Win Probability": "احتمال الفوز", "30-second catch-up": "ملخص في 30 ثانية", "%d lead changes": "تغيّر المتصدر %d مرات",
-        "Possession": "الاستحواذ", "What-if": "ماذا لو", "Simulate results": "حاكِ النتائج", "Reset": "إعادة",
-        "Remaining games": "المباريات المتبقية", "Projected table": "الترتيب المتوقع", "Win": "فوز", "Loss": "خسارة",
+        "Possession": "الاستحواذ", "Simulate results": "حاكِ النتائج",
+        "Win": "فوز", "Loss": "خسارة",
         "Is %@ playing today?": "هل يلعب %@ اليوم؟", "%@ plays today at %@ vs %@.": "%@ يلعب اليوم الساعة %@ ضد %@.",
         "%@ doesn't play today. Next: %@ vs %@, %@.": "%@ لا يلعب اليوم. المباراة القادمة: %@ ضد %@، %@.",
         "No upcoming game found for %@.": "لم يتم العثور على مباراة قادمة لـ %@.",
         "%@: %@ %@ – %@ %@ (%@).": "%@: %@ %@ – %@ %@ (%@).",
         "Goal!": "هدف!", "Offline — showing saved scores": "غير متصل — عرض النتائج المحفوظة",
         "Add fixtures to Calendar": "أضف المباريات إلى التقويم", "Added %d games to Calendar": "أُضيفت %d مباريات إلى التقويم",
-        "Goal alerts": "تنبيهات الأهداف", "Next match": "المباراة القادمة", "Kick-off": "الانطلاق",
-        "Compare": "مقارنة", "Legends Quiz": "اختبار الأساطير", "Timeline": "الخط الزمني",
+        "Next match": "المباراة القادمة", "Kick-off": "الانطلاق",
+        "Legends Quiz": "اختبار الأساطير", "Timeline": "الخط الزمني",
         "Who has more: %@?": "من لديه أكثر: %@؟", "Who has fewer: %@?": "من لديه أقل: %@؟", "Play again": "العب مجدداً",
         "%@ is born": "ولادة %@", "%@ dies": "وفاة %@", "Credits & Licenses": "الحقوق والتراخيص",
         "Legend photos are used under their free licences. Tap a credit to view the licence.": "تُستخدم صور الأساطير وفق تراخيصها الحرة. اضغط على أي حق لعرض الترخيص.",
         "Facts": "الأحداث", "H2H": "المواجهات", "Commentary": "التعليق", "Match momentum": "زخم المباراة", "Shot map": "خريطة التسديدات",
-        "Top stats": "أبرز الإحصائيات", "Who will win?": "من سيفوز؟", "%d votes": "%d صوت", "Clips": "مقاطع", "Injured and suspended": "المصابون والموقوفون",
+        "Top stats": "أبرز الإحصائيات", "Clips": "مقاطع", "Injured and suspended": "المصابون والموقوفون",
         "Injured": "مصاب", "Suspended": "موقوف", "Predicted lineup": "التشكيلة المتوقعة", "Goal": "هدف", "Own goal": "هدف عكسي",
         "Missed penalty": "ركلة جزاء ضائعة", "Saved penalty": "ركلة جزاء متصدى لها", "Assist": "تمريرة حاسمة", "Substitution": "تبديل",
         "Yellow card": "بطاقة صفراء", "Red card": "بطاقة حمراء", "Second yellow": "إنذار ثانٍ", "GOAL": "هدف", "TOUCHDOWN": "تاتش داون",
-        "FIELD GOAL": "هدف ميداني", "BUCKET": "سلة", "RUN": "نقطة", "MOMENT": "لحظة", "Replay": "إعادة", "Share video": "شارك الفيديو",
-        "Make video": "اصنع فيديو", "Stats recap": "ملخص الإحصائيات", "Stream delay": "تأخير البث", "Goal just happened on my TV": "الهدف حصل الآن على شاشتي",
-        "Time Machine": "آلة الزمن", "Pause": "إيقاف", "Play": "تشغيل", "Watch Party": "حفلة المشاهدة", "Leave": "مغادرة", "Start": "ابدأ",
-        "Code": "الرمز", "Join": "انضم", "While You Slept": "بينما كنت نائماً", "No games for your teams overnight.": "لا مباريات لفرقك الليلة الماضية.",
+        "FIELD GOAL": "هدف ميداني", "RUN": "نقطة", "MOMENT": "لحظة", "Replay": "إعادة",
+        "Play": "تشغيل", "Start": "ابدأ",
         "Return": "العودة", "Season": "الموسم", "Last games": "آخر المباريات", "Splits": "التقسيمات", "Awards": "الجوائز",
-        "Compare with…": "قارن مع…", "Birthplace": "مكان الميلاد", "Nationality": "الجنسية", "Height": "الطول", "Weight": "الوزن",
-        "Foot / hand": "القدم / اليد", "Experience": "الخبرة", "Draft": "الاختيار", "Debut": "الظهور الأول", "Change": "تغيير", "Search players": "ابحث عن لاعبين",
+        "Birthplace": "مكان الميلاد", "Nationality": "الجنسية", "Height": "الطول", "Weight": "الوزن",
+        "Foot / hand": "القدم / اليد", "Experience": "الخبرة", "Draft": "الاختيار", "Debut": "الظهور الأول", "Search players": "ابحث عن لاعبين",
         "Wake-up time": "وقت الاستيقاظ",
         "LIVE": "مباشر",
         // Widgets

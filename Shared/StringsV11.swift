@@ -8,7 +8,7 @@ extension L {
         "%@ fewer goals than his chances suggest": "سجّل %@ أهداف أقل مما توحي به فرصه",
         "%@ more goals than his chances suggest": "سجّل %@ أهداف أكثر مما توحي به فرصه",
         "%@ foot": "القدم %@", "%@ games": "%@ مباريات", "%@ goals and %@ assists": "%@ أهداف و%@ تمريرات حاسمة",
-        "%@ saves": "%@ تصديات", "%@ vs %@": "%@ ضد %@", "%@ vs …": "%@ ضد …",
+        "%@ saves": "%@ تصديات",
         "%d against": "%d ضده", "%d assists": "%d تمريرات حاسمة", "%d min": "%d دقيقة",
         "%d · born %@": "%d · مواليد %@", "1 assist": "تمريرة حاسمة واحدة", "1 goal": "هدف واحد", "1 title": "لقب واحد",
         "A": "خ", "H": "د", "Average for the position": "معدل المركز", "Estimated value": "القيمة التقديرية",
@@ -24,7 +24,7 @@ extension L {
         "Scoring as expected (xG %@)": "يسجّل كما هو متوقع (الأهداف المتوقعة %@)",
         "Season story": "قصة الموسم", "Seasons": "المواسم", "Shots he faced": "التسديدات التي واجهها",
         "Stops %@%% of shots on target": "يتصدّى لـ %@%% من التسديدات على المرمى",
-        "Strengths & weak spots": "نقاط القوة والضعف", "Suggestions": "اقتراحات",
+        "Strengths & weak spots": "نقاط القوة والضعف",
         "Wins %@%% of his duels": "يكسب %@%% من التحاماته",
         "best night %@ vs %@": "أفضل ليلة %@ ضد %@", "better than %d%%": "أفضل من %d%%",
         "top %d%%": "أعلى %d%%", "bottom %d%%": "أدنى %d%%", "top 10%": "أعلى 10%", "top 25%": "أعلى 25%",
@@ -74,18 +74,11 @@ extension L {
         "Today's live scores from the leagues you follow.": "نتائج اليوم المباشرة من الدوريات التي تتابعها.",
         "Touch and hold an empty spot on your Home Screen until the apps jiggle.": "المس مطولاً مكاناً فارغاً في الشاشة الرئيسية حتى تهتز التطبيقات.",
         // Highlights / goals & assists
-        "%d goals in this game": "%d أهداف في هذه المباراة", "1 goal in this game": "هدف واحد في هذه المباراة",
-        "Assist · %@": "صناعة · %@", "Goals & assists": "الأهداف والتمريرات الحاسمة", "Opens the player": "يفتح اللاعب",
-        "tap a goal to see the scorer": "اضغط على هدف لترى المسجّل",
         // Leaders
         "Top assists": "صنّاع الأهداف", "Top scorers": "الهدافون", "assists": "تمريرات حاسمة", "goals": "أهداف",
         "in %d games": "في %d مباريات",
         // Transfers
-        "%@ · %d in · %d out": "%@ · %d قادمون · %d راحلون", "%d%% of value · a bargain": "%d%% من القيمة · صفقة رابحة",
-        "%d%% of value · a premium": "%d%% من القيمة · سعر مرتفع", "About market value": "قريب من القيمة السوقية",
-        "Biggest move this week": "أكبر صفقة هذا الأسبوع", "Club balance · 7 days": "رصيد الأندية · 7 أيام",
-        "Completed moves only · %d this week · %@ in fees": "الصفقات المكتملة فقط · %d هذا الأسبوع · %@ رسوم",
-        "Fee": "الرسوم", "Fees in − fees out": "الوارد − الصادر", "No moves for your teams yet": "لا صفقات لفرقك بعد",
+        "Fee": "الرسوم",
         // Predict
         "Exact scores": "نتائج دقيقة", "Locks in %@": "يُغلق بعد %@", "Next games · %d of %d picked": "المباريات القادمة · اخترت %d من %d",
         "Picked this week": "توقعات هذا الأسبوع", "v": "ضد", "Exact score 3 pts · result 1": "النتيجة الدقيقة 3 نقاط · الفائز 1",
@@ -97,7 +90,6 @@ extension L {
         "New best": "رقم جديد", "No legends here yet. Try another region.": "لا أساطير هنا بعد. جرّب منطقة أخرى.",
         "Perfect 10": "عشرة من عشرة", "Ranked by: %@": "الترتيب حسب: %@", "Streak %d days": "سلسلة %d أيام",
         "Today's challenge: %@": "تحدي اليوم: %@", "World": "العالم", "Your answers": "إجاباتك",
-        "Pick two legends of the same sport and see who leads.": "اختر أسطورتين من نفس الرياضة وشاهد من يتقدّم.",
         // Smart alerts
         "%@ – %@ in 10 minutes": "%@ – %@ بعد 10 دقائق", "10 minutes before kick-off": "قبل الانطلاق بـ 10 دقائق",
         "A reminder for each of your teams' games": "تذكير لكل مباراة من مباريات فرقك",
