@@ -189,6 +189,14 @@ final class PerfRecorder: @unchecked Sendable {
         for (k, v) in b.hitch { var a = hitchAgg[k, default: HitchAgg()]; a.frames += v.frames; a.dropped += v.dropped; a.worst = max(a.worst, v.worst); a.hitchMs += v.hitchMs; a.hz = max(a.hz, v.hz); a.durMs += v.durMs; a.hitches += v.hitches; hitchAgg[k] = a }
     }
 
+    private func stamp(now: Date, cpu: Double) -> (Double, Double, Int, String, [String: Any]) {
+        lock.lock(); defer { lock.unlock() }
+        let interval = max(1, now.timeIntervalSince(lastFlush)); lastFlush = now
+        let cpuPct = (cpu - lastCPU) / interval * 100; lastCPU = cpu
+        batchSeq += 1
+        return (interval, cpuPct, batchSeq, route, info)
+    }
+
     @discardableResult
     func flush(force: Bool = false) async -> Bool {
         guard started else { return false }
@@ -196,14 +204,8 @@ final class PerfRecorder: @unchecked Sendable {
         if !force, b.events.isEmpty, b.hitch.isEmpty, b.spans.values.allSatisfy({ $0.n == 0 }) { return true }
         let now = Date()
         let cpu = Self.cpuSeconds()
-        lock.lock()
-        let interval = max(1, now.timeIntervalSince(lastFlush)); lastFlush = now
-        let cpuPct = (cpu - lastCPU) / interval * 100; lastCPU = cpu
-        batchSeq += 1
-        var body = info
-        let seq = batchSeq
-        let r = route
-        lock.unlock()
+        let (interval, cpuPct, seq, r, base0) = stamp(now: now, cpu: cpu)
+        var body = base0
         body["device"] = device
         body["seq"] = seq
         body["route"] = r
