@@ -41,7 +41,7 @@ struct RowDivider: View {
 /// Master switch card shared by Settings and Notifications.
 struct MatchAlertsMasterCard: View {
     @Environment(DataStore.self) private var store
-    var title: String = L.s("Allow i20 notifications")
+    var title: String = L.s("Allow i24 notifications")
     var subtitle: String = L.s("Master switch for every sport")
     @State private var denied = false
     var body: some View {
@@ -50,7 +50,7 @@ struct MatchAlertsMasterCard: View {
             Image("BrandMark").resizable().frame(width: 32, height: 32).clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.rounded(17, .bold))
-                Text(denied ? L.s("Notifications are off for i20 Sport in the phone's Settings.") : subtitle)
+                Text(denied ? L.s("Notifications are off for i24 Sport in the phone's Settings.") : subtitle)
                     .font(.rounded(13, .medium)).foregroundStyle(denied ? Theme.live : Theme.secondary)
             }
             Spacer(minLength: 8)
@@ -165,7 +165,7 @@ struct NotificationsView: View {
                         .buttonStyle(.plain)
                     }
                 }
-                Text(L.s("Alerts come from i20's own server and arrive even when the app is closed. Turned-off events never alert."))
+                Text(L.s("Alerts come from i24's own server and arrive even when the app is closed. Turned-off events never alert."))
                     .font(.rounded(13, .medium)).foregroundStyle(Theme.tertiary).padding(.horizontal, 13).frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.horizontal, 11).padding(.bottom, 32)
@@ -334,7 +334,7 @@ struct TestPushRow: View {
 
     @MainActor static func send(sound: String) async -> (String, String) {
         let ns = await UNUserNotificationCenter.current().notificationSettings()
-        if ns.authorizationStatus == .denied { return (L.s("Notifications are off for i20 Sport in the phone's Settings."), "bell.slash.fill") }
+        if ns.authorizationStatus == .denied { return (L.s("Notifications are off for i24 Sport in the phone's Settings."), "bell.slash.fill") }
         if ns.authorizationStatus == .notDetermined {
             _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
         }

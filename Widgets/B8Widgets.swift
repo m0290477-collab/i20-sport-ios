@@ -47,7 +47,7 @@ struct MyTeamWidgetView: View {
             case .accessoryCircular: WLockCircleView(game: entry.game, hidden: entry.hidden)
             case .accessoryRectangular: WLockRectView(game: entry.game, hidden: entry.hidden)
             case .accessoryInline:
-                if let g = entry.game { Text(inline(g)) } else { Text("i20 Sport") }
+                if let g = entry.game { Text(inline(g)) } else { Text("i24 Sport") }
             default: WNextGameView(game: entry.game, hidden: entry.hidden)
             }
         }

@@ -331,7 +331,7 @@ actor MonthBoards {
         if let c = cache[k], Date().timeIntervalSince(c.0) < maxAge { return c.1 }
         if let t = inFlight[k] { return await t.value }
         let t = Task.detached(priority: .utility) { () -> [BoardGame] in
-            let host = ESPNClient.isRelayLeague(league) ? "https://srv.irqus.com/i20/sb/site" : "https://site.api.espn.com/apis/site/v2/sports"
+            let host = ESPNClient.isRelayLeague(league) ? RelayHost.base + "sb/site" : "https://site.api.espn.com/apis/site/v2/sports"
             guard let j = try? await ESPNClient.shared.get("\(host)/\(league)/scoreboard?dates=\(month)&limit=500") else { return [] }
             return MonthBoards.parse(j, league: league)
         }
@@ -352,7 +352,7 @@ actor MonthBoards {
         if settled, let disk = await DiskCache.shared.read([BoardGame].self, key: "b14day|" + k) {
             cache[k] = (Date(), disk.value); return disk.value
         }
-        let host = ESPNClient.isRelayLeague(league) ? "https://srv.irqus.com/i20/sb/site" : "https://site.api.espn.com/apis/site/v2/sports"
+        let host = ESPNClient.isRelayLeague(league) ? RelayHost.base + "sb/site" : "https://site.api.espn.com/apis/site/v2/sports"
         let v: [BoardGame] = await Task.detached(priority: .utility) { () -> [BoardGame] in
             guard let j = try? await ESPNClient.shared.get("\(host)/\(league)/scoreboard?dates=\(dk)&limit=300") else { return [] }
             return MonthBoards.parse(j, league: league)

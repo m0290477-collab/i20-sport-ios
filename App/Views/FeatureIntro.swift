@@ -41,7 +41,7 @@ enum FeatureTip: String, CaseIterable, Identifiable {
             .init(glyph: "calendar", accents: ["pin", "star_on"], tint: DS.mint, title: L.s("1 · Match Day"), body: L.s("About an hour before your team plays, the score pins itself.")),
             .init(glyph: "check", accents: ["bell", "pin"], tint: DS.mint, title: L.s("2 · Nothing to remember"), body: L.s("Turn it off any time in Settings.")) ]
         case .widgets: return [
-            .init(glyph: "home", accents: ["plus", "scores"], tint: DS.mint, title: L.s("1 · Add a widget"), body: L.s("Touch and hold your Home Screen, tap +, then find i20 Sport.")),
+            .init(glyph: "home", accents: ["plus", "scores"], tint: DS.mint, title: L.s("1 · Add a widget"), body: L.s("Touch and hold your Home Screen, tap +, then find i24 Sport.")),
             .init(glyph: "scores", accents: ["star_on", "calendar"], tint: DS.mint, title: L.s("2 · Pick a size"), body: L.s("My Team, Today's games or a league table.")) ]
         case .notifications: return [
             .init(glyph: "bell", accents: ["soccer", "sound"], tint: DS.coral, title: L.s("1 · Choose what alerts you"), body: L.s("Goals, red cards, kick-off, full time: each one on or off.")),

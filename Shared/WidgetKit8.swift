@@ -148,7 +148,7 @@ public struct WLiveListView: View {
                 Circle().fill(games.contains(where: \.isLive) ? widgetLive : widgetBrand).frame(width: 7, height: 7)
                 Text(L.s("Today")).font(wFont(13, .heavy))
                 Spacer()
-                Text("i20").font(.system(size: 13, weight: .heavy, design: .rounded)).foregroundStyle(widgetBrand)
+                Text("i24").font(.system(size: 13, weight: .heavy, design: .rounded)).foregroundStyle(widgetBrand)
             }
             if games.isEmpty {
                 Spacer()

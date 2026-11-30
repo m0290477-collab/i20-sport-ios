@@ -759,7 +759,7 @@ struct Wordmark: View {
         .fixedSize()
         .environment(\.layoutDirection, .leftToRight)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("i20 Sport")
+        .accessibilityLabel("i24 Sport")
     }
 }
 
@@ -767,7 +767,7 @@ struct I20Logotype: View {
     var size: CGFloat = 21
     var body: some View {
         // Dotless "ı": the dot is drawn as the coral live dot, like the icon.
-        Text("\u{0131}20")
+        Text("\u{0131}24")
             .font(.system(size: size, weight: .heavy, design: .rounded))
             .foregroundStyle(DS.pearl)
             .overlay(alignment: .topLeading) {
@@ -776,7 +776,7 @@ struct I20Logotype: View {
                     .shadow(color: DS.coral.opacity(0.6), radius: size * 0.1)
                     .offset(x: size * 0.035, y: size * 0.1)
             }
-            .accessibilityLabel("i20")
+            .accessibilityLabel("i24")
     }
 }
 

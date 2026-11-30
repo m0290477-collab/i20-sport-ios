@@ -244,7 +244,7 @@ enum FixtureCalendar {
             e.endDate = g.date.addingTimeInterval(g.sport == .soccer ? 2 * 3600 : 3 * 3600)
             e.timeZone = .current
             e.location = g.venue
-            e.notes = [LeagueCatalog.league(g.leagueKey)?.nameEn, "i20 Sport"].compactMap { $0 }.joined(separator: "\n")
+            e.notes = [LeagueCatalog.league(g.leagueKey)?.nameEn, "i24 Sport"].compactMap { $0 }.joined(separator: "\n")
             e.calendar = store.defaultCalendarForNewEvents
             e.url = URL(string: "i20sport://game?league=\(g.leagueKey)&event=\(g.eventId)")
             if (try? store.save(e, span: .thisEvent, commit: false)) != nil { n += 1 }
@@ -261,7 +261,7 @@ enum GoalAlerts {
     static func notify(_ g: Game, prefs: UserPrefs) {
         guard !prefs.hidesScore(for: g), let a = g.leftSide, let h = g.rightSide else { return }
         let c = UNMutableNotificationContent()
-        c.title = L.s("Goal!") + " · " + (LeagueCatalog.league(g.leagueKey)?.name(L.language) ?? "")
+        c.title = L.s("Goal!") + " · " + (Rivalry.of(g).map { "👑 " + $0.name } ?? LeagueCatalog.league(g.leagueKey)?.name(L.language) ?? "")
         c.body = "\(a.shortName) \(a.score ?? "0") – \(h.score ?? "0") \(h.shortName) · \(GameText.status(g))"
         c.sound = .default
         c.threadIdentifier = g.id

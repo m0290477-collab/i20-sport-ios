@@ -9,20 +9,20 @@ struct PolicyView: View {
 
     static let effective = "28 November 2026"
     static let privacyEn: [(String, String)] = [
-        ("Who we are", "i20 Sport is a sports scores app for phones. This policy explains what the app and our own server handle, and what they never do."),
+        ("Who we are", "i24 Sport is a sports scores app for phones. This policy explains what the app and our own server handle, and what they never do."),
         ("No account", "You never create an account or sign in. The app never asks for your name, email, phone number or location."),
         ("What stays on your phone", "Your followed teams and leagues, language, spoiler settings, alert choices, quiz scores and app icon choice are stored only on your phone, inside the app."),
         ("What our server receives", "If you turn on alerts, the app sends our own server an anonymous push token (a random code from the phone's push service that lets us deliver a notification to this app), together with what you asked to be alerted about: teams, leagues or games, event types, sounds and quiet hours. If you pin a score to the Lock Screen, a Live Activity token for that game is sent the same way. A random install identifier is used for one-per-phone features (fan ratings and moment reactions) and to keep your score predictions. None of this identifies you."),
         ("How long it is kept", "Game alerts are deleted automatically after full time. Other alert choices are kept until you turn them off, delete the app, or the push service tells us the token is no longer valid, at which point it is removed."),
         ("Scores and statistics", "Scores, statistics and images are fetched from public sports data services. These requests contain no personal information."),
-        ("No ads, no tracking", "i20 Sport shows no ads, uses no analytics or tracking SDKs, does not track you across apps or websites, and never sells or shares data with advertisers or data brokers."),
+        ("No ads, no tracking", "i24 Sport shows no ads, uses no analytics or tracking SDKs, does not track you across apps or websites, and never sells or shares data with advertisers or data brokers."),
         ("Children", "The app is suitable for all ages and does not knowingly collect personal information from anyone."),
         ("Your choices", "Turn alerts off in Settings → Notifications, or remove a single subscription by swiping it. Deleting the app removes everything stored on your phone; tokens on our server stop working and are deleted."),
         ("Changes", "If this policy changes, the new version will appear in the app with a new effective date."),
         ("Contact", "Questions about privacy: m0290477@gmail.com")
     ]
     static let privacyAr: [(String, String)] = [
-        ("من نحن", "i20 سبورت تطبيق نتائج رياضية للآيفون. توضّح هذه السياسة ما يتعامل معه التطبيق وخادمنا، وما لا يفعلانه أبداً."),
+        ("من نحن", "i24 سبورت تطبيق نتائج رياضية للآيفون. توضّح هذه السياسة ما يتعامل معه التطبيق وخادمنا، وما لا يفعلانه أبداً."),
         ("بدون حساب", "لا تنشئ حساباً ولا تسجّل الدخول. لا يطلب التطبيق اسمك أو بريدك أو رقمك أو موقعك."),
         ("ما يبقى على جهازك", "الفرق والدوريات التي تتابعها واللغة وإعدادات إخفاء النتائج واختيارات التنبيهات ونتائج المسابقة والأيقونة تُحفظ على جهازك فقط."),
         ("ما يستلمه خادمنا", "عند تفعيل التنبيهات يرسل التطبيق إلى خادمنا رمز إشعارات مجهولاً (رمز عشوائي من خدمة الإشعارات في الهاتف) مع ما طلبت التنبيه عنه: فرق أو دوريات أو مباريات، وأنواع الأحداث، والأصوات، وساعات الهدوء. عند تثبيت النتيجة على شاشة القفل يُرسل رمز النشاط المباشر لتلك المباراة. يُستخدم معرّف تثبيت عشوائي لميزات المرة الواحدة لكل هاتف (تقييم الجماهير والتفاعل مع اللحظات) ولحفظ توقعاتك للنتائج. لا شيء من ذلك يعرّف بك."),
@@ -35,7 +35,7 @@ struct PolicyView: View {
         ("التواصل", "لأسئلة الخصوصية: m0290477@gmail.com")
     ]
     static let termsEn: [(String, String)] = [
-        ("Using i20 Sport", "i20 Sport is free to use for personal, non-commercial purposes. By using the app you agree to these terms."),
+        ("Using i24 Sport", "i24 Sport is free to use for personal, non-commercial purposes. By using the app you agree to these terms."),
         ("Information only", "Scores, statistics and other figures are shown for information and entertainment. They can be delayed or inaccurate. Do not rely on them for any financial decision."),
         ("No betting or money", "The app has no betting, no payments and no prizes. Quiz and prediction games are for fun only."),
         ("Fair use", "Do not misuse the app or our server, for example by automated scraping, overloading it, or interfering with other users."),
@@ -45,7 +45,7 @@ struct PolicyView: View {
         ("Contact", "m0290477@gmail.com")
     ]
     static let termsAr: [(String, String)] = [
-        ("استخدام i20 سبورت", "التطبيق مجاني للاستخدام الشخصي غير التجاري. باستخدامه توافق على هذه الشروط."),
+        ("استخدام i24 سبورت", "التطبيق مجاني للاستخدام الشخصي غير التجاري. باستخدامه توافق على هذه الشروط."),
         ("للمعلومة فقط", "النتائج والإحصاءات والأسعار للمعلومة والترفيه وقد تتأخر أو تكون غير دقيقة. لا تعتمد عليها للمراهنة أو أي قرار مالي."),
         ("بلا مراهنة ولا أموال", "لا مراهنات ولا مدفوعات ولا جوائز. المسابقات والتوقعات للمتعة فقط."),
         ("الاستخدام العادل", "لا تسئ استخدام التطبيق أو خادمنا، مثل السحب الآلي للبيانات أو إثقاله أو التأثير على المستخدمين الآخرين."),

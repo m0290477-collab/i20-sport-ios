@@ -923,7 +923,7 @@ enum LegendShare {
             }
             .padding(.horizontal, 22.5)
             HStack {
-                Text("i20 Sport · " + L.s("Hall of Fame")).font(.system(size: 14.5, weight: .heavy, design: .rounded)).foregroundStyle(Theme.brand)
+                Text("i24 Sport · " + L.s("Hall of Fame")).font(.system(size: 14.5, weight: .heavy, design: .rounded)).foregroundStyle(Theme.brand)
                 Spacer()
             }
             .padding(.horizontal, 22.5).padding(.bottom, 19)
@@ -1395,7 +1395,7 @@ struct LegendsQuizView: View {
             Text(rank.title).font(.system(size: 38.5, weight: .black, design: .rounded)).foregroundStyle(HOF.gold)
             Text("\(score) / \(qs.count * 10)").font(.system(size: 57.5, weight: .black, design: .rounded)).foregroundStyle(.white)
             Text(m.title + " · " + L.f("Best streak %d", best)).font(.system(size: 17.5, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(0.7))
-            Text("i20 Sport · " + L.s("Legends Quiz")).font(.system(size: 16, weight: .heavy, design: .rounded)).foregroundStyle(Theme.brand).padding(.top, 8)
+            Text("i24 Sport · " + L.s("Legends Quiz")).font(.system(size: 16, weight: .heavy, design: .rounded)).foregroundStyle(Theme.brand).padding(.top, 8)
         }
         .padding(32).frame(width: 480).background(HOF.ink)
         let r = ImageRenderer(content: card); r.scale = 2

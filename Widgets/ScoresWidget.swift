@@ -215,7 +215,7 @@ struct ScoresWidget: Widget {
         AppIntentConfiguration(kind: "i20.scores", intent: ScoresConfigIntent.self, provider: ScoresProvider()) { entry in
             ScoresWidgetView(entry: entry)
         }
-        .configurationDisplayName("i20 Sport")
+        .configurationDisplayName("i24 Sport")
         .description("Live scores for your teams or a league.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }

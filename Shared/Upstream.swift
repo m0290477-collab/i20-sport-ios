@@ -8,7 +8,7 @@ import FoundationNetworking
 /// answers gzip + ETag. Only when the relay cannot be reached does the request go to the original host — a silent
 /// safety net, after which the relay is skipped for a minute.
 public enum Upstream {
-    static let proxy = "https://srv.irqus.com/i20/x/u?url="
+    static var proxy: String { RelayHost.base + "x/u?url=" }
     static let hosts: Set<String> = ["a.espncdn.com", "site.api.espn.com", "site.web.api.espn.com", "sports.core.api.espn.com",
                                      "images.fotmob.com", "apigw.fotmob.com", "thumb.wikimedia.org", "upload.wikimedia.org",
                                      "commons.wikimedia.org", "en.wikipedia.org", "ar.wikipedia.org", "www.wikidata.org",

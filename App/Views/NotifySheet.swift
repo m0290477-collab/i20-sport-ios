@@ -132,7 +132,7 @@ struct NotifySheet: View {
                         }
                     }
                     if denied {
-                        Text(L.s("Notifications are off for i20 Sport in the phone's Settings."))
+                        Text(L.s("Notifications are off for i24 Sport in the phone's Settings."))
                             .font(.rounded(13, .semibold)).foregroundStyle(Theme.live).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 5)
                     } else if case .game = target, !ended {
                         Text(L.s("Ends by itself after full time."))

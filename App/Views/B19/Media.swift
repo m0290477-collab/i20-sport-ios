@@ -203,12 +203,12 @@ struct YouTubeEmbed: UIViewRepresentable {
             let id = videoId
             Task { @MainActor in MediaStore.shared.blockVideo(id) }
         }
-        private static let allowed = ["srv.irqus.com", "youtube.com", "youtube-nocookie.com", "ytimg.com", "googlevideo.com", "google.com", "gstatic.com", "doubleclick.net", "googleapis.com"]
+        private static let allowed = ["srv.irqus.com", "i24i.com", "youtube.com", "youtube-nocookie.com", "ytimg.com", "googlevideo.com", "google.com", "gstatic.com", "doubleclick.net", "googleapis.com"]
         func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
             let host = a.request.url?.host ?? ""
             let ok = Self.allowed.contains { host == $0 || host.hasSuffix("." + $0) } || a.request.url?.scheme == "about"
             // Only the player's own frames load; taps that would leave it (logo, "watch on") are ignored.
-            decisionHandler(ok && (a.targetFrame?.isMainFrame == false || host == "srv.irqus.com" || a.navigationType == .other) ? .allow : .cancel)
+            decisionHandler(ok && (a.targetFrame?.isMainFrame == false || host == "srv.irqus.com" || host == "i24i.com" || a.navigationType == .other) ? .allow : .cancel)
         }
         func webView(_ w: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? { nil }
     }

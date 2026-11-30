@@ -50,7 +50,7 @@ final class SearchIndex {
     }
 
     private func refresh() async {
-        guard var req = URL(string: "https://srv.irqus.com/i20/players/index").map({ URLRequest(url: $0) }) else { return }
+        guard var req = URL(string: RelayHost.base + "players/index").map({ URLRequest(url: $0) }) else { return }
         req.timeoutInterval = 20
         if !players.isEmpty, let e = UserDefaults.standard.string(forKey: etagKey) { req.setValue(e, forHTTPHeaderField: "If-None-Match") }
         guard let (d, r) = try? await URLSession.shared.data(for: req), let http = r as? HTTPURLResponse else { return }

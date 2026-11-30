@@ -13,7 +13,7 @@ import Observation
 @Observable
 final class Derived {
     static let shared = Derived()
-    nonisolated static let base = "https://srv.irqus.com/i20/"
+    nonisolated static var base: String { RelayHost.base }
     /// `-norelayfast YES` (perf A/B) works everything out on the phone, as before build 15.
     nonisolated static var enabled: Bool { Upstream.enabled }
 

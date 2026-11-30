@@ -45,7 +45,7 @@ struct C5Menu: View {
     private var nick: String { PredictStore.shared.nickname.trimmingCharacters(in: .whitespaces) }
     private var initials: String {
         let s = nick.split(separator: " ").prefix(2).compactMap(\.first).map(String.init).joined()
-        return s.isEmpty ? "i20" : s.uppercased()
+        return s.isEmpty ? "i24" : s.uppercased()
     }
 
     private var tint: Color { router.main.palette.glowColor }
@@ -102,7 +102,7 @@ struct C5Menu: View {
                 .lineLimit(1).minimumScaleFactor(0.6)
                 .frame(width: 30, height: 30)
                 .background(Circle().fill(LinearGradient(colors: [Color(hex: "6B7A82"), Color(hex: "3A464D")], startPoint: .top, endPoint: .bottom)))
-            Text(nick.isEmpty ? "i20 Sport" : nick).font(.system(size: 12, weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1)
+            Text(nick.isEmpty ? "i24 Sport" : nick).font(.system(size: 12, weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1)
             Spacer(minLength: 2)
             headerIcon("play", label: L.s("Play"), dot: anyLive, on: router.main == .play || MainSection.playGames.contains(router.main)) { router.go(.play) }
             headerIcon("settings", label: L.s("Settings"), dot: false, on: router.main == .settings) { router.go(.settings) }

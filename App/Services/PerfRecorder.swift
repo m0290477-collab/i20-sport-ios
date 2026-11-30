@@ -42,7 +42,7 @@ final class PerfRecorder: @unchecked Sendable {
     private var hitchAgg: [String: HitchAgg] = [:]
     private var lost = 0
     private var started = false
-    private var base = URL(string: "https://srv.irqus.com/i20/")!
+    private var base: URL { URL(string: RelayHost.base)! }
     private var device = ""
     private var info: [String: Any] = [:]
     private var lastFlush = Date()

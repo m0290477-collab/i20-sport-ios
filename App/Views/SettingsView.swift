@@ -125,6 +125,13 @@ struct SettingsView: View {
                         navRow("doc.text.fill", DS.sky, L.s("Terms of Use"), nil) { PolicyView(kind: .terms) }
                         RowDivider()
                         navRow("camera.fill", Theme.gold, L.s("Photo credits"), nil) { CreditsView() }
+                        // Build 20 (owner): our site's support and privacy pages, in the in-app browser.
+                        RowDivider()
+                        Button { InAppBrowser.open(URL(string: "https://i24i.com/support")!) } label: { row("questionmark.circle.fill", DS.mint, L.s("Support"), "i24i.com", chevron: true) }
+                            .buttonStyle(.plain)
+                        RowDivider()
+                        Button { InAppBrowser.open(URL(string: "https://i24i.com/privacy")!) } label: { row("lock.shield.fill", Theme.brand, L.s("Privacy policy online"), "i24i.com", chevron: true) }
+                            .buttonStyle(.plain)
                     }
                     if PerfGate.enabled {
                         GroupCard {
@@ -145,7 +152,7 @@ struct SettingsView: View {
                     }
                     VStack(spacing: 3) {
                         Image("BrandMark").resizable().frame(width: 35, height: 35).clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                        Text("i20 Sport \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""))")
+                        Text("i24 Sport \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""))")
                             .font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary)
                     }
                     .padding(.top, 11)

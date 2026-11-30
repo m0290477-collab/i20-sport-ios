@@ -136,7 +136,7 @@ actor ImageCache {
         guard s.hasPrefix("https://upload.wikimedia.org/") || s.hasPrefix("https://thumb.wikimedia.org/") else { return nil }
         var allowed = CharacterSet.alphanumerics; allowed.insert(charactersIn: "-._~")
         guard let q = s.addingPercentEncoding(withAllowedCharacters: allowed) else { return nil }
-        return URL(string: "https://srv.irqus.com/i20/img?s=\(maxPixel > 600 ? "l" : "s")&u=" + q)
+        return URL(string: RelayHost.base + "img?s=\(maxPixel > 600 ? "l" : "s")&u=" + q)
     }
 
     /// Mirrored photos are stored per size class (a small face file must never stand in for a hero portrait).

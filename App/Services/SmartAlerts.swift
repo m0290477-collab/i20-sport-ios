@@ -29,6 +29,7 @@ enum KickoffReminders {
             let c = UNMutableNotificationContent()
             let left = g.leftSide?.shortName ?? "", right = g.rightSide?.shortName ?? ""
             c.title = L.f("%@ – %@ in 10 minutes", left, right)
+            if let r = Rivalry.of(g) { c.title = "👑 " + r.name + " · " + c.title }   // build 20: rivalry name first
             c.body = [LeagueCatalog.league(g.leagueKey)?.name(L.language), g.venue].compactMap { $0 }.joined(separator: " · ")
             c.sound = .default
             c.threadIdentifier = g.eventId

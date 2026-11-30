@@ -13,7 +13,7 @@ final class RelayClient {
     /// Configurable: Settings could override with `UserDefaults "i20.relayURL"`.
     var base: URL {
         if let s = AppGroup.defaults.string(forKey: "i20.relayURL"), let u = URL(string: s) { return u }
-        return URL(string: "https://srv.irqus.com/i20/")!
+        return URL(string: RelayHost.base)!
     }
 
     private(set) var isConnected = false
@@ -34,6 +34,7 @@ final class RelayClient {
         self.store = store
         guard task == nil else { return }
         Task {
+            await RelayHost.probe()   // build 20: i24i.com/srv first when it answers, else the old host
             if let h = await get("health") { AppGroup.defaults.set(h["apns"].bool ?? false, forKey: "i20.relay.apns") }
             LiveActivityManager.shared.observePushToStart()
             // Activities started by an earlier launch keep their push tokens registered.
@@ -159,8 +160,15 @@ final class RelayClient {
         // its upstream). Those are retried a few times with a short, jittered back-off instead of leaving a card empty.
         for attempt in 0..<tries {
             let t0 = PerfHooks.now()
-            let res = try? await URLSession.shared.data(for: req)
+            var res = try? await URLSession.shared.data(for: req)
             PerfHooks.net(url, via: "relay", status: (res?.1 as? HTTPURLResponse)?.statusCode ?? -1, bytes: res?.0.count ?? 0, since: t0)
+            // Build 20: the primary host failed (error / timeout / 5xx other than busy) → once more on the fallback.
+            let st = (res?.1 as? HTTPURLResponse)?.statusCode ?? -1
+            if (res == nil || (st >= 500 && st != 503)), let fb = RelayHost.onFallback(req.url ?? url) {
+                RelayHost.failed(url)
+                req.url = fb
+                res = try? await URLSession.shared.data(for: req)
+            }
             guard let (d, r) = res, let http = r as? HTTPURLResponse else { return nil }
             if http.statusCode == 200 { return await Self.parseOffMain(d) }
             guard http.statusCode == 503, attempt < tries - 1, !Task.isCancelled else { return nil }

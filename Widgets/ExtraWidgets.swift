@@ -139,7 +139,7 @@ struct StandByView: View {
                     }
                     .environment(\.layoutDirection, .leftToRight)
                 }
-            } else { Text("i20").font(.title.weight(.black)).italic() }
+            } else { Text("i24").font(.title.weight(.black)).italic() }
         }
         .widgetURL(entry.game.map(deepLink))
         .containerBackground(for: .widget) { Color(red: 0.047, green: 0.063, blue: 0.075) }
@@ -160,10 +160,10 @@ struct ScoreControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "i20.control.myteams") {
             ControlWidgetButton(action: OpenMyTeamsIntent()) {
-                Label("i20 Sport", systemImage: "sportscourt.fill")
+                Label("i24 Sport", systemImage: "sportscourt.fill")
             }
         }
-        .displayName("i20 Sport")
+        .displayName("i24 Sport")
         .description("Jump straight to your teams' live scores.")
     }
 }

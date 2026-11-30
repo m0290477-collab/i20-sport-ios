@@ -12,8 +12,8 @@ public struct ESPNClient: Sendable {
     private let siteV2 = "https://site.api.espn.com/apis/v2/sports"
     /// Build 8: leagues the public feed does not carry ("soccer/fm.<id>": Iraqi, Egyptian, Qatari, UAE, Moroccan …)
     /// are answered by the i20 relay in the very same JSON shape, so every parser below stays unchanged.
-    private static let relaySite = "https://srv.irqus.com/i20/sb/site"
-    private static let relaySiteV2 = "https://srv.irqus.com/i20/sb/v2"
+    private static var relaySite: String { RelayHost.base + "sb/site" }
+    private static var relaySiteV2: String { RelayHost.base + "sb/v2" }
     public static func isRelayLeague(_ key: String) -> Bool { key.hasPrefix("soccer/fm.") }
     private func siteFor(_ key: String) -> String { Self.isRelayLeague(key) ? Self.relaySite : site }
     private func siteV2For(_ key: String) -> String { Self.isRelayLeague(key) ? Self.relaySiteV2 : siteV2 }
@@ -80,8 +80,8 @@ public struct ESPNClient: Sendable {
     /// The relay mirrors `<league>/scoreboard` and `<league>/summary` pruned to the fields the parsers below read, with
     /// 160 px crests, gzip and an ETag (304 when nothing changed). Any failure goes straight to the original source and
     /// the relay is skipped for a minute.
-    static let fastSite = "https://srv.irqus.com/i20/x/site"
-    static let fastV2 = "https://srv.irqus.com/i20/x/v2"
+    static var fastSite: String { RelayHost.base + "x/site" }
+    static var fastV2: String { RelayHost.base + "x/v2" }
     /// Debug / perf A/B: `-norelayfast YES` uses the original source only.
     public static var fastEnabled: Bool = !UserDefaults.standard.bool(forKey: "norelayfast")
     actor FastGate {
@@ -106,6 +106,7 @@ public struct ESPNClient: Sendable {
         if onlyIfChanged, let e = await Self.gate.etag(key) { req.setValue(e, forHTTPHeaderField: "If-None-Match") }
         let t0 = PerfHooks.now()
         let res = try? await session.data(for: req)
+        if res == nil || ((res?.1 as? HTTPURLResponse)?.statusCode ?? 0) >= 500 { RelayHost.failed(url) }   // build 20: primary → fallback
         PerfHooks.net(url, via: "fast", status: (res?.1 as? HTTPURLResponse)?.statusCode ?? -1, bytes: res?.0.count ?? 0, since: t0)
         if let (data, resp) = res, let h = resp as? HTTPURLResponse {
             if h.statusCode == 304 { throw ClientError.notModified }
@@ -607,7 +608,7 @@ public struct ESPNClient: Sendable {
     private struct RelayTables: Decodable { let tables: [StandingsTable] }
     private func relayTables(_ leagueKey: String) async -> [StandingsTable]? {
         let k = leagueKey.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "-._~"))) ?? leagueKey
-        guard let url = URL(string: "https://srv.irqus.com/i20/x/table?base=1&league=" + k) else { return nil }
+        guard let url = URL(string: RelayHost.base + "x/table?base=1&league=" + k) else { return nil }
         var req = URLRequest(url: url)
         // Build 18 (review): short wait. The table on screen comes from the disk copy meanwhile (DataStore.loadStandings).
         req.timeoutInterval = 2.5
@@ -705,7 +706,7 @@ public struct ESPNClient: Sendable {
         guard let name, !name.isEmpty else { return nil }
         let sport = String(leagueKey.split(separator: "/").first ?? "")
         guard ["rugby", "rugby-league", "cricket", "australian-football", "lacrosse", "volleyball"].contains(sport) else { return nil }
-        var c = URLComponents(string: "https://srv.irqus.com/i20/teams/badge.png")!
+        var c = URLComponents(string: RelayHost.base + "teams/badge.png")!
         c.queryItems = [URLQueryItem(name: "name", value: name), URLQueryItem(name: "sport", value: sport)]
         return c.url
     }

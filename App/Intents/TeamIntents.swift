@@ -1,7 +1,7 @@
 import AppIntents
 import Foundation
 
-/// Siri / Shortcuts: "Is Real Madrid playing today in i20 Sport?", "Next game for Lakers", "Score for Arsenal".
+/// Siri / Shortcuts: "Is Real Madrid playing today in i24 Sport?", "Next game for Lakers", "Score for Arsenal".
 struct TeamEntity: AppEntity {
     static var typeDisplayRepresentation: TypeDisplayRepresentation = "Team"
     static var defaultQuery = TeamQuery()
