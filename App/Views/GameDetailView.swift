@@ -698,6 +698,28 @@ struct GameDetailView: View {
         }
         #if DEBUG
         .task(id: isCurrent) {
+            // Build 17 profiling harness: `-tabcycle N` walks every tab N times (1.2 s apart) and prints how long each
+            // switch takes to its next committed frame (`PERF tab_switch_<tab>_ms`).
+            let rounds = UserDefaults.standard.integer(forKey: "tabcycle")
+            guard isCurrent, rounds > 0 else { return }
+            try? await Task.sleep(for: .seconds(14))
+            for r in 0..<rounds {
+                for t in tabs where t != tab {
+                    let t0 = CACurrentMediaTime()
+                    tab = t
+                    await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
+                        DispatchQueue.main.async {
+                            CATransaction.begin(); CATransaction.setCompletionBlock { c.resume() }; CATransaction.commit()
+                        }
+                    }
+                    print("PERF tab_switch_\(t.rawValue)_r\(r)_ms=\(Int(((CACurrentMediaTime() - t0) * 1000).rounded()))"); fflush(stdout)
+                    try? await Task.sleep(for: .milliseconds(1200))
+                    if Task.isCancelled { return }
+                }
+            }
+            print("PERF tabcycle_done=1"); fflush(stdout)
+        }
+        .task(id: isCurrent) {
             // Screenshot harness: `-fxgoal YES` plays the goal effect (flash + burst) on the open page.
             guard isCurrent, UserDefaults.standard.bool(forKey: "fxgoal") else { return }
             try? await Task.sleep(for: .seconds(6))

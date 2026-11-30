@@ -502,8 +502,10 @@ final class HangWatchdog: @unchecked Sendable {
                 let (r, a, age) = PerfRecorder.shared.snapshot()
                 lock.lock(); startRoute = r; startAction = a; startAge = age; lock.unlock()
             }
-            // One stack at > 250 ms, a second one at > 1 s if main is still stuck.
-            if (blocked > 0.25 && n == 0) || (blocked > 1.0 && n == 1) {
+            // Build 17: build 16's device hangs were 100–270 ms and its one sample at > 250 ms never landed. Now up to
+            // five samples: at > 110, 180, 300, 600 ms and 1.2 s while main stays stuck.
+            let marks: [Double] = [0.11, 0.18, 0.30, 0.60, 1.2]
+            if n < marks.count, blocked > marks[n] {
                 let frames = MainStack.sample()
                 if !frames.isEmpty {
                     let sym = MainStack.symbolicate(frames)
@@ -584,7 +586,8 @@ enum MainStack {
             guard dladdr(UnsafeRawPointer(bitPattern: a), &i) != 0, let fb = i.dli_fbase else { return String(format: "0x%lx", a) }
             let image = i.dli_fname.map { String(cString: $0).split(separator: "/").last.map(String.init) ?? "?" } ?? "?"
             let off = a - UInt(bitPattern: fb)
-            if let s = i.dli_sname, let sa = i.dli_saddr, image != "I20Sport" {
+            if let s = i.dli_sname, let sa = i.dli_saddr {
+                if image == "I20Sport" { return "\(image)+0x\(String(off, radix: 16)) \(String(cString: s))" }
                 return "\(image)`\(String(cString: s))+\(a - UInt(bitPattern: sa))"
             }
             return "\(image)+0x\(String(off, radix: 16))"
