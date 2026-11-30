@@ -263,6 +263,27 @@ struct CachedImage<Placeholder: View>: View {
     }
 
     var body: some View {
+        // Build 14 (list scroll): a picture already in memory draws as is — no load task is created for it (a week
+        // of fixtures is two crests a row, every row that scrolls in used to start and finish two tasks).
+        if !faceMode, let image = ready { picture(image) } else { loading }
+    }
+
+    @ViewBuilder
+    private func picture(_ image: UIImage) -> some View {
+        if contentMode == .fill {
+            Color.clear
+                .overlay(alignment: fillAlignment) {
+                    Image(uiImage: image).resizable().interpolation(.high).scaledToFill()
+                }
+                .clipped()
+                .transition(.opacity)
+        } else {
+            Image(uiImage: image).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
+                .transition(.opacity)
+        }
+    }
+
+    private var loading: some View {
         Group {
             if let image = ready {
                 if contentMode == .fill {

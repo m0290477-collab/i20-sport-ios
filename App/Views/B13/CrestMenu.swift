@@ -10,16 +10,31 @@ private struct CrestMenu: ViewModifier {
             // Build 13 (scroll perf): nothing here reads the store; the menu items are their own view, built
             // only when the menu opens.
             content.contextMenu { CrestMenuItems(c: c, leagueKey: leagueKey) } preview: {
-                VStack(spacing: 8) {
-                    TeamLogo(url: c.logoURL, size: 72, fallbackText: c.abbreviation)
-                    Text(c.displayName).font(.rounded(17, .heavy)).foregroundStyle(DS.pearl)
-                }
-                .padding(22).background(DS.night)
-                .environment(\.layoutDirection, L.isArabic ? .rightToLeft : .leftToRight)
+                CrestMenuPreview(c: c)
             }
         } else {
             content
         }
+    }
+}
+
+/// Build 14 (NHL Upcoming scroll, measured): the long-press preview is built with every row, so it must not load
+/// anything. It was a 72 pt TeamLogo — an image request and a 480 px decode per crest for a view nobody sees until a
+/// long press. Now it draws the crest already in memory (the row's own) and the name; nothing is fetched.
+private struct CrestMenuPreview: View {
+    let c: Competitor
+    var body: some View {
+        VStack(spacing: 8) {
+            if let img = TeamLogo.candidates(c.logoURL).lazy.compactMap({ ImageCache.shared.cached($0, maxPixel: 160) }).first {
+                Image(uiImage: img).resizable().interpolation(.high).scaledToFit().frame(width: 72, height: 72)
+            } else {
+                Circle().fill(Color.white.opacity(0.12)).frame(width: 72, height: 72)
+                    .overlay(Text(c.abbreviation.prefix(3)).font(.system(size: 20, weight: .heavy, design: .rounded)).foregroundStyle(.white.opacity(0.9)))
+            }
+            Text(c.displayName).font(.rounded(17, .heavy)).foregroundStyle(DS.pearl)
+        }
+        .padding(22).background(DS.night)
+        .environment(\.layoutDirection, L.isArabic ? .rightToLeft : .leftToRight)
     }
 }
 
