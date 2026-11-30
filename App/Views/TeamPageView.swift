@@ -140,6 +140,7 @@ struct TeamPageView: View {
             case "results": section = .results
             case "stats" where sections.contains(.stats): section = .stats
             case "transfers" where sections.contains(.transfers): section = .transfers
+            case "roster": section = .roster
             default: break
             }
             #endif
