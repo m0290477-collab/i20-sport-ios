@@ -21,8 +21,11 @@ struct CalendarDrawer: View {
         }
         .padding(.bottom, 12)
         .onAppear {
-            // Open on the day Home shows.
-            if let d = router.homeDate {
+            // Open on the day Home shows. Build 19 (owner recording): without animation — this ran inside the drawer's
+            // slide-in transaction, so the day grid re-laid out on its own and floated over Home before the panel.
+            guard let d = router.homeDate else { return }
+            var t = Transaction(); t.disablesAnimations = true
+            withTransaction(t) {
                 picked = d
                 month = cal.date(from: cal.dateComponents([.year, .month], from: d)) ?? d
             }

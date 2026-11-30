@@ -86,6 +86,10 @@ struct DrawerHost: ViewModifier {
                                     .overlay(UnevenRoundedRectangle(topLeadingRadius: 30, topTrailingRadius: 30, style: .continuous).stroke(Color.white.opacity(0.1), lineWidth: 1))
                                     .ignoresSafeArea(edges: .bottom)
                             )
+                            // Build 19 (owner: the calendar grid floated over Home before / after the panel): the drawer
+                            // and everything in it are one geometry group, clipped to the panel, so they move as one.
+                            .geometryGroup()
+                            .clipShape(UnevenRoundedRectangle(topLeadingRadius: 30, topTrailingRadius: 30, style: .continuous))
                             .offset(y: max(0, drag))
                             .gesture(DragGesture(minimumDistance: 8)
                                 .onChanged { v in if v.translation.height > 0 { drag = v.translation.height } }
