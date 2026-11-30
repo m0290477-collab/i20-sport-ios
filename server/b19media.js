@@ -45,13 +45,13 @@ const CH = {
   NHL: 'UCqFMzb-4AUf6WAIbl132QKA', MLB: 'UCoLrcjPV5PbUrUyXq5mjc_A',
 };
 const LEAGUE_CH = {
-  'soccer/eng.1': [CH.PL], 'soccer/esp.1': [CH.LALIGA], 'soccer/ita.1': [CH.SERIEA], 'soccer/fra.1': [CH.LIGUE1],
+  'soccer/eng.1': [CH.PL], 'soccer/esp.1': [CH.LALIGA], 'soccer/ita.1': [CH.SERIEA], 'soccer/fra.1': [CH.LIGUE1], 'soccer/ger.1': [],   // ger.1: club channels only (no verified league id yet)
   'soccer/usa.1': [CH.MLS], 'soccer/uefa.champions': [CH.UEFA], 'soccer/uefa.europa': [CH.UEFA], 'soccer/uefa.europa.conf': [CH.UEFA],
   'soccer/fifa.world': [CH.FIFA], 'basketball/nba': [CH.NBA], 'football/nfl': [CH.NFL], 'hockey/nhl': [CH.NHL], 'baseball/mlb': [CH.MLB],
 };
 // Words that help YouTube search land on the official uploads.
 const LEAGUE_WORD = {
-  'soccer/eng.1': 'Premier League', 'soccer/esp.1': 'LALIGA', 'soccer/ita.1': 'Serie A', 'soccer/fra.1': 'Ligue 1', 'soccer/usa.1': 'MLS',
+  'soccer/eng.1': 'Premier League', 'soccer/esp.1': 'LALIGA', 'soccer/ita.1': 'Serie A', 'soccer/fra.1': 'Ligue 1', 'soccer/ger.1': 'Bundesliga', 'soccer/usa.1': 'MLS',
   'soccer/uefa.champions': 'Champions League', 'soccer/uefa.europa': 'Europa League', 'soccer/uefa.europa.conf': 'Conference League',
   'soccer/fifa.world': 'FIFA', 'basketball/nba': 'NBA', 'football/nfl': 'NFL', 'hockey/nhl': 'NHL', 'baseball/mlb': 'MLB',
 };
@@ -61,17 +61,20 @@ const NEWS = {
   soccer: [['BBC Sport', 'https://feeds.bbci.co.uk/sport/football/rss.xml'], ['Sky Sports', 'https://www.skysports.com/rss/12040'],
     ['CBS Sports', 'https://www.cbssports.com/rss/headlines/soccer/'],
     // 2026-11-30: league-specific publishers so LaLiga / Serie A screens don't depend on Google News (429s the VPS)
-    ['Football España', 'https://www.football-espana.net/feed', ['soccer/esp.1']], ['Football Italia', 'https://football-italia.net/feed/', ['soccer/ita.1']]],
+    ['Football España', 'https://www.football-espana.net/feed', ['soccer/esp.1']], ['Football Italia', 'https://football-italia.net/feed/', ['soccer/ita.1']],
+    // 2026-11-30 (aliases pass): Bundesliga / Ligue 1 clubs had no publisher naming them; FourFourTwo for wider club coverage
+    ['Bulinews', 'https://bulinews.com/rss.xml', ['soccer/ger.1']], ['Get French Football News', 'https://www.getfootballnewsfrance.com/feed/', ['soccer/fra.1']],
+    ['FourFourTwo', 'https://www.fourfourtwo.com/feeds.xml']],
   basketball: [['CBS Sports', 'https://www.cbssports.com/rss/headlines/nba/'], ['Yahoo Sports', 'https://sports.yahoo.com/nba/rss/'],
-    ['RealGM', 'https://www.realgm.com/rss/wiretap/0/0.xml']],
+    ['RealGM', 'https://www.realgm.com/rss/wiretap/0/0.xml'], ['ClutchPoints', 'https://clutchpoints.com/nba/feed']],
   football: [['CBS Sports', 'https://www.cbssports.com/rss/headlines/nfl/'], ['Yahoo Sports', 'https://sports.yahoo.com/nfl/rss/'],
-    ['ProFootballTalk', 'https://profootballtalk.nbcsports.com/feed/']],
+    ['ProFootballTalk', 'https://profootballtalk.nbcsports.com/feed/'], ['ClutchPoints', 'https://clutchpoints.com/nfl/feed']],
   hockey: [['CBS Sports', 'https://www.cbssports.com/rss/headlines/nhl/'], ['Yahoo Sports', 'https://sports.yahoo.com/nhl/rss/']],
   baseball: [['CBS Sports', 'https://www.cbssports.com/rss/headlines/mlb/'], ['Yahoo Sports', 'https://sports.yahoo.com/mlb/rss/']],
 };
 // League words for ranking soccer headlines on a league's general News screen.
 const LEAGUE_KW = {
-  'soccer/eng.1': ['premier league'], 'soccer/esp.1': ['la liga', 'laliga'], 'soccer/ita.1': ['serie a'], 'soccer/fra.1': ['ligue 1'],
+  'soccer/eng.1': ['premier league'], 'soccer/esp.1': ['la liga', 'laliga'], 'soccer/ita.1': ['serie a'], 'soccer/fra.1': ['ligue 1'], 'soccer/ger.1': ['bundesliga'],
   'soccer/usa.1': ['mls', 'mls cup'], 'soccer/uefa.champions': ['champions league'], 'soccer/uefa.europa': ['europa league'],
   'soccer/uefa.europa.conf': ['conference league'], 'soccer/fifa.world': ['world cup'],
 };
@@ -83,48 +86,16 @@ const GNEWS_OK = /^(espn|espn fc|bbc|bbc sport|sky sports|the athletic|the new y
 
 const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
   .replace(/&amp;/g, '&').replace(/[^a-z0-9& ]/g, ' ').replace(/\s+/g, ' ').trim();
-const STOP = new Set(['fc', 'cf', 'afc', 'sc', 'ac', 'club', 'de', 'the', 'city', 'united', 'real', 'athletic', 'sporting', 'and', '&']);
-// A single word that names more than one club / is a place, never an alias on its own.
-const AMBIG = new Set(['manchester', 'milan', 'madrid', 'los', 'angeles', 'la', 'new', 'york', 'san', 'st', 'saint', 'bay', 'golden', 'state',
-  'tampa', 'kansas', 'green', 'las', 'vegas', 'sheffield', 'bristol', 'paris', 'inter', 'olympique', 'borussia', 'bayer', 'west', 'north', 'south',
-  'toronto', 'chicago', 'boston', 'texas', 'washington', 'florida', 'carolina', 'arizona', 'philadelphia', 'detroit', 'houston', 'dallas', 'miami',
-  'atlanta', 'denver', 'seattle', 'minnesota', 'utah', 'portland', 'cleveland', 'phoenix', 'oklahoma', 'memphis', 'orlando', 'indiana', 'sacramento',
-  'charlotte', 'milwaukee', 'brooklyn', 'pittsburgh', 'baltimore', 'cincinnati', 'buffalo', 'jacksonville', 'nashville', 'colorado', 'columbus',
-  'montreal', 'vancouver', 'calgary', 'edmonton', 'ottawa', 'winnipeg', 'tennessee', 'jersey', 'england', 'wanderers', 'rovers', 'town', 'county', 'albion']);
-const KNOWN = { 'manchester united': ['man utd', 'man united'], 'manchester city': ['man city'], 'tottenham hotspur': ['spurs', 'tottenham'],
-  'paris saint germain': ['psg', 'paris sg'], 'internazionale': ['inter', 'inter milan'], 'inter milan': ['inter', 'internazionale'], 'ac milan': ['milan'],
-  'atletico madrid': ['atletico', 'atleti'], 'atletico de madrid': ['atletico', 'atleti'], 'brighton & hove albion': ['brighton'], 'brighton and hove albion': ['brighton'],
-  'wolverhampton wanderers': ['wolves', 'wolverhampton'], 'nottingham forest': ['forest', 'nott m forest'], 'west ham united': ['west ham'],
-  'newcastle united': ['newcastle'], 'real madrid': ['real madrid'], 'real sociedad': ['real sociedad'], 'real betis': ['betis'], 'fc barcelona': ['barcelona', 'barca'],
-  'barcelona': ['barca'], 'bayern munich': ['bayern'], 'borussia dortmund': ['dortmund', 'bvb'], 'bayer leverkusen': ['leverkusen'],
-  'inter miami cf': ['inter miami'], 'inter miami': ['inter miami'], 'la galaxy': ['galaxy'], 'los angeles fc': ['lafc'], 'new york red bulls': ['red bulls'],
-  'new york city fc': ['nycfc'], 'philadelphia 76ers': ['76ers', 'sixers'], 'los angeles lakers': ['la lakers', 'lakers'], 'la clippers': ['clippers'],
-  'los angeles clippers': ['clippers', 'la clippers'], 'golden state warriors': ['warriors', 'golden state'], 'new york knicks': ['knicks'],
-  'new england patriots': ['patriots', 'pats'], 'san francisco 49ers': ['49ers', 'niners'], 'tampa bay buccaneers': ['buccaneers', 'bucs'],
-  'tampa bay lightning': ['lightning', 'bolts'], 'vegas golden knights': ['golden knights'], 'toronto maple leafs': ['maple leafs', 'leafs'],
-  'new york yankees': ['yankees'], 'new york mets': ['mets'], 'los angeles dodgers': ['dodgers'], 'boston red sox': ['red sox'], 'chicago white sox': ['white sox'],
-  'oklahoma city thunder': ['thunder', 'okc'], 'portland trail blazers': ['trail blazers', 'blazers'], 'minnesota timberwolves': ['timberwolves', 'wolves'] };
-/// Ways a club is written in a title: full name, without FC etc., its last distinctive word ("Los Angeles Lakers" → "lakers").
-function aliases(name) {
-  const f = fold(name); if (!f) return [];
-  const words = f.split(' ').filter((w) => !STOP.has(w));
-  const out = new Set([f, words.join(' ')]);
-  if (words.length) {
-    const last = words[words.length - 1]; if (!AMBIG.has(last)) out.add(last);
-    if (words[0].length >= 5 && !AMBIG.has(words[0])) out.add(words[0]);
-    if (words.length >= 3) out.add(words.slice(-2).join(' '));   // "trail blazers", "maple leafs", "red sox"
-  }
-  for (const a of (KNOWN[f] || KNOWN[words.join(' ')] || [])) out.add(a);
-  // "LA Lakers" / "Lakers" given → also the full city form, so both spellings match.
-  return [...out].filter((a) => a.length >= 3 && !AMBIG.has(a));
-}
-const mentions = (text, name) => { const t = ' ' + fold(text) + ' '; return aliases(name).some((a) => t.includes(' ' + a + ' ')); };
+// Team names: one index for every team the app covers (ESPN names + common names, accent-insensitive) — teamalias.js.
+const TA = require('./teamalias');
+const aliases = (name, league) => TA.aliases(name, league);
+const mentions = (text, name, league) => TA.mentions(text, name, league);
 /// A player: full name, or the surname when the item also names the player's team.
-function mentionsPlayer(text, name, teams) {
+function mentionsPlayer(text, name, teams, league) {
   const t = ' ' + fold(text) + ' '; const f = fold(name); if (!f) return false;
   if (t.includes(' ' + f + ' ')) return true;
   const last = f.split(' ').pop();
-  return last.length >= 4 && f.includes(' ') && t.includes(' ' + last + ' ') && teams.some((tm) => mentions(text, tm));
+  return last.length >= 4 && f.includes(' ') && t.includes(' ' + last + ' ') && teams.some((tm) => mentions(text, tm, league));
 }
 const unx = (s) => String(s || '').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&apos;|&#x27;/g, "'")
   .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16))).trim();
@@ -625,22 +596,31 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null } = {}) {
   // Club channels found by name in search results (verified + name is the club's own), remembered per club.
   const clubCh = new Map();   // fold(team) → { id, name, at }
   const FANWORD = /\b(fan|fans|nation|news|talk|tv|daily|central|report|network|podcast|highlights?|hq|world|zone|insider|xtra|extra|reels?|clips?|live|media|show|reacts?|official fan|universe|empire|army|family|fam|today|nba|nfl|nhl|mlb|espn|sports?|sky|bein|dazn|tnt|fox|cbs|nbc|bleacher|hoh)\b/;
-  function isClubChannel(v, team) {
+  function isClubChannel(v, team, league) {
     if (!v.verified || !team) return false;
-    const n = fold(v.channel).replace(/\b(fc|cf|afc|sc|official|oficial|ufficiale|officiel)\b/g, ' ').replace(/\s+/g, ' ').trim();
+    const n = fold(v.channel).replace(/\bfootball club\b/g, ' ').replace(/\b(fc|cf|afc|sc|official|oficial|ufficiale|officiel)\b/g, ' ').replace(/\s+/g, ' ').trim();
     if (!n || FANWORD.test(n) || n.split(' ').length > 4) return false;
-    const al = aliases(team); const f = fold(team).replace(/\b(fc|cf|afc|sc)\b/g, ' ').replace(/\s+/g, ' ').trim();
+    const al = aliases(team, league); const f = fold(team).replace(/\b(fc|cf|afc|sc)\b/g, ' ').replace(/\s+/g, ' ').trim();
     if (n === f || al.includes(n)) return true;
-    // "Los Angeles Lakers" channel for team "Lakers": channel ends with the club's nickname and only adds a city.
-    return al.some((a) => a.length >= 4 && n.endsWith(' ' + a) && n.split(' ').length - a.split(' ').length <= 2);
+    // "SSCNapoli", "ManCity": the same name written as one word, optionally with the club's prefix
+    const cm = n.replace(/\s/g, ''); const PFX = /^(ssc|fc|ac|as|ss|us|afc|cf|rc|cd|ud|sl|vfb|vfl|tsg|bsc|sv|ogc|aj)/;
+    if (al.some((a) => { const ac = a.replace(/\s/g, ''); return ac.length >= 4 && (cm === ac || cm.replace(PFX, '') === ac); })) return true;
+    // "Los Angeles Lakers" channel for team "Lakers": channel ends with the club's nickname and only adds the team's
+    // own city, or another of the club's own names ("PSG - Paris Saint-Germain"). Any other prefix is a fan channel
+    // ("Royal Blue: Everton FC", 2026-11-30).
+    const tm = TA.resolve(team, league); const loc = String(league).split('/')[0] !== 'soccer' && tm && tm.loc || '';
+    return al.some((a) => { if (a.length < 4 || !n.endsWith(' ' + a)) return false; const pre = n.slice(0, -(a.length + 1)); return pre === loc || al.includes(pre); });
   }
   /// The club's own channel via YouTube's channel search (verified + name is the club's), remembered a week.
   const clubChannel = (team, league) => cached('cc:' + fold(team), 7 * 864e5, async () => {
     const k = clubCh.get(fold(team)); if (k) return k;
     const sport = { soccer: 'football club', basketball: 'NBA', football: 'NFL', hockey: 'NHL', baseball: 'MLB' }[String(league).split('/')[0]] || '';
-    const r = await search(`${team} ${sport}`.trim(), 'EgIQAg%253D%253D');
-    const c = r.filter((v) => v.kind === 'channel').slice(0, 6).find((v) => isClubChannel(v, team));
-    if (c) rememberClub(c, team);
+    // the common English name first ("Inter Milan" finds Inter's channel, "Internazionale" may not)
+    for (const nm of TA.searchNames(team, league).reverse()) {
+      const r = await search(`${nm} ${sport}`.trim(), 'EgIQAg%253D%253D');
+      const c = r.filter((v) => v.kind === 'channel').slice(0, 6).find((v) => isClubChannel(v, team, league));
+      if (c) { rememberClub(c, team); break; }
+    }
     return clubCh.get(fold(team)) || null;
   }, 864e5).catch(() => null);
   function rememberClub(v, team) { const k = fold(team); if (!clubCh.has(k) || clubCh.get(k).id !== v.channelId) { clubCh.set(k, { id: v.channelId, name: v.channel, at: Date.now() }); log('b20m club channel', team, '→', v.channel, v.channelId); } }
@@ -666,7 +646,7 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null } = {}) {
       Promise.all(queries.map((qq) => search(qq, sp).catch((e) => { log('b20m search', qq, e.message); return []; }))),
     ]);
     const res = results.flat().filter((v) => v.kind !== 'channel');
-    for (const v of res) for (const t of teams) if (isClubChannel(v, t)) { rememberClub(v, t); v.club = t; }
+    for (const v of res) for (const t of teams) if (isClubChannel(v, t, league)) { rememberClub(v, t); v.club = t; }
     const clubIds = new Set([...clubCh.values()].filter((k) => teams.some((t) => clubCh.get(fold(t)) === k)).map((k) => k.id));
     for (const k of known) clubIds.add(k.id);
     const seen = new Set(); const all = [];
@@ -680,31 +660,56 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null } = {}) {
     return all;
   }
 
+  /// How a game's date is written in titles ("november 29, 2026", "nov 29, 2026", "11.29.2026", "29/11/2026"), in the
+  /// zones a game's local date can fall in.
+  const MON = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+  function gameDays(ko) {
+    const out = new Set();
+    for (const tz of ['UTC', 'America/New_York', 'America/Los_Angeles', 'Europe/London']) {
+      const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric', month: 'numeric', day: 'numeric' })
+        .formatToParts(new Date(ko)).map((x) => [x.type, x.value]));
+      const y = p.year, m = +p.month, d = +p.day, mm = String(m).padStart(2, '0'), dd = String(d).padStart(2, '0');
+      out.add(`${MON[m - 1]} ${d}, ${y}`); out.add(`${MON[m - 1].slice(0, 3)} ${d}, ${y}`); out.add(`${MON[m - 1].slice(0, 3)}. ${d}, ${y}`);
+      out.add(`${mm}.${dd}.${y}`); out.add(`${dd}/${mm}/${y}`); out.add(`${d} ${MON[m - 1]} ${y}`);
+    }
+    return [...out];
+  }
   async function videosFor(league, home, away, kickoff, team) {
     if (!LEAGUE_CH[league]) return [];
     const W = LEAGUE_WORD[league] || '';
     let pick;
     if (home && away) {
       const ko = Date.parse(kickoff || '');
+      const days = Number.isFinite(ko) ? gameDays(ko) : [];
       const recent = !Number.isFinite(ko) || Date.now() - ko < 25 * 864e5;
       const sp = recent ? 'EgIIBA%253D%253D' : '';
-      const all = await candidates(league, [home, away], [`${home} vs ${away} highlights`, `${W} ${away} ${home} highlights`.trim()], sp);
+      const sn = (x) => TA.searchNames(x, league).slice(-1)[0];
+      const all = await candidates(league, [home, away], [`${sn(home)} vs ${sn(away)} highlights`, `${W} ${sn(away)} ${sn(home)} highlights`.trim()], sp);
       pick = all.filter((v) => {
         const t = Date.parse(v.published); const slack = v.approx ? 1.2 * 864e5 : 0;
         if (Number.isFinite(ko) && (t < ko - 2 * 3600000 - slack || t > ko + 5 * 864e5 + slack)) return false;
         if (!highlightWord.test(v.title)) return false;   // a game's videos are its highlights, not training / interviews
-        const hT = mentions(v.title, home), aT = mentions(v.title, away);
+        const hT = mentions(v.title, home, league), aT = mentions(v.title, away, league);
         const clubH = v.club === home || (v.channelId === (clubCh.get(fold(home)) || {}).id);
         const clubA = v.club === away || (v.channelId === (clubCh.get(fold(away)) || {}).id);
-        const descBoth = (hT || aT) && mentions(v.title + ' ' + v.desc, home) && mentions(v.title + ' ' + v.desc, away);
+        const descBoth = (hT || aT) && mentions(v.title + ' ' + v.desc, home, league) && mentions(v.title + ' ' + v.desc, away, league);
         return (hT && aT) || (clubH && aT) || (clubA && hT) || descBoth;
-      });
-      const both = (v) => +(mentions(v.title, home) && mentions(v.title, away));
+      }).concat(all.filter((v) => {
+        // the league's own channel naming one of the teams + this game's date ("Giannis Drops 36 … Heat Franchise
+        // Record | November 29, 2026"): a highlight of this game even when the title names one side only
+        if (!v.league || !days.length) return false;
+        const t = Date.parse(v.published); if (t < ko - 2 * 3600000 || t > ko + 2 * 864e5) return false;
+        const tl = String(v.title).toLowerCase();
+        return (mentions(v.title, home, league) || mentions(v.title, away, league)) && days.some((d) => tl.includes(d));
+      }));
+      pick = [...new Map(pick.map((v) => [v.videoId, v])).values()];
+      const both = (v) => +(mentions(v.title, home, league) && mentions(v.title, away, league));
       pick.sort((a, b) => (both(b) - both(a)) || (b.league - a.league) || (Date.parse(b.published) - Date.parse(a.published)));
       pick = pick.slice(0, 4);
     } else if (team) {
-      const all = await candidates(league, [team], [`${team} highlights`, `${W} ${team} highlights`.trim()], 'EgIIBA%253D%253D');
-      pick = all.filter((v) => Date.now() - Date.parse(v.published) < 21 * 864e5 && (mentions(v.title, team) || (v.club === team || clubCh.get(fold(team))?.id === v.channelId)));
+      const nm = TA.searchNames(team, league).slice(-1)[0];
+      const all = await candidates(league, [team], [`${nm} highlights`, `${W} ${nm} highlights`.trim()], 'EgIIBA%253D%253D');
+      pick = all.filter((v) => Date.now() - Date.parse(v.published) < 21 * 864e5 && (mentions(v.title, team, league) || (v.club === team || clubCh.get(fold(team))?.id === v.channelId)));
       pick.sort((a, b) => (highlightWord.test(b.title) - highlightWord.test(a.title)) || (Date.parse(b.published) - Date.parse(a.published)));
       pick = pick.slice(0, 10);
     } else return [];
@@ -745,19 +750,20 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null } = {}) {
     const feeds = NEWS[sport] || []; if (!feeds.length) return [];
     const lists = await Promise.all(feeds.map(([s, u]) => newsFeed(s, u).catch((e) => { log('b20m news', s, e.message); return []; })));
     const fresh = (n) => !n.published || Date.now() - Date.parse(n.published) < 10 * 864e5;
-    const match = (n) => { const t = n.title + ' ' + n.desc; return teams.some((tm) => mentions(t, tm)) || (player && mentionsPlayer(t, player, teams)); };
+    const match = (n) => { const t = n.title + ' ' + n.desc; return teams.some((tm) => mentions(t, tm, league)) || (player && mentionsPlayer(t, player, teams, league)); };
     let items = lists.flat().filter(fresh);
     if (teams.length || player) {
       items = items.filter(match);
       if (GNEWS_FALLBACK && items.length < 3) {
-        const q = player ? `"${player}"` : `"${teams[0]}" ${SPORT_WORD[sport] || ''}`;
+        const nm = TA.searchNames(teams[0], league);
+        const q = player ? `"${player}"` : `${nm.length > 1 ? '(' + nm.map((x) => '"' + x + '"').join(' OR ') + ')' : '"' + teams[0] + '"'} ${SPORT_WORD[sport] || ''}`;
         const g = await within(newsFeed('Google News', `https://news.google.com/rss/search?q=${encodeURIComponent(q.trim() + ' when:10d')}&hl=en-US&gl=US&ceid=US:en`), 2000);
         items = items.concat(g.filter(fresh).filter((n) => GNEWS_OK.test(n.source) && match({ title: n.title, desc: '' })));
       }
     } else if (LEAGUE_KW[league]) {
       const kw = LEAGUE_KW[league]; const own = (NEWS[sport] || []).filter((x) => x[2] && x[2].includes(league)).map((x) => x[0]);
       const hit = (n) => own.includes(n.source) || kw.some((k) => (' ' + fold(n.title + ' ' + n.desc) + ' ').includes(' ' + k + ' '));
-      items = items.filter(hit).concat(league === 'soccer/eng.1' ? items.filter((n) => !hit(n) && !['CBS Sports', 'Football España', 'Football Italia'].includes(n.source)) : []);
+      items = items.filter(hit).concat(league === 'soccer/eng.1' ? items.filter((n) => !hit(n) && !['CBS Sports', 'FourFourTwo', ...(NEWS.soccer.filter((x) => x[2]).map((x) => x[0]))].includes(n.source)) : []);
       if (GNEWS_FALLBACK && items.length < 5) {
         const g = await within(newsFeed('Google News', `https://news.google.com/rss/search?q=${encodeURIComponent('"' + LEAGUE_WORD[league] + '" when:3d')}&hl=en-US&gl=US&ceid=US:en`), 2000);
         items = items.concat(g.filter(fresh).filter((n) => GNEWS_OK.test(n.source) && hit(n)));
@@ -829,10 +835,13 @@ events:{onReady:function(){post('ready')},onError:function(e){post('error:'+e.da
 setTimeout(function(){if(!window.YT||!YT.Player)post('error:load')},8000);
 </script></body></html>`;
 
+  const canon = (name, league) => { if (!name) return name; const t = TA.resolve(name, league); return t ? t.display : name; };
   const routes = {
     'GET /x/videos': async (req, res, url) => {
       try {
-        const lg = q(url, 'league', 40), home = q(url, 'home'), away = q(url, 'away'), team = q(url, 'team');
+        const lg = q(url, 'league', 40);
+        // any spelling ("Inter", "Inter Milan", "INT") → the league's own name, so they share one answer
+        const home = canon(q(url, 'home'), lg), away = canon(q(url, 'away'), lg), team = canon(q(url, 'team'), lg);
         // no game / team: the league's latest official uploads (same as /x/videos/latest?league=)
         const v = (home && away) || team ? await videosCached(lg, home, away, q(url, 'kickoff', 30), team)
           : (await cached('vl:' + lg, 60000, () => latestVideos(lg, 20), 30000, gen.yt)).map(({ videoId, title, published, channel, thumb }) => ({ videoId, title, published, channel, thumb }));
@@ -841,7 +850,7 @@ setTimeout(function(){if(!window.YT||!YT.Player)post('error:load')},8000);
     },
     'GET /x/news': async (req, res, url) => {
       try {
-        const teams = ['team', 'team2'].map((k) => q(url, k)).filter(Boolean);
+        const teams = ['team', 'team2'].map((k) => canon(q(url, k), q(url, 'league', 40))).filter(Boolean);
         if (!teams.length && !q(url, 'player')) {
           // no team / player: the league's latest (same as /x/news/latest?league=), topped up with league headlines
           const lg = q(url, 'league', 40);
@@ -869,6 +878,11 @@ setTimeout(function(){if(!window.YT||!YT.Player)post('error:load')},8000);
         const v = await latestVideos(q(url, 'league', 40), lim, q(url, 'since', 40));
         etagJson(req, res, { videos: v, updated: lastUpdate('yt') });
       } catch (e) { log('b21 videos/latest', e.message); json(res, 200, { videos: [] }, 'no-store'); }
+    },
+    // which team a name means, and the aliases headlines / titles are matched on
+    'GET /x/teams/resolve': (req, res, url) => {
+      const lg = q(url, 'league', 40), nm = q(url, 'name'); const t = TA.resolve(nm, lg);
+      json(res, 200, { name: nm, league: lg, team: t ? t.display : null, leagues: t && t.leagues ? [...t.leagues] : [], aliases: TA.aliases(nm, lg), search: TA.searchNames(nm, lg), index: TA.stats() }, 'public, max-age=60');
     },
     'GET /x/media/stats': (req, res) => {
       const d = stats.delays.map((x) => x.delaySec).sort((a, b) => a - b);
@@ -912,7 +926,7 @@ setTimeout(function(){if(!window.YT||!YT.Player)post('error:load')},8000);
   };
   /// Start polling (staggered over the first ~20 s) and WebSub. Not started on require (tests).
   function start() {
-    if (running) return; running = true; stats.started = new Date().toISOString();
+    if (running) return; running = true; TA.start({ dataDir, log }); stats.started = new Date().toISOString();
     let i = 0; for (const f of polled.values()) schedule(f, 500 + (i++) * 900 + Math.random() * 500);
     setTimeout(() => subscribeAll().catch((e) => log('b21 websub', e.message)), 8000).unref?.();
     setInterval(() => subscribeAll().catch(() => {}), 12 * 3600000).unref?.();
