@@ -92,6 +92,38 @@ enum MatchStory {
         return nums.allSatisfy { src.contains($0) }
     }
 
+    /// Build 20 (owner 11:04: the story took too long): an instant story written from the match data itself, in the
+    /// app language, shown at once while (and unless) the on-device model writes its own.
+    static func template(_ g: Game, detail: GameDetail?, mc: MatchCenterData?) -> [String]? {
+        guard let l = g.leftSide, let r = g.rightSide, let ls = Int(l.score ?? ""), let rs = Int(r.score ?? "") else { return nil }
+        let ar = L.isArabic
+        let (w, lo, ws, los) = ls >= rs ? (l, r, ls, rs) : (r, l, rs, ls)
+        let score = "\u{2066}\(ws)–\(los)\u{2069}"
+        var out: [String] = []
+        if ls == rs {
+            out.append(ar ? "تعادل \(l.displayName) و\(r.displayName) \u{2066}\(ls)–\(rs)\u{2069}." : "\(l.displayName) and \(r.displayName) drew \(ls)–\(rs).")
+        } else if ws - los >= 3 {
+            out.append(ar ? "فوز كبير لـ\(w.displayName) على \(lo.displayName) \(score)." : "\(w.displayName) swept past \(lo.displayName) \(ws)–\(los).")
+        } else {
+            out.append(ar ? "فاز \(w.displayName) على \(lo.displayName) \(score)." : "\(w.displayName) beat \(lo.displayName) \(ws)–\(los).")
+        }
+        if let m = mc, !m.events.isEmpty {
+            let goals = m.events.filter { $0.type == "Goal" }.map { e in "\(e.player ?? "?") \(e.clock)" + (e.penalty ? (ar ? " (ج)" : " (pen)") : "") + (e.ownGoal ? (ar ? " (ذاتي)" : " (og)") : "") }
+            if !goals.isEmpty { out.append((ar ? "الأهداف: " : "Goals: ") + goals.prefix(6).joined(separator: ", ") + ".") }
+            let reds = m.events.filter { $0.card != nil && $0.isRed }.compactMap(\.player)
+            if !reds.isEmpty { out.append((ar ? "بطاقة حمراء: " : "Sent off: ") + reds.joined(separator: ", ") + ".") }
+            else if let st = m.topStats.first {
+                out.append("\(st.title): \(g.home?.displayShort ?? "") \(st.home) · \(g.away?.displayShort ?? "") \(st.away).")
+            }
+        } else if let d = detail {
+            for c in [w, lo] { if let sc = d.scorers[c.id], !sc.isEmpty { out.append("\(c.displayShort): " + sc.prefix(4).joined(separator: ", ") + ".") } }
+            if out.count < 3, let st = d.teamStats.first {
+                out.append("\(st.label): \(g.home?.displayShort ?? "") \(st.home) · \(g.away?.displayShort ?? "") \(st.away).")
+            }
+        }
+        return Array(out.prefix(3))
+    }
+
     static func generate(_ g: Game, detail: GameDetail?, mc: MatchCenterData?) async -> [String]? {
         let k = key(g)
         if let c = cached(g) { return c }
@@ -145,41 +177,44 @@ struct MatchStoryCard: View {
     @Environment(\.i20PageCurrent) private var pageCurrent
 
     var body: some View {
-        if game.state == .post, MatchStory.available, !failed { story }
+        // Build 20: the instant written-from-data story for every finished game (the model's version swaps in when
+        // it is ready within ~3 s, or next time from the cache); the catch-up only when there is nothing to write.
+        if game.state == .post, (lines ?? MatchStory.cached(game) ?? MatchStory.template(game, detail: detail, mc: mc)) != nil { story }
         else if game.state == .post, let d = detail { CatchUpCard(game: game, detail: d) }
     }
 
     @ViewBuilder private var story: some View {
+        let shown = lines ?? MatchStory.cached(game) ?? MatchStory.template(game, detail: detail, mc: mc) ?? []
         VStack(alignment: .leading, spacing: 8) {
-            V2CardHeader(symbol: "sparkles", tint: DS.lilac, title: L.s("The story"), trailing: L.s("Written on this phone"))
-            if let lines {
-                VStack(alignment: .leading, spacing: 5.5) {
-                    ForEach(Array(lines.enumerated()), id: \.offset) { _, l in
-                        HStack(alignment: .firstTextBaseline, spacing: 7) {
-                            Circle().fill(DS.lilac).frame(width: 4, height: 4)
-                            Text(l).font(.rounded(15.5, .medium)).foregroundStyle(DS.pearl).fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                }
-            } else {
-                VStack(alignment: .leading, spacing: 6.5) {
-                    ForEach(0..<3, id: \.self) { i in
-                        RoundedRectangle(cornerRadius: 4).fill(Color.white.opacity(0.08)).frame(height: 9.5)
-                            .frame(maxWidth: i == 2 ? 180 : .infinity, alignment: .leading)
+            V2CardHeader(symbol: "sparkles", tint: DS.lilac, title: L.s("The story"))
+            VStack(alignment: .leading, spacing: 5.5) {
+                ForEach(Array(shown.enumerated()), id: \.offset) { _, l in
+                    HStack(alignment: .firstTextBaseline, spacing: 7) {
+                        Circle().fill(DS.lilac).frame(width: 4, height: 4)
+                        Text(l).font(.rounded(15.5, .medium)).foregroundStyle(DS.pearl).fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
+            .id(shown.joined())
+            .transition(.opacity)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card(tint: DS.lilac.opacity(0.35))
+        .animation(.easeInOut(duration: 0.35), value: shown)
         .task(id: game.id + (game.leftSide?.score ?? "") + (game.rightSide?.score ?? "") + "\(pageCurrent)") {
             if let c = MatchStory.cached(game) { lines = c; return }
-            // Build 14 (audit / heat): only on the page on show, after it has settled for 2 s, never when hot.
-            guard pageCurrent else { return }
-            if Heat.constrained { failed = true; return }
-            try? await Task.sleep(for: .seconds(2))
-            guard !Task.isCancelled else { return }
-            if let t = await MatchStory.generate(game, detail: detail, mc: mc) { lines = t } else if lines == nil { failed = true }
+            guard pageCurrent, MatchStory.available, !Heat.constrained else { return }
+            // The model keeps writing in the background (cached for next time); it replaces the instant story only
+            // if it is done within 3 s.
+            let g = game, d = detail, m = mc
+            let job = Task { await MatchStory.generate(g, detail: d, mc: m) }
+            let started = Date()
+            while Date().timeIntervalSince(started) < 3 {
+                try? await Task.sleep(for: .milliseconds(150))
+                if Task.isCancelled { return }
+                if let c = MatchStory.cached(game) { lines = c; return }
+            }
+            _ = job
         }
     }
 }
