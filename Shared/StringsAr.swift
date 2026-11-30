@@ -1489,6 +1489,10 @@ extension L {
         "Privacy policy online": "سياسة الخصوصية على الموقع",
         "%d red cards": "%d بطاقات حمراء",
         "Email support": "راسل الدعم",
+        // Build 21
+        "Highlights coming soon": "الملخص قادم قريباً",
+        "Latest": "الأحدث",
+        "No news about this game yet": "لا توجد أخبار عن هذه المباراة بعد",
         // b19-end
     ]
 }

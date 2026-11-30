@@ -148,7 +148,7 @@ enum ScreenRouter {
             // `-section predict|quiz|myXI|…` any main section by name.
             let n = UserDefaults.standard.string(forKey: "section") ?? ""
             let all: [MainSection] = [.home, .myTeams, .search, .legends, .play, .predict, .quiz, .myXI, .myPlayers,
-                                      .customize, .widgets, .alerts, .settings]
+                                      .customize, .widgets, .alerts, .settings, .news]
             router.go(all.first { String(describing: $0) == n } ?? .home)
         case "menuslow":
             // Pill → panel morph frames: opens the menu with a slow (6 s) spring after 4 s.

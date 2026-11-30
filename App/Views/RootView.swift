@@ -487,20 +487,18 @@ struct MainShellScreen: View {
         }
         .onChange(of: router.main, initial: true) { _, m in if case .league(let k) = m, keptLeague != k { keptLeague = k } }
         .animation(B11Legacy.on ? .easeInOut(duration: 0.22) : nil, value: contentID)
-        .overlay(alignment: .topTrailing) {
-            if router.showMenu {
-                ZStack(alignment: .topTrailing) {
-                    Color.black.opacity(0.22).ignoresSafeArea()
-                        .onTapGesture { withAnimation(MenuMotion.close) { router.showMenu = false } }
-                        .transition(.opacity)
-                    // Build 20: Apple Sports style — the panel covers the pill and springs out of its top-right corner.
-                    C5Menu()
-                        .padding(.top, 4.5)
-                        .padding(.horizontal, 11)
-                        .transition(.asymmetric(insertion: .scale(scale: 0.12, anchor: .topTrailing).combined(with: .opacity),
-                                                removal: .scale(scale: 0.12, anchor: .topTrailing).combined(with: .opacity)))
-                }
-                .zIndex(5)
+        // Build 21: the pill and the menu are one piece of glass drawn over the shell (morph out of / back into the pill).
+        .overlayPreferenceValue(PillAnchorKey.self) { a in
+            GeometryReader { proxy in
+                if let a { MenuMorphLayer(rect: proxy[a], size: proxy.size) }
+            }
+        }
+        .zIndex(5)
+        .task {
+            // Build 21: the menu opens instantly — league status is refreshed here (launch), never on open.
+            await LeagueStatus.shared.refresh()
+            for k in store.prefs.followedLeagues.prefix(12) where store.games(k, .today).allSatisfy({ $0.state != .pre }) && store.games(k, .upcoming).isEmpty {
+                await store.loadScoreboard(k, .upcoming)
             }
         }
     }
@@ -544,8 +542,9 @@ struct MainShellScreen: View {
 }
 
 enum MenuMotion {
-    static var open: Animation { UIAccessibility.isReduceMotionEnabled ? .linear(duration: 0.01) : .spring(response: 0.38, dampingFraction: 0.82) }
-    static var close: Animation { UIAccessibility.isReduceMotionEnabled ? .linear(duration: 0.01) : .spring(response: 0.32, dampingFraction: 0.9) }
+    // Build 21: Apple Sports timing — the whole open ≈ 0.2–0.25 s, snappy, no overshoot; close is the same, reversed.
+    static var open: Animation { UIAccessibility.isReduceMotionEnabled ? .easeOut(duration: 0.12) : .spring(response: 0.24, dampingFraction: 0.9) }
+    static var close: Animation { UIAccessibility.isReduceMotionEnabled ? .easeOut(duration: 0.12) : .spring(response: 0.22, dampingFraction: 0.95) }
 }
 
 // MARK: - Header
@@ -555,6 +554,7 @@ enum MenuMotion {
 struct MainHeader: View {
     @Environment(Router.self) private var router
     let ns: Namespace.ID
+    static let sidePad: CGFloat = 14.5
 
     var body: some View {
         HStack(spacing: 7.5) {
@@ -568,62 +568,16 @@ struct MainHeader: View {
                 DrawerCenter.shared.present(height: 0.66) { CalendarDrawer() }
             }
             .accessibilityLabel(L.s("Jump to a date"))
-            SectionPill()
+            // Build 21: an invisible copy keeps the pill's place; the live pill is drawn by MenuMorphLayer.
+            SectionPillLabel()
+                .frame(maxWidth: 183.5)
+                .hidden()
+                .anchorPreference(key: PillAnchorKey.self, value: .bounds) { $0 }
+                .accessibilityHidden(true)
         }
-        .padding(.horizontal, 14.5)
+        .padding(.horizontal, MainHeader.sidePad)
         .padding(.top, 3.5).padding(.bottom, 7.5)
         .frame(height: 54)
-    }
-}
-
-struct SectionPill: View {
-    @Environment(Router.self) private var router
-    var body: some View {
-        let s = router.main
-        Button {
-            Haptics.select()
-            withAnimation(router.showMenu ? MenuMotion.close : MenuMotion.open) { router.showMenu.toggle() }
-        } label: {
-            HStack(spacing: 7.5) {
-                Group {
-                    if case .league(let k) = s {
-                        LeagueLogo(league: LeagueCatalog.league(k), size: 19.5)
-                            .frame(width: 25.5, height: 25.5)
-                            .background(Circle().fill(Color.black.opacity(0.22)))
-                    } else {
-                        Glyph(name: s.glyph, size: 18, on: true)
-                    }
-                }
-                Text(pillTitle(s))
-                    .font(.system(size: 14.5, weight: .bold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.72)
-                    .contentTransition(.opacity)
-                Glyph(name: "down", size: 12.5)
-                    .rotationEffect(.degrees(router.showMenu ? 180 : 0))
-                    .opacity(0.8)
-            }
-            .foregroundStyle(DS.pearl)
-            .padding(.leading, 10.5).padding(.trailing, 12.5)
-            .frame(height: 41.5)
-            .frame(maxWidth: 183.5)
-            .contentShape(Capsule())
-            .i20Glass(Capsule(), tint: s.palette.glowColor.opacity(0.55), interactive: true)
-            .id(pillTitle(s))
-            .transition(.opacity)
-        }
-        .buttonStyle(.plain)
-        .animation(DS.Motion.move, value: pillTitle(s))
-        .accessibilityLabel(L.f("Menu, %@", pillTitle(s)))
-    }
-
-    /// League names run long in a pill: use the short name when the full one would not fit.
-    private func pillTitle(_ s: MainSection) -> String {
-        if case .league(let k) = s, let d = LeagueCatalog.league(k) {
-            let n = d.name(L.language)
-            return n.count > 18 && !L.isArabic ? d.shortEn : n
-        }
-        return s.title
     }
 }
 

@@ -229,12 +229,36 @@ final class DataStore {
                 }
             }
         }
+        prewarmFinished(old: scoreboards[key]?.games ?? [], fresh: fresh.games)
         setBoard(key, fresh)
         fetchedAt[key] = Date()
         failed.remove(key)
         setOffline(false)
         LiveActivityManager.shared.sync(with: fresh.games, store: self)
         AlertSubs.onScoreboard(fresh.games, store: self)
+    }
+
+    /// Build 21 (b20 audit: story pre-generation): when a followed team's game goes final while the app is open, its
+    /// match detail, the on-device story (cached on disk) and the highlight lookup are done in the background, so
+    /// opening the game shows the story and the video at once. Any league / sport; at most 3 games per update.
+    private func prewarmFinished(old: [Game], fresh: [Game]) {
+        guard !old.isEmpty else { return }
+        let was = Dictionary(old.map { ($0.id, $0.state) }, uniquingKeysWith: { a, _ in a })
+        let followed = Set(prefs.followedTeams.map(\.id))
+        let done = fresh.filter { g in
+            g.state == .post && (was[g.id] ?? .post) != .post &&
+            g.competitors.contains { followed.contains(g.leagueKey + "#" + $0.id) }
+        }
+        for g in done.prefix(3) {
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                await self.loadDetail(g)
+                _ = await MatchStory.generate(g, detail: self.details[g.id], mc: MatchCenterStore.shared.data[g.id])
+                let q = ["league": g.leagueKey, "home": g.home?.name ?? "", "away": g.away?.name ?? "",
+                         "kickoff": ISO8601DateFormatter().string(from: g.date)]
+                await MediaStore.shared.loadVideos(key: MediaStore.gameKey(g), query: q, ttl: 4.5)
+            }
+        }
     }
 
     /// Loads every scoreboard the given view needs, in parallel.

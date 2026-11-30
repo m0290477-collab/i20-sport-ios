@@ -1,0 +1,168 @@
+import SwiftUI
+
+// MARK: - Build 21 menu morph (owner 14:16, TOP PRIORITY: Apple Sports recording 14-15-02)
+//
+// The Home pill and the menu panel are ONE piece of glass. Closed it is the pill; tapping it, the glass blob grows
+// out of the pill down and toward the leading edge into the panel (top edge level with the pill, ~56 % of the
+// screen wide, ~14 pt side margin, 26-pt continuous corners) and the rows fade in; closing runs the same morph back
+// into the pill. iOS 26: GlassEffectContainer + glassEffect + glassEffectID. Older iOS: ultra-thin material +
+// matchedGeometryEffect. Snappy ~0.24 s spring, no overshoot. The glass is very light (content behind stays
+// visible, softly blurred, tinted by the section colour); no dark fill, no border beyond the glass edge.
+
+/// Where the header pill sits (the header keeps an invisible copy for layout; the real pill is drawn by the layer).
+struct PillAnchorKey: PreferenceKey {
+    static let defaultValue: Anchor<CGRect>? = nil
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = value ?? nextValue() }
+}
+
+enum MenuPanel {
+    static let radius: CGFloat = 26
+    /// ≈ 248 pt on a 440-pt screen.
+    static func width(_ screen: CGFloat) -> CGFloat { min(300, max(226, (screen * 0.564).rounded())) }
+}
+
+/// Drawn over the whole main shell. Only the pill (closed) or the panel + a tap-to-close catcher (open) take touches.
+struct MenuMorphLayer: View {
+    @Environment(Router.self) private var router
+    let rect: CGRect
+    let size: CGSize
+    @Namespace private var ns
+
+    var body: some View {
+        let open = router.showMenu
+        let maxH = max(260, size.height - rect.minY - 95)
+        ZStack(alignment: .topTrailing) {
+            if open {
+                Color.black.opacity(0.06)
+                    .contentShape(Rectangle())
+                    .ignoresSafeArea()
+                    .onTapGesture { withAnimation(MenuMotion.close) { router.showMenu = false } }
+                    .transition(.opacity)
+            }
+            morph(open: open, maxH: maxH)
+                .padding(.top, rect.minY)
+                .padding(.trailing, MainHeader.sidePad)
+        }
+        .frame(width: size.width, height: size.height, alignment: .topTrailing)
+    }
+
+    private var tint: Color { router.main.palette.glowColor }
+
+    @ViewBuilder private func morph(open: Bool, maxH: CGFloat) -> some View {
+        let shape = RoundedRectangle(cornerRadius: MenuPanel.radius, style: .continuous)
+        if #available(iOS 26.0, *) {
+            GlassEffectContainer(spacing: 24) {
+                if open {
+                    C5Menu(maxHeight: maxH)
+                        .frame(width: MenuPanel.width(size.width))
+                        .clipShape(shape)
+                        .glassEffect(.regular.tint(tint.opacity(0.16)), in: shape)
+                        .glassEffectID("i24.menu", in: ns)
+                } else {
+                    pill
+                        .glassEffect(.regular.tint(tint.opacity(0.55)).interactive(), in: Capsule())
+                        .glassEffectID("i24.menu", in: ns)
+                }
+            }
+        } else {
+            ZStack(alignment: .topTrailing) {
+                if open {
+                    C5Menu(maxHeight: maxH)
+                        .frame(width: MenuPanel.width(size.width))
+                        .background(shape.fill(tint.opacity(0.10)))
+                        .background(shape.fill(.ultraThinMaterial))
+                        .overlay(shape.strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5).allowsHitTesting(false))
+                        .clipShape(shape)
+                        .matchedGeometryEffect(id: "i24.menu", in: ns, anchor: .topTrailing)
+                        .transition(.opacity)
+                } else {
+                    pill
+                        .background(Capsule().fill(tint.opacity(0.22)))
+                        .background(Capsule().fill(.ultraThinMaterial))
+                        .overlay(Capsule().stroke(Color.white.opacity(0.12), lineWidth: 1))
+                        .matchedGeometryEffect(id: "i24.menu", in: ns, anchor: .topTrailing)
+                        .transition(.opacity)
+                }
+            }
+        }
+    }
+
+    private var pill: some View {
+        Button {
+            withAnimation(router.showMenu ? MenuMotion.close : MenuMotion.open) { router.showMenu.toggle() }
+        } label: {
+            SectionPillLabel()
+                .frame(width: rect.width, height: rect.height)
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(L.f("Menu, %@", SectionPillLabel.title(router.main)))
+    }
+}
+
+/// The pill's face: section icon + name + chevron (same in the header placeholder and the live pill).
+struct SectionPillLabel: View {
+    @Environment(Router.self) private var router
+    var body: some View {
+        let s = router.main
+        HStack(spacing: 7.5) {
+            Group {
+                if case .league(let k) = s {
+                    LeagueLogo(league: LeagueCatalog.league(k), size: 19.5)
+                        .frame(width: 25.5, height: 25.5)
+                        .background(Circle().fill(Color.black.opacity(0.22)))
+                } else {
+                    Glyph(name: s.glyph, size: 18, on: true)
+                }
+            }
+            Text(Self.title(s))
+                .font(.system(size: 14.5, weight: .bold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.72)
+            Glyph(name: "down", size: 12.5).opacity(0.8)
+        }
+        .foregroundStyle(DS.pearl)
+        .padding(.leading, 10.5).padding(.trailing, 12.5)
+        .frame(height: 41.5)
+    }
+
+    /// League names run long in a pill: use the short name when the full one would not fit.
+    static func title(_ s: MainSection) -> String {
+        if case .league(let k) = s, let d = LeagueCatalog.league(k) {
+            let n = d.name(L.language)
+            return n.count > 18 && !L.isArabic ? d.shortEn : n
+        }
+        return s.title
+    }
+}
+
+// MARK: - Build 21 (b20 audit: highlights on Home)
+/// Newest official highlight uploads of the leagues on this screen (Home: the user's leagues; a league page: that
+/// league), from /x/videos?league=… on our relay — every league and sport the relay has channels for. Only uploads
+/// whose title reads as a highlight / recap. Hidden when there are none (never a stuck placeholder at list end).
+struct HomeHighlightsCard: View {
+    let leagues: [String]
+    @State private var media = MediaStore.shared
+    private static let words = ["highlight", "resumen", "résumé", "resume", "sintesi", "zusammenfassung", "melhores momentos",
+                                "recap", "extended", "all goals", "goals", "ملخص", "أهداف"]
+    static func isHighlight(_ t: String) -> Bool { let l = t.lowercased(); return words.contains { l.contains($0) } }
+    @MainActor static func merged(_ ls: [String], _ media: MediaStore) -> [MediaVideo] {
+        var seen = Set<String>()
+        return ls.flatMap { media.videos["l|" + $0] ?? [] }
+            .filter { !media.blocked.contains($0.id) && isHighlight($0.title) && seen.insert($0.id).inserted }
+            .sorted { ($0.published ?? .distantPast) > ($1.published ?? .distantPast) }
+    }
+    var body: some View {
+        let ls = Array(leagues.prefix(6))
+        let list = Self.merged(ls, media)
+        Group {
+            if !list.isEmpty { VideoListCard(title: L.s("Highlights"), videos: Array(list.prefix(5))).padding(.top, 10.5) }
+        }
+        .task(id: ls.joined(separator: ",")) {
+            while !Task.isCancelled {
+                for l in ls { await media.loadVideos(key: "l|" + l, query: ["league": l], ttl: 120) }
+                try? await Task.sleep(for: .seconds(30))
+            }
+        }
+    }
+}

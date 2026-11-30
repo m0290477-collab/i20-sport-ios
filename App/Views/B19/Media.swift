@@ -41,8 +41,10 @@ final class MediaStore {
     private static func date(_ s: String?) -> Date? {
         guard let s else { return nil }
         if let d = iso.date(from: s) { return d }
-        let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f.date(from: s)
+        return isoFrac.date(from: s)
     }
+    /// "2026-11-30T17:48:13.000Z" (news) and "2026-11-30T22:10:53+00:00" (videos) both parse.
+    private static let isoFrac: ISO8601DateFormatter = { let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f }()
 
     static func gameKey(_ g: Game) -> String { "g|" + g.leagueKey + "|" + g.eventId }
     static func teamKey(_ league: String, _ team: String) -> String { "t|" + league + "|" + team }
@@ -51,65 +53,109 @@ final class MediaStore {
 
     /// Build 20 (owner 11:49): news and videos come from our own site first (https://i24i.com/srv/x/…), then the old
     /// relay host on the same path, silently. ETag per URL: an unchanged list answers 304 and nothing redraws.
+    /// Build 21 (owner, Wizards "No news right now" while the server had 8): a failed answer never locks the key for
+    /// the ttl any more — it is asked again after ~6 s — and `answered` says which keys have had a real answer, so the
+    /// screens show a skeleton until then and an empty line only after the server really said "nothing".
     @ObservationIgnored private var etags: [String: String] = [:]
+    private(set) var answered = Set<String>()
+    private static let retryAfterFailure: TimeInterval = 6
     private enum Fetch { case fresh(J), same, failed }
-    private func fetch(_ path: String, _ query: [String: String]) async -> Fetch {
-        let qs = query.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) }
+    private func fetch(_ path: String, _ query: [String: String], tag: String) async -> Fetch {
+        let qs = query.filter { !$0.value.isEmpty }.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) }
         for base in [RelayHost.primary, RelayHost.fallback] {
             var c = URLComponents(string: base + path); c?.queryItems = qs
             guard let url = c?.url else { continue }
-            var req = URLRequest(url: url); req.timeoutInterval = base == RelayHost.primary ? 3 : 6
-            let key = path + "?" + (c?.percentEncodedQuery ?? "")
+            var req = URLRequest(url: url); req.timeoutInterval = base == RelayHost.primary ? 5 : 8
+            let key = tag + "|" + path + "?" + (c?.percentEncodedQuery ?? "")   // per screen key: a 304 always has our copy
             if let e = etags[key] { req.setValue(e, forHTTPHeaderField: "If-None-Match") }
-            guard let (d, r) = try? await URLSession.shared.data(for: req), let h = r as? HTTPURLResponse else { continue }
+            let t0 = PerfHooks.now()
+            guard let (d, r) = try? await URLSession.shared.data(for: req), let h = r as? HTTPURLResponse else {
+                PerfHooks.net(url, via: "media.fail", status: 0, bytes: 0, since: t0)
+                if Task.isCancelled { return .failed }
+                continue
+            }
             if h.statusCode == 304 { return .same }
-            guard h.statusCode == 200, let j = await RelayClient.parseOffMain(d) else { continue }
+            guard h.statusCode == 200, let j = await RelayClient.parseOffMain(d) else {
+                PerfHooks.net(url, via: "media.fail", status: h.statusCode, bytes: d.count, since: t0)
+                continue
+            }
+            PerfHooks.net(url, via: "media", status: 200, bytes: d.count, since: t0)
             if let e = h.value(forHTTPHeaderField: "ETag") { etags[key] = e }
             return .fresh(j)
         }
         return .failed
     }
 
-    func loadVideos(key: String, query: [String: String], ttl: TimeInterval = 900) async {
-        guard Date().timeIntervalSince(fetched["v" + key] ?? .distantPast) > ttl, !inFlight.contains("v" + key) else { return }
-        inFlight.insert("v" + key); defer { inFlight.remove("v" + key) }
-        guard case .fresh(let j) = await fetch("x/videos", query) else { fetched["v" + key] = Date(); return }
-        fetched["v" + key] = Date()
-        let v = j["videos"].array.compactMap { (x: J) -> MediaVideo? in
-            guard let id = x["videoId"].string, let t = x["title"].string else { return nil }
-            return MediaVideo(id: id, title: t, channel: x["channel"].string, published: Self.date(x["published"].string), thumb: x["thumb"].url)
-        }
-        if videos[key] != v { videos[key] = v }
+    /// Lets the key be asked again after a short pause instead of after the whole ttl.
+    private func markFailed(_ k: String, ttl: TimeInterval) {
+        fetched[k] = Date().addingTimeInterval(-ttl + Self.retryAfterFailure)
     }
 
-    func loadNews(key: String, query: [String: String], ttl: TimeInterval = 900) async {
-        guard Date().timeIntervalSince(fetched["n" + key] ?? .distantPast) > ttl, !inFlight.contains("n" + key) else { return }
-        inFlight.insert("n" + key); defer { inFlight.remove("n" + key) }
-        guard case .fresh(let j) = await fetch("x/news", query) else { fetched["n" + key] = Date(); return }
-        fetched["n" + key] = Date()
-        let n = j["news"].array.compactMap { (x: J) -> MediaNews? in
-            guard let t = x["title"].string, let l = x["link"].url, l.scheme == "https" else { return nil }
-            return MediaNews(title: t, source: x["source"].string ?? "", link: l, published: Self.date(x["published"].string), thumb: x["thumb"].url)
+    func loadVideos(key: String, query: [String: String], path: String = "x/videos", ttl: TimeInterval = 900) async {
+        let k = "v" + key
+        guard Date().timeIntervalSince(fetched[k] ?? .distantPast) > ttl, !inFlight.contains(k) else { return }
+        inFlight.insert(k); defer { inFlight.remove(k) }
+        let res = await fetch(path, query, tag: k)
+        switch res {
+        case .failed: markFailed(k, ttl: ttl); return
+        case .same: fetched[k] = Date(); if !answered.contains(k) && videos[key] != nil { answered.insert(k) }; return
+        case .fresh(let j):
+            fetched[k] = Date()
+            let v = j["videos"].array.compactMap { (x: J) -> MediaVideo? in
+                guard let id = x["videoId"].string, let t = x["title"].string else { return nil }
+                return MediaVideo(id: id, title: t, channel: x["channel"].string, published: Self.date(x["published"].string), thumb: x["thumb"].url)
+            }
+            if videos[key] != v { videos[key] = v }
+            if !answered.contains(k) { answered.insert(k) }
         }
-        if news[key] != n { news[key] = n }
     }
+
+    func loadNews(key: String, query: [String: String], path: String = "x/news", ttl: TimeInterval = 900) async {
+        let k = "n" + key
+        guard Date().timeIntervalSince(fetched[k] ?? .distantPast) > ttl, !inFlight.contains(k) else { return }
+        inFlight.insert(k); defer { inFlight.remove(k) }
+        let res = await fetch(path, query, tag: k)
+        switch res {
+        case .failed: markFailed(k, ttl: ttl); return
+        case .same: fetched[k] = Date(); if !answered.contains(k) && news[key] != nil { answered.insert(k) }; return
+        case .fresh(let j):
+            fetched[k] = Date()
+            let n = j["news"].array.compactMap { (x: J) -> MediaNews? in
+                guard let t = x["title"].string, let l = x["link"].url, l.scheme == "https" else { return nil }
+                return MediaNews(title: t, source: x["source"].string ?? "", link: l, published: Self.date(x["published"].string), thumb: x["thumb"].url)
+            }
+            if news[key] != n { news[key] = n }
+            if !answered.contains(k) { answered.insert(k) }
+        }
+    }
+
+    func hasAnswered(videos key: String) -> Bool { answered.contains("v" + key) }
+    func hasAnswered(news key: String) -> Bool { answered.contains("n" + key) }
 }
 
 // MARK: videos
 
-/// Highlights for one finished game (Summary) — hidden until a playable official upload is found.
+/// Highlights for one live or finished game.
+/// Build 21 (owner IMG_9009, Espanyol 0-0 Getafe: "no highlights, nothing"): every league and sport — the big card sits
+/// at the TOP of Summary (Stats for sports without a Summary) and on its own Highlights tab. While the official upload
+/// isn't out yet a shimmering "Highlights coming soon" slot holds its place; it is asked again every ~5 s and the video
+/// slides in by itself. The poll restarts when the game's state changes (pre → live → final).
 struct GameHighlightsCard: View {
     let game: Game
+    /// Draw the "coming soon" slot while nothing is found (false = hide, as before).
+    var placeholder: Bool = true
     @State private var media = MediaStore.shared
     var body: some View {
         let key = MediaStore.gameKey(game)
         let list = (media.videos[key] ?? []).filter { !media.blocked.contains($0.id) }
+        let active = game.state == .post || game.isLive
         Group {
             if !list.isEmpty { VideoListCard(title: L.s("Highlights"), videos: list) }
+            else if placeholder && active { HighlightsComingSoon() }
         }
         .animation(.spring(response: 0.4, dampingFraction: 0.85), value: list.map(\.id))
-        .task(id: key) {
-            guard game.state == .post || game.isLive else { return }
+        .task(id: key + "|" + String(describing: game.state)) {
+            guard active else { return }
             // Build 20: live while on screen — every ~5 s (304 when nothing changed).
             let q = ["league": game.leagueKey, "home": game.home?.name ?? "", "away": game.away?.name ?? "",
                      "kickoff": ISO8601DateFormatter().string(from: game.date)]
@@ -121,16 +167,60 @@ struct GameHighlightsCard: View {
     }
 }
 
+/// The highlight slot before the official upload is out: a 16:9 shimmer with a quiet line.
+struct HighlightsComingSoon: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var sweep = false
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9.5) {
+            V2CardHeader(symbol: "play.rectangle.fill", tint: DS.coral, title: L.s("Highlights"))
+            RoundedRectangle(cornerRadius: 12.5, style: .continuous)
+                .fill(Color.white.opacity(0.07))
+                .overlay {
+                    GeometryReader { geo in
+                        LinearGradient(colors: [.clear, Color.white.opacity(0.10), .clear], startPoint: .leading, endPoint: .trailing)
+                            .frame(width: geo.size.width * 0.5)
+                            .offset(x: sweep ? geo.size.width : -geo.size.width * 0.5)
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 12.5, style: .continuous))
+                }
+                .overlay {
+                    VStack(spacing: 6) {
+                        Image(systemName: "play.circle").font(.system(size: 31, weight: .semibold)).foregroundStyle(Color.white.opacity(0.55))
+                        Text(L.s("Highlights coming soon")).font(.rounded(15, .semibold)).foregroundStyle(Theme.secondary)
+                    }
+                }
+                .aspectRatio(16 / 9, contentMode: .fit)
+                .frame(maxWidth: .infinity)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+        .onAppear {
+            guard !reduceMotion else { return }
+            withAnimation(.linear(duration: 1.6).repeatForever(autoreverses: false)) { sweep = true }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
 /// Recent official videos naming one club (team page).
 struct TeamVideosCard: View {
     let leagueKey: String
     let teamName: String
+    /// Build 21: skeleton until the first answer, then this line when there is nothing (nil = hide when empty).
+    var emptyText: String? = nil
     @State private var media = MediaStore.shared
     var body: some View {
         let key = MediaStore.teamKey(leagueKey, teamName)
         let list = (media.videos[key] ?? []).filter { !media.blocked.contains($0.id) }
         Group {
             if !list.isEmpty { VideoListCard(title: L.s("Videos"), videos: list) }
+            else if let emptyText {
+                if media.hasAnswered(videos: key) {
+                    Text(emptyText).font(.rounded(15, .semibold)).foregroundStyle(Theme.secondary)
+                        .frame(maxWidth: .infinity).padding(.vertical, 22).card()
+                } else { SkeletonCard(lines: 3) }
+            }
         }
         .animation(.spring(response: 0.4, dampingFraction: 0.85), value: list.map(\.id))
         .task(id: key) {
@@ -254,12 +344,29 @@ struct NewsCard: View {
     let names: [String]
     var title: String = L.s("News")
     var limit: Int = 5
+    /// Build 21: "x/news/latest" for a league's newest headlines (News screen).
+    var path: String = "x/news"
+    /// Build 21: draw a skeleton until the first real answer, then this line when the answer was empty
+    /// (nil = draw nothing when empty, as before).
+    var emptyText: String? = nil
     @State private var media = MediaStore.shared
+    static func key(_ leagueKey: String, _ names: [String], path: String = "x/news") -> String {
+        "n|" + leagueKey + "|" + names.joined(separator: ",") + (path == "x/news" ? "" : "|" + path)
+    }
     var body: some View {
-        let key = "n|" + leagueKey + "|" + names.joined(separator: ",")
+        let key = Self.key(leagueKey, names, path: path)
         let list = media.news[key] ?? []
         Group {
-            if !list.isEmpty {
+            if list.isEmpty, let emptyText {
+                if media.hasAnswered(news: key) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        V2CardHeader(symbol: "newspaper.fill", tint: DS.mint, title: title)
+                        Text(emptyText).font(.rounded(15, .semibold)).foregroundStyle(Theme.secondary)
+                            .frame(maxWidth: .infinity).padding(.vertical, 12)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading).card()
+                } else { SkeletonCard(lines: 3) }
+            } else if !list.isEmpty {
                 VStack(alignment: .leading, spacing: 3.5) {
                     V2CardHeader(symbol: "newspaper.fill", tint: DS.mint, title: title).padding(.bottom, 5.5)
                     ForEach(list.prefix(limit)) { n in
@@ -277,7 +384,7 @@ struct NewsCard: View {
             var q = ["league": leagueKey]
             for (i, n) in names.prefix(3).enumerated() { q[i == 0 ? "team" : i == 1 ? "team2" : "player"] = n }
             while !Task.isCancelled {
-                await media.loadNews(key: key, query: q, ttl: 4.5)
+                await media.loadNews(key: key, query: q, path: path, ttl: 4.5)
                 try? await Task.sleep(for: .seconds(5))
             }
         }

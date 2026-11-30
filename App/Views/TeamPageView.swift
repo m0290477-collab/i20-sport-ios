@@ -208,6 +208,8 @@ struct TeamPageView: View {
             case "stats" where sections.contains(.stats): section = .stats
             case "transfers" where sections.contains(.transfers): section = .transfers
             case "roster": section = .roster
+            case "news" where sections.contains(.news): section = .news
+            case "videos" where sections.contains(.videos): section = .videos
             default: break
             }
             #endif
@@ -560,34 +562,20 @@ struct HSwipe: UIGestureRecognizerRepresentable {
 
 
 /// Build 20: a team's News or Videos tab — the full list, or one quiet line when nothing is out there.
+/// Build 21: a skeleton until the server has really answered (never "No news right now" on a slow or failed first
+/// request); failed requests are asked again after ~6 s.
 struct MediaTab: View {
     enum Kind { case news, videos }
     let kind: Kind
     let leagueKey: String
     let teamName: String
-    @State private var media = MediaStore.shared
-    @State private var waited = false
     var body: some View {
-        let has: Bool = {
+        VStack(spacing: 11) {
             switch kind {
-            case .videos: return !((media.videos[MediaStore.teamKey(leagueKey, teamName)] ?? []).filter { !media.blocked.contains($0.id) }.isEmpty)
-            case .news: return !(media.news["n|" + leagueKey + "|" + teamName] ?? []).isEmpty
-            }
-        }()
-        VStack(spacing: 12.5) {
-            switch kind {
-            case .videos: TeamVideosCard(leagueKey: leagueKey, teamName: teamName)
-            case .news: NewsCard(leagueKey: leagueKey, names: [teamName], limit: 15)
-            }
-            if !has {
-                if waited {
-                    Text(kind == .news ? L.s("No news right now") : L.s("No videos yet"))
-                        .font(.rounded(15, .semibold)).foregroundStyle(Theme.secondary)
-                        .frame(maxWidth: .infinity).padding(.vertical, 25).card()
-                } else { SkeletonCard(lines: 3) }
+            case .videos: TeamVideosCard(leagueKey: leagueKey, teamName: teamName, emptyText: L.s("No videos yet"))
+            case .news: NewsCard(leagueKey: leagueKey, names: [teamName], limit: 15, emptyText: L.s("No news right now"))
             }
         }
-        .task { try? await Task.sleep(for: .seconds(4)); waited = true }
     }
 }
 

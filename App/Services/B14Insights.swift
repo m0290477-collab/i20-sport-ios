@@ -193,9 +193,19 @@ struct Stakes: Hashable {
     /// points (3/1/0) then goal difference, hockey points (2 a win), the US leagues win percentage.
     @MainActor static func compute(game: Game, teamId: String, tables: [StandingsTable]) -> Stakes? {
         guard game.state == .pre else { return nil }
-        // Build 15: worked out on the relay; the phone's own reckoning below only until (or unless) it answers.
+        // Build 21 (owner IMG_9003, NFL: Table card said CAR 1 / TB 2, What's at stake said 4th / 13th): the ranks
+        // come from the SAME table the Table card shows (the one holding both teams — a division, conference or
+        // group in every sport), so the two cards always agree. The relay's answer is used only when that table
+        // can't be worked out on the phone (too few rows, no numbers).
+        if let s = local(game: game, teamId: teamId, tables: tables) { return s }
         if let s = Derived.shared.stakes(game, teamId: teamId) { return s }
-        guard let table = tables.first(where: { t in t.rows.contains { $0.teamId == teamId } }),
+        return nil
+    }
+
+    @MainActor private static func local(game: Game, teamId: String, tables: [StandingsTable]) -> Stakes? {
+        let ids = game.competitors.map(\.id)
+        guard let table = tables.first(where: { t in ids.allSatisfy { id in t.rows.contains { $0.teamId == id } } })
+                ?? tables.first(where: { t in t.rows.contains { $0.teamId == teamId } }),
               table.rows.count >= 4 else { return nil }
         let cols = table.columns
         let ptsI = cols.firstIndex(of: "PTS"), gdI = cols.firstIndex(of: "GD"), wI = cols.firstIndex(of: "W")

@@ -381,9 +381,11 @@ extension Array {
 }
 
 enum DetailTab: String, Hashable {
-    case preview, facts, stats, plays, lineup, box, table, series, results, h2h, tracker
+    case preview, facts, stats, plays, lineup, box, table, series, results, h2h, tracker, highlights, news
     var title: String {
         switch self {
+        case .highlights: L.s("Highlights")
+        case .news: L.s("News")
         case .preview: L.s("Preview")
         case .facts: L.s("Summary")
         case .h2h: L.s("H2H")
@@ -527,8 +529,15 @@ struct GameDetailView: View {
     }
 
     private var tabs: [DetailTab] {
-        let t = tabsAll
-        return h2hEmpty ? t.filter { $0 != .h2h } : t
+        var t = tabsAll
+        if h2hEmpty { t = t.filter { $0 != .h2h } }
+        // Build 21 (owner IMG_9009, every league and sport): live and finished games get a Highlights tab right after
+        // the first tab (Summary, or Stats where there is no Summary); finished games also get the match News tab.
+        if g.state != .pre, !t.isEmpty {
+            t.insert(.highlights, at: 1)
+            if g.state == .post { t.append(.news) }
+        }
+        return t
     }
 
     private var tabsAll: [DetailTab] {
@@ -567,7 +576,9 @@ struct GameDetailView: View {
                 } header: {
                     PillTabs(items: tabs, selection: $tab) { $0.title }
                         .padding(.bottom, 3.5)
-                        .modifier(GameTabsBackdrop(hs: hs, color: card ? DS.night : Theme.base))   // build 15: opaque (nothing shows through)
+                        // Build 21 (owner IMG_9003): no hard black strip — translucent glass tinted with the two teams'
+                        // colours, flush under the compact bar (same surface), fading in as the header leaves.
+                        .modifier(GameTabsBackdrop(hs: hs, left: leftColor, right: rightColor))
                 }
                 #if DEBUG
                 Color.clear.frame(height: 1).id("dbg-bottom")
@@ -626,7 +637,8 @@ struct GameDetailView: View {
             if t != autoSet { autoTab = false }
             GameTabMemory.tabs[game.id] = t
             // Tabs pin once the header has scrolled away; keep them pinned and restore the tab's own position.
-            let pinY = max(0, headerH + 10)
+            // Build 21: land exactly where the tabs pin, so the first card starts just under them (nothing hidden).
+            let pinY = max(0, headerH + 12.5)
             let y = scrollMem.y
             scrollMem.saved[old] = y
             guard y >= pinY - 2 else { return }
@@ -893,7 +905,8 @@ struct GameDetailView: View {
             }
         }
         .padding(.horizontal, 12.5)
-        .padding(.top, headerTopPad).padding(.bottom, 7.5)
+        // Build 21 (owner IMG_9009): clear room under the status line ("Final", "Kick-off" date) before the tabs.
+        .padding(.top, headerTopPad).padding(.bottom, 16)
         .background(alignment: .top) {
             // Build 20: champagne wash behind a rivalry's header (other games unchanged).
             if Rivalry.of(g) != nil {
@@ -1028,13 +1041,8 @@ struct GameDetailView: View {
         .frame(height: 46.5)
         .padding(.top, topInset ?? 0)
         .frame(maxWidth: .infinity)
-        .background {
-            ZStack {
-                DS.night
-                LinearGradient(colors: [leftColor.opacity(0.30), DS.night.opacity(0), rightColor.opacity(0.30)], startPoint: .leading, endPoint: .trailing)
-            }
-            .overlay(alignment: .bottom) { Rectangle().fill(DS.separator).frame(height: 1) }
-        }
+        // Build 21: same translucent team-tinted surface as the pinned tabs below it (no seam line between them).
+        .background { GameBarSurface(left: leftColor, right: rightColor) }
         .environment(\.layoutDirection, .leftToRight)
     }
 
@@ -1081,7 +1089,8 @@ struct GameDetailView: View {
         case .stats:
             LazyVStack(spacing: 12.5) {   // build 17: cards build as they scroll in (tab switch)
                 // Build 19: US sports open on Stats — official highlights first for a finished game.
-                if g.sport != .soccer, g.state == .post, !hidden { GameHighlightsCard(game: g) }
+                // Build 21: live too, with the "coming soon" slot until the upload is out.
+                if g.sport != .soccer, g.state != .pre, !hidden { GameHighlightsCard(game: g) }
                 // Build 14: US sports open on Stats (no Summary tab): the result facts sit on top.
                 if g.sport != .soccer, g.state == .post, !hidden, g.sport.isTeamSport, g.competitors.count == 2 { ResultFactsCard(game: g, detail: detail, mc: mc) }
                 // Build 18 (owner): win probability as one compact line inside Stats (was its own Win % tab).
@@ -1117,6 +1126,16 @@ struct GameDetailView: View {
                              teamColors: [g.home?.id ?? "-": homeColor, g.away?.id ?? "--": awayColor])
         case .series: SeriesTab(game: g, detail: detail)
         case .results: ResultsTab(game: g, hidden: hidden)
+        case .highlights:
+            LazyVStack(spacing: 12.5) {
+                if hidden { EmptyCard(title: L.s("Scores are hidden"), subtitle: L.s("Tap the score to reveal it first.")).card() }
+                else { GameHighlightsCard(game: g) }
+            }
+        case .news:
+            LazyVStack(spacing: 12.5) {
+                NewsCard(leagueKey: g.leagueKey, names: [g.home?.name, g.away?.name].compactMap { $0 }, limit: 15,
+                         emptyText: L.s("No news about this game yet"))
+            }
         case .tracker:
             if hidden { EmptyCard(title: L.s("Scores are hidden"), subtitle: L.s("Tap the score to reveal it first.")).card() }
             else { PitchTrackerCard(game: g, mc: mc, homeColor: homeColor, awayColor: awayColor) }
@@ -1131,7 +1150,8 @@ extension GameDetailView {
             let hiddenNow = store.scoreHidden(g)
             // Build 18 (owner): the on-device story when this phone writes one, otherwise the 30-second catch-up — never both.
             // Build 19 (owner, top priority): official highlight videos right at the top of a finished game's Summary.
-            if g.state == .post, !hiddenNow { GameHighlightsCard(game: g) }
+            // Build 21: live and finished, with the shimmering "coming soon" slot until the upload is out.
+            if g.state != .pre, !hiddenNow { GameHighlightsCard(game: g) }
             if g.state == .post, !hiddenNow { MatchStoryCard(game: g, detail: detail, mc: mc) }
             // Build 14 (owner item 3): "First win vs X since 2019", the winner's run.
             if g.state == .post, !hiddenNow, g.sport.isTeamSport, g.competitors.count == 2 { ResultFactsCard(game: g, detail: detail, mc: mc) }
@@ -1168,8 +1188,27 @@ private struct GameHeaderFade: ViewModifier {
     func body(content: Content) -> some View { content.opacity(reduceMotion ? (hs.collapse > 0 ? 0 : 1) : hs.headerFade) }
 }
 private struct GameTabsBackdrop: ViewModifier {
-    let hs: GameHeaderScroll; let color: Color
-    func body(content: Content) -> some View { content.background(color.opacity(hs.collapse > 0.02 ? 1 : 0)) }
+    let hs: GameHeaderScroll; let left: Color; let right: Color
+    func body(content: Content) -> some View {
+        content.background {
+            GameBarSurface(left: left, right: right)
+                .opacity(min(1, hs.collapse * 1.6))
+                .animation(nil, value: hs.collapse)
+                .allowsHitTesting(false)
+        }
+    }
+}
+/// Build 21: the compact bar and the pinned tabs share one translucent surface: ultra-thin material + a soft
+/// wash of the two teams' colours (left team on the left), never an opaque fill.
+struct GameBarSurface: View {
+    let left: Color; let right: Color
+    var body: some View {
+        ZStack {
+            Rectangle().fill(.ultraThinMaterial)
+            LinearGradient(colors: [left.opacity(0.34), DS.night.opacity(0.18), right.opacity(0.34)], startPoint: .leading, endPoint: .trailing)
+        }
+        .environment(\.colorScheme, .dark)
+    }
 }
 private struct GameCompactFade: ViewModifier {
     let hs: GameHeaderScroll; let reduceMotion: Bool
