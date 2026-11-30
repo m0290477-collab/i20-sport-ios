@@ -7,7 +7,7 @@ import SwiftUI
 // it is opened, re-opened from the small "?" in that feature's header, and Settings → "Show tips again" resets all.
 
 enum FeatureTip: String, CaseIterable, Identifiable {
-    case legends, moments, play, predict, quiz, builder, customize, matchDay, widgets, notifications, favourites
+    case legends, play, predict, quiz, builder, customize, matchDay, widgets, notifications, favourites
     var id: String { rawValue }
 
     /// Bump a feature's version when its intro changes; it then shows once more.
@@ -21,10 +21,6 @@ enum FeatureTip: String, CaseIterable, Identifiable {
             .init(glyph: "legends", accents: ["trophy", "star"], tint: DS.champagne, title: L.s("1 · Browse the greatest of all time"), body: L.s("Legends from every sport, with their real numbers.")),
             .init(glyph: "trophy", accents: ["stats", "timeline"], tint: DS.champagne, title: L.s("2 · Open a legend: career, trophies, records"), body: L.s("Every club, every title and the records they still hold.")),
             .init(glyph: "quiz", accents: ["bolt", "star_on"], tint: DS.champagne, title: L.s("3 · Test yourself in the Quiz"), body: L.s("Four modes, a timer and a streak to beat.")) ]
-        case .moments: return [
-            .init(glyph: "moments", accents: ["soccer", "flame"], tint: DS.coral, title: L.s("1 · Every big moment as a card"), body: L.s("Goals, red cards and big plays from today's games.")),
-            .init(glyph: "heart", accents: ["wow", "flame"], tint: DS.coral, title: L.s("2 · React with one tap"), body: L.s("Pick a reaction and see how hot each moment is.")),
-            .init(glyph: "trophy", accents: ["star_on", "share"], tint: DS.coral, title: L.s("3 · Share a moment"), body: L.s("Send any moment to friends as a picture.")) ]
         case .play: return [
             .init(glyph: "predict", accents: ["soccer", "star"], tint: DS.mint, title: L.s("1 · Predict the scores"), body: L.s("Exact score 3 points, right result 1. Just for fun, no money.")),
             .init(glyph: "quiz", accents: ["builder", "transfer"], tint: DS.mint, title: L.s("2 · More games"), body: L.s("Legends Quiz and My XI are here too.")) ]

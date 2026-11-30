@@ -35,7 +35,7 @@ enum Page: Hashable, Identifiable {
 /// Every main screen the pill menu can switch to.
 enum MainSection: Hashable {
     case home, myTeams, league(String), search
-    case moments, legends, play, predict, quiz, myXI
+    case legends, play, predict, quiz, myXI
     case myPlayers, customize, widgets, alerts, settings
 
     /// The round quick buttons of the menu (C5 glass mockup 34, 4 per page + a peek). Build 11: Home is a glass row
@@ -44,7 +44,8 @@ enum MainSection: Hashable {
     /// rows) left the buttons.
     /// Build 12 (owner): one row, no paging: Predict, Quiz and My XI live inside Play (inline switch).
     /// Build 18 (owner): no Transfers section (each club page carries its own signings).
-    static let quick: [MainSection] = [.moments, .legends, .play]
+    /// Build 19 (owner): no Moments section (match highlight videos replace it).
+    static let quick: [MainSection] = [.legends, .play]
     /// The games inside Play, in switch order.
     static let playGames: [MainSection] = [.predict, .quiz, .myXI]
 
@@ -54,7 +55,6 @@ enum MainSection: Hashable {
         case .myTeams: L.s("My Teams")
         case .league(let k): LeagueCatalog.league(k)?.name(L.language) ?? k
         case .search: L.s("Search")
-        case .moments: L.s("Moments")
         case .legends: L.s("Legends")
         case .play: L.s("Play")
         case .predict: L.s("Predict")
@@ -75,7 +75,6 @@ enum MainSection: Hashable {
         case .myTeams: "star_on"
         case .league: "leagues"
         case .search: "search"
-        case .moments: "moments"
         case .legends: "legends"
         case .play: "play"
         case .predict: "predict"
@@ -93,7 +92,7 @@ enum MainSection: Hashable {
     var tintHex: String {
         switch self {
         case .home, .myXI, .customize, .search: "4BE3A8"
-        case .moments, .myPlayers, .alerts: "FF7A70"
+        case .myPlayers, .alerts: "FF7A70"
         case .legends, .myTeams: "E9CF95"
         case .play: "7CC4FF"
         case .predict, .widgets: "B8A9FF"
@@ -108,7 +107,7 @@ enum MainSection: Hashable {
         case .home, .myTeams, .customize, .myXI: .home
         case .league(let k): .league(k)
         case .search: .search
-        case .moments, .myPlayers, .alerts: .moments
+        case .myPlayers, .alerts: .moments
         case .legends: .legends
         case .play, .widgets: .play
         case .predict: .predict
@@ -124,7 +123,6 @@ enum MainSection: Hashable {
 
     var tip: FeatureTip? {
         switch self {
-        case .moments: .moments
         case .legends: .legends
         case .play: .play
         case .predict: .predict
@@ -274,7 +272,6 @@ final class Router {
     var section: AppSection {
         get {
             switch main {
-            case .moments: .moments
             case .legends: .legends
             case .home, .myTeams, .league, .search: .scores
             default: .play
@@ -283,7 +280,6 @@ final class Router {
         set {
             switch newValue {
             case .scores: if !main.isScores { go(.home) }
-            case .moments: go(.moments)
             case .legends: go(.legends)
             case .play: go(.play)
             }
@@ -529,7 +525,6 @@ struct MainShellScreen: View {
         case .myTeams: ScoreboardPage(kind: .myTeams)
         case .league(let k): ScoreboardPage(kind: .league(k))
         case .search: SearchView()
-        case .moments: MomentsFeedView().featureIntro(.moments)
         case .legends: LegendsHomeView().featureIntro(.legends)
         case .play: PlayHubView().featureIntro(.play)
         case .predict: PredictView().featureIntro(.predict)

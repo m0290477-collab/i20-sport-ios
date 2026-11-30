@@ -43,7 +43,6 @@ final class LiveActivityManager {
 
     func state(for g: Game, hidden: Bool, lastPlay: Play? = nil) -> GameActivityAttributes.ContentState {
         var st = baseState(for: g, hidden: hidden, lastPlay: lastPlay)
-        st.hotMoment = MomentsStore.hotLabel(for: g)      // build 8: keep the fans' hottest moment on local updates too
         return st
     }
 

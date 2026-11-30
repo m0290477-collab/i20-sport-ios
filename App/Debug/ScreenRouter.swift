@@ -93,7 +93,6 @@ enum ScreenRouter {
             // `-intro <feature>` opens that feature's intro cards over its screen.
             switch UserDefaults.standard.string(forKey: "intro") ?? "" {
             case "legends": router.section = .legends
-            case "moments": router.section = .moments
             case "play": router.section = .play
             case "builder": router.tool = .builder
             default: break
@@ -109,7 +108,6 @@ enum ScreenRouter {
         case "nba": router.page = .league("basketball/nba")
         case "legends": router.section = .legends
         case "legend": router.section = .legends; router.legendSheet = "messi"
-        case "moments": router.section = .moments
         case "play":
             if let n = UserDefaults.standard.string(forKey: "nick") { PredictStore.shared.nickname = n }
             router.section = .play
@@ -149,7 +147,7 @@ enum ScreenRouter {
         case "section":
             // `-section predict|quiz|myXI|…` any main section by name.
             let n = UserDefaults.standard.string(forKey: "section") ?? ""
-            let all: [MainSection] = [.home, .myTeams, .search, .moments, .legends, .play, .predict, .quiz, .myXI, .myPlayers,
+            let all: [MainSection] = [.home, .myTeams, .search, .legends, .play, .predict, .quiz, .myXI, .myPlayers,
                                       .customize, .widgets, .alerts, .settings]
             router.go(all.first { String(describing: $0) == n } ?? .home)
         case "menuslow":

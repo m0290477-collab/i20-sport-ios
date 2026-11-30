@@ -292,26 +292,6 @@ struct RefreshBall: View {
     }
 }
 
-/// Moments reaction: the tapped emoji pops (scale up, settle) and a copy floats up and fades.
-struct EmojiPop: ViewModifier {
-    let trigger: Int
-    @Environment(\.accessibilityReduceMotion) private var reduce
-    @State private var pop = false
-    func body(content: Content) -> some View {
-        content
-            .scaleEffect(pop ? 1.35 : 1)
-            .onChange(of: trigger) { _, _ in
-                guard !reduce else { return }
-                withAnimation(.spring(response: 0.22, dampingFraction: 0.5)) { pop = true }
-                withAnimation(.spring(response: 0.35, dampingFraction: 0.7).delay(0.16)) { pop = false }
-            }
-    }
-}
-
-extension View {
-    func emojiPop(_ trigger: Int) -> some View { modifier(EmojiPop(trigger: trigger)) }
-}
-
 /// Hero entrance for the game page header: crests and score settle from the row's scale (event-driven, once per open).
 struct HeroEntrance: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduce
