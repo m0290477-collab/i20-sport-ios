@@ -722,6 +722,7 @@ struct SwipeBackEnabler: UIViewControllerRepresentable {
 
         func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
             guard let nav = installedOn, nav.viewControllers.count > 1, nav.transitionCoordinator == nil else { return false }
+            if SwipeBackGate.block > 0 { return false }   // build 20: the team page is left only by its back button
             if let pan = g as? UIPanGestureRecognizer, g !== nav.interactivePopGestureRecognizer {
                 let v = pan.velocity(in: pan.view)
                 let rtl = nav.view.effectiveUserInterfaceLayoutDirection == .rightToLeft

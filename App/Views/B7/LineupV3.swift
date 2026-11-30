@@ -67,6 +67,7 @@ struct LineupTabV3: View, Equatable {
         let defaultMode: LineupBadge? = (game.state != .pre && modes.contains(.rating)) ? .rating : modes.first
         let mode = badge.flatMap { modes.contains($0) ? $0 : nil } ?? defaultMode
         VStack(spacing: 9.5) {
+            Color.clear.frame(height: 4)   // build 20: the team switch never sits under the pinned tabs
             Segmented(items: game.homeFirst ? [true, false] : [false, true], selection: $showHome) { isHome in
                 isHome ? "\(game.home?.abbreviation ?? "") \(home.formation ?? "")" : "\(game.away?.abbreviation ?? "") \(away.formation ?? "")"
             }
@@ -290,16 +291,10 @@ struct BadgePitch: View {
         let goals = ev.filter { $0 == .goal }.count, assists = ev.filter { $0 == .assist }.count
         let own = ev.contains(.ownGoal)
         let card: EventIcon? = ev.contains(.red) ? .red : ev.contains(.secondYellow) ? .secondYellow : ev.contains(.yellow) ? .yellow : nil
+        // Build 20 (owner IMG_8994): every badge has its own corner, never two on one: rating top-right, card
+        // top-left, goals / assists / own goal together bottom-right, sub-off minute bottom-left.
         return VStack(spacing: 2) {
-            if let m = p.subOut {
-                HStack(spacing: 1) {
-                    I20Icon("arrow.down", size: 5.5, weight: .heavy).foregroundStyle(DS.coral)
-                    Text("\(m)'").font(.system(size: 7.0, weight: .heavy)).monospacedDigit().foregroundStyle(DS.pearl)
-                }
-                .padding(.horizontal, 2.5).frame(height: 9.5).background(Capsule().fill(Color.black.opacity(0.55)))
-            } else {
-                Color.clear.frame(height: 9.5)
-            }
+            Color.clear.frame(height: 4)
             PlayerFaceAsync(name: p.name, number: p.number, color: color, size: 32, photoId: p.id)
                 .overlay(alignment: .topTrailing) { badge(p).offset(x: 11, y: -5) }
                 .overlay(alignment: .topLeading) {
@@ -310,24 +305,27 @@ struct BadgePitch: View {
                     }
                 }
                 .overlay(alignment: .bottomTrailing) {
-                    if goals > 0 || own {
+                    if goals > 0 || own || assists > 0 {
                         HStack(spacing: 1) {
                             if goals > 0 { I20Icon(EventIcon.goal.symbol, size: 7, weight: .bold).foregroundStyle(.white) }
                             if goals > 1 { Text("\(goals)").font(.system(size: 6.5, weight: .heavy)).foregroundStyle(.white) }
                             if own { I20Icon(EventIcon.ownGoal.symbol, size: 7, weight: .bold).foregroundStyle(DS.coral) }
+                            if assists > 0 { I20Icon(EventIcon.assist.symbol, size: 6.5, weight: .bold).foregroundStyle(DS.mint) }
+                            if assists > 1 { Text("\(assists)").font(.system(size: 6.5, weight: .heavy)).foregroundStyle(.white) }
                         }
-                        .padding(2).background(Capsule().fill(Color.black.opacity(0.65))).offset(x: 6.5, y: 3)
+                        .padding(2).background(Capsule().fill(Color.black.opacity(0.65))).offset(x: 8, y: 4)
                     } else {
                         NewBadge(name: p.name, team: side.name, size: 5.5).offset(x: 13, y: 2)
                     }
                 }
                 .overlay(alignment: .bottomLeading) {
-                    if assists > 0 {
+                    if let m = p.subOut {
                         HStack(spacing: 1) {
-                            I20Icon(EventIcon.assist.symbol, size: 6.5, weight: .bold).foregroundStyle(DS.mint)
-                            if assists > 1 { Text("\(assists)").font(.system(size: 6.5, weight: .heavy)).foregroundStyle(.white) }
+                            I20Icon("arrow.down", size: 5.5, weight: .heavy).foregroundStyle(DS.coral)
+                            Text("\(m)'").font(.system(size: 7.0, weight: .heavy)).monospacedDigit().foregroundStyle(DS.pearl)
                         }
-                        .padding(2).background(Capsule().fill(Color.black.opacity(0.65))).offset(x: -6.5, y: 3)
+                        .padding(.horizontal, 2.5).frame(height: 10).background(Capsule().fill(Color.black.opacity(0.7)))
+                        .offset(x: -10, y: 4)
                     }
                 }
             HStack(spacing: 2) {

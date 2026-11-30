@@ -1473,6 +1473,19 @@ extension L {
         "Add %@": "إضافة %@",
         "Customize leagues": "تخصيص الدوريات",
         "Remove %@": "إزالة %@",
+        "Days": "أيام",
+        "Hours": "ساعات",
+        "Seconds": "ثوانٍ",
+        "Starts in %d days %d hours %d minutes": "تبدأ بعد %d يوم و%d ساعة و%d دقيقة",
+        "Trophies": "الألقاب",
+        "Goalkeepers": "حراس المرمى",
+        "Defenders": "المدافعون",
+        "Midfielders": "لاعبو الوسط",
+        "Forwards": "المهاجمون",
+        "No videos yet": "لا توجد فيديوهات بعد",
+        "No news right now": "لا توجد أخبار حالياً",
+        "No trophies listed": "لا توجد ألقاب مسجّلة",
+        "All competitions": "كل المسابقات",
         // b19-end
     ]
 }

@@ -96,6 +96,8 @@ public struct Game: Codable, Hashable, Sendable, Identifiable {
     /// Build 10: soccer goals from the scoreboard itself (scorer + minute per team), so Home rows can show
     /// "Hugo Duro 14'" without loading the game. Nil when the feed has none.
     public var goals: [RowGoal]? = nil
+    /// Build 20: the competition's own name when a club schedule mixes competitions ("Champions League", "Carabao Cup").
+    public var competition: String? = nil
 
     public var home: Competitor? { competitors.first { $0.homeAway == "home" } ?? competitors.last }
     public var away: Competitor? { competitors.first { $0.homeAway == "away" } ?? competitors.first }

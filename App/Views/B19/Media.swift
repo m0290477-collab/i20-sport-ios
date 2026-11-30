@@ -220,6 +220,7 @@ struct NewsCard: View {
     let leagueKey: String
     let names: [String]
     var title: String = L.s("News")
+    var limit: Int = 5
     @State private var media = MediaStore.shared
     var body: some View {
         let key = "n|" + leagueKey + "|" + names.joined(separator: ",")
@@ -228,10 +229,10 @@ struct NewsCard: View {
             if !list.isEmpty {
                 VStack(alignment: .leading, spacing: 3) {
                     V2CardHeader(symbol: "newspaper.fill", tint: DS.mint, title: title).padding(.bottom, 5)
-                    ForEach(list.prefix(5)) { n in
+                    ForEach(list.prefix(limit)) { n in
                         Button { Haptics.select(); InAppBrowser.open(n.link) } label: { row(n) }
                             .buttonStyle(PressableRowStyle())
-                        if n.id != list.prefix(5).last?.id { Rectangle().fill(Theme.hairline).frame(height: 1) }
+                        if n.id != list.prefix(limit).last?.id { Rectangle().fill(Theme.hairline).frame(height: 1) }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

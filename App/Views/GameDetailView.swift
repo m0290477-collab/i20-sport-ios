@@ -54,11 +54,18 @@ struct GameSheet: View {
         GeometryReader { geo in
             let bottom = geo.safeAreaInsets.bottom
             VStack(spacing: 8) {
-                VStack(spacing: 6.5) {
+                // Build 20 (owner IMG_8993: "Today" was cut at the top): a fixed-height strip under the safe area
+                // that layout can never squeeze.
+                VStack(spacing: 5) {
                     Text(dayTitle).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(DS.mist)
+                        .lineLimit(1).fixedSize()
                     GamePageDots(count: games.count, index: index)
                 }
-                .padding(.top, 2)
+                .frame(height: games.count > 1 ? 34 : 20)
+                .padding(.top, 6)
+                .fixedSize(horizontal: false, vertical: true)
+                .layoutPriority(2)
+                .zIndex(1)
                 .transaction { $0.animation = nil }
                 SheetNav {
                     GeometryReader { pg in

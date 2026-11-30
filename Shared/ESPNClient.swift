@@ -763,6 +763,28 @@ public struct ESPNClient: Sendable {
             let have = Set(sched.map(\.id))
             sched += fx["events"].array.flatMap { Self.games(fromEvent: $0, leagueKey: leagueKey) }.filter { !have.contains($0.id) }
         }
+        // Build 20 (owner: which competition was it?): a club's games in every competition (cups, Europe), each
+        // tagged with its own league key and name. Free public schedule; skipped silently when unavailable.
+        if leagueKey.hasPrefix("soccer") {
+            async let allR: J? = try? getFast("soccer/all", "teams/\(teamId)/schedule")
+            async let allF: J? = try? getFast("soccer/all", "teams/\(teamId)/schedule?fixture=true")
+            var have = Set(sched.map(\.id))
+            for j in [await allR, await allF].compactMap({ $0 }) {
+                for e in j["events"].array {
+                    let slug = e["league"]["slug"].string ?? ""
+                    let key = slug.isEmpty ? leagueKey : "soccer/" + slug
+                    let name = e["league"]["shortName"].string ?? e["league"]["abbreviation"].string ?? e["league"]["name"].string
+                    for var g in Self.games(fromEvent: e, leagueKey: key) {
+                        if have.contains(g.id) {
+                            if let i = sched.firstIndex(where: { $0.id == g.id }) { sched[i].competition = name }
+                            continue
+                        }
+                        g.competition = name
+                        have.insert(g.id); sched.append(g)
+                    }
+                }
+            }
+        }
         var roster: [RosterPlayer] = []
         if let r = try? await rosterJ {
             var athletes = r["athletes"].array

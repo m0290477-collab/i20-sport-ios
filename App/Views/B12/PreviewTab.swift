@@ -70,19 +70,19 @@ struct KickoffCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 9.5) {
-            V2CardHeader(symbol: "clock", tint: DS.amber, title: game.sport == .soccer ? L.s("Kick-off") : L.s("Starts"), trailing: GameText.dayTime(game.date))
-            // Seconds only in the last hour; otherwise the line changes once a minute (no idle redraws).
-            let soon = game.date.timeIntervalSinceNow < 3600
-            Ticking(every: soon ? 1 : 30) { tickDate in
-                let parts = KickoffCard.parts(to: game.date, now: tickDate)
-                // Days and the clock as two pieces: each reads in its own direction (Arabic puts the days first, on the right).
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    if let d = parts.days { Text(d).font(.num(26, .heavy)).foregroundStyle(DS.amber) }
-                    Text(parts.clock).font(.num(34, .heavy)).monospacedDigit().foregroundStyle(DS.pearl)
-                        .environment(\.layoutDirection, .leftToRight)
-                    Spacer(minLength: 0)
+            // Build 20 (owner 11:00): title, then the date on its own line; a live Days · Hours · Minutes · Seconds
+            // countdown that ticks every second (digits roll).
+            HStack(spacing: 8) {
+                RoundedRectangle(cornerRadius: 7, style: .continuous).fill(DS.amber.opacity(0.2)).frame(width: 25.5, height: 25.5)
+                    .overlay(I20Icon("clock", size: 11, weight: .bold).foregroundStyle(DS.amber))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(game.sport == .soccer ? L.s("Kick-off") : L.s("Starts")).font(.rounded(20, .heavy)).lineLimit(1)
+                    Text(GameText.dayTime(game.date)).font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary).lineLimit(1).minimumScaleFactor(0.75)
                 }
-                .lineLimit(1).minimumScaleFactor(0.6)
+                Spacer(minLength: 0)
+            }
+            TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                CountdownBlocks(target: game.date, now: ctx.date)
             }
             if let venue, !venue.isEmpty {
                 HStack(spacing: 8) {
@@ -265,5 +265,41 @@ struct KeyPlayersCard: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+
+/// Build 20: D · H · M · S blocks with labels; digits roll as they change. Past kick-off: "Starting now".
+struct CountdownBlocks: View {
+    let target: Date
+    let now: Date
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var body: some View {
+        let t = max(0, Int(target.timeIntervalSince(now)))
+        if t == 0 {
+            Text(L.s("Starting now")).font(.num(26, .heavy)).foregroundStyle(DS.pearl)
+        } else {
+            let d = t / 86400, h = (t % 86400) / 3600, m = (t % 3600) / 60, sec = t % 60
+            HStack(spacing: 6) {
+                block(d, L.s("Days"), accent: true)
+                block(h, L.s("Hours"))
+                block(m, L.s("Minutes"))
+                block(sec, L.s("Seconds"))
+            }
+            .environment(\.layoutDirection, .leftToRight)
+            .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: t)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(L.f("Starts in %d days %d hours %d minutes", d, h, m))
+        }
+    }
+    private func block(_ v: Int, _ label: String, accent: Bool = false) -> some View {
+        VStack(spacing: 2) {
+            Text(String(format: "%02d", v)).font(.num(30, .heavy)).monospacedDigit()
+                .foregroundStyle(accent ? DS.amber : DS.pearl)
+                .contentTransition(.numericText(countsDown: true))
+            Text(label).font(.rounded(11, .semibold)).foregroundStyle(DS.slate).lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .frame(maxWidth: .infinity).padding(.vertical, 7)
+        .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color.white.opacity(0.06)))
     }
 }
