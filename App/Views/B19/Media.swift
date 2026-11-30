@@ -148,7 +148,7 @@ struct VideoListCard: View {
     @State private var playing: String?
     var body: some View {
         let first = videos.first { $0.id == playing } ?? videos[0]
-        VStack(alignment: .leading, spacing: 9.5) {
+        VStack(alignment: .leading, spacing: 10.5) {
             V2CardHeader(symbol: "play.rectangle.fill", tint: DS.coral, title: title)
             InlineVideo(video: first, playing: playing == first.id) { playing = first.id }
                 .id(first.id)
@@ -156,10 +156,10 @@ struct VideoListCard: View {
             if videos.count > 1 {
                 ForEach(videos.filter { $0.id != first.id }) { v in
                     Button { Haptics.select(); playing = v.id } label: {
-                        HStack(spacing: 8) {
+                        HStack(spacing: 9) {
                             CachedImage(urls: v.thumb.map { [$0] } ?? [], contentMode: .fill) { Rectangle().fill(Color.white.opacity(0.06)) }
-                                .frame(width: 77, height: 43).clipShape(RoundedRectangle(cornerRadius: 6.5, style: .continuous))
-                                .overlay(Image(systemName: "play.fill").font(.system(size: 10.5, weight: .bold)).foregroundStyle(.white))
+                                .frame(width: 86.5, height: 48.5).clipShape(RoundedRectangle(cornerRadius: 7.5, style: .continuous))
+                                .overlay(Image(systemName: "play.fill").font(.system(size: 12.0, weight: .bold)).foregroundStyle(.white))
                             Text(v.title).font(.rounded(14, .medium)).foregroundStyle(DS.pearl).lineLimit(2).multilineTextAlignment(.leading)
                             Spacer(minLength: 0)
                         }
@@ -187,8 +187,8 @@ struct InlineVideo: View {
                 Button { Haptics.select(); onPlay() } label: {
                     ZStack {
                         CachedImage(urls: video.thumb.map { [$0] } ?? [], contentMode: .fill) { Rectangle().fill(Color.white.opacity(0.06)) }
-                        Circle().fill(Color.black.opacity(0.55)).frame(width: 48, height: 48)
-                            .overlay(Image(systemName: "play.fill").font(.system(size: 19, weight: .bold)).foregroundStyle(.white).offset(x: 2))
+                        Circle().fill(Color.black.opacity(0.55)).frame(width: 54, height: 54)
+                            .overlay(Image(systemName: "play.fill").font(.system(size: 21.5, weight: .bold)).foregroundStyle(.white).offset(x: 2))
                     }
                     .contentShape(Rectangle())
                 }
@@ -198,7 +198,7 @@ struct InlineVideo: View {
         }
         .aspectRatio(16 / 9, contentMode: .fit)
         .frame(maxWidth: .infinity)
-        .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 12.5, style: .continuous))
     }
 }
 
@@ -260,8 +260,8 @@ struct NewsCard: View {
         let list = media.news[key] ?? []
         Group {
             if !list.isEmpty {
-                VStack(alignment: .leading, spacing: 3) {
-                    V2CardHeader(symbol: "newspaper.fill", tint: DS.mint, title: title).padding(.bottom, 5)
+                VStack(alignment: .leading, spacing: 3.5) {
+                    V2CardHeader(symbol: "newspaper.fill", tint: DS.mint, title: title).padding(.bottom, 5.5)
                     ForEach(list.prefix(limit)) { n in
                         Button { Haptics.select(); InAppBrowser.open(n.link) } label: { row(n) }
                             .buttonStyle(PressableRowStyle())
@@ -284,10 +284,10 @@ struct NewsCard: View {
         .animation(.spring(response: 0.4, dampingFraction: 0.85), value: list.map(\.id))
     }
     private func row(_ n: MediaNews) -> some View {
-        HStack(alignment: .top, spacing: 9.5) {
-            VStack(alignment: .leading, spacing: 3) {
+        HStack(alignment: .top, spacing: 10.5) {
+            VStack(alignment: .leading, spacing: 3.5) {
                 Text(n.title).font(.rounded(15, .semibold)).foregroundStyle(DS.pearl).lineLimit(3).multilineTextAlignment(.leading)
-                HStack(spacing: 5) {
+                HStack(spacing: 5.5) {
                     Text(n.source).font(.rounded(12, .bold)).foregroundStyle(DS.mint)
                     if let d = n.published {
                         Text("·").foregroundStyle(DS.slate)
@@ -299,10 +299,10 @@ struct NewsCard: View {
             Spacer(minLength: 0)
             if let t = n.thumb {
                 CachedImage(urls: [t], contentMode: .fill) { Rectangle().fill(Color.white.opacity(0.06)) }
-                    .frame(width: 67, height: 45).clipShape(RoundedRectangle(cornerRadius: 6.5, style: .continuous))
+                    .frame(width: 75.5, height: 50.5).clipShape(RoundedRectangle(cornerRadius: 7.5, style: .continuous))
             }
         }
-        .padding(.vertical, 8)
+        .padding(.vertical, 9)
         .contentShape(Rectangle())
     }
 }

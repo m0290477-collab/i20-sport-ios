@@ -131,7 +131,7 @@ extension DataStore {
 /// Round player photo with a soft ring; initials while it loads or when there is none.
 struct PlayerAvatar: View {
     let player: FollowedPlayer
-    var size: CGFloat = 45
+    var size: CGFloat = 50.5
     var ring: Color = Color.white.opacity(0.14)
     var body: some View {
         CachedImage(urls: player.photoURL.map { [$0] } ?? [], contentMode: .fill, fillAlignment: .top) {
@@ -166,19 +166,19 @@ struct FollowHitRow: View {
     var body: some View {
         let on = store.isFollowing(player: hit.player)
         Button { withAnimation(Theme.spring) { store.togglePlayer(hit.player) } } label: {
-            HStack(spacing: 11) {
-                PlayerAvatar(player: hit.player, size: 41.5, ring: on ? Theme.gold : Color.white.opacity(0.12))
+            HStack(spacing: 12.5) {
+                PlayerAvatar(player: hit.player, size: 46.5, ring: on ? Theme.gold : Color.white.opacity(0.12))
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 5) {
+                    HStack(spacing: 5.5) {
                         Text(hit.player.name).font(.rounded(18, .bold)).lineLimit(1)
-                        if let f = hit.player.flag { Text(f).font(.system(size: 12)) }
+                        if let f = hit.player.flag { Text(f).font(.system(size: 13.5)) }
                     }
                     Text(subtitle).font(.rounded(14, .semibold)).foregroundStyle(Theme.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 6)
                 StarDisc(on: on)
             }
-            .padding(.vertical, 5)
+            .padding(.vertical, 5.5)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -191,21 +191,21 @@ extension FollowHitRow {
     struct Content: View {
         let player: FollowedPlayer
         var body: some View {
-            HStack(spacing: 9.5) {
-                PlayerAvatar(player: player, size: 32)
+            HStack(spacing: 10.5) {
+                PlayerAvatar(player: player, size: 36)
                 VStack(alignment: .leading, spacing: 1) {
-                    HStack(spacing: 5) {
+                    HStack(spacing: 5.5) {
                         Text(player.name).font(.rounded(16, .bold)).lineLimit(1)
-                        if let f = player.flag { Text(f).font(.system(size: 10.5)) }
-                        NewBadge(name: player.name, team: player.team, size: 7.5)   // build 18: joined in the last 30 days
+                        if let f = player.flag { Text(f).font(.system(size: 12.0)) }
+                        NewBadge(name: player.name, team: player.team, size: 8.5)   // build 18: joined in the last 30 days
                     }
                     Text([player.team, player.position.map { L.s($0.prefix(1).uppercased() + $0.dropFirst()) }].compactMap { $0 }.joined(separator: " · "))
                         .font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary).lineLimit(1)
                 }
                 Spacer(minLength: 4)
-                I20Icon("chevron.forward", size: 9.5, weight: .heavy).foregroundStyle(Theme.tertiary)
+                I20Icon("chevron.forward", size: 10.5, weight: .heavy).foregroundStyle(Theme.tertiary)
             }
-            .padding(.vertical, 5.5)
+            .padding(.vertical, 6.0)
             .contentShape(Rectangle())
         }
     }

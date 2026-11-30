@@ -75,14 +75,14 @@ struct CardBackground: View {
 extension View {
     func scoreFont(_ size: CGFloat) -> some View { modifier(ScoreFont(size: size)) }
 
-    func card(padding: CGFloat = 13, tint: Color? = nil) -> some View {
+    func card(padding: CGFloat = 14.5, tint: Color? = nil) -> some View {
         self.padding(padding)
             .background(CardBackground(tint: tint))
     }
 
     /// Small uppercase-free section caption used inside cards.
     func cardTitle() -> some View {
-        self.font(.system(size: 13.5, weight: .semibold)).frame(maxWidth: .infinity, alignment: .leading)
+        self.font(.system(size: 15.0, weight: .semibold)).frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -90,7 +90,7 @@ extension View {
 struct CircleIconButton: View {
     let systemImage: String
     var filled: Bool = false
-    var size: CGFloat = 32
+    var size: CGFloat = 36
     let action: () -> Void
     var body: some View {
         Button(action: action) {
@@ -120,16 +120,16 @@ struct SheetHeader: View {
             // Build 10: as a main screen there is no X / back; the section title with its icon and "?" instead.
             MainTitle(title: router.main.title, glyph: router.main.glyph, tint: Color(hex: router.main.tintHex),
                       subtitle: subtitle, tip: info ?? router.main.tip)
-                .padding(.horizontal, 3)
+                .padding(.horizontal, 3.5)
         } else {
             sheetBody
         }
     }
 
     private var sheetBody: some View {
-        VStack(spacing: 5) {
+        VStack(spacing: 5.5) {
             ZStack {
-                Text(title).font(.system(size: 16, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 45)
+                Text(title).font(.system(size: 18, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 50.5)
                 HStack {
                     if let leading { leading }
                     if let info { IntroInfoButton(tip: info) }
@@ -139,10 +139,10 @@ struct SheetHeader: View {
             }
             if let subtitle {
                 Text(subtitle).font(.rounded(15, .medium)).foregroundStyle(Theme.secondary)
-                    .multilineTextAlignment(.center).padding(.horizontal, 19)
+                    .multilineTextAlignment(.center).padding(.horizontal, 21.5)
             }
         }
-        .padding(.horizontal, 13).padding(.top, 11).padding(.bottom, 8)
+        .padding(.horizontal, 14.5).padding(.top, 12.5).padding(.bottom, 9)
     }
 }
 
@@ -150,10 +150,10 @@ struct SheetHeader: View {
 /// pipeline busy for as long as a live game is on screen (battery + heat).
 struct LivePill: View {
     let text: String
-    var size: CGFloat = 13.5
+    var size: CGFloat = 15.0
     var breathing: Bool = false
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 4.5) {
             LiveDot(size: size * 0.42, breathing: breathing)
             Text(text).font(.num(size / DS.k, .bold)).foregroundStyle(DS.coralText).monospacedDigit()
                 .lineLimit(1).minimumScaleFactor(0.7)
@@ -165,7 +165,7 @@ struct LivePill: View {
 
 struct TeamLogo: View {
     let url: URL?
-    var size: CGFloat = 29
+    var size: CGFloat = 32.5
     var fallbackText: String = ""
     /// When set and there is no text, the fallback is the sport's icon badge (never bare initials for leagues).
     var sport: Sport? = nil
@@ -210,7 +210,7 @@ struct PlayerDot: View {
     let urls: [URL]
     let number: String
     var color: Color = .gray
-    var size: CGFloat = 30.5
+    var size: CGFloat = 34.5
     var name: String = ""
     private var initials: String {
         let parts = name.split(separator: " ").filter { !$0.isEmpty }
@@ -284,8 +284,8 @@ struct PressableRowStyle: ButtonStyle {
 /// Soft shimmering placeholder block.
 struct SkeletonBlock: View {
     var width: CGFloat? = nil
-    var height: CGFloat = 11
-    var radius: CGFloat = 5.5
+    var height: CGFloat = 12.5
+    var radius: CGFloat = 6.0
     @State private var phase: CGFloat = -1
     var body: some View {
         RoundedRectangle(cornerRadius: radius, style: .continuous)
@@ -311,19 +311,19 @@ struct SkeletonGameRow: View {
         HStack(spacing: 0) {
             side
             Spacer(minLength: 0)
-            VStack(spacing: 5) { SkeletonBlock(width: 51, height: 14.5); SkeletonBlock(width: 35, height: 9) }
+            VStack(spacing: 5.5) { SkeletonBlock(width: 57.5, height: 16.5); SkeletonBlock(width: 39.5, height: 10) }
             Spacer(minLength: 0)
             side
         }
-        .padding(.vertical, 14.5)
+        .padding(.vertical, 16.5)
         .environment(\.layoutDirection, .leftToRight)
     }
     private var side: some View {
-        VStack(spacing: 6.5) {
-            SkeletonBlock(width: 35, height: 35, radius: 17.5)
-            SkeletonBlock(width: 46.5, height: 9)
+        VStack(spacing: 7.5) {
+            SkeletonBlock(width: 39.5, height: 39.5, radius: 19.5)
+            SkeletonBlock(width: 52.5, height: 10)
         }
-        .frame(width: 62.5)
+        .frame(width: 70.5)
     }
 }
 
@@ -331,15 +331,15 @@ struct SkeletonGameRow: View {
 struct SkeletonCard: View {
     var lines: Int = 5
     var body: some View {
-        VStack(alignment: .leading, spacing: 11) {
-            SkeletonBlock(width: 112, height: 14.5)
+        VStack(alignment: .leading, spacing: 12.5) {
+            SkeletonBlock(width: 126, height: 16.5)
             ForEach(0..<lines, id: \.self) { i in
                 HStack {
-                    SkeletonBlock(width: 22.5, height: 11)
+                    SkeletonBlock(width: 25.5, height: 12.5)
                     Spacer()
-                    SkeletonBlock(width: i % 2 == 0 ? 110 : 80, height: 9.5)
+                    SkeletonBlock(width: i % 2 == 0 ? 110 : 80, height: 10.5)
                     Spacer()
-                    SkeletonBlock(width: 22.5, height: 11)
+                    SkeletonBlock(width: 25.5, height: 12.5)
                 }
             }
         }
@@ -354,21 +354,21 @@ struct OfflineCard: View {
     var retry: (() -> Void)? = nil
     private var offline: Bool { Connectivity.shared.isOffline }
     var body: some View {
-        VStack(spacing: 9.5) {
-            I20Icon(offline ? "wifi.slash" : "arrow.clockwise", size: 24, weight: .bold).foregroundStyle(Theme.secondary)
+        VStack(spacing: 10.5) {
+            I20Icon(offline ? "wifi.slash" : "arrow.clockwise", size: 27, weight: .bold).foregroundStyle(Theme.secondary)
             Text(offline ? L.s("You're offline") : L.s("Couldn't load games")).font(.rounded(20, .heavy))
             Text(offline ? L.s("Scores will appear as soon as you're back online.") : L.s("Something went wrong. Try again in a moment.")).font(.rounded(15, .medium))
                 .foregroundStyle(Theme.secondary).multilineTextAlignment(.center)
             if let retry {
                 Button(L.s("Try Again"), action: retry)
                     .font(.rounded(17, .bold)).foregroundStyle(.black)
-                    .padding(.horizontal, 21).padding(.vertical, 9)
+                    .padding(.horizontal, 23.5).padding(.vertical, 10)
                     .background(Capsule().fill(.white))
-                    .padding(.top, 3)
+                    .padding(.top, 3.5)
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 24).padding(.horizontal, 13)
+        .padding(.vertical, 27).padding(.horizontal, 14.5)
     }
 }
 
@@ -378,19 +378,19 @@ struct EmptyCard: View {
     var buttonTitle: String? = nil
     var action: (() -> Void)? = nil
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 9) {
             Text(title).font(.rounded(20, .bold)).multilineTextAlignment(.center)
             if let subtitle { Text(subtitle).font(.rounded(15, .medium)).foregroundStyle(Theme.secondary).multilineTextAlignment(.center) }
             if let buttonTitle, let action {
                 Button(buttonTitle, action: action)
                     .font(.rounded(17, .bold)).foregroundStyle(.black)
-                    .padding(.horizontal, 21).padding(.vertical, 9.5)
+                    .padding(.horizontal, 23.5).padding(.vertical, 10.5)
                     .background(Capsule().fill(.white))
-                    .padding(.top, 3)
+                    .padding(.top, 3.5)
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 22.5)
+        .padding(.vertical, 25.5)
     }
 }
 
@@ -399,7 +399,7 @@ struct EmptyCard: View {
 struct SpoilerScore: View {
     let text: String
     let hidden: Bool
-    var size: CGFloat = 24
+    var size: CGFloat = 27
     var dim: Bool = false
     /// Build 13: winner heavy + bright, loser semibold at 45 %.
     var tone: ResultTone = .plain
@@ -436,21 +436,21 @@ struct SpoilerScore: View {
 struct BasesView: View {
     let s: Situation
     var body: some View {
-        VStack(spacing: 2.5) {
+        VStack(spacing: 3.0) {
             ZStack {
-                base(s.onSecond == true).offset(y: -5)
-                base(s.onThird == true).offset(x: -6.5, y: 2)
-                base(s.onFirst == true).offset(x: 6.5, y: 2)
+                base(s.onSecond == true).offset(y: -5.5)
+                base(s.onThird == true).offset(x: -7.5, y: 2)
+                base(s.onFirst == true).offset(x: 7.5, y: 2)
             }
-            .frame(width: 22.5, height: 17.5)
-            HStack(spacing: 2.5) {
-                ForEach(0..<3, id: \.self) { i in Circle().fill(i < (s.outs ?? 0) ? Color.white : Color.white.opacity(0.25)).frame(width: 3, height: 3) }
+            .frame(width: 25.5, height: 19.5)
+            HStack(spacing: 3.0) {
+                ForEach(0..<3, id: \.self) { i in Circle().fill(i < (s.outs ?? 0) ? Color.white : Color.white.opacity(0.25)).frame(width: 3.5, height: 3.5) }
             }
         }
         .environment(\.layoutDirection, .leftToRight)
     }
     func base(_ on: Bool) -> some View {
-        Rectangle().fill(on ? Color.yellow : Color.white.opacity(0.25)).frame(width: 6.5, height: 6.5).rotationEffect(.degrees(45))
+        Rectangle().fill(on ? Color.yellow : Color.white.opacity(0.25)).frame(width: 7.5, height: 7.5).rotationEffect(.degrees(45))
     }
 }
 
@@ -462,8 +462,8 @@ struct PageChrome: ViewModifier {
         content
             .toolbar(.hidden, for: .navigationBar)
             .overlay(alignment: .topLeading) {
-                CircleIconButton(systemImage: icon, size: 35) { dismiss() }
-                    .padding(.leading, 11).padding(.top, 5)
+                CircleIconButton(systemImage: icon, size: 39.5) { dismiss() }
+                    .padding(.leading, 12.5).padding(.top, 5.5)
             }
     }
 }
@@ -476,7 +476,7 @@ extension View {
 /// its own colour, never an empty grey disc.
 struct LeagueLogo: View {
     let league: LeagueDef?
-    var size: CGFloat = 22.5
+    var size: CGFloat = 25.5
     var body: some View {
         if let l = league, LeagueCatalog.sportBadge.contains(l.key) || l.logoURL == nil {
             SportBadge(sport: l.sport, color: Color(hex: l.colorHex), size: size)
@@ -495,7 +495,7 @@ struct LeagueLogo: View {
 struct SportBadge: View {
     let sport: Sport
     var color: Color
-    var size: CGFloat = 22.5
+    var size: CGFloat = 25.5
     static func glyph(_ s: Sport) -> String {
         switch s {
         case .soccer: "soccer"; case .basketball: "basketball"; case .football: "football"; case .hockey: "hockey"
@@ -516,7 +516,7 @@ struct SportBadge: View {
 /// loser semibold at 45 %, draw both normal. `tones` overrides the score comparison (feed winner flag).
 struct ToneScore: View {
     let text: String
-    var size: CGFloat = 13.5
+    var size: CGFloat = 15.0
     var tones: (ResultTone, ResultTone)? = nil
     var body: some View {
         let parts = Self.split(text)

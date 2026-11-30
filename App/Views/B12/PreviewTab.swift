@@ -23,7 +23,7 @@ struct PreviewTab: View, Equatable {
     let offline: Bool
 
     var body: some View {
-        VStack(spacing: 11) {
+        VStack(spacing: 12.5) {
             KickoffCard(game: game, info: mc?.info)
             if !game.sport.isTeamSport {
                 EmptyView()
@@ -41,15 +41,15 @@ struct PreviewTab: View, Equatable {
             if game.sport.isTeamSport, game.competitors.count == 2 { StakesCard(game: game, detail: detail) }
             KeyPlayersCard(game: game, mc: mc, detail: detail, homeColor: homeColor, awayColor: awayColor)
             if game.sport == .soccer, let m = mc, let h = m.home, let a = m.away, h.starters.contains(where: { $0.x != nil }) {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 9) {
                     V2CardHeader(symbol: "person.3.fill", tint: DS.mint,
                                  title: h.lineupType == "predicted" || a.lineupType == "predicted" ? L.s("Predicted lineups") : L.s("Confirmed lineups"))
-                        .padding(.horizontal, 3)
+                        .padding(.horizontal, 3.5)
                     LineupTabV3(game: game, home: h, away: a, potm: nil, homeColor: homeColor, awayColor: awayColor, mc: m, espnLineups: detail?.lineups ?? [])
                 }
             } else if game.sport == .soccer, let ls = detail?.lineups, !ls.isEmpty {
-                VStack(alignment: .leading, spacing: 8) {
-                    V2CardHeader(symbol: "person.3.fill", tint: DS.mint, title: L.s("Confirmed lineups")).padding(.horizontal, 3)
+                VStack(alignment: .leading, spacing: 9) {
+                    V2CardHeader(symbol: "person.3.fill", tint: DS.mint, title: L.s("Confirmed lineups")).padding(.horizontal, 3.5)
                     LineupTab(game: game, lineups: ls, awayColor: awayColor, homeColor: homeColor)
                 }
             }
@@ -69,12 +69,12 @@ struct KickoffCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 9.5) {
+        VStack(alignment: .leading, spacing: 10.5) {
             // Build 20 (owner 11:00): title, then the date on its own line; a live Days · Hours · Minutes · Seconds
             // countdown that ticks every second (digits roll).
-            HStack(spacing: 8) {
-                RoundedRectangle(cornerRadius: 7, style: .continuous).fill(DS.amber.opacity(0.2)).frame(width: 25.5, height: 25.5)
-                    .overlay(I20Icon("clock", size: 11, weight: .bold).foregroundStyle(DS.amber))
+            HStack(spacing: 9) {
+                RoundedRectangle(cornerRadius: 8, style: .continuous).fill(DS.amber.opacity(0.2)).frame(width: 28.5, height: 28.5)
+                    .overlay(I20Icon("clock", size: 12.5, weight: .bold).foregroundStyle(DS.amber))
                 VStack(alignment: .leading, spacing: 1) {
                     Text(game.sport == .soccer ? L.s("Kick-off") : L.s("Starts")).font(.rounded(20, .heavy)).lineLimit(1)
                     Text(GameText.dayTime(game.date)).font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary).lineLimit(1).minimumScaleFactor(0.75)
@@ -85,9 +85,9 @@ struct KickoffCard: View {
                 CountdownBlocks(target: game.date, now: ctx.date)
             }
             if let venue, !venue.isEmpty {
-                HStack(spacing: 8) {
-                    I20Icon("mappin.and.ellipse", size: 12, weight: .bold).foregroundStyle(DS.mint)
-                        .frame(width: 24, height: 24).background(Circle().fill(DS.mint.opacity(0.16)))
+                HStack(spacing: 9) {
+                    I20Icon("mappin.and.ellipse", size: 13.5, weight: .bold).foregroundStyle(DS.mint)
+                        .frame(width: 27, height: 27).background(Circle().fill(DS.mint.opacity(0.16)))
                     VStack(alignment: .leading, spacing: 1) {
                         Text(venue).font(.rounded(16, .bold)).foregroundStyle(DS.pearl).lineLimit(2).minimumScaleFactor(0.8)
                         let sub = [place, info?.capacity.map { L.f("%@ seats", KickoffCard.grouped($0)) }].compactMap { $0 }.joined(separator: " · ")
@@ -152,20 +152,20 @@ struct TablePositionsCard: View {
     var body: some View {
         if let r = rows {
             let name = r.0, rs = r.1
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 9) {
                 V2CardHeader(symbol: "list.number", tint: DS.sky, title: L.s("Table"), trailing: name)
                 ForEach(rs) { r in
                     NavigationLink(value: TeamRef(leagueKey: game.leagueKey, teamId: r.id)) {
-                    HStack(spacing: 9.5) {
-                        Text("\(r.rank)").font(.num(22, .heavy)).foregroundStyle(DS.pearl).frame(width: 32, alignment: .leading)
-                        TeamLogo(url: r.logo, size: 24, sport: game.sport)
+                    HStack(spacing: 10.5) {
+                        Text("\(r.rank)").font(.num(22, .heavy)).foregroundStyle(DS.pearl).frame(width: 36, alignment: .leading)
+                        TeamLogo(url: r.logo, size: 27, sport: game.sport)
                         Text(r.name).font(.rounded(16, .semibold)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.75)
                         Spacer(minLength: 6)
                         if let p = r.played { stat(p, L.s("GP")) }
                         if let p = r.points { stat(p, r.pointsLabel) }
                     }
-                    .padding(.vertical, 5).padding(.horizontal, 8)
-                    .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(r.color.opacity(0.14)))
+                    .padding(.vertical, 5.5).padding(.horizontal, 9)
+                    .background(RoundedRectangle(cornerRadius: 12.5, style: .continuous).fill(r.color.opacity(0.14)))
                     .contentShape(Rectangle())
                     }
                     .buttonStyle(PressableRowStyle())
@@ -181,7 +181,7 @@ struct TablePositionsCard: View {
             Text(v).font(.num(16, .bold)).foregroundStyle(DS.pearl).monospacedDigit()
             Text(t).font(.rounded(10.5, .semibold)).foregroundStyle(Theme.tertiary)
         }
-        .frame(minWidth: 29)
+        .frame(minWidth: 32.5)
     }
 }
 
@@ -221,9 +221,9 @@ struct KeyPlayersCard: View {
     var body: some View {
         let h = picks(game.home, side: mc?.home), a = picks(game.away, side: mc?.away)
         if !h.isEmpty || !a.isEmpty {
-            VStack(alignment: .leading, spacing: 9.5) {
+            VStack(alignment: .leading, spacing: 10.5) {
                 V2CardHeader(symbol: "star.fill", tint: DS.champagne, title: L.s("Key players"))
-                HStack(alignment: .top, spacing: 8) {
+                HStack(alignment: .top, spacing: 9) {
                     column(game.home, h, homeColor)
                     column(game.away, a, awayColor)
                 }
@@ -240,19 +240,19 @@ struct KeyPlayersCard: View {
     }
 
     private func column(_ c: Competitor?, _ ps: [Pick], _ color: Color) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 5) {
-                TeamLogo(url: c?.logoURL, size: 16, sport: game.sport)
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 5.5) {
+                TeamLogo(url: c?.logoURL, size: 18, sport: game.sport)
                 Text(c?.displayShort ?? "").font(.rounded(13, .bold)).foregroundStyle(Theme.secondary).lineLimit(1).minimumScaleFactor(0.7)
             }
             ForEach(ps) { p in
                 PlayerLink(ref: p.ref) {
-                HStack(spacing: 8) {
+                HStack(spacing: 9) {
                     CachedImage(urls: p.photo.map { [$0] } ?? [], contentMode: .fill, fillAlignment: .top) {
                         Text(String(p.name.prefix(1))).font(.rounded(16, .heavy)).foregroundStyle(DS.pearl.opacity(0.6))
                             .frame(maxWidth: .infinity, maxHeight: .infinity).background(color.opacity(0.25))
                     }
-                    .frame(width: 35, height: 35).clipShape(Circle())
+                    .frame(width: 39.5, height: 39.5).clipShape(Circle())
                     .overlay(Circle().strokeBorder(color.opacity(0.7), lineWidth: 1.2))
                     VStack(alignment: .leading, spacing: 1) {
                         Text(p.name).font(.rounded(14, .bold)).foregroundStyle(DS.pearl).lineLimit(2).minimumScaleFactor(0.75)
@@ -280,7 +280,7 @@ struct CountdownBlocks: View {
             Text(L.s("Starting now")).font(.num(26, .heavy)).foregroundStyle(DS.pearl)
         } else {
             let d = t / 86400, h = (t % 86400) / 3600, m = (t % 3600) / 60, sec = t % 60
-            HStack(spacing: 6) {
+            HStack(spacing: 7) {
                 block(d, L.s("Days"), accent: true)
                 block(h, L.s("Hours"))
                 block(m, L.s("Minutes"))
@@ -299,7 +299,7 @@ struct CountdownBlocks: View {
                 .contentTransition(.numericText(countsDown: true))
             Text(label).font(.rounded(11, .semibold)).foregroundStyle(DS.slate).lineLimit(1).minimumScaleFactor(0.7)
         }
-        .frame(maxWidth: .infinity).padding(.vertical, 7)
-        .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color.white.opacity(0.06)))
+        .frame(maxWidth: .infinity).padding(.vertical, 8)
+        .background(RoundedRectangle(cornerRadius: 12.5, style: .continuous).fill(Color.white.opacity(0.06)))
     }
 }

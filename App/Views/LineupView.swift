@@ -9,7 +9,7 @@ struct LineupTab: View {
     @State private var teamId = ""
 
     var body: some View {
-        VStack(spacing: 9.5) {
+        VStack(spacing: 10.5) {
             if lineups.isEmpty {
                 EmptyCard(title: L.s("No lineup yet")).card()
             } else {
@@ -22,7 +22,7 @@ struct LineupTab: View {
                 }
                 if let l = lineups.first(where: { $0.teamId == current }) ?? lineups.first {
                     let color = l.teamId == game.home?.id ? homeColor : awayColor
-                    VStack(alignment: .leading, spacing: 6.5) {
+                    VStack(alignment: .leading, spacing: 7.5) {
                         Text(L.s("Starting Lineup")).font(.rounded(17, .bold))
                         PitchView(lineup: l, color: color, leagueKey: game.leagueKey)
                     }
@@ -82,7 +82,7 @@ struct PitchView: View {
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 13).fill(LinearGradient(colors: [Color(red: 0.10, green: 0.36, blue: 0.20), Color(red: 0.07, green: 0.28, blue: 0.16)], startPoint: .top, endPoint: .bottom))
+            RoundedRectangle(cornerRadius: 14.5).fill(LinearGradient(colors: [Color(red: 0.10, green: 0.36, blue: 0.20), Color(red: 0.07, green: 0.28, blue: 0.16)], startPoint: .top, endPoint: .bottom))
             PitchMarkings().stroke(Color.white.opacity(0.22), lineWidth: 1.2)
             VStack(spacing: 0) {
                 ForEach(Array(lines.reversed().enumerated()), id: \.offset) { _, line in
@@ -95,9 +95,9 @@ struct PitchView: View {
                     .frame(maxHeight: .infinity)
                 }
             }
-            .padding(.vertical, 8)
+            .padding(.vertical, 9)
         }
-        .frame(height: 376)
+        .frame(height: 423)
         .environment(\.layoutDirection, .leftToRight) // a left-back stays on the left in Arabic too
     }
 }
@@ -110,24 +110,24 @@ struct PlayerOnPitch: View {
     var body: some View {
         VStack(spacing: 2) {
             ZStack(alignment: .topTrailing) {
-                PlayerDot(urls: urls, number: player.jersey, color: color, size: 32)
+                PlayerDot(urls: urls, number: player.jersey, color: color, size: 36)
                 HStack(spacing: 1) {
-                    if player.yellowCard { RoundedRectangle(cornerRadius: 1).fill(.yellow).frame(width: 5, height: 7) }
-                    if player.redCard { RoundedRectangle(cornerRadius: 1).fill(.red).frame(width: 5, height: 7) }
+                    if player.yellowCard { RoundedRectangle(cornerRadius: 1).fill(.yellow).frame(width: 5.5, height: 8) }
+                    if player.redCard { RoundedRectangle(cornerRadius: 1).fill(.red).frame(width: 5.5, height: 8) }
                 }
-                .offset(x: 3, y: -2)
+                .offset(x: 3.5, y: -2)
             }
             .overlay(alignment: .bottomTrailing) {
-                if player.subbedOut { I20Icon("arrow.down", size: 7, weight: .heavy).foregroundStyle(.red).padding(2).background(Circle().fill(.black.opacity(0.6))) }
+                if player.subbedOut { I20Icon("arrow.down", size: 8, weight: .heavy).foregroundStyle(.red).padding(2).background(Circle().fill(.black.opacity(0.6))) }
             }
             .overlay(alignment: .bottomLeading) {
-                if player.goals > 0 { Text(String(repeating: "⚽", count: min(player.goals, 3))).font(.system(size: 7)) }
+                if player.goals > 0 { Text(String(repeating: "⚽", count: min(player.goals, 3))).font(.system(size: 8)) }
             }
-            .overlay(alignment: .topLeading) { NewBadge(name: player.name, size: 5.5).offset(x: -8, y: -3) }   // build 18
+            .overlay(alignment: .topLeading) { NewBadge(name: player.name, size: 6.0).offset(x: -9, y: -3.5) }   // build 18
             Text("\(player.jersey) \(player.shortName.split(separator: " ").last.map(String.init) ?? player.shortName)")
-                .font(.system(size: 8, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                .font(.system(size: 9, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
             if player.position.uppercased().hasPrefix("G") {
-                Text("GK").font(.system(size: 6.5, weight: .bold)).foregroundStyle(.white.opacity(0.7))
+                Text("GK").font(.system(size: 7.5, weight: .bold)).foregroundStyle(.white.opacity(0.7))
             }
         }
         .task(id: player.id) { urls = await PlayerPhotos.shared.urls(name: player.name, espn: player.headshotURL) }
@@ -138,9 +138,9 @@ struct PitchMarkings: Shape {
     func path(in r: CGRect) -> Path {
         var p = Path()
         let inset = r.insetBy(dx: 10, dy: 10)
-        p.addRoundedRect(in: inset, cornerSize: CGSize(width: 5, height: 5))
+        p.addRoundedRect(in: inset, cornerSize: CGSize(width: 5.5, height: 5.5))
         p.move(to: CGPoint(x: inset.minX, y: inset.midY)); p.addLine(to: CGPoint(x: inset.maxX, y: inset.midY))
-        p.addEllipse(in: CGRect(x: inset.midX - 40, y: inset.midY - 40, width: 64, height: 64))
+        p.addEllipse(in: CGRect(x: inset.midX - 40, y: inset.midY - 40, width: 72, height: 72))
         let boxW = inset.width * 0.55, boxH = inset.height * 0.13
         p.addRect(CGRect(x: inset.midX - boxW / 2, y: inset.minY, width: boxW, height: boxH))
         p.addRect(CGRect(x: inset.midX - boxW / 2, y: inset.maxY - boxH, width: boxW, height: boxH))
@@ -155,7 +155,7 @@ struct BenchList: View {
     var body: some View {
         let subsIn = lineup.bench.filter(\.subbedIn)
         let unused = lineup.bench.filter { !$0.subbedIn }
-        VStack(alignment: .leading, spacing: 6.5) {
+        VStack(alignment: .leading, spacing: 7.5) {
             if !subsIn.isEmpty {
                 Text(L.s("Subs")).font(.rounded(18, .heavy))
                 ForEach(subsIn) { p in row(p) }
@@ -170,11 +170,11 @@ struct BenchList: View {
         NavigationLink(value: PlayerRef(leagueKey: leagueKey, athleteId: p.id, name: p.name)) { rowContent(p) }.buttonStyle(.plain)
     }
     private func rowContent(_ p: LineupPlayer) -> some View {
-        HStack(spacing: 8) {
-            PlayerFaceAsync(name: p.name, number: p.jersey, color: color, size: 22.5, espn: p.headshotURL)
-            Text(p.jersey).font(.rounded(15, .bold)).frame(width: 21).foregroundStyle(Theme.secondary)
+        HStack(spacing: 9) {
+            PlayerFaceAsync(name: p.name, number: p.jersey, color: color, size: 25.5, espn: p.headshotURL)
+            Text(p.jersey).font(.rounded(15, .bold)).frame(width: 23.5).foregroundStyle(Theme.secondary)
             Text(p.shortName).font(.rounded(15, .regular))
-            NewBadge(name: p.name, size: 7)   // build 18
+            NewBadge(name: p.name, size: 8)   // build 18
             if let r = p.replacedName { Text("↔ \(r)").font(.rounded(12, .regular)).foregroundStyle(Theme.tertiary).lineLimit(1) }
             Spacer()
             if p.subbedIn, let m = p.subMinute {

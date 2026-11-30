@@ -61,9 +61,9 @@ private struct ToastOverlay: View {
                 ToastView(text: t.text, symbol: t.symbol, compact: t.anchor != .center)
                     .id(t.id)
                     .frame(maxWidth: .infinity, alignment: t.anchor == .center ? .center : (t.anchor == .leading ? .leading : .trailing))
-                    .padding(.horizontal, 9.5)
+                    .padding(.horizontal, 10.5)
                     .transition(.opacity.combined(with: .move(edge: .top)).combined(with: .scale(scale: 0.96, anchor: .top)))
-                    .padding(.top, 48)   // under the 58 pt header bar
+                    .padding(.top, 54)   // under the 58 pt header bar
             }
             Spacer()
         }
@@ -81,14 +81,14 @@ struct ToastView: View {
     var symbol: String = "checkmark.circle.fill"
     var compact = false
     var body: some View {
-        HStack(spacing: 6.5) {
-            I20Icon(symbol, size: 11, weight: .bold).foregroundStyle(Theme.brand)
+        HStack(spacing: 7.5) {
+            I20Icon(symbol, size: 12.5, weight: .bold).foregroundStyle(Theme.brand)
             Text(text).font(.rounded(15, .bold)).foregroundStyle(.white).lineLimit(2).multilineTextAlignment(.leading)
         }
-        .padding(.horizontal, 13).padding(.vertical, 9)
+        .padding(.horizontal, 14.5).padding(.vertical, 10)
         .background(Capsule().fill(Color(red: 0.11, green: 0.135, blue: 0.15)))   // solid: no blur pass (perf)
         .overlay(Capsule().strokeBorder(Color.white.opacity(0.14)))
-        .shadow(color: .black.opacity(0.45), radius: 11, y: 4)
+        .shadow(color: .black.opacity(0.45), radius: 12.5, y: 4)
         .padding(.horizontal, compact ? 0 : 24)
         .fixedSize(horizontal: compact, vertical: true)
     }

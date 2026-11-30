@@ -101,7 +101,7 @@ private struct FeatureIntroHost: ViewModifier {
 /// Small "?" for a feature's header: re-opens its intro.
 struct IntroInfoButton: View {
     let tip: FeatureTip
-    var size: CGFloat = 29
+    var size: CGFloat = 32.5
     var body: some View {
         // Build 11: no intro overlays any more, so no "?" either.
         EmptyView()

@@ -64,38 +64,38 @@ struct MyPlayersScreen: View {
     var body: some View {
         let players = store.prefs.followedPlayers
         ScrollView {
-            VStack(alignment: .leading, spacing: 9.5) {
+            VStack(alignment: .leading, spacing: 10.5) {
                 MainTitle(title: L.s("My Players"), glyph: "shirt", tint: Color(hex: "FF7A70"),
                           subtitle: players.isEmpty ? L.s("Follow players to see their games, goals and ratings here.") : L.f("%d players", players.count))
                 if !players.isEmpty {
                     VStack(spacing: 0) {
                         ForEach(Array(players.enumerated()), id: \.element.id) { i, p in
-                            if i > 0 { Rectangle().fill(DS.separator).frame(height: 1).padding(.leading, 61) }
+                            if i > 0 { Rectangle().fill(DS.separator).frame(height: 1).padding(.leading, 68.5) }
                             row(p)
                         }
                     }
-                    .padding(.vertical, 5)
+                    .padding(.vertical, 5.5)
                     .glassCard()
                 }
                 if adding || players.isEmpty {
                     PlayerPickStep(onBack: nil, onNext: { withAnimation(DS.Motion.move) { adding = false } })
-                        .frame(minHeight: 416)
+                        .frame(minHeight: 468)
                         .glassCard()
                 } else {
                     Button { withAnimation(DS.Motion.move) { adding = true } } label: {
-                        HStack(spacing: 6.5) {
-                            Glyph(name: "plus", size: 14.5)
-                            Text(L.s("Add players")).font(.system(size: 13, weight: .semibold))
+                        HStack(spacing: 7.5) {
+                            Glyph(name: "plus", size: 16.5)
+                            Text(L.s("Add players")).font(.system(size: 14.5, weight: .semibold))
                         }
                         .foregroundStyle(DS.pearl)
-                        .frame(maxWidth: .infinity).frame(height: 40)
+                        .frame(maxWidth: .infinity).frame(height: 45)
                         .contentShape(Capsule())
                         .i20Glass(Capsule(), tint: DS.emerald.opacity(0.4), interactive: true)
                     }
                     .buttonStyle(.plain)
                 }
             }
-            .padding(.horizontal, 13).padding(.bottom, DS.S.tabBarClearance)
+            .padding(.horizontal, 14.5).padding(.bottom, DS.S.tabBarClearance)
         }
         .scrollIndicators(.hidden)
     }
@@ -103,21 +103,21 @@ struct MyPlayersScreen: View {
     private func row(_ p: FollowedPlayer) -> some View {
         let g = store.todayGame(for: p)
         return Button { PlayerOpener.open(p, store: store, router: router) } label: {
-            HStack(spacing: 9.5) {
-                PlayerAvatar(player: p, size: 41.5, ring: g?.isLive == true ? DS.coral : Color.white.opacity(0.14))
+            HStack(spacing: 10.5) {
+                PlayerAvatar(player: p, size: 46.5, ring: g?.isLive == true ? DS.coral : Color.white.opacity(0.14))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(p.name).font(.system(size: 13.0, weight: .semibold)).foregroundStyle(DS.pearl).lineLimit(1)
+                    Text(p.name).font(.system(size: 14.5, weight: .semibold)).foregroundStyle(DS.pearl).lineLimit(1)
                     Text([p.team, p.position].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
-                        .font(.system(size: 10.5, weight: .medium)).foregroundStyle(DS.mist).lineLimit(1)
+                        .font(.system(size: 12.0, weight: .medium)).foregroundStyle(DS.mist).lineLimit(1)
                     if let g {
                         Text(g.isLive ? L.s("Live now") : (g.state == .post ? L.s("Played today") : L.s("Today") + " " + GameText.time(g.date)))
-                            .font(.system(size: 10.0, weight: .semibold)).foregroundStyle(g.isLive ? DS.coralText : DS.slate)
+                            .font(.system(size: 11.0, weight: .semibold)).foregroundStyle(g.isLive ? DS.coralText : DS.slate)
                     }
                 }
                 Spacer(minLength: 0)
-                Glyph(name: "chev", size: 12).foregroundStyle(DS.slate)
+                Glyph(name: "chev", size: 13.5).foregroundStyle(DS.slate)
             }
-            .padding(.horizontal, 9.5).padding(.vertical, 6.5)
+            .padding(.horizontal, 10.5).padding(.vertical, 7.5)
             .contentShape(Rectangle())
         }
         .buttonStyle(PressableRowStyle())
@@ -132,46 +132,46 @@ struct MyPlayersScreen: View {
 struct WidgetHowToScreen: View {
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 9.5) {
+            VStack(alignment: .leading, spacing: 10.5) {
                 MainTitle(title: L.s("Widget"), glyph: "pin", tint: DS.lilac,
                           subtitle: L.s("Scores on your Home Screen and Lock Screen."), tip: .widgets)
                 step(1, L.s("Touch and hold an empty spot on your Home Screen until the apps jiggle."))
                 step(2, L.s("Tap Edit, then Add Widget, and search for i24 Sport."))
                 step(3, L.s("Pick My Team, Today or League table, choose a size, and tap Add Widget."))
                 step(4, L.s("For the Lock Screen: touch and hold the Lock Screen, tap Customize, then tap the widget area."))
-                VStack(alignment: .leading, spacing: 6.5) {
+                VStack(alignment: .leading, spacing: 7.5) {
                     Text(L.s("Widgets")).overlineStyle()
                     kind("star_on", L.s("My Team"), L.s("Next game with a countdown, live score when it is on."))
                     kind("scores", L.s("Today"), L.s("Today's live scores from the leagues you follow."))
                     kind("trophy", L.s("League table"), L.s("The top of your league's table."))
                 }
-                .padding(13)
+                .padding(14.5)
                 .glassCard()
             }
-            .padding(.horizontal, 13).padding(.bottom, DS.S.tabBarClearance)
+            .padding(.horizontal, 14.5).padding(.bottom, DS.S.tabBarClearance)
         }
         .scrollIndicators(.hidden)
     }
 
     private func step(_ n: Int, _ text: String) -> some View {
-        HStack(alignment: .top, spacing: 9.5) {
+        HStack(alignment: .top, spacing: 10.5) {
             Text("\(n)").font(.num(16, .bold)).foregroundStyle(DS.night)
-                .frame(width: 24, height: 24).background(Circle().fill(DS.lilac))
-            Text(text).font(.system(size: 12.5, weight: .medium)).foregroundStyle(DS.pearl)
+                .frame(width: 27, height: 27).background(Circle().fill(DS.lilac))
+            Text(text).font(.system(size: 14.0, weight: .medium)).foregroundStyle(DS.pearl)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
-        .padding(11)
-        .glassCard(radius: 16)
+        .padding(12.5)
+        .glassCard(radius: 18)
     }
 
     private func kind(_ glyph: String, _ title: String, _ sub: String) -> some View {
-        HStack(spacing: 9.5) {
-            Glyph(name: glyph, size: 16).foregroundStyle(DS.lilac).frame(width: 27, height: 27)
+        HStack(spacing: 10.5) {
+            Glyph(name: glyph, size: 18).foregroundStyle(DS.lilac).frame(width: 30.5, height: 30.5)
                 .background(Circle().fill(DS.lilac.opacity(0.14)))
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(DS.pearl)
-                Text(sub).font(.system(size: 10.5, weight: .medium)).foregroundStyle(DS.mist).fixedSize(horizontal: false, vertical: true)
+                Text(title).font(.system(size: 14.0, weight: .semibold)).foregroundStyle(DS.pearl)
+                Text(sub).font(.system(size: 12.0, weight: .medium)).foregroundStyle(DS.mist).fixedSize(horizontal: false, vertical: true)
             }
         }
     }

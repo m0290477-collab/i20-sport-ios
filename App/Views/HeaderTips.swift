@@ -29,11 +29,11 @@ private struct FirstTimeTip: ViewModifier {
     func body(content: Content) -> some View {
         content
             .popover(isPresented: $show, attachmentAnchor: .rect(.bounds), arrowEdge: .top) { Group {
-                HStack(spacing: 6.5) {
-                    I20Icon(symbol, size: 12, weight: .bold).foregroundStyle(Theme.brand)
+                HStack(spacing: 7.5) {
+                    I20Icon(symbol, size: 13.5, weight: .bold).foregroundStyle(Theme.brand)
                     Text(text).font(.rounded(15, .bold)).fixedSize()
                 }
-                .padding(.horizontal, 11).padding(.vertical, 8)
+                .padding(.horizontal, 12.5).padding(.vertical, 9)
                 .presentationCompactAdaptation(.popover)
                 .presentationBackground(DS.s2)
                 .preferredColorScheme(.dark)

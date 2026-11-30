@@ -17,10 +17,10 @@ struct RatingBadge: View {
     var star = false
     var body: some View {
         HStack(spacing: 1) {
-            if star { I20Icon("star.fill", size: 5.5) }
-            Text(String(format: "%.1f", rating)).font(.system(size: 7, weight: .heavy)).monospacedDigit()
+            if star { I20Icon("star.fill", size: 6.0) }
+            Text(String(format: "%.1f", rating)).font(.system(size: 8, weight: .heavy)).monospacedDigit()
         }
-        .padding(.horizontal, 3).padding(.vertical, 1)
+        .padding(.horizontal, 3.5).padding(.vertical, 1)
         .background(Capsule().fill(ratingColor(rating)))
         .foregroundStyle(.white)
     }
@@ -83,7 +83,7 @@ struct PlayerFaceAsync: View {
     let name: String
     let number: String
     let color: Color
-    var size: CGFloat = 30.5
+    var size: CGFloat = 34.5
     var espn: URL? = nil
     /// Known photo-service id (lineups from the match centre carry it): used first, no name search needed.
     var photoId: String? = nil
@@ -101,9 +101,9 @@ struct PlayerFaceAsync: View {
 
 struct EventLegend: View {
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), alignment: .leading)], alignment: .leading, spacing: 5) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), alignment: .leading)], alignment: .leading, spacing: 5.5) {
             ForEach(EventIcon.allCases, id: \.self) { e in
-                Label { Text(e.title).font(.rounded(11, .regular)) } icon: { I20Icon(e.symbol, size: 9, weight: .regular).foregroundStyle(e.color) }
+                Label { Text(e.title).font(.rounded(11, .regular)) } icon: { I20Icon(e.symbol, size: 10, weight: .regular).foregroundStyle(e.color) }
             }
         }
         .card()
@@ -118,16 +118,16 @@ struct UnavailableGrid: View {
     var leagueKey: String? = nil
     var body: some View {
         if !players.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 9) {
                 Text(title).font(.rounded(18, .heavy))
-                LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)], spacing: 9.5) {
+                LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)], spacing: 10.5) {
                     ForEach(players) { p in
                         PlayerLink(ref: ref(p)) {
-                            HStack(spacing: 6.5) {
-                                PlayerFaceAsync(name: p.name, number: p.number ?? "", color: color, size: 27, photoId: p.id.hasPrefix("u|") ? nil : p.id)
+                            HStack(spacing: 7.5) {
+                                PlayerFaceAsync(name: p.name, number: p.number ?? "", color: color, size: 30.5, photoId: p.id.hasPrefix("u|") ? nil : p.id)
                                     .overlay(alignment: .bottomTrailing) {
                                         Image(systemName: p.type.contains("susp") ? "rectangle.portrait.fill" : "cross.case.fill")
-                                            .font(.system(size: 7)).foregroundStyle(p.type.contains("susp") ? .red : .white)
+                                            .font(.system(size: 8)).foregroundStyle(p.type.contains("susp") ? .red : .white)
                                             .padding(2).background(Circle().fill(.black.opacity(0.6)))
                                     }
                                 VStack(alignment: .leading, spacing: 1) {
@@ -159,7 +159,7 @@ struct PitchMarkingsH: Shape {
     func path(in r: CGRect) -> Path {
         var p = Path(); let i = r.insetBy(dx: 6, dy: 6)
         p.addRect(i); p.move(to: CGPoint(x: i.midX, y: i.minY)); p.addLine(to: CGPoint(x: i.midX, y: i.maxY))
-        p.addEllipse(in: CGRect(x: i.midX - 25, y: i.midY - 25, width: 40, height: 40))
+        p.addEllipse(in: CGRect(x: i.midX - 25, y: i.midY - 25, width: 45, height: 45))
         let bw = i.width * 0.16, bh = i.height * 0.6
         p.addRect(CGRect(x: i.minX, y: i.midY - bh / 2, width: bw, height: bh)); p.addRect(CGRect(x: i.maxX - bw, y: i.midY - bh / 2, width: bw, height: bh))
         return p

@@ -15,7 +15,7 @@ struct StandingsSection: View {
 
     var body: some View {
         let list = tables ?? store.standings[leagueKey] ?? []
-        VStack(spacing: 11) {
+        VStack(spacing: 12.5) {
             let live = store.games(leagueKey, .today).filter(\.isLive)
             ForEach(list) { t in
                 StandingsCard(table: titled(LiveTable.adjust(t, live: live, leagueKey: leagueKey), single: list.count == 1), leagueKey: leagueKey, highlight: highlight,
@@ -47,24 +47,24 @@ struct StandingsCard: View {
     var body: some View {
         let zs = zones
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 8) {
-                LeagueLogo(league: LeagueCatalog.league(leagueKey), size: 19)
-                    .frame(width: 24, height: 24).background(Circle().fill(Color.white.opacity(0.08)))
+            HStack(spacing: 9) {
+                LeagueLogo(league: LeagueCatalog.league(leagueKey), size: 21.5)
+                    .frame(width: 27, height: 27).background(Circle().fill(Color.white.opacity(0.08)))
                 Text(table.name).font(.rounded(18, .heavy)).lineLimit(1).minimumScaleFactor(0.8)
                 Spacer(minLength: 0)
                 if isLive {
-                    Text(L.s("LIVE")).font(.rounded(11, .heavy)).padding(.horizontal, 5).padding(.vertical, 2)
+                    Text(L.s("LIVE")).font(.rounded(11, .heavy)).padding(.horizontal, 5.5).padding(.vertical, 2)
                         .background(Capsule().fill(Theme.live)).foregroundStyle(.white)
                 }
             }
-            .padding(.bottom, 9.5)
+            .padding(.bottom, 10.5)
             header
             if lazyRows { LazyVStack(spacing: 0) { tableRows(zs) } } else { tableRows(zs) }
             if !zs.isEmpty {
-                LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)], alignment: .leading, spacing: 6.5) {
+                LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)], alignment: .leading, spacing: 7.5) {
                     ForEach(zs, id: \.name) { z in
-                        HStack(spacing: 5) {
-                            RoundedRectangle(cornerRadius: 2).fill(z.color).frame(width: 9.5, height: 9.5)
+                        HStack(spacing: 5.5) {
+                            RoundedRectangle(cornerRadius: 2).fill(z.color).frame(width: 10.5, height: 10.5)
                             VStack(alignment: .leading, spacing: 0) {
                                 Text(z.label).font(.rounded(12, .semibold)).foregroundStyle(.white.opacity(0.85)).lineLimit(2)
                                 Text(z.rangeText).font(.num(11, .medium)).foregroundStyle(Theme.tertiary).monospacedDigit()
@@ -72,7 +72,7 @@ struct StandingsCard: View {
                         }
                     }
                 }
-                .padding(.top, 11)
+                .padding(.top, 12.5)
             }
         }
         .card()
@@ -108,16 +108,16 @@ struct StandingsCard: View {
 
     private var header: some View {
         HStack(spacing: 0) {
-            Text("#").frame(width: 27, alignment: .center)
-            if isLive { Color.clear.frame(width: 9.5) }
-            Text(L.s("Teams")).frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 21)
+            Text("#").frame(width: 30.5, alignment: .center)
+            if isLive { Color.clear.frame(width: 10.5) }
+            Text(L.s("Teams")).frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 23.5)
             ForEach(table.columns, id: \.self) { c in
                 Text(c).lineLimit(1).fixedSize().frame(width: Self.width(c))
             }
         }
         .font(.rounded(11, .semibold)).foregroundStyle(Theme.tertiary)
-        .frame(height: 14.5)
-        .padding(.bottom, 3)
+        .frame(height: 16.5)
+        .padding(.bottom, 3.5)
         .environment(\.layoutDirection, .leftToRight)
     }
 
@@ -129,31 +129,31 @@ struct StandingsCard: View {
         return HStack(spacing: 0) {
             // Position pill: fixed width, monospaced, never wraps.
             Text("\(r.rank)")
-                .font(.system(size: 10.5, weight: .heavy, design: .rounded)).monospacedDigit()
+                .font(.system(size: 12.0, weight: .heavy, design: .rounded)).monospacedDigit()
                 .lineLimit(1).fixedSize()
                 .foregroundStyle(zone != nil ? Color.white : (leader ? Theme.gold : Theme.secondary))
-                .frame(width: 21, height: 17.5)
-                .background(RoundedRectangle(cornerRadius: 5.5, style: .continuous).fill(zone?.color.opacity(0.85) ?? (leader ? Theme.gold.opacity(0.18) : Color.clear)))
-                .frame(width: 27)
+                .frame(width: 23.5, height: 19.5)
+                .background(RoundedRectangle(cornerRadius: 6.0, style: .continuous).fill(zone?.color.opacity(0.85) ?? (leader ? Theme.gold.opacity(0.18) : Color.clear)))
+                .frame(width: 30.5)
             // Build 13 (owner addition 2): live table arrows — places gained/lost since kick-off.
             if isLive {
                 Group {
                     if let m = r.liveMove, m != 0 {
                         Image(systemName: m > 0 ? "arrowtriangle.up.fill" : "arrowtriangle.down.fill")
-                            .font(.system(size: 6.5, weight: .bold))
+                            .font(.system(size: 7.5, weight: .bold))
                             .foregroundStyle(m > 0 ? Color(red: 0.3, green: 0.85, blue: 0.5) : Color(red: 1, green: 0.42, blue: 0.35))
                             .accessibilityLabel(m > 0 ? L.f("Up %d", m) : L.f("Down %d", -m))
                     } else if r.playingLive == true {
-                        Circle().fill(DS.coral).frame(width: 4, height: 4).accessibilityLabel(L.s("Playing now"))
+                        Circle().fill(DS.coral).frame(width: 4.5, height: 4.5).accessibilityLabel(L.s("Playing now"))
                     } else { Color.clear }
                 }
-                .frame(width: 9.5)
+                .frame(width: 10.5)
             }
-            HStack(spacing: 6.5) {
-                TeamLogo(url: r.logoURL, size: 14.5, fallbackText: r.abbreviation)
+            HStack(spacing: 7.5) {
+                TeamLogo(url: r.logoURL, size: 16.5, fallbackText: r.abbreviation)
                     .shadow(color: (club ?? .clear).opacity(0.9), radius: club == nil ? 0 : 6)
                 Text(r.name).lineLimit(1).minimumScaleFactor(0.75).truncationMode(.tail)
-                if hl { I20Icon("star.fill", size: 6.5).foregroundStyle(Theme.gold) }
+                if hl { I20Icon("star.fill", size: 7.5).foregroundStyle(Theme.gold) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             ForEach(Array(r.values.enumerated()), id: \.offset) { i, v in
@@ -165,17 +165,17 @@ struct StandingsCard: View {
         }
         .font(.num(14, hl || club != nil ? .bold : .regular)).monospacedDigit()
         .environment(\.layoutDirection, .leftToRight)
-        .padding(.vertical, 5.5)
+        .padding(.vertical, 6.0)
         .background {
             ZStack(alignment: .leading) {
                 if let club {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous).fill(LinearGradient(colors: [club.opacity(0.45), club.opacity(0.12)], startPoint: .leading, endPoint: .trailing))
+                    RoundedRectangle(cornerRadius: 9, style: .continuous).fill(LinearGradient(colors: [club.opacity(0.45), club.opacity(0.12)], startPoint: .leading, endPoint: .trailing))
                 } else if let z = zone {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous).fill(z.color.opacity(0.08))
+                    RoundedRectangle(cornerRadius: 9, style: .continuous).fill(z.color.opacity(0.08))
                 } else if leader {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.gold.opacity(0.06))
+                    RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Theme.gold.opacity(0.06))
                 }
-                if let accent { RoundedRectangle(cornerRadius: 2).fill(accent).frame(width: 3).padding(.vertical, 2.5) }
+                if let accent { RoundedRectangle(cornerRadius: 2).fill(accent).frame(width: 3.5).padding(.vertical, 3.0) }
             }
             .padding(.horizontal, -8)
         }
@@ -258,23 +258,23 @@ struct BracketView: View {
 
     var body: some View {
         // Build 10: a pushed page (back / swipe right), no sheet and no X.
-        VStack(spacing: 9.5) {
+        VStack(spacing: 10.5) {
                 SheetHeader(title: LeagueCatalog.league(leagueKey)?.name(L.language) ?? L.s("Bracket"),
                             subtitle: L.s("Bracket"),
-                            leading: AnyView(CircleIconButton(systemImage: "chevron.backward", size: 35) { dismiss() }))
-                if loading { ProgressView().padding(.top, 48) }
+                            leading: AnyView(CircleIconButton(systemImage: "chevron.backward", size: 39.5) { dismiss() }))
+                if loading { ProgressView().padding(.top, 54) }
                 else if rounds.isEmpty {
                     EmptyCard(title: L.s("Bracket"), subtitle: L.s("No Upcoming Events"))
                 } else {
                     PillTabs(items: Array(rounds.indices), selection: $selected) { rounds[$0].0 }
                     ScrollView {
-                        LazyVStack(spacing: 8) {
+                        LazyVStack(spacing: 9) {
                             ForEach(rounds[selected].1) { g in
                                 Button { router.open(rounds[selected].1, at: g) } label: { GameRow(game: g).card(padding: 10) }
                                     .buttonStyle(.plain)
                             }
                         }
-                        .padding(.horizontal, 9.5)
+                        .padding(.horizontal, 10.5)
                     }
                 }
                 Spacer(minLength: 0)

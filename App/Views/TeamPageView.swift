@@ -90,7 +90,7 @@ struct TeamPageView: View {
 
     @ViewBuilder private var bodyCore: some View {
         ScrollView {
-            LazyVStack(spacing: 11, pinnedViews: [.sectionHeaders]) {
+            LazyVStack(spacing: 12.5, pinnedViews: [.sectionHeaders]) {
                 header
                     .onGeometryChange(for: CGFloat.self) { $0.size.height.rounded() } action: { headerH = $0 }
                 Section {
@@ -98,7 +98,7 @@ struct TeamPageView: View {
                     switch section {
                     case .overview:
                         if let n = page?.team.name ?? seed?.name {
-                            VStack(spacing: 11) {
+                            VStack(spacing: 12.5) {
                                 // Build 20 (owner, team-profile reference): next match first, then videos, form,
                                 // fixture difficulty, top scorer, honours, headlines and the ground.
                                 nextMatchCard
@@ -107,23 +107,23 @@ struct TeamPageView: View {
                                 NewsCard(leagueKey: ref.leagueKey, names: [n])
                                 stadiumCard
                             }
-                        } else { Color.clear.frame(height: 176) }
+                        } else { Color.clear.frame(height: 198) }
                     case .stats:
-                        VStack(spacing: 11) {
+                        VStack(spacing: 12.5) {
                             if let n = page?.team.name ?? seed?.name { TeamVideosCard(leagueKey: ref.leagueKey, teamName: n) }
                             TeamHubSection(leagueKey: ref.leagueKey, teamId: ref.teamId, color: color)
                             if let n = page?.team.name ?? seed?.name { NewsCard(leagueKey: ref.leagueKey, names: [n]) }
                         }
                     case .transfers:
                         if let n = page?.team.name ?? seed?.name {
-                            VStack(spacing: 11) {
+                            VStack(spacing: 12.5) {
                                 TeamSigningsCard(leagueKey: ref.leagueKey, teamId: ref.teamId, teamName: n, color: color)
                                 if CentreStore.supports(ref.leagueKey) { TeamTransfersSection(leagueKey: ref.leagueKey, teamName: n, color: color) }
                             }
                         } else { SkeletonCard(lines: 4) }
                     case .schedule: games(upcoming: true)
                     case .results:
-                        VStack(spacing: 11) {
+                        VStack(spacing: 12.5) {
                             // Build 14 (owner item 5): the month in one shareable card.
                             if page != nil, ref.leagueKey.hasPrefix("soccer/") || ["basketball/nba", "basketball/wnba", "hockey/nhl", "football/nfl"].contains(ref.leagueKey) {
                                 MonthRecapCard(leagueKey: ref.leagueKey, teamId: ref.teamId, color: color)
@@ -144,28 +144,28 @@ struct TeamPageView: View {
                         if let n = page?.team.name ?? seed?.name { TeamTrophiesTab(leagueKey: ref.leagueKey, teamName: n, color: color) }
                     }
                 }
-                .padding(.horizontal, 9.5)
+                .padding(.horizontal, 10.5)
                 .id(section)
                 .transition(.opacity)
                 StandingsSection(leagueKey: ref.leagueKey, highlight: [ref.teamId], pushTeams: true)
-                    .padding(.horizontal, 9.5)
+                    .padding(.horizontal, 10.5)
                 } header: {
                     // Build 20 (owner 10:59): the tab bar pins under the status bar; once pinned it carries the back
                     // button (the page is left only by that button — no swipe-back here).
-                    HStack(spacing: 6) {
+                    HStack(spacing: 7) {
                         if pinned {
-                            CircleIconButton(systemImage: "chevron.backward", size: 30) { dismiss() }
-                                .padding(.leading, 9.5)
+                            CircleIconButton(systemImage: "chevron.backward", size: 34) { dismiss() }
+                                .padding(.leading, 10.5)
                                 .transition(.opacity.combined(with: .scale(scale: 0.8)))
                         }
                         PillTabs(items: sections, selection: $section) { $0.title }
                     }
-                    .padding(.vertical, 4)
+                    .padding(.vertical, 4.5)
                     .pinnedTopBar()
                     .animation(DS.Motion.move, value: pinned)
                 }
             }
-            .padding(.bottom, 32)
+            .padding(.bottom, 36)
         }
         .onScrollGeometryChange(for: Bool.self) { g in g.contentOffset.y + g.contentInsets.top > headerH - 4 } action: { _, v in if pinned != v { pinned = v } }
         // Build 20 (owner): swipe left / right on the page switches the tabs (the underline follows).
@@ -189,8 +189,8 @@ struct TeamPageView: View {
         .toolbar(.hidden, for: .navigationBar)
         .overlay(alignment: .topLeading) {
             if !pinned {
-                CircleIconButton(systemImage: "chevron.backward", size: 35) { dismiss() }
-                    .padding(.leading, 11).padding(.top, 5)
+                CircleIconButton(systemImage: "chevron.backward", size: 39.5) { dismiss() }
+                    .padding(.leading, 12.5).padding(.top, 5.5)
             }
         }
         .onAppear { PerfNav.appeared("team"); if page != nil || seed != nil { PerfNav.content("team") } }
@@ -226,21 +226,21 @@ struct TeamPageView: View {
         let now = Date()
         if let g = (page?.schedule ?? []).map({ store.freshest($0) }).first(where: { $0.isLive || ($0.state == .pre && $0.date > now) }) {
             Button { Haptics.select(); router.push(g) } label: {
-                VStack(alignment: .leading, spacing: 9) {
-                    HStack(spacing: 6) {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 7) {
                         V2CardHeader(symbol: "calendar", tint: DS.mint, title: L.s("Next match"))
                     }
-                    HStack(spacing: 6) {
+                    HStack(spacing: 7) {
                         Text(GameText.dayTime(g.date)).font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary)
                         if let c = g.competition { CompetitionChip(name: c) }
                     }
-                    HStack(spacing: 10) {
+                    HStack(spacing: 11) {
                         nextSide(g.leftSide)
                         VStack(spacing: 2) {
                             if g.isLive { Text(GameText.status(g)).font(.num(18, .bold)).foregroundStyle(DS.coralText) }
                             else { Text(GameText.time(g.date)).font(.num(20, .bold)).foregroundStyle(DS.pearl) }
                         }
-                        .frame(minWidth: 70)
+                        .frame(minWidth: 79)
                         nextSide(g.rightSide)
                     }
                     .environment(\.layoutDirection, .leftToRight)
@@ -256,8 +256,8 @@ struct TeamPageView: View {
     }
 
     private func nextSide(_ c: Competitor?) -> some View {
-        VStack(spacing: 5) {
-            TeamLogo(url: c?.logoURL, size: 34, fallbackText: c?.abbreviation ?? "")
+        VStack(spacing: 5.5) {
+            TeamLogo(url: c?.logoURL, size: 38, fallbackText: c?.abbreviation ?? "")
             Text(c?.displayShort ?? "").font(.rounded(14, .semibold)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.75)
         }
         .frame(maxWidth: .infinity)
@@ -267,9 +267,9 @@ struct TeamPageView: View {
     @ViewBuilder private var stadiumCard: some View {
         let homeGames = (page?.schedule ?? []).filter { $0.home?.id == ref.teamId && !($0.venue ?? "").isEmpty }
         if let v = homeGames.last?.venue {
-            HStack(spacing: 10) {
-                I20Icon("building.columns.fill", size: 14, weight: .bold).foregroundStyle(DS.mint)
-                    .frame(width: 32, height: 32).background(Circle().fill(DS.mint.opacity(0.16)))
+            HStack(spacing: 11) {
+                I20Icon("building.columns.fill", size: 16, weight: .bold).foregroundStyle(DS.mint)
+                    .frame(width: 36, height: 36).background(Circle().fill(DS.mint.opacity(0.16)))
                 VStack(alignment: .leading, spacing: 1) {
                     Text(L.s("Stadium")).font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary)
                     Text(v).font(.rounded(16, .bold)).foregroundStyle(DS.pearl).lineLimit(2)
@@ -282,23 +282,23 @@ struct TeamPageView: View {
     }
 
     private var header: some View {
-        VStack(spacing: 8) {
-            TeamLogo(url: page?.team.logoURL ?? seed?.logoURL, size: 67, fallbackText: page?.team.abbreviation ?? seed?.abbreviation ?? "")
-                .padding(.top, 32)
+        VStack(spacing: 9) {
+            TeamLogo(url: page?.team.logoURL ?? seed?.logoURL, size: 75.5, fallbackText: page?.team.abbreviation ?? seed?.abbreviation ?? "")
+                .padding(.top, 36)
             Text(page?.team.displayName ?? seed?.displayName ?? " ").font(.rounded(28, .bold)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8)
             Text(summaryLine).font(.rounded(15, .medium)).foregroundStyle(.white.opacity(0.75)).lineLimit(1).minimumScaleFactor(0.8)
             // Build 14 (owner item 3): the team's runs ("Unbeaten in 7", "Won 3 in a row").
             if let p = page {
                 let facts = StreakFacts.facts(teamId: ref.teamId, schedule: p.schedule.map { store.freshest($0) }, sport: p.schedule.first?.sport ?? .soccer, max: 3)
-                if !facts.isEmpty { StreakChips(facts: facts).padding(.horizontal, 16).fixedSize(horizontal: false, vertical: true) }
+                if !facts.isEmpty { StreakChips(facts: facts).padding(.horizontal, 18).fixedSize(horizontal: false, vertical: true) }
             }
-            HStack(spacing: 8) {
+            HStack(spacing: 9) {
                 if let t = page?.team {
                     let following = store.prefs.isFollowing(teamId: t.id, leagueKey: t.leagueKey)
                     Button { store.toggleTeam(t) } label: {
                         Label(following ? L.s("Following") : L.s("Follow"), systemImage: following ? "star.fill" : "star")
                             .font(.rounded(17, .bold))
-                            .padding(.horizontal, 14.5).padding(.vertical, 8)
+                            .padding(.horizontal, 16.5).padding(.vertical, 9)
                             .foregroundStyle(following ? .black : .white)
                             .background(Capsule().fill(following ? Color.white : Color.white.opacity(0.15)))
                     }
@@ -306,7 +306,7 @@ struct TeamPageView: View {
                 Button { store.toggleSpoiler(teamId: ref.teamId, leagueKey: ref.leagueKey) } label: {
                     let on = store.prefs.spoilerTeams.contains(key)
                     Image(systemName: on ? "eye.slash.fill" : "eye")
-                        .font(.system(size: 13, weight: .bold)).frame(width: 32, height: 32)
+                        .font(.system(size: 14.5, weight: .bold)).frame(width: 36, height: 36)
                         .foregroundStyle(on ? Color.black : Color.white)
                         .background(Circle().fill(on ? Color.white : Color.white.opacity(0.15)))
                 }
@@ -317,13 +317,13 @@ struct TeamPageView: View {
                 } label: {
                     let on = store.prefs.liveActivityTeams.contains(key)
                     Image(systemName: "rectangle.inset.filled")
-                        .font(.system(size: 13, weight: .bold)).frame(width: 32, height: 32)
+                        .font(.system(size: 14.5, weight: .bold)).frame(width: 36, height: 36)
                         .foregroundStyle(on ? Color.black : Color.white)
                         .background(Circle().fill(on ? Color.white : Color.white.opacity(0.15)))
                 }
                 .accessibilityLabel(L.s("Lock Screen score"))
                 if let t = page?.team, AlertSubs.supports(t.leagueKey) {
-                    NotifyBellButton(target: .team(t), size: 32)
+                    NotifyBellButton(target: .team(t), size: 36)
                 }
                 Button {
                     Task {
@@ -331,7 +331,7 @@ struct TeamPageView: View {
                         calendarNote = L.f("Added %d games to Calendar", n)
                     }
                 } label: {
-                    I20Icon("calendar.badge.plus", size: 13, weight: .bold).frame(width: 32, height: 32)
+                    I20Icon("calendar.badge.plus", size: 14.5, weight: .bold).frame(width: 36, height: 36)
                         .background(Circle().fill(Color.white.opacity(0.15)))
                 }
                 .accessibilityLabel(L.s("Add fixtures to Calendar"))
@@ -339,7 +339,7 @@ struct TeamPageView: View {
             .buttonStyle(.plain)
             if let n = calendarNote { Text(n).font(.rounded(12, .regular)).foregroundStyle(Theme.secondary) }
         }
-        .padding(.top, 8)
+        .padding(.top, 9)
     }
 
     @ViewBuilder
@@ -356,21 +356,21 @@ struct TeamPageView: View {
                         Button(L.s("All competitions")) { compFilter = nil }
                         ForEach(comps, id: \.self) { c in Button(c) { compFilter = c } }
                     } label: {
-                        HStack(spacing: 5) {
+                        HStack(spacing: 5.5) {
                             Text(compFilter ?? L.s("All competitions")).font(.rounded(14, .semibold)).lineLimit(1)
-                            Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold))
+                            Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold))
                         }
-                        .foregroundStyle(DS.pearl).padding(.horizontal, 11).frame(height: 28)
+                        .foregroundStyle(DS.pearl).padding(.horizontal, 12.5).frame(height: 31.5)
                         .background(Capsule().fill(Color.white.opacity(0.10)))
                     }
                     Spacer()
                 }
-                .padding(.vertical, 8)
+                .padding(.vertical, 9)
             }
             if page == nil { ForEach(0..<3, id: \.self) { _ in SkeletonGameRow() } }
             else if list.isEmpty {
                 Text(upcoming ? L.s("No Upcoming Events") : L.s("No results yet")).font(.rounded(16, .semibold))
-                    .foregroundStyle(Theme.secondary).frame(maxWidth: .infinity).padding(.vertical, 22.5)
+                    .foregroundStyle(Theme.secondary).frame(maxWidth: .infinity).padding(.vertical, 25.5)
             }
             ForEach(Array(list.enumerated()), id: \.element.id) { i, g in
                 if i > 0 { Divider().overlay(Theme.hairline) }
@@ -380,11 +380,11 @@ struct TeamPageView: View {
                         TeamResultRow(game: g, teamId: ref.teamId, mainLeague: ref.leagueKey)
                     } else {
                         VStack(alignment: .leading, spacing: 0) {
-                            HStack(spacing: 6) {
+                            HStack(spacing: 7) {
                                 Text(GameText.shortDate(g.date)).font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary)
                                 if let c = g.competition, g.leagueKey != ref.leagueKey { CompetitionChip(name: c) }
                             }
-                            .padding(.top, 8)
+                            .padding(.top, 9)
                             GameRow(game: g)
                         }
                         .contentShape(Rectangle())
@@ -420,17 +420,17 @@ struct TeamPageView: View {
     private var roster: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(rosterGroups, id: \.0) { grp in
-                Text(grp.0).overlineStyle().padding(.top, 10).padding(.bottom, 4)
+                Text(grp.0).overlineStyle().padding(.top, 11).padding(.bottom, 4.5)
                 ForEach(grp.1) { p in
                 NavigationLink(value: PlayerRef(leagueKey: ref.leagueKey, athleteId: p.id, name: p.name)) {
-                HStack(spacing: 9.5) {
+                HStack(spacing: 10.5) {
                     if ref.leagueKey.hasPrefix("soccer") {
-                        PlayerFaceAsync(name: p.name, number: p.jersey ?? "", color: color, size: 29, espn: p.headshotURL)
+                        PlayerFaceAsync(name: p.name, number: p.jersey ?? "", color: color, size: 32.5, espn: p.headshotURL)
                     } else {
-                        PlayerDot(urls: [p.headshotURL].compactMap { $0 }, number: p.jersey ?? "", color: color, size: 29)
+                        PlayerDot(urls: [p.headshotURL].compactMap { $0 }, number: p.jersey ?? "", color: color, size: 32.5)
                     }
                     VStack(alignment: .leading, spacing: 2) {
-                        HStack(spacing: 5) {
+                        HStack(spacing: 5.5) {
                             Text(p.name).font(.rounded(15, .semibold))
                             NewBadge(name: p.name, team: page?.team.name ?? seed?.name)
                         }
@@ -443,7 +443,7 @@ struct TeamPageView: View {
                 .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .padding(.vertical, 6.5)
+                .padding(.vertical, 7.5)
                 Divider().overlay(Theme.hairline)
                 }
             }
@@ -457,9 +457,9 @@ struct TeamPageView: View {
 struct CompetitionChip: View {
     let name: String
     var body: some View {
-        Text(name).font(.system(size: 9, weight: .bold)).tracking(L.isArabic ? 0 : 0.5).textCase(.uppercase)
+        Text(name).font(.system(size: 10, weight: .bold)).tracking(L.isArabic ? 0 : 0.5).textCase(.uppercase)
             .foregroundStyle(DS.mist).lineLimit(1)
-            .padding(.horizontal, 6).frame(height: 15)
+            .padding(.horizontal, 7).frame(height: 17)
             .background(Capsule().fill(Color.white.opacity(0.08)))
     }
 }
@@ -487,36 +487,36 @@ struct TeamResultRow: View {
         let hidden = store.scoreHidden(game)
         let o = hidden ? nil : Self.outcome(game, teamId: teamId)
         let fill: Color = switch o { case .win: Color(hex: "1FA35C"); case .loss: Color(hex: "D9443A"); default: Color(white: 0.36) }
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 7) {
                 Text(GameText.shortDate(game.date)).font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary)
                 if let c = game.competition { CompetitionChip(name: c) }
                 else if game.leagueKey != mainLeague, let n = LeagueCatalog.league(game.leagueKey)?.name(L.language) { CompetitionChip(name: n) }
                 Spacer(minLength: 0)
             }
-            HStack(spacing: 8) {
+            HStack(spacing: 9) {
                 side(game.home, leading: true)
                 Text(hidden ? "– : –" : "\(game.home?.score ?? "0") – \(game.away?.score ?? "0")")
                     .font(.num(15, .bold)).monospacedDigit().foregroundStyle(.white)
-                    .padding(.horizontal, 9).frame(minWidth: 58, minHeight: 26)
-                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(fill))
+                    .padding(.horizontal, 10).frame(minWidth: 65, minHeight: 29)
+                    .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(fill))
                     .accessibilityLabel(o == .win ? L.s("Win") : o == .loss ? L.s("Loss") : o == .draw ? L.s("Draw") : "")
                 side(game.away, leading: false)
             }
             .environment(\.layoutDirection, .leftToRight)
         }
-        .padding(.vertical, 9)
+        .padding(.vertical, 10)
         .contentShape(Rectangle())
     }
 
     private func side(_ c: Competitor?, leading: Bool) -> some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 7) {
             if leading { Spacer(minLength: 0) }
-            if !leading, let c { TeamLogo(url: c.logoURL, size: 20, fallbackText: c.abbreviation) }
+            if !leading, let c { TeamLogo(url: c.logoURL, size: 22.5, fallbackText: c.abbreviation) }
             Text(c?.displayShort ?? "").font(.rounded(14, c?.id == teamId ? .bold : .medium)).foregroundStyle(DS.pearl)
                 .lineLimit(1).minimumScaleFactor(0.75)
             if !store.scoreHidden(game) { RedCardMark(count: game.reds(c)) }
-            if leading, let c { TeamLogo(url: c.logoURL, size: 20, fallbackText: c.abbreviation) }
+            if leading, let c { TeamLogo(url: c.logoURL, size: 22.5, fallbackText: c.abbreviation) }
             if !leading { Spacer(minLength: 0) }
         }
         .frame(maxWidth: .infinity)
@@ -574,7 +574,7 @@ struct MediaTab: View {
             case .news: return !(media.news["n|" + leagueKey + "|" + teamName] ?? []).isEmpty
             }
         }()
-        VStack(spacing: 11) {
+        VStack(spacing: 12.5) {
             switch kind {
             case .videos: TeamVideosCard(leagueKey: leagueKey, teamName: teamName)
             case .news: NewsCard(leagueKey: leagueKey, names: [teamName], limit: 15)
@@ -583,7 +583,7 @@ struct MediaTab: View {
                 if waited {
                     Text(kind == .news ? L.s("No news right now") : L.s("No videos yet"))
                         .font(.rounded(15, .semibold)).foregroundStyle(Theme.secondary)
-                        .frame(maxWidth: .infinity).padding(.vertical, 22).card()
+                        .frame(maxWidth: .infinity).padding(.vertical, 25).card()
                 } else { SkeletonCard(lines: 3) }
             }
         }
@@ -602,7 +602,7 @@ struct TeamTrophiesTab: View {
                 TeamHonoursCard(trophies: t, color: color)
             } else if CentreStore.shared.team(leagueKey, teamName) != nil {
                 Text(L.s("No trophies listed")).font(.rounded(15, .semibold)).foregroundStyle(Theme.secondary)
-                    .frame(maxWidth: .infinity).padding(.vertical, 22).card()
+                    .frame(maxWidth: .infinity).padding(.vertical, 25).card()
             } else { SkeletonCard(lines: 4) }
         }
         .task { await CentreStore.shared.loadTeam(leagueKey, name: teamName) }

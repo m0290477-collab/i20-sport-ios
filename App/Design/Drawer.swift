@@ -71,7 +71,7 @@ struct DrawerHost: ViewModifier {
                                 .accessibilityAddTraits(.isButton)
                                 .accessibilityLabel(L.s("Close"))
                             VStack(spacing: 0) {
-                                Capsule().fill(Color.white.opacity(0.35)).frame(width: 32, height: 4).padding(.top, 6.5).padding(.bottom, 5)
+                                Capsule().fill(Color.white.opacity(0.35)).frame(width: 36, height: 4.5).padding(.top, 7.5).padding(.bottom, 5.5)
                                     .accessibilityHidden(true)
                                 item.content
                                     .environment(\.i20DrawerClose, DrawerClose(run: { DrawerCenter.shared.close() }))
@@ -128,6 +128,6 @@ struct DrawerTitle: View {
             Spacer(minLength: 8)
             if let trailing { trailing }
         }
-        .padding(.horizontal, 14.5).padding(.top, 3).padding(.bottom, 6.5)
+        .padding(.horizontal, 16.5).padding(.top, 3.5).padding(.bottom, 7.5)
     }
 }

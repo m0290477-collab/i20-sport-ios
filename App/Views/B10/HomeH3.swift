@@ -18,7 +18,7 @@ struct H3CardSegment: ViewModifier {
     let segment: H3Segment
     var tint: Color? = nil
     func body(content: Content) -> some View {
-        let r: CGFloat = 16
+        let r: CGFloat = 18
         let shape: UnevenRoundedRectangle = {
             switch segment {
             case .top, .head: return UnevenRoundedRectangle(topLeadingRadius: r, bottomLeadingRadius: 0, bottomTrailingRadius: 0, topTrailingRadius: r, style: .continuous)
@@ -67,23 +67,23 @@ extension View {
     /// leading edge (solid fills only).
     func h3LeagueHead(_ leagueKey: String) -> some View {
         let c = Color(hex: LeagueCatalog.league(leagueKey)?.colorHex ?? "4BE3A8")
-        return self.padding(.bottom, 8)
-            .overlay(alignment: .leading) { Capsule().fill(c.opacity(0.9)).frame(width: 2.5).padding(.top, 13).padding(.bottom, 9.5) }
+        return self.padding(.bottom, 9)
+            .overlay(alignment: .leading) { Capsule().fill(c.opacity(0.9)).frame(width: 3.0).padding(.top, 14.5).padding(.bottom, 10.5) }
             .h3Segment(.head, tint: c)
     }
 }
 
 /// Build 20: opens a card that has no league header (league page rows, My Teams, empty / loading states).
 struct H3CardTop: View {
-    var body: some View { Color.clear.frame(height: 16).h3Segment(.top) }
+    var body: some View { Color.clear.frame(height: 18).h3Segment(.top) }
 }
 
 /// Build 19: ends one league card and leaves a clear gap before the next one.
 struct H3CardBreak: View {
     var body: some View {
         VStack(spacing: 0) {
-            Color.clear.frame(height: 16).h3Segment(.bottom)
-            Color.clear.frame(height: 11)
+            Color.clear.frame(height: 18).h3Segment(.bottom)
+            Color.clear.frame(height: 12.5)
         }
     }
 }
@@ -102,33 +102,33 @@ struct H3LeagueHeader: View {
             Haptics.select()
             if glyph != nil { router.go(.myTeams) } else { router.go(.league(leagueKey)) }
         } label: {
-            HStack(spacing: 8) {
+            HStack(spacing: 9) {
                 if let glyph {
-                    Glyph(name: glyph, size: 17.5).foregroundStyle(DS.champagne).frame(width: 24, height: 24)
+                    Glyph(name: glyph, size: 19.5).foregroundStyle(DS.champagne).frame(width: 27, height: 27)
                 } else {
-                    LeagueLogo(league: def, size: 21).frame(width: 24, height: 24)
+                    LeagueLogo(league: def, size: 23.5).frame(width: 27, height: 27)
                 }
                 VStack(alignment: .leading, spacing: 1) {
-                    HStack(spacing: 5) {
-                        Text(title ?? def?.name(L.language) ?? "").font(.system(size: 14.5, weight: .bold)).foregroundStyle(DS.pearl).lineLimit(1)
-                        Glyph(name: "chev", size: 12).foregroundStyle(DS.mist)
+                    HStack(spacing: 5.5) {
+                        Text(title ?? def?.name(L.language) ?? "").font(.system(size: 16.5, weight: .bold)).foregroundStyle(DS.pearl).lineLimit(1)
+                        Glyph(name: "chev", size: 13.5).foregroundStyle(DS.mist)
                     }
                     if let subtitle, !subtitle.isEmpty {
-                        Text(subtitle).font(.system(size: 10.0, weight: .medium)).foregroundStyle(DS.slate).lineLimit(1)
+                        Text(subtitle).font(.system(size: 11.0, weight: .medium)).foregroundStyle(DS.slate).lineLimit(1)
                     }
                 }
                 Spacer(minLength: 6)
                 if live > 0 {
-                    HStack(spacing: 5) {
-                        LiveDot(size: 5.5)
-                        Text(L.f("%d LIVE", live)).font(.system(size: 10.5, weight: .heavy)).foregroundStyle(DS.coralText)
+                    HStack(spacing: 5.5) {
+                        LiveDot(size: 6.0)
+                        Text(L.f("%d LIVE", live)).font(.system(size: 12.0, weight: .heavy)).foregroundStyle(DS.coralText)
                     }
-                    .padding(.horizontal, 9).frame(height: 22.5)
+                    .padding(.horizontal, 10).frame(height: 25.5)
                     .background(Capsule().fill(DS.coral.opacity(0.18)))
                     .overlay(Capsule().stroke(DS.coral.opacity(0.35), lineWidth: 1))
                 }
             }
-            .padding(.horizontal, 14.5).padding(.top, 13).padding(.bottom, 3)
+            .padding(.horizontal, 16.5).padding(.top, 14.5).padding(.bottom, 3.5)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -151,20 +151,20 @@ struct H3GameRow: View, Equatable {
     private var hidden: Bool { store.scoreHidden(game) }
 
     var body: some View {
-        VStack(spacing: 5) {
+        VStack(spacing: 5.5) {
             if showLeague, let n = LeagueCatalog.league(game.leagueKey)?.name(L.language) {
-                Text(n).font(.system(size: 9.5, weight: .semibold)).foregroundStyle(DS.slate)
+                Text(n).font(.system(size: 10.5, weight: .semibold)).foregroundStyle(DS.slate)
                     .frame(maxWidth: .infinity, alignment: .center)
             }
-            HStack(alignment: .center, spacing: 5) {
+            HStack(alignment: .center, spacing: 5.5) {
                 side(game.leftSide, leading: true)
-                center.frame(width: 94.5)
+                center.frame(width: 106.5)
                 side(game.rightSide, leading: false)
             }
             if !hidden, game.state != .pre, let goals = game.goals, !goals.isEmpty { scorers(goals) }
         }
         .environment(\.layoutDirection, .leftToRight)   // home · score · away, same in Arabic
-        .padding(.horizontal, 14.5).padding(.vertical, 11)
+        .padding(.horizontal, 16.5).padding(.vertical, 12.5)
         .background {
             if game.isLive {
                 Rectangle().fill(LinearGradient(colors: [DS.coral.opacity(0.10), DS.coral.opacity(0.04)], startPoint: .leading, endPoint: .trailing))
@@ -172,7 +172,7 @@ struct H3GameRow: View, Equatable {
         }
         .overlay(alignment: .leading) {
             if game.isLive {
-                Capsule().fill(DS.coral).frame(width: 2.5).padding(.vertical, 9.5)
+                Capsule().fill(DS.coral).frame(width: 3.0).padding(.vertical, 10.5)
             }
         }
         .modifier(RowGoalFlash(game: game))
@@ -192,27 +192,27 @@ struct H3GameRow: View, Equatable {
         if let c {
             let tone = hidden ? ResultTone.plain : GameText.tone(c, in: game)
             let mine = store.prefs.isFollowing(teamId: c.id, leagueKey: game.leagueKey)
-            let crest = TeamLogo(url: c.logoURL, size: 37, fallbackText: c.abbreviation)
-                .frame(width: 40, height: 40)
+            let crest = TeamLogo(url: c.logoURL, size: 41.5, fallbackText: c.abbreviation)
+                .frame(width: 45, height: 45)
                 .contentShape(Circle())
                 .crestMenu(c, leagueKey: game.leagueKey, sport: game.sport)
                 .overlay(alignment: leading ? .topTrailing : .topLeading) {
                     if mine {
-                        Glyph(name: "star_on", size: 9).foregroundStyle(DS.mint)
+                        Glyph(name: "star_on", size: 10).foregroundStyle(DS.mint)
                             .padding(2).background(Circle().fill(DS.night))
                             .offset(x: leading ? 5 : -5, y: -4)
                             .accessibilityLabel(L.s("Following"))
                     }
                 }
             let record = c.record.flatMap { $0.isEmpty ? nil : $0 }
-            VStack(alignment: leading ? .leading : .trailing, spacing: 5) {
-                HStack(spacing: 8) {
+            VStack(alignment: leading ? .leading : .trailing, spacing: 5.5) {
+                HStack(spacing: 9) {
                     if !leading, let record, game.state != .post { recordText(record) }
                     crest
                     if leading, let record, game.state != .post { recordText(record) }
                 }
                 Text(displayName(c))
-                    .font(.system(size: 13.0, weight: tone.weight(.semibold)))
+                    .font(.system(size: 14.5, weight: tone.weight(.semibold)))
                     .foregroundStyle(DS.pearl).opacity(tone.opacity)
                     .lineLimit(1).minimumScaleFactor(0.72)
             }
@@ -228,36 +228,36 @@ struct H3GameRow: View, Equatable {
 
     @ViewBuilder
     private var center: some View {
-        VStack(spacing: 3) {
+        VStack(spacing: 3.5) {
             switch game.state {
             case .pre:
                 Text(GameText.time(game.date)).font(.num(22, .bold)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.6)
-                if let sub = preSub { Text(sub).font(.system(size: 10.0, weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1).minimumScaleFactor(0.7) }
+                if let sub = preSub { Text(sub).font(.system(size: 11.0, weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1).minimumScaleFactor(0.7) }
             case .postponed, .unknown:
                 Text(GameText.status(game)).font(.num(16, .bold)).foregroundStyle(DS.mist).lineLimit(1).minimumScaleFactor(0.6)
             case .live, .post:
                 let len = (game.leftSide?.score ?? "0").count + (game.rightSide?.score ?? "0").count
                 let size: CGFloat = len >= 5 ? 24 : (len == 4 ? 28 : 32)
-                HStack(spacing: 5.5) {
+                HStack(spacing: 6.0) {
                     SpoilerScore(text: game.leftSide?.score ?? "0", hidden: hidden, size: size,
                                  tone: GameText.tone(game.leftSide, in: game), animated: true) { store.revealed.insert(game.id) }
-                        .overlay(alignment: .top) { if !hidden { RedCardMark(count: game.reds(game.leftSide)).offset(y: -9) } }
+                        .overlay(alignment: .top) { if !hidden { RedCardMark(count: game.reds(game.leftSide)).offset(y: -10) } }
                     Text("–").font(.num(20, .medium)).foregroundStyle(DS.slate)
                     SpoilerScore(text: game.rightSide?.score ?? "0", hidden: hidden, size: size,
                                  tone: GameText.tone(game.rightSide, in: game), animated: true) { store.revealed.insert(game.id) }
-                        .overlay(alignment: .top) { if !hidden { RedCardMark(count: game.reds(game.rightSide)).offset(y: -9) } }
+                        .overlay(alignment: .top) { if !hidden { RedCardMark(count: game.reds(game.rightSide)).offset(y: -10) } }
                 }
                 .fixedSize()
                 if game.isLive {
-                    LiveClockPill(game: game, size: 11).pulseOnChange(game.competitors.map { $0.score ?? "" })
+                    LiveClockPill(game: game, size: 12.5).pulseOnChange(game.competitors.map { $0.score ?? "" })
                 } else {
-                    Text(GameText.subStatus(game) ?? GameText.status(game)).font(.system(size: 10.0, weight: .semibold)).foregroundStyle(DS.slate)
+                    Text(GameText.subStatus(game) ?? GameText.status(game)).font(.system(size: 11.0, weight: .semibold)).foregroundStyle(DS.slate)
                         .lineLimit(1).minimumScaleFactor(0.6)
                 }
             }
             if game.isLive, game.sport == .baseball, let s = game.situation { BasesView(s: s) }
             if game.isLive, let dd = game.situation?.downDistance {
-                Text(dd).font(.system(size: 9.0, weight: .medium)).foregroundStyle(DS.slate).lineLimit(1).minimumScaleFactor(0.7)
+                Text(dd).font(.system(size: 10.0, weight: .medium)).foregroundStyle(DS.slate).lineLimit(1).minimumScaleFactor(0.7)
             }
         }
     }
@@ -278,22 +278,22 @@ struct H3GameRow: View, Equatable {
             }.joined(separator: ", ")
         }
         let a = line(l), b = line(r)
-        return HStack(alignment: .top, spacing: 6.5) {
+        return HStack(alignment: .top, spacing: 7.5) {
             if !a.isEmpty {
-                HStack(spacing: 5) {
-                    FootballMark(size: 11)
+                HStack(spacing: 5.5) {
+                    FootballMark(size: 12.5)
                     Text(a).lineLimit(2)
                 }
             }
             Spacer(minLength: 8)
             if !b.isEmpty {
-                HStack(spacing: 5) {
+                HStack(spacing: 5.5) {
                     Text(b).lineLimit(2).multilineTextAlignment(.trailing)
-                    FootballMark(size: 11)
+                    FootballMark(size: 12.5)
                 }
             }
         }
-        .font(.system(size: 11.0, weight: .medium)).foregroundStyle(DS.pearl.opacity(0.75))
+        .font(.system(size: 12.5, weight: .medium)).foregroundStyle(DS.pearl.opacity(0.75))
         .padding(.top, 2)
     }
 }
@@ -304,31 +304,31 @@ struct H3GridBlock: View {
     let game: Game
     var body: some View {
         let top = Array(game.competitors.sorted { ($0.order ?? 99) < ($1.order ?? 99) }.prefix(3))
-        VStack(spacing: 5) {
-            Text(game.eventName ?? game.name).font(.system(size: 11, weight: .medium)).foregroundStyle(DS.mist).lineLimit(1)
-            Text(sessionLine).font(.system(size: 13.5, weight: .bold)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.7)
+        VStack(spacing: 5.5) {
+            Text(game.eventName ?? game.name).font(.system(size: 12.5, weight: .medium)).foregroundStyle(DS.mist).lineLimit(1)
+            Text(sessionLine).font(.system(size: 15.0, weight: .bold)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.7)
             if !top.isEmpty {
-                Text(game.state == .pre ? L.s("Starting grid") : (game.isLive ? L.s("Running order") : L.s("Result"))).overlineStyle().padding(.top, 5)
-                HStack(alignment: .top, spacing: 6.5) {
+                Text(game.state == .pre ? L.s("Starting grid") : (game.isLive ? L.s("Running order") : L.s("Result"))).overlineStyle().padding(.top, 5.5)
+                HStack(alignment: .top, spacing: 7.5) {
                     ForEach(Array(top.enumerated()), id: \.element.id) { i, c in
-                        VStack(spacing: 6.5) {
+                        VStack(spacing: 7.5) {
                             CachedImage(urls: [c.headshotURL, c.logoURL].compactMap { $0 }, contentMode: .fill, fillAlignment: .top) {
                                 Circle().fill(Color.white.opacity(0.08)).overlay(Text(c.abbreviation).font(.num(13, .bold)).foregroundStyle(DS.mist))
                             }
-                            .frame(width: 46.5, height: 46.5)
+                            .frame(width: 52.5, height: 52.5)
                             .clipShape(Circle())
                             .background(Circle().fill(Color.white.opacity(0.08)))
                             .overlay(alignment: .bottomTrailing) {
                                 if c.headshotURL != nil, let flag = c.logoURL {
                                     CachedImage(urls: [flag], contentMode: .fill) { Color.clear }
-                                        .frame(width: 17.5, height: 17.5).clipShape(Circle())
+                                        .frame(width: 19.5, height: 19.5).clipShape(Circle())
                                         .overlay(Circle().stroke(DS.night, lineWidth: 2))
-                                        .offset(x: 2.5, y: 2.5)
+                                        .offset(x: 3.0, y: 3.0)
                                 }
                             }
-                            HStack(spacing: 3) {
+                            HStack(spacing: 3.5) {
                                 Text("\(i + 1)").font(.num(15, .bold)).foregroundStyle(i == 0 ? DS.champagne : DS.pearl)
-                                Text(c.displayShort).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.7)
+                                Text(c.displayShort).font(.system(size: 13.0, weight: .semibold)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.7)
                             }
                         }
                         .frame(maxWidth: .infinity)
@@ -336,7 +336,7 @@ struct H3GridBlock: View {
                 }
             }
         }
-        .padding(.horizontal, 14.5).padding(.vertical, 9.5)
+        .padding(.horizontal, 16.5).padding(.vertical, 10.5)
         .frame(maxWidth: .infinity)
         .contentShape(Rectangle())
     }
@@ -379,8 +379,8 @@ struct RedCardMark: View {
     var body: some View {
         if count > 0 {
             RoundedRectangle(cornerRadius: 1, style: .continuous).fill(Color(hex: "E5322D"))
-                .frame(width: (count > 1 ? 7 : 5) * scale, height: 7 * scale)
-                .overlay { if count > 1 { Text("\(count)").font(.system(size: 5.5 * scale, weight: .heavy)).foregroundStyle(.white) } }
+                .frame(width: (count > 1 ? 7 : 5) * scale, height: 8 * scale)
+                .overlay { if count > 1 { Text("\(count)").font(.system(size: 6.0 * scale, weight: .heavy)).foregroundStyle(.white) } }
                 .accessibilityLabel(L.f("%d red cards", count))
         }
     }

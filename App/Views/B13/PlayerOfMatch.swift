@@ -12,23 +12,23 @@ struct PlayerOfMatchCard: View {
             let team = isHome ? game.home : game.away
             let tint = Color(hex: TeamColor.usable(team?.colorHex, team?.altColorHex))
             PlayerLink(ref: PlayerRef(leagueKey: game.leagueKey, athleteId: "fm" + p.id, name: p.name, fmId: p.id)) {
-                HStack(spacing: 11) {
-                    PlayerFaceAsync(name: p.name, number: p.number, color: tint, size: 51, photoId: p.id)
+                HStack(spacing: 12.5) {
+                    PlayerFaceAsync(name: p.name, number: p.number, color: tint, size: 57.5, photoId: p.id)
                         .overlay(alignment: .bottomTrailing) {
-                            TeamLogo(url: team?.logoURL, size: 17.5, fallbackText: team?.abbreviation ?? "")
-                                .padding(2.5).background(Circle().fill(DS.night))
-                                .offset(x: 3, y: 3)
+                            TeamLogo(url: team?.logoURL, size: 19.5, fallbackText: team?.abbreviation ?? "")
+                                .padding(3.0).background(Circle().fill(DS.night))
+                                .offset(x: 3.5, y: 3.5)
                         }
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(L.s("Player of the match")).font(.system(size: 10.0, weight: .bold)).foregroundStyle(Theme.gold)
+                    VStack(alignment: .leading, spacing: 3.5) {
+                        Text(L.s("Player of the match")).font(.system(size: 11.0, weight: .bold)).foregroundStyle(Theme.gold)
                             .textCase(.uppercase)
                         Text(p.name).font(.rounded(19, .heavy)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.75)
-                        Text(team?.displayName ?? side?.name ?? "").font(.system(size: 11.0, weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1)
+                        Text(team?.displayName ?? side?.name ?? "").font(.system(size: 12.5, weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1)
                     }
                     Spacer(minLength: 6)
                     if let r = p.rating { RatingBadge(rating: r, star: true).scaleEffect(1.25) }
                 }
-                .padding(13)
+                .padding(14.5)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(CardBackground(tint: Theme.gold, radius: DS.R.card))
                 .contentShape(Rectangle())

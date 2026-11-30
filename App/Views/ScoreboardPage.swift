@@ -60,7 +60,7 @@ struct ScoreboardPage: View {
                 if let d = pickedDay { HomeDayBar(date: d, tint: tint) }
                 else { GlassSegmented(items: DayTab.allCases, selection: $day, tint: tint) { $0.title } }
             }
-            .padding(.horizontal, 11).padding(.top, 2).padding(.bottom, 7)
+            .padding(.horizontal, 12.5).padding(.top, 2).padding(.bottom, 8)
         }
     }
 
@@ -80,20 +80,20 @@ struct ScoreboardPage: View {
                         // Build 15 (day switch 59 → 135 ms in b14): these cards come and go with the day WITHOUT the
                         // segment's animation (an animated removal re-laid the whole list out over several frames).
                         Group {
-                            if let md = MatchDayPick.pick(store: store) { MatchDayCard(game: md.0, teamId: md.1).id("matchday-" + md.0.id).padding(.bottom, 9.5) }
+                            if let md = MatchDayPick.pick(store: store) { MatchDayCard(game: md.0, teamId: md.1).id("matchday-" + md.0.id).padding(.bottom, 10.5) }
                             // Build 18 (owner): no Your Players / My Teams cards on Home (both are in the ☰ menu).
                         }
                         .transaction { $0.animation = nil }
                     }
                     if case .league(let k) = kind, LeagueCatalog.isResultsOnly(k) {
                         Label(L.s("Results only · final scores, no live updates"), systemImage: "flag.checkered")
-                            .font(.system(size: 10.5, weight: .medium)).foregroundStyle(DS.mist)
-                            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 5).padding(.bottom, 6.5)
+                            .font(.system(size: 12.0, weight: .medium)).foregroundStyle(DS.mist)
+                            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 5.5).padding(.bottom, 7.5)
                     }
                     if case .league(let k) = kind, store.isOffseason(k) {
                         EmptyCard(title: L.f("%@ Returns Next Season", LeagueCatalog.league(k)?.name(L.language) ?? ""))
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 8)
+                            .padding(.vertical, 9)
                             .h3Segment(.single)
                     } else {
                         // Build 20 (owner): the day control is pinned above the list (see pinnedBar); the cards start
@@ -106,7 +106,7 @@ struct ScoreboardPage: View {
                             cardBody
                                 .transaction(value: day) { if !B11Legacy.on { $0.animation = nil } }
                         }
-                        Color.clear.frame(height: 16).h3Segment(.bottom)
+                        Color.clear.frame(height: 18).h3Segment(.bottom)
                     }
                     if case .league(let k) = kind, let def = LeagueCatalog.league(k) {
                         // Build 13 (owner: league pages stutter): each extra is its own lazy child (built when it
@@ -116,8 +116,8 @@ struct ScoreboardPage: View {
                 }
                 Color.clear.frame(height: 1).id("bottom")
             }
-            .padding(.horizontal, 11)
-            .padding(.top, 3)
+            .padding(.horizontal, 12.5)
+            .padding(.top, 3.5)
             .padding(.bottom, DS.S.tabBarClearance)
         }
         .scrollIndicators(.hidden)
@@ -258,14 +258,14 @@ struct ScoreboardPage: View {
     private var datedBody: some View {
         if datedLoading && dated.isEmpty || dated.isEmpty { H3CardTop() }
         if datedLoading && dated.isEmpty {
-            skeletonRows.padding(.horizontal, 13).h3Segment(.middle)
+            skeletonRows.padding(.horizontal, 14.5).h3Segment(.middle)
         } else if dated.isEmpty {
-            VStack(spacing: 6.5) {
-                I20Icon("calendar", size: 17.5, weight: .semibold).foregroundStyle(Theme.tertiary)
+            VStack(spacing: 7.5) {
+                I20Icon("calendar", size: 19.5, weight: .semibold).foregroundStyle(Theme.tertiary)
                 Text(L.s("No games for your leagues on this day")).font(.rounded(16, .semibold)).foregroundStyle(Theme.secondary)
                     .multilineTextAlignment(.center)
             }
-            .frame(maxWidth: .infinity).padding(.vertical, 25.5).padding(.horizontal, 13)
+            .frame(maxWidth: .infinity).padding(.vertical, 28.5).padding(.horizontal, 14.5)
             .h3Segment(.middle)
         } else {
             // Build 19 (owner, IMG_8962): each league is its own card with a clear gap, header on a lighter band.
@@ -351,14 +351,14 @@ struct ScoreboardPage: View {
                 EmptyCard(title: L.s("Follow Your Teams"),
                           subtitle: L.s("Keep up with stats, scores, and more for your favorite teams."),
                           buttonTitle: L.s("Choose Teams")) { router.go(.customize) }
-                    .padding(13).h3Segment(.middle)
+                    .padding(14.5).h3Segment(.middle)
             } else if mine.isEmpty, day == .upcoming, !store.myTeamLeagues.contains(where: { store.isLoading($0, day) }) {
-                NextFixtures().padding(.horizontal, 13).h3Segment(.middle)
+                NextFixtures().padding(.horizontal, 14.5).h3Segment(.middle)
             } else if mine.isEmpty, !store.myTeamLeagues.contains(where: { store.isLoading($0, day) }) {
                 // Build 10: never a bare "No Events Today" — each team's next game (with countdown) and last result.
-                VStack(spacing: 5) {
+                VStack(spacing: 5.5) {
                     Text(day.emptyText).font(.rounded(14, .semibold)).foregroundStyle(Theme.secondary)
-                        .frame(maxWidth: .infinity).padding(.top, 11)
+                        .frame(maxWidth: .infinity).padding(.top, 12.5)
                     MyTeamsSummaryCard()
                 }
                 .h3Segment(.middle)
@@ -382,7 +382,7 @@ struct ScoreboardPage: View {
                     .buttonStyle(PressableRowStyle())
                     .id("row-" + g.id)
             }
-            .padding(.horizontal, 13)
+            .padding(.horizontal, 14.5)
             .h3Segment(.middle)
         } else {
             ForEach(Array(games.enumerated()), id: \.element.id) { i, g in
@@ -425,10 +425,10 @@ struct ScoreboardPage: View {
         // Build 20 (owner 11:23): a great rivalry's row gets the champagne keyline, a slow glint and its name.
         if let r = Rivalry.of(g) {
             rowCore(g, showLeague: showLeague)
-                .padding(.top, 9).padding(.bottom, 2)
-                .rivalryGold(r, radius: 14)
-                .overlay(alignment: .top) { RivalryChip(rivalry: r).offset(y: -4) }
-                .padding(.horizontal, 5).padding(.vertical, 6)
+                .padding(.top, 10).padding(.bottom, 2)
+                .rivalryGold(r, radius: 16)
+                .overlay(alignment: .top) { RivalryChip(rivalry: r).offset(y: -4.5) }
+                .padding(.horizontal, 5.5).padding(.vertical, 7)
         } else {
             rowCore(g, showLeague: showLeague)
         }
@@ -442,7 +442,7 @@ struct ScoreboardPage: View {
         } else if g.sport == .racing, g.competitors.count > 2 {
             H3GridBlock(game: g)
         } else {
-            GameRow(game: g, showLeagueLabel: showLeague).padding(.horizontal, 14.5)
+            GameRow(game: g, showLeagueLabel: showLeague).padding(.horizontal, 16.5)
         }
     }
 
@@ -458,7 +458,7 @@ struct ScoreboardPage: View {
                 emptyState
             }
         }
-        .padding(.horizontal, 13)
+        .padding(.horizontal, 14.5)
         .h3Segment(.middle)
     }
 
@@ -466,55 +466,55 @@ struct ScoreboardPage: View {
     @ViewBuilder
     private func leagueExtrasLazy(_ k: String, _ def: LeagueDef) -> some View {
         if AlertSubs.supports(k) {
-            HStack(spacing: 8) {
-                Text(L.s("Alerts for this league")).font(.system(size: 12, weight: .semibold)).foregroundStyle(DS.pearl)
+            HStack(spacing: 9) {
+                Text(L.s("Alerts for this league")).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(DS.pearl)
                 Spacer()
-                NotifyBellButton(target: .league(k), size: 32).id("bell-" + k)
+                NotifyBellButton(target: .league(k), size: 36).id("bell-" + k)
             }
-            .padding(.horizontal, 13).padding(.vertical, 6.5)
-            .background(CardBackground(tint: tint, radius: 17.5))
-            .padding(.top, 11)
+            .padding(.horizontal, 14.5).padding(.vertical, 7.5)
+            .background(CardBackground(tint: tint, radius: 19.5))
+            .padding(.top, 12.5)
         }
         if def.hasBracket && BracketSeason.isActive(k) {
             Button { router.push(DetailRoute.bracket(k)) } label: {
-                HStack(spacing: 9.5) {
-                    I20Icon("trophy.fill", size: 14.5, weight: .bold).foregroundStyle(Theme.gold)
+                HStack(spacing: 10.5) {
+                    I20Icon("trophy.fill", size: 16.5, weight: .bold).foregroundStyle(Theme.gold)
                     Text(L.s("Bracket")).font(.rounded(19, .heavy))
                     Spacer()
-                    I20Icon("chevron.forward", size: 12, weight: .heavy).foregroundStyle(Theme.tertiary)
+                    I20Icon("chevron.forward", size: 13.5, weight: .heavy).foregroundStyle(Theme.tertiary)
                 }
                 .card(padding: 18, tint: tint)
             }
             .buttonStyle(.plain)
-            .padding(.top, 11)
+            .padding(.top, 12.5)
         }
         if def.hasStandings {
             StandingsSection(leagueKey: k, highlight: Set(store.prefs.followedTeams.filter { $0.leagueKey == k }.map(\.teamId)), lazy: false)  // no lazy stack nested in the page's lazy stack (it re-measured while scrolling)
                 .id("standings")
-                .padding(.top, 11)
+                .padding(.top, 12.5)
         }
-        if CentreStore.supports(k) { LeagueLeadersCard(leagueKey: k).id("leaders").padding(.top, 11) }
+        if CentreStore.supports(k) { LeagueLeadersCard(leagueKey: k).id("leaders").padding(.top, 12.5) }
     }
 
     @ViewBuilder
     private func leagueExtras(_ k: String, _ def: LeagueDef) -> some View {
-        VStack(spacing: 11) {
+        VStack(spacing: 12.5) {
             if AlertSubs.supports(k) {
-                HStack(spacing: 8) {
-                    Text(L.s("Alerts for this league")).font(.system(size: 12, weight: .semibold)).foregroundStyle(DS.pearl)
+                HStack(spacing: 9) {
+                    Text(L.s("Alerts for this league")).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(DS.pearl)
                     Spacer()
-                    NotifyBellButton(target: .league(k), size: 32).id("bell-" + k)
+                    NotifyBellButton(target: .league(k), size: 36).id("bell-" + k)
                 }
-                .padding(.horizontal, 13).padding(.vertical, 6.5)
-                .background(CardBackground(tint: tint, radius: 17.5))
+                .padding(.horizontal, 14.5).padding(.vertical, 7.5)
+                .background(CardBackground(tint: tint, radius: 19.5))
             }
             if def.hasBracket && BracketSeason.isActive(k) {
                 Button { router.push(DetailRoute.bracket(k)) } label: {
-                    HStack(spacing: 9.5) {
-                        I20Icon("trophy.fill", size: 14.5, weight: .bold).foregroundStyle(Theme.gold)
+                    HStack(spacing: 10.5) {
+                        I20Icon("trophy.fill", size: 16.5, weight: .bold).foregroundStyle(Theme.gold)
                         Text(L.s("Bracket")).font(.rounded(19, .heavy))
                         Spacer()
-                        I20Icon("chevron.forward", size: 12, weight: .heavy).foregroundStyle(Theme.tertiary)
+                        I20Icon("chevron.forward", size: 13.5, weight: .heavy).foregroundStyle(Theme.tertiary)
                     }
                     .card(padding: 18, tint: tint)
                 }
@@ -526,7 +526,7 @@ struct ScoreboardPage: View {
             }
             if CentreStore.supports(k) { LeagueLeadersCard(leagueKey: k).id("leaders") }
         }
-        .padding(.top, 11)
+        .padding(.top, 12.5)
     }
 
     /// The round/stage line when every game in the section shares it ("CONMEBOL Libertadores, Final").
@@ -547,33 +547,33 @@ struct ScoreboardPage: View {
     }
 
     private var emptyState: some View {
-        VStack(spacing: 6.5) {
-            I20Icon("calendar", size: 17.5, weight: .semibold).foregroundStyle(Theme.tertiary)
+        VStack(spacing: 7.5) {
+            I20Icon("calendar", size: 19.5, weight: .semibold).foregroundStyle(Theme.tertiary)
             Text(day.emptyText).font(.rounded(16, .semibold)).foregroundStyle(Theme.secondary)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 25.5)
+        .padding(.vertical, 28.5)
     }
 
     // MARK: first run
 
     private var welcome: some View {
-        VStack(spacing: 13) {
-            Image("BrandMark").resizable().frame(width: 67, height: 67).clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        VStack(spacing: 14.5) {
+            Image("BrandMark").resizable().frame(width: 75.5, height: 75.5).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
             HStack(spacing: -10) {
                 ForEach(LeagueCatalog.all.prefix(7)) { l in
-                    LeagueLogo(league: l, size: 37).padding(5).background(Circle().fill(Color.white.opacity(0.1)))
+                    LeagueLogo(league: l, size: 41.5).padding(5.5).background(Circle().fill(Color.white.opacity(0.1)))
                 }
             }
             .environment(\.layoutDirection, .leftToRight)
             Text(L.s("Choose the teams and leagues you want to follow.")).font(.rounded(20, .bold)).multilineTextAlignment(.center)
             Button(L.s("Get Started")) { router.go(.customize) }
                 .font(.rounded(17, .bold)).foregroundStyle(.black)
-                .padding(.horizontal, 22.5).padding(.vertical, 9.5)
+                .padding(.horizontal, 25.5).padding(.vertical, 10.5)
                 .background(Capsule().fill(.white))
         }
         .frame(maxWidth: .infinity)
-        .padding(19)
+        .padding(21.5)
         .h3Segment(.single)
     }
 }
@@ -589,15 +589,15 @@ struct WeakNetworkBanner: View {
         let has = leagues.contains { !store.games($0, day).isEmpty }
         if (offline || failed) && has {
             TimelineView(.periodic(from: .now, by: 60)) { ctx in
-                HStack(spacing: 6.5) {
-                    I20Icon("wifi.slash", size: 10.5, weight: .bold)
-                    Text(text(ctx.date, offline: offline)).font(.system(size: 10.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                HStack(spacing: 7.5) {
+                    I20Icon("wifi.slash", size: 12.0, weight: .bold)
+                    Text(text(ctx.date, offline: offline)).font(.system(size: 12.0, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
                 }
                 .foregroundStyle(DS.pearl)
-                .padding(.horizontal, 11).frame(height: 25.5)
+                .padding(.horizontal, 12.5).frame(height: 28.5)
                 .i20Glass(Capsule(), tint: Color.orange.opacity(0.35))
             }
-            .padding(.bottom, 8)
+            .padding(.bottom, 9)
             .transition(.opacity)
         }
     }
@@ -633,13 +633,13 @@ struct NextFixtures: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            VStack(spacing: 5) {
-                I20Icon("calendar.badge.clock", size: 17.5, weight: .semibold).foregroundStyle(Theme.tertiary)
+            VStack(spacing: 5.5) {
+                I20Icon("calendar.badge.clock", size: 19.5, weight: .semibold).foregroundStyle(Theme.tertiary)
                 Text(L.s("No upcoming games for your teams this week")).font(.rounded(16, .semibold)).foregroundStyle(Theme.secondary)
                     .multilineTextAlignment(.center)
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 14.5)
+            .padding(.vertical, 16.5)
             let games = next
             if !games.isEmpty {
                 Text(L.s("Next fixtures")).font(.rounded(13, .bold)).foregroundStyle(Theme.tertiary)

@@ -24,21 +24,21 @@ struct GameRow: View {
 
     /// v3 row: name · crest | score / status | crest · name. Loser softens; followed team gets a champagne dot.
     private var teamRow: some View {
-        VStack(spacing: 3) {
+        VStack(spacing: 3.5) {
             if showLeagueLabel || (GameText.note(game) != nil && !hideNote) {
                 Text([showLeagueLabel ? LeagueCatalog.league(game.leagueKey)?.name(L.language) : nil, hideNote ? nil : GameText.note(game)]
                         .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
-                    .font(.system(size: 9.5, weight: .medium)).foregroundStyle(Theme.tertiary).lineLimit(1)
+                    .font(.system(size: 10.5, weight: .medium)).foregroundStyle(Theme.tertiary).lineLimit(1)
             }
-            HStack(spacing: 6.5) {
+            HStack(spacing: 7.5) {
                 team(game.leftSide, leading: true)
-                center.frame(width: 83)
+                center.frame(width: 93.5)
                 team(game.rightSide, leading: false)
             }
             .environment(\.layoutDirection, .leftToRight)   // left · score | status | score · right (soccer: home first), same in Arabic
         }
-        .padding(.vertical, 8)
-        .frame(minHeight: 49.5)
+        .padding(.vertical, 9)
+        .frame(minHeight: 55.5)
         .goalFlash(game, left: Self.color(game.leftSide), right: Self.color(game.rightSide))
         .contentShape(Rectangle())
     }
@@ -54,23 +54,23 @@ struct GameRow: View {
         if let c {
             let tone = hidden ? ResultTone.plain : GameText.tone(c, in: game)
             let name = Text((c.seed.map { $0 + " " } ?? "") + c.shortName)
-                .font(.system(size: 12.5, weight: tone.weight(.medium)))
+                .font(.system(size: 14.0, weight: tone.weight(.medium)))
                 .foregroundStyle(DS.pearl).opacity(tone.opacity)
                 .lineLimit(1).minimumScaleFactor(0.72)
             let record = (game.state == .pre || game.state == .postponed) ? c.record : nil
             // Build 9: a followed team gets a small mint ★ on its crest's corner (never touches the name).
             let mine = store.prefs.isFollowing(teamId: c.id, leagueKey: game.leagueKey)
-            let crest = TeamLogo(url: c.logoURL, size: 22.5, fallbackText: c.abbreviation)
+            let crest = TeamLogo(url: c.logoURL, size: 25.5, fallbackText: c.abbreviation)
                 .crestMenu(c, leagueKey: game.leagueKey, sport: game.sport)
                 .overlay(alignment: leading ? .topTrailing : .topLeading) {   // the corner facing the score, away from the name
                     if mine {
-                        Glyph(name: "star_on", size: 8).foregroundStyle(DS.mint)
+                        Glyph(name: "star_on", size: 9).foregroundStyle(DS.mint)
                             .padding(2).background(Circle().fill(DS.night))
                             .offset(x: leading ? 6 : -6, y: -5)
                             .accessibilityLabel(L.s("Following"))
                     }
                 }
-            HStack(spacing: 7) {
+            HStack(spacing: 8) {
                 if leading { Spacer(minLength: 0) }
                 if !leading { crest }
                 VStack(alignment: leading ? .trailing : .leading, spacing: 1) {
@@ -89,18 +89,18 @@ struct GameRow: View {
     }
 
     private var center: some View {
-        VStack(spacing: 2.5) {
+        VStack(spacing: 3.0) {
             if game.state == .pre || game.state == .postponed {
                 Text(game.state == .pre ? GameText.time(game.date) : GameText.status(game))
                     .font(.num(17, .bold)).foregroundStyle(game.state == .pre ? DS.pearl : DS.mist)
                     .lineLimit(1).minimumScaleFactor(0.6)
             } else {
-                HStack(spacing: 5) {
-                    SpoilerScore(text: game.leftSide?.score ?? "0", hidden: hidden, size: 17.5, tone: GameText.tone(game.leftSide, in: game), animated: true) {
+                HStack(spacing: 5.5) {
+                    SpoilerScore(text: game.leftSide?.score ?? "0", hidden: hidden, size: 19.5, tone: GameText.tone(game.leftSide, in: game), animated: true) {
                         store.revealed.insert(game.id)
                     }
                     Text("–").font(.num(16, .medium)).foregroundStyle(DS.slate)
-                    SpoilerScore(text: game.rightSide?.score ?? "0", hidden: hidden, size: 17.5, tone: GameText.tone(game.rightSide, in: game), animated: true) {
+                    SpoilerScore(text: game.rightSide?.score ?? "0", hidden: hidden, size: 19.5, tone: GameText.tone(game.rightSide, in: game), animated: true) {
                         store.revealed.insert(game.id)
                     }
                 }
@@ -108,25 +108,25 @@ struct GameRow: View {
                 if game.isLive {
                     MinuteBadge(game: game).pulseOnChange(game.competitors.map { $0.score ?? "" })
                 } else {
-                    Text(GameText.status(game)).font(.system(size: 9.0, weight: .semibold)).foregroundStyle(DS.slate)
+                    Text(GameText.status(game)).font(.system(size: 10.0, weight: .semibold)).foregroundStyle(DS.slate)
                         .lineLimit(1).minimumScaleFactor(0.6)
                 }
             }
             if game.isLive, game.sport == .baseball, let s = game.situation { BasesView(s: s) }
             if let sub = GameText.subStatus(game) {
-                Text(sub).font(.system(size: 9.0, weight: .medium)).foregroundStyle(Theme.tertiary).lineLimit(1).minimumScaleFactor(0.7)
+                Text(sub).font(.system(size: 10.0, weight: .medium)).foregroundStyle(Theme.tertiary).lineLimit(1).minimumScaleFactor(0.7)
             }
         }
     }
 
     /// UFC fights, F1 sessions, tennis matches, golf events.
     private var eventRow: some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: 5.5) {
             HStack {
                 Text(game.note ?? game.eventName ?? game.name).font(.rounded(13, .bold)).foregroundStyle(Theme.tertiary).lineLimit(1)
                 Spacer()
-                HStack(spacing: 3) {
-                    if game.isLive { Circle().fill(Theme.live).frame(width: 5, height: 5) }
+                HStack(spacing: 3.5) {
+                    if game.isLive { Circle().fill(Theme.live).frame(width: 5.5, height: 5.5) }
                     Text(game.state == .pre ? GameText.dayTime(game.date) : GameText.status(game))
                         .font(.rounded(12, .semibold)).foregroundStyle(Theme.secondary)
                 }
@@ -134,9 +134,9 @@ struct GameRow: View {
             let shown = game.competitors.count <= 2 ? game.competitors : Array(game.competitors.prefix(3))
             ForEach(Array(shown.enumerated()), id: \.offset) { idx, c in
                 let tone = hidden ? ResultTone.plain : GameText.tone(c, in: game)
-                HStack(spacing: 6.5) {
-                    if game.competitors.count > 2 { Text("\(idx + 1)").font(.rounded(12, .bold)).foregroundStyle(Theme.tertiary).frame(width: 13) }
-                    TeamLogo(url: c.headshotURL ?? c.logoURL, size: 21, fallbackText: c.abbreviation)
+                HStack(spacing: 7.5) {
+                    if game.competitors.count > 2 { Text("\(idx + 1)").font(.rounded(12, .bold)).foregroundStyle(Theme.tertiary).frame(width: 14.5) }
+                    TeamLogo(url: c.headshotURL ?? c.logoURL, size: 23.5, fallbackText: c.abbreviation)
                     Text(c.displayShort).font(.rounded(16, tone.weight(.medium))).lineLimit(1).opacity(tone.opacity)
                     if let r = c.record { Text(r).font(.rounded(12, .medium)).foregroundStyle(Theme.tertiary) }
                     Spacer()
@@ -144,16 +144,16 @@ struct GameRow: View {
                         Text(c.linescores.isEmpty ? (c.score ?? "") : c.linescores.joined(separator: " "))
                             .font(.num(16, tone.scoreWeight(.bold))).monospacedDigit().opacity(tone.opacity)
                     } else if hidden, game.state != .pre {
-                        I20Icon("eye.slash", size: 9.5, weight: .regular).foregroundStyle(Theme.tertiary)
+                        I20Icon("eye.slash", size: 10.5, weight: .regular).foregroundStyle(Theme.tertiary)
                     }
-                    if c.isWinner == true, !hidden { I20Icon("arrowtriangle.left.fill", size: 6.5) }
+                    if c.isWinner == true, !hidden { I20Icon("arrowtriangle.left.fill", size: 7.5) }
                 }
             }
             if game.competitors.count > 3 {
                 Text("+\(game.competitors.count - 3)").font(.rounded(11, .semibold)).foregroundStyle(Theme.tertiary)
             }
         }
-        .padding(.vertical, 8)
+        .padding(.vertical, 9)
         .contentShape(Rectangle())
         .onTapGesture { if hidden { store.revealed.insert(game.id) } }
     }
@@ -164,15 +164,15 @@ struct GameRow: View {
 struct MinuteBadge: View {
     let game: Game
     var body: some View {
-        VStack(spacing: 2.5) {
-            LiveClockPill(game: game, size: 9.5)
+        VStack(spacing: 3.0) {
+            LiveClockPill(game: game, size: 10.5)
             if game.sport == .soccer, let s = game.clockSeconds, s > 0 {
                 let f = min(1, s / (game.period ?? 1 > 2 ? 7200 : 5400))
                 ZStack(alignment: .leading) {
                     Capsule().fill(Color.white.opacity(0.08))
-                    Capsule().fill(LinearGradient(colors: [DS.coral.opacity(0.15), DS.coral], startPoint: .leading, endPoint: .trailing)).frame(width: 37 * f)
+                    Capsule().fill(LinearGradient(colors: [DS.coral.opacity(0.15), DS.coral], startPoint: .leading, endPoint: .trailing)).frame(width: 41.5 * f)
                 }
-                .frame(width: 37, height: 2)
+                .frame(width: 41.5, height: 2)
                 .environment(\.layoutDirection, .leftToRight)
                 .accessibilityHidden(true)
             }

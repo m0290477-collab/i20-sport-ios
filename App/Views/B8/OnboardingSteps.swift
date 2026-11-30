@@ -21,36 +21,36 @@ struct OnboardStepChrome<Content: View>: View {
         ScrollView(showsIndicators: false) {
             LazyVStack(alignment: .leading, spacing: 0) {
                 // The title scrolls away with the list; only back · progress · Skip stay pinned (on a solid bar).
-                VStack(spacing: 3) {
+                VStack(spacing: 3.5) {
                     Text(title).font(.rounded(30, .heavy)).multilineTextAlignment(.center)
                     Text(subtitle).font(.rounded(15, .medium)).foregroundStyle(Theme.secondary).multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity)
-                .padding(.top, 5).padding(.bottom, 6.5)
+                .padding(.top, 5.5).padding(.bottom, 7.5)
                 content()
             }
-                .padding(.horizontal, 13)
-                .padding(.bottom, 19)
+                .padding(.horizontal, 14.5)
+                .padding(.bottom, 21.5)
         }
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .top, spacing: 0) {
-            VStack(spacing: 8) {
-                HStack(spacing: 8) {
+            VStack(spacing: 9) {
+                HStack(spacing: 9) {
                     if let onBack {
-                        CircleIconButton(systemImage: "chevron.backward", size: 32) { onBack() }
+                        CircleIconButton(systemImage: "chevron.backward", size: 36) { onBack() }
                             .accessibilityLabel(L.s("Back"))
                     }
-                    HStack(spacing: 5) {
+                    HStack(spacing: 5.5) {
                         ForEach(1...3, id: \.self) { i in
-                            Capsule().fill(i <= step ? Theme.brand : Color.white.opacity(0.16)).frame(height: 4)
+                            Capsule().fill(i <= step ? Theme.brand : Color.white.opacity(0.16)).frame(height: 4.5)
                         }
                     }
                     .accessibilityElement().accessibilityLabel(L.f("Step %d of %d", step, 3))
                     if let onSkip {
                         Button { Haptics.select(); searching = false; onSkip() } label: {
                             Text(L.s("Skip")).font(.rounded(16, .bold)).foregroundStyle(.white)
-                                .padding(.horizontal, 13).frame(height: 32)
+                                .padding(.horizontal, 14.5).frame(height: 36)
                                 .background(Capsule().fill(Color.white.opacity(0.12)))
                                 .contentShape(Capsule())
                         }
@@ -58,30 +58,30 @@ struct OnboardStepChrome<Content: View>: View {
                         .accessibilityHint(L.s("Keeps what you follow now"))
                     }
                 }
-                .frame(minHeight: 32)
+                .frame(minHeight: 36)
             }
-            .padding(.horizontal, 13).padding(.top, 6.5).padding(.bottom, 8)
+            .padding(.horizontal, 14.5).padding(.top, 7.5).padding(.bottom, 9)
             .pinnedTopBar()
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: 8) {
+            VStack(spacing: 9) {
                 SearchField(text: $query, prompt: prompt, focused: $searching)
                 Button { Haptics.select(); searching = false; onNext() } label: {
-                    HStack(spacing: 6.5) {
+                    HStack(spacing: 7.5) {
                         Text(nextTitle).font(.rounded(19, .heavy))
                         if count > 0 {
                             Text("\(count)").font(.num(14, .black)).monospacedDigit()
-                                .padding(.horizontal, 6.5).padding(.vertical, 2)
+                                .padding(.horizontal, 7.5).padding(.vertical, 2)
                                 .background(Capsule().fill(Color.black.opacity(0.12)))
                         }
                     }
                     .foregroundStyle(.black)
-                    .frame(maxWidth: .infinity).padding(.vertical, 13)
+                    .frame(maxWidth: .infinity).padding(.vertical, 14.5)
                     .background(Capsule().fill(Color.white))
                 }
                 .buttonStyle(.plain)
             }
-            .padding(.horizontal, 13).padding(.top, 8).padding(.bottom, 6.5)
+            .padding(.horizontal, 14.5).padding(.top, 9).padding(.bottom, 7.5)
             .pinnedBottomBar()
         }
         .background { ScreenBackground(tint: Theme.brand) }
@@ -94,11 +94,11 @@ struct OnboardSection: View {
     /// Small inline spinner while more results are on their way (the list itself is never blank).
     var pending: Bool = false
     var body: some View {
-        HStack(spacing: 6.5) {
+        HStack(spacing: 7.5) {
             Text(title).font(.rounded(13, .heavy)).foregroundStyle(Theme.tertiary).textCase(.uppercase).tracking(L.isArabic ? 0 : 0.6)
             if pending { ProgressView().controlSize(.mini).tint(Theme.tertiary).accessibilityLabel(L.s("Searching…")) }
         }
-        .padding(.top, 14.5).padding(.bottom, 5)
+        .padding(.top, 16.5).padding(.bottom, 5.5)
     }
 }
 
@@ -125,14 +125,14 @@ struct LeaguePickStep: View {
                           onBack: onBack, onSkip: onSkip, onNext: onNext) {
             if list.isEmpty {
                 Text(L.s("No leagues found")).font(.rounded(17, .semibold)).foregroundStyle(Theme.secondary)
-                    .frame(maxWidth: .infinity).padding(.vertical, 32)
+                    .frame(maxWidth: .infinity).padding(.vertical, 36)
             }
             ForEach(list) { l in
                 let on = store.prefs.followedLeagues.contains(l.key)
                 Button { withAnimation(Theme.spring) { store.toggleLeague(l.key) } } label: {
-                    HStack(spacing: 11) {
-                        LeagueLogo(league: l, size: 27)
-                            .frame(width: 35, height: 35)
+                    HStack(spacing: 12.5) {
+                        LeagueLogo(league: l, size: 30.5)
+                            .frame(width: 39.5, height: 39.5)
                             .background(Circle().fill(Color.white.opacity(0.06)))
                         VStack(alignment: .leading, spacing: 1) {
                             Text(l.name(L.language)).font(.rounded(18, .bold)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
@@ -141,13 +141,13 @@ struct LeaguePickStep: View {
                         Spacer(minLength: 6)
                         StarDisc(on: on)
                     }
-                    .padding(.vertical, 5.5)
+                    .padding(.vertical, 6.0)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(l.name(L.language))
                 .accessibilityValue(on ? L.s("Following") : "")
-                Rectangle().fill(Theme.hairline).frame(height: 1).padding(.leading, 46.5)
+                Rectangle().fill(Theme.hairline).frame(height: 1).padding(.leading, 52.5)
             }
         }
     }
@@ -178,13 +178,13 @@ struct TeamPickStep: View {
             if !store.prefs.followedTeams.isEmpty, q.isEmpty {
                 OnboardSection(title: L.s("My Teams"))
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
+                    HStack(spacing: 9) {
                         ForEach(store.prefs.followedTeams) { t in
-                            VStack(spacing: 5) {
-                                TeamLogo(url: t.logoURL, size: 32, fallbackText: t.abbreviation)
+                            VStack(spacing: 5.5) {
+                                TeamLogo(url: t.logoURL, size: 36, fallbackText: t.abbreviation)
                                 Text(t.abbreviation).font(.rounded(12, .heavy)).lineLimit(1)
                             }
-                            .frame(width: 49.5)
+                            .frame(width: 55.5)
                         }
                     }
                 }
@@ -193,7 +193,7 @@ struct TeamPickStep: View {
                 if teamLeagues.isEmpty {
                     Text(L.s("Star a league first, or search for any team below."))
                         .font(.rounded(16, .semibold)).foregroundStyle(Theme.secondary)
-                        .frame(maxWidth: .infinity).padding(.vertical, 24)
+                        .frame(maxWidth: .infinity).padding(.vertical, 27)
                 }
                 ForEach(teamLeagues, id: \.self) { k in
                     if let l = LeagueCatalog.league(k) {
@@ -209,7 +209,7 @@ struct TeamPickStep: View {
                 if hits.isEmpty {
                     Text(stillLoading(pool) ? L.s("Searching…") : L.s("No teams found"))
                         .font(.rounded(16, .semibold)).foregroundStyle(Theme.secondary)
-                        .frame(maxWidth: .infinity).padding(.vertical, 19)
+                        .frame(maxWidth: .infinity).padding(.vertical, 21.5)
                 }
                 ForEach(Array(hits.prefix(40))) { t in teamRow(t) }
                 Color.clear.frame(height: 1)
@@ -243,21 +243,21 @@ struct TeamPickStep: View {
     }
 
     private func teamGrid(_ teams: [TeamInfo], loading: Bool) -> some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6.5), count: 4), spacing: 8) {
-            if loading { ForEach(0..<8, id: \.self) { _ in RoundedRectangle(cornerRadius: 14.5).fill(Color.white.opacity(0.05)).frame(height: 73.5) } }
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 7.5), count: 4), spacing: 9) {
+            if loading { ForEach(0..<8, id: \.self) { _ in RoundedRectangle(cornerRadius: 16.5).fill(Color.white.opacity(0.05)).frame(height: 82.5) } }
             ForEach(teams) { t in
                 let on = store.prefs.isFollowing(teamId: t.id, leagueKey: t.leagueKey)
                 Button { withAnimation(Theme.spring) { store.toggleTeam(t) } } label: {
-                    VStack(spacing: 5) {
-                        TeamLogo(url: t.logoURL, size: 32, fallbackText: t.abbreviation)
+                    VStack(spacing: 5.5) {
+                        TeamLogo(url: t.logoURL, size: 36, fallbackText: t.abbreviation)
                         Text(t.shortName).font(.rounded(12, .bold)).lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.8)
                     }
-                    .frame(maxWidth: .infinity, minHeight: 73.5)
-                    .padding(.horizontal, 3)
-                    .background(RoundedRectangle(cornerRadius: 14.5, style: .continuous).fill(on ? Theme.brand.opacity(0.22) : Color.white.opacity(0.05)))
-                    .overlay(RoundedRectangle(cornerRadius: 14.5, style: .continuous).strokeBorder(on ? Theme.brand : Color.white.opacity(0.06), lineWidth: on ? 2 : 1))
+                    .frame(maxWidth: .infinity, minHeight: 82.5)
+                    .padding(.horizontal, 3.5)
+                    .background(RoundedRectangle(cornerRadius: 16.5, style: .continuous).fill(on ? Theme.brand.opacity(0.22) : Color.white.opacity(0.05)))
+                    .overlay(RoundedRectangle(cornerRadius: 16.5, style: .continuous).strokeBorder(on ? Theme.brand : Color.white.opacity(0.06), lineWidth: on ? 2 : 1))
                     .overlay(alignment: .topTrailing) {
-                        if on { I20Icon("star.fill", size: 8, weight: .black).foregroundStyle(Theme.gold).padding(5.5) }
+                        if on { I20Icon("star.fill", size: 9, weight: .black).foregroundStyle(Theme.gold).padding(6.0) }
                     }
                     .contentShape(Rectangle())
                 }
@@ -271,8 +271,8 @@ struct TeamPickStep: View {
     private func teamRow(_ t: TeamInfo) -> some View {
         let on = store.prefs.isFollowing(teamId: t.id, leagueKey: t.leagueKey)
         return Button { withAnimation(Theme.spring) { store.toggleTeam(t) } } label: {
-            HStack(spacing: 11) {
-                TeamLogo(url: t.logoURL, size: 30.5, fallbackText: t.abbreviation)
+            HStack(spacing: 12.5) {
+                TeamLogo(url: t.logoURL, size: 34.5, fallbackText: t.abbreviation)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(t.name).font(.rounded(18, .bold)).lineLimit(1)
                     Text(LeagueCatalog.league(t.leagueKey)?.name(L.language) ?? "").font(.rounded(13, .semibold)).foregroundStyle(Theme.tertiary)
@@ -280,7 +280,7 @@ struct TeamPickStep: View {
                 Spacer(minLength: 6)
                 StarDisc(on: on)
             }
-            .padding(.vertical, 5)
+            .padding(.vertical, 5.5)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -317,7 +317,7 @@ struct PlayerPickStep: View {
                 OnboardSection(title: L.s("Results"))
                 if hits.isEmpty {
                     if searching { ForEach(0..<4, id: \.self) { _ in SkeletonRow() } }
-                    else { Text(L.s("No players found")).font(.rounded(16, .semibold)).foregroundStyle(Theme.secondary).frame(maxWidth: .infinity).padding(.vertical, 19) }
+                    else { Text(L.s("No players found")).font(.rounded(16, .semibold)).foregroundStyle(Theme.secondary).frame(maxWidth: .infinity).padding(.vertical, 21.5) }
                 }
                 ForEach(hits) { h in FollowHitRow(hit: h) }
             }
@@ -361,15 +361,15 @@ struct PlayerPickStep: View {
 /// Grey placeholder row while a search runs (never a spinner on its own).
 struct SkeletonRow: View {
     var body: some View {
-        HStack(spacing: 11) {
-            Circle().fill(Color.white.opacity(0.07)).frame(width: 41.5, height: 41.5)
-            VStack(alignment: .leading, spacing: 5.5) {
-                RoundedRectangle(cornerRadius: 3).fill(Color.white.opacity(0.08)).frame(width: 120, height: 11)
-                RoundedRectangle(cornerRadius: 3).fill(Color.white.opacity(0.05)).frame(width: 80, height: 9)
+        HStack(spacing: 12.5) {
+            Circle().fill(Color.white.opacity(0.07)).frame(width: 46.5, height: 46.5)
+            VStack(alignment: .leading, spacing: 6.0) {
+                RoundedRectangle(cornerRadius: 3.5).fill(Color.white.opacity(0.08)).frame(width: 135, height: 12.5)
+                RoundedRectangle(cornerRadius: 3.5).fill(Color.white.opacity(0.05)).frame(width: 90, height: 10)
             }
             Spacer()
         }
-        .padding(.vertical, 5)
+        .padding(.vertical, 5.5)
         .accessibilityHidden(true)
     }
 }

@@ -22,18 +22,18 @@ struct GoalReplayCard: View {
         let isHome = shot.teamId == homeId
         let color = isHome ? homeColor : awayColor
         let team = isHome ? game.home : game.away
-        VStack(alignment: .leading, spacing: 9.5) {
+        VStack(alignment: .leading, spacing: 10.5) {
             V2CardHeader(symbol: "play.rectangle.fill", tint: Theme.brand, title: L.s("Goal replay"), trailing: L.f("%d of %d", index + 1, goals.count))
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 5) {
+                HStack(spacing: 5.5) {
                     ForEach(Array(goals.enumerated()), id: \.offset) { i, g in
                         let home = g.teamId == homeId
                         Button { select(i) } label: {
-                            HStack(spacing: 4) {
+                            HStack(spacing: 4.5) {
                                 Text(clock(g)).font(.num(13, .heavy)).monospacedDigit()
                                 Text(surname(g.player)).font(.rounded(13, .bold)).lineLimit(1)
                             }
-                            .padding(.horizontal, 9).frame(height: 25.5)
+                            .padding(.horizontal, 10).frame(height: 28.5)
                             .foregroundStyle(i == index ? Color.black : .white)
                             .background(Capsule().fill(i == index ? Color.white : (home ? homeColor : awayColor).opacity(0.3)))
                         }
@@ -49,23 +49,23 @@ struct GoalReplayCard: View {
                         .onChange(of: p >= 1) { _, done in if done { start = nil } }
                 }
                 .aspectRatio(1.25, contentMode: .fit)
-                HStack(spacing: 5) {
-                    TeamLogo(url: team?.logoURL, size: 17.5, fallbackText: team?.abbreviation ?? "")
+                HStack(spacing: 5.5) {
+                    TeamLogo(url: team?.logoURL, size: 19.5, fallbackText: team?.abbreviation ?? "")
                     Text(clock(shot)).font(.num(14, .heavy)).monospacedDigit()
                 }
-                .padding(.horizontal, 8).padding(.vertical, 5)
+                .padding(.horizontal, 9).padding(.vertical, 5.5)
                 .background(Capsule().fill(.black.opacity(0.55)))
-                .padding(8)
+                .padding(9)
             }
             .environment(\.layoutDirection, .leftToRight)
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 3.5) {
                 Text((shot.ownGoal ? L.s("Own goal") + " · " : "") + shot.player).font(.rounded(20, .heavy))
                 Text(detailLine(shot)).font(.rounded(14, .semibold)).foregroundStyle(Theme.secondary)
             }
             HStack {
                 Button { replay() } label: {
                     Label(L.s("Replay"), systemImage: "arrow.counterclockwise").font(.rounded(15, .heavy))
-                        .padding(.horizontal, 13).frame(height: 32)
+                        .padding(.horizontal, 14.5).frame(height: 36)
                         .background(Capsule().fill(Theme.brand)).foregroundStyle(.black)
                 }
                 .buttonStyle(.plain)
@@ -123,12 +123,12 @@ struct ReplayPitch: View {
         Canvas { ctx, size in
             let w = size.width, h = size.height
             // Field: x 52.5…105 (half), y 0…68. Screen: goal line at the top.
-            let pad: CGFloat = 11
+            let pad: CGFloat = 12.5
             let field = CGRect(x: pad, y: pad + 34, width: w - pad * 2, height: h - pad * 2 - 34)
             func pt(_ x: Double, _ y: Double) -> CGPoint {
                 CGPoint(x: field.minX + CGFloat(y / 68) * field.width, y: field.minY + CGFloat((105 - x) / 52.5) * field.height)
             }
-            ctx.fill(Path(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: 14.5),
+            ctx.fill(Path(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: 16.5),
                      with: .linearGradient(Gradient(colors: [Color(red: 0.10, green: 0.36, blue: 0.20), Color(red: 0.06, green: 0.25, blue: 0.14)]),
                                            startPoint: .zero, endPoint: CGPoint(x: 0, y: h)))
             for i in 0..<6 where i % 2 == 0 {
@@ -142,13 +142,13 @@ struct ReplayPitch: View {
             let six = CGRect(x: pt(105, 24.84).x, y: field.minY, width: pt(105, 43.16).x - pt(105, 24.84).x, height: pt(99.5, 0).y - field.minY)
             ctx.stroke(Path(six), with: line, lineWidth: 1.4)
             let spot = pt(94, 34)
-            ctx.fill(Path(ellipseIn: CGRect(x: spot.x - 2, y: spot.y - 2, width: 3, height: 3)), with: line)
+            ctx.fill(Path(ellipseIn: CGRect(x: spot.x - 2, y: spot.y - 2, width: 3.5, height: 3.5)), with: line)
             var arc = Path()
             arc.addArc(center: spot, radius: field.width * CGFloat(9.15 / 68), startAngle: .degrees(37), endAngle: .degrees(143), clockwise: false)
             ctx.stroke(arc, with: line, lineWidth: 1.4)
             // Goal frame above the line.
             let gl = pt(105, 30.34), gr = pt(105, 37.66)
-            let goal = CGRect(x: gl.x, y: field.minY - 12, width: gr.x - gl.x, height: 9.5)
+            let goal = CGRect(x: gl.x, y: field.minY - 12, width: gr.x - gl.x, height: 10.5)
             ctx.stroke(Path(goal), with: .color(.white), lineWidth: 2)
             // Ball path.
             let from = pt(shot.x, shot.y)
@@ -164,18 +164,18 @@ struct ReplayPitch: View {
             for i in 1...24 { trail.addLine(to: bez(t * Double(i) / 24)) }
             ctx.stroke(trail, with: .color(color.opacity(0.95)), style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [6, 5]))
             // Shooter marker.
-            ctx.fill(Path(ellipseIn: CGRect(x: from.x - 9, y: from.y - 9, width: 14.5, height: 14.5)), with: .color(color))
-            ctx.stroke(Path(ellipseIn: CGRect(x: from.x - 9, y: from.y - 9, width: 14.5, height: 14.5)), with: .color(.white), lineWidth: 2)
+            ctx.fill(Path(ellipseIn: CGRect(x: from.x - 9, y: from.y - 9, width: 16.5, height: 16.5)), with: .color(color))
+            ctx.stroke(Path(ellipseIn: CGRect(x: from.x - 9, y: from.y - 9, width: 16.5, height: 16.5)), with: .color(.white), lineWidth: 2)
             // Ball.
             let b = bez(t)
-            let r: CGFloat = 5
+            let r: CGFloat = 5.5
             ctx.fill(Path(ellipseIn: CGRect(x: b.x - r, y: b.y - r, width: r * 2, height: r * 2)), with: .color(.white))
             ctx.stroke(Path(ellipseIn: CGRect(x: b.x - r, y: b.y - r, width: r * 2, height: r * 2)), with: .color(.black.opacity(0.5)), lineWidth: 1)
             // Goal mouth inset once the ball is in.
             if progress >= 1 {
                 let iw = min(w * 0.42, 170), ih = iw * 0.34
                 let inset = CGRect(x: w - iw - 12, y: h - ih - 30, width: iw, height: ih)
-                ctx.fill(Path(roundedRect: inset.insetBy(dx: -8, dy: -8).offsetBy(dx: 0, dy: 4), cornerRadius: 9.5), with: .color(.black.opacity(0.55)))
+                ctx.fill(Path(roundedRect: inset.insetBy(dx: -8, dy: -8).offsetBy(dx: 0, dy: 4), cornerRadius: 10.5), with: .color(.black.opacity(0.55)))
                 for i in 1..<8 {
                     var v = Path(); v.move(to: CGPoint(x: inset.minX + inset.width * CGFloat(i) / 8, y: inset.minY)); v.addLine(to: CGPoint(x: inset.minX + inset.width * CGFloat(i) / 8, y: inset.maxY))
                     ctx.stroke(v, with: .color(.white.opacity(0.12)), lineWidth: 0.6)
@@ -185,8 +185,8 @@ struct ReplayPitch: View {
                 ctx.stroke(frame, with: .color(.white), lineWidth: 2.5)
                 let fx = CGFloat((gy - 30.34) / 7.32), fz = CGFloat(min(max(shot.goalZ ?? 0.4, 0), 2.44) / 2.44)
                 let bp = CGPoint(x: inset.minX + inset.width * min(max(fx, 0.04), 0.96), y: inset.maxY - inset.height * min(max(fz, 0.08), 0.94))
-                ctx.fill(Path(ellipseIn: CGRect(x: bp.x - 6, y: bp.y - 6, width: 9.5, height: 9.5)), with: .color(color))
-                ctx.stroke(Path(ellipseIn: CGRect(x: bp.x - 6, y: bp.y - 6, width: 9.5, height: 9.5)), with: .color(.white), lineWidth: 2)
+                ctx.fill(Path(ellipseIn: CGRect(x: bp.x - 6, y: bp.y - 6, width: 10.5, height: 10.5)), with: .color(color))
+                ctx.stroke(Path(ellipseIn: CGRect(x: bp.x - 6, y: bp.y - 6, width: 10.5, height: 10.5)), with: .color(.white), lineWidth: 2)
             }
         }
         .accessibilityLabel(L.f("Goal by %@", shot.player))

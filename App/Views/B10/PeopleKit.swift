@@ -110,7 +110,7 @@ enum Links {
 struct PPFace: View {
     let urls: [URL]
     let name: String
-    var size: CGFloat = 35
+    var size: CGFloat = 39.5
     var ring: Color = Color.white.opacity(0.25)
     var body: some View {
         CachedImage(urls: urls, contentMode: .fill, fillAlignment: .top) {
@@ -130,18 +130,18 @@ struct PPChip: View {
     let text: String
     var flag: URL? = nil
     var body: some View {
-        HStack(spacing: 5) {
-            if let flag { CachedImage(flag, contentMode: .fill) { Color.white.opacity(0.2) }.frame(width: 14.5, height: 14.5).clipShape(Circle()) }
+        HStack(spacing: 5.5) {
+            if let flag { CachedImage(flag, contentMode: .fill) { Color.white.opacity(0.2) }.frame(width: 16.5, height: 16.5).clipShape(Circle()) }
             Text(text).font(.rounded(14, .bold)).lineLimit(1).minimumScaleFactor(0.8)
         }
-        .padding(.horizontal, 9).frame(height: 24)
+        .padding(.horizontal, 10).frame(height: 27)
         .i20Glass(Capsule())
     }
 }
 
 /// Simple wrapping layout for chips.
 struct FlowRow: Layout {
-    var spacing: CGFloat = 6.5
+    var spacing: CGFloat = 7.5
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let w = proposal.width ?? 360
         var x: CGFloat = 0, y: CGFloat = 0, row: CGFloat = 0
@@ -173,11 +173,11 @@ struct PPCard<Content: View>: View {
     var tint: Color = DS.mint
     @ViewBuilder var content: () -> Content
     var body: some View {
-        VStack(alignment: .leading, spacing: 9.5) {
+        VStack(alignment: .leading, spacing: 10.5) {
             // A long trailing note goes on its own line under the title, so the title never truncates (build 10).
             let longNote = (trailing?.count ?? 0) > 18
-            HStack(spacing: 8) {
-                I20Icon(symbol, size: 13.5, weight: .bold).foregroundStyle(tint)
+            HStack(spacing: 9) {
+                I20Icon(symbol, size: 15.0, weight: .bold).foregroundStyle(tint)
                 Text(title).font(.rounded(19, .heavy)).lineLimit(1).minimumScaleFactor(0.8).layoutPriority(1)
                 Spacer(minLength: 6)
                 if let trailing, !longNote { Text(trailing).font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary).lineLimit(1).minimumScaleFactor(0.75) }
@@ -188,9 +188,9 @@ struct PPCard<Content: View>: View {
             }
             content()
         }
-        .padding(13)
+        .padding(14.5)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassCard(radius: 21)
+        .glassCard(radius: 23.5)
     }
 }
 
@@ -206,10 +206,10 @@ struct PPGameRow: View {
     let action: () -> Void
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 8) {
+            HStack(spacing: 9) {
                 Text(date.map { $0.formatted(.dateTime.day().month(.abbreviated).locale(L.language.locale)) } ?? "").font(.rounded(13, .semibold)).foregroundStyle(Theme.tertiary)
-                    .frame(width: 41.5, alignment: .leading).lineLimit(1).minimumScaleFactor(0.7)
-                TeamLogo(url: crest, size: 21, fallbackText: String(opponent.prefix(3)))
+                    .frame(width: 46.5, alignment: .leading).lineLimit(1).minimumScaleFactor(0.7)
+                TeamLogo(url: crest, size: 23.5, fallbackText: String(opponent.prefix(3)))
                 VStack(alignment: .leading, spacing: 1) {
                     // Build 13: the opponent is dimmed when it lost (the score reads "ours–theirs").
                     let opp = ResultTone.pair(text: score).1
@@ -218,13 +218,13 @@ struct PPGameRow: View {
                     if !sub.isEmpty { Text(sub).font(.rounded(12, .semibold)).foregroundStyle(Theme.secondary).lineLimit(1) }
                 }
                 Spacer(minLength: 6)
-                ToneScore(text: score, size: 13.5)
+                ToneScore(text: score, size: 15.0)
                 if let pill {
-                    Text(pill.0).font(.num(14, .heavy)).foregroundStyle(.black).frame(minWidth: 30.5).padding(.vertical, 3)
-                        .background(RoundedRectangle(cornerRadius: 6.5, style: .continuous).fill(pill.1))
+                    Text(pill.0).font(.num(14, .heavy)).foregroundStyle(.black).frame(minWidth: 34.5).padding(.vertical, 3.5)
+                        .background(RoundedRectangle(cornerRadius: 7.5, style: .continuous).fill(pill.1))
                 }
             }
-            .frame(minHeight: 37).contentShape(Rectangle())
+            .frame(minHeight: 41.5).contentShape(Rectangle())
         }
         .buttonStyle(PressableRowStyle())
     }
@@ -244,13 +244,13 @@ struct PPTile: View {
     let value: String
     let label: String
     var body: some View {
-        VStack(alignment: .leading, spacing: 2.5) {
+        VStack(alignment: .leading, spacing: 3.0) {
             Text(label).font(.rounded(12, .semibold)).foregroundStyle(Theme.secondary).lineLimit(2).minimumScaleFactor(0.8)
             Text(value).font(.num(24, .heavy)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
         }
-        .frame(maxWidth: .infinity, minHeight: 51, alignment: .topLeading)
-        .padding(9.5)
-        .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(Color.white.opacity(0.06)))
+        .frame(maxWidth: .infinity, minHeight: 57.5, alignment: .topLeading)
+        .padding(10.5)
+        .background(RoundedRectangle(cornerRadius: 14.5, style: .continuous).fill(Color.white.opacity(0.06)))
     }
 }
 
@@ -260,28 +260,28 @@ struct PPTrophy: View {
     let years: String
     var count: Int = 1
     var body: some View {
-        VStack(spacing: 4) {
+        VStack(spacing: 4.5) {
             ZStack(alignment: .topTrailing) {
                 // Build 11: the real trophy's photo on its dark tile; our icon when there is no free photo.
                 if let asset = TrophyPhotos.asset(for: name) {
                     Image(asset).resizable().scaledToFill()
-                        .frame(width: 51, height: 51)
-                        .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Theme.gold.opacity(0.22), lineWidth: 0.7))
+                        .frame(width: 57.5, height: 57.5)
+                        .clipShape(RoundedRectangle(cornerRadius: 12.5, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 12.5, style: .continuous).strokeBorder(Theme.gold.opacity(0.22), lineWidth: 0.7))
                         .accessibilityHidden(true)
                 } else {
-                    I20Icon("trophy.fill", size: 21, weight: .bold).foregroundStyle(LinearGradient(colors: [Theme.gold, Color(red: 0.8, green: 0.6, blue: 0.2)], startPoint: .top, endPoint: .bottom))
-                        .frame(width: 51, height: 51)
-                        .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color(red: 21/255, green: 25/255, blue: 27/255)))
+                    I20Icon("trophy.fill", size: 23.5, weight: .bold).foregroundStyle(LinearGradient(colors: [Theme.gold, Color(red: 0.8, green: 0.6, blue: 0.2)], startPoint: .top, endPoint: .bottom))
+                        .frame(width: 57.5, height: 57.5)
+                        .background(RoundedRectangle(cornerRadius: 12.5, style: .continuous).fill(Color(red: 21/255, green: 25/255, blue: 27/255)))
                 }
-                if count > 1 { Text("×\(count)").font(.num(11, .heavy)).padding(.horizontal, 4).padding(.vertical, 1).background(Capsule().fill(Color.black.opacity(0.75))).offset(x: 6.5, y: -4) }
+                if count > 1 { Text("×\(count)").font(.num(11, .heavy)).padding(.horizontal, 4.5).padding(.vertical, 1).background(Capsule().fill(Color.black.opacity(0.75))).offset(x: 7.5, y: -4.5) }
             }
             Text(L.s(name)).font(.rounded(12, .bold)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8)
             Text(years).font(.num(11, .semibold)).foregroundStyle(Theme.gold).lineLimit(1).minimumScaleFactor(0.7)
         }
-        .frame(maxWidth: .infinity, minHeight: 105.5, alignment: .top)
-        .padding(.vertical, 6.5).padding(.horizontal, 3)
-        .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(Color.white.opacity(0.05)))
+        .frame(maxWidth: .infinity, minHeight: 118.5, alignment: .top)
+        .padding(.vertical, 7.5).padding(.horizontal, 3.5)
+        .background(RoundedRectangle(cornerRadius: 14.5, style: .continuous).fill(Color.white.opacity(0.05)))
     }
     /// "2015/2016" → "16"; several seasons → "11 · 13 · 16" (at most 4, then "+n"). Build 11: only the years are
     /// read from a season label, so "2018 UAE" / "2017 Japan" (Club World Cup hosts) give "17 · 18", never "apan".
@@ -309,8 +309,8 @@ struct PPCareerRow: View {
     let action: () -> Void
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 9.5) {
-                TeamLogo(url: crest, size: 24, fallbackText: String(team.prefix(3)))
+            HStack(spacing: 10.5) {
+                TeamLogo(url: crest, size: 27, fallbackText: String(team.prefix(3)))
                 VStack(alignment: .leading, spacing: 1) {
                     Text(team).font(.rounded(16, .bold)).lineLimit(1)
                     Text(years).font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary).lineLimit(1)
@@ -323,7 +323,7 @@ struct PPCareerRow: View {
                     }
                 }
             }
-            .frame(minHeight: 38.5).contentShape(Rectangle())
+            .frame(minHeight: 43.5).contentShape(Rectangle())
         }
         .buttonStyle(PressableRowStyle())
     }
@@ -341,7 +341,7 @@ struct PPSkeleton: View {
                 EmptyCard(title: L.s("Details aren't available right now"), subtitle: L.s("We'll show them as soon as they arrive."),
                           buttonTitle: retry == nil ? nil : L.s("Try again"), action: retry).card()
             } else {
-                VStack(spacing: 9.5) { SkeletonCard(lines: 3); SkeletonCard(lines: 4); SkeletonCard(lines: 3) }
+                VStack(spacing: 10.5) { SkeletonCard(lines: 3); SkeletonCard(lines: 4); SkeletonCard(lines: 3) }
             }
         }
         .task { try? await Task.sleep(for: .seconds(3)); expired = true }

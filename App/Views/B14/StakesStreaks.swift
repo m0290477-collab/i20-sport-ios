@@ -6,12 +6,12 @@ struct StreakChip: View {
     let fact: StreakFact
     var body: some View {
         let c: Color = fact.tone == .good ? DS.mint : (fact.tone == .bad ? DS.coralText : DS.mist)
-        HStack(spacing: 5) {
-            I20Icon(fact.symbol, size: 9, weight: .bold)
-            Text(fact.text).font(.system(size: 10.5, weight: .semibold)).fixedSize()
+        HStack(spacing: 5.5) {
+            I20Icon(fact.symbol, size: 10, weight: .bold)
+            Text(fact.text).font(.system(size: 12.0, weight: .semibold)).fixedSize()
         }
         .foregroundStyle(c)
-        .padding(.horizontal, 8).frame(height: 22.5)
+        .padding(.horizontal, 9).frame(height: 25.5)
         .background(Capsule().fill(c.opacity(0.13)))
         .overlay(Capsule().stroke(c.opacity(0.26), lineWidth: 1))
         .accessibilityElement(children: .combine)
@@ -22,7 +22,7 @@ struct StreakChip: View {
 struct StreakChips: View {
     let facts: [StreakFact]
     var body: some View {
-        FlowRow(spacing: 6.5) { ForEach(facts) { StreakChip(fact: $0) } }
+        FlowRow(spacing: 7.5) { ForEach(facts) { StreakChip(fact: $0) } }
     }
 }
 
@@ -47,21 +47,21 @@ struct StakesLine: View {
     var body: some View {
         if stakes.settled {
             Text(L.f("Stays %@ whatever the result", Ordinal.text(stakes.rank)))
-                .font(.system(size: 11.0, weight: .semibold)).foregroundStyle(DS.mist)
+                .font(.system(size: 12.5, weight: .semibold)).foregroundStyle(DS.mist)
         } else {
-            FlowRow(spacing: 5) {
+            FlowRow(spacing: 5.5) {
                 ForEach(stakes.outcomes) { o in
                     let c: Color = o.result == .w ? DS.mint : (o.result == .l ? DS.coralText : DS.mist)
-                    HStack(spacing: 4) {
+                    HStack(spacing: 4.5) {
                         Text(Stakes.label(o.result)).font(.system(size: compact ? 12 : 13, weight: .heavy)).foregroundStyle(c)
                         Text(L.isArabic ? "←" : "→").font(.system(size: compact ? 12 : 13, weight: .bold)).foregroundStyle(DS.slate)
                         Text(Ordinal.text(o.rank)).font(.num(compact ? 13 : 14, .heavy)).foregroundStyle(DS.pearl)
                         if o.zoneChanged, let z = o.zone {
-                            Circle().fill(Color(hex: o.zoneHex ?? "7C878D")).frame(width: 5, height: 5)
+                            Circle().fill(Color(hex: o.zoneHex ?? "7C878D")).frame(width: 5.5, height: 5.5)
                             Text(z).font(.system(size: compact ? 11.5 : 12.5, weight: .semibold)).foregroundStyle(DS.mist).fixedSize()
                         }
                     }
-                    .padding(.horizontal, 7).frame(height: compact ? 26 : 28)
+                    .padding(.horizontal, 8).frame(height: compact ? 26 : 28)
                     .background(Capsule().fill(c.opacity(0.10)))
                     .fixedSize()
                 }
@@ -89,18 +89,18 @@ struct StakesCard: View {
         let facts = sides.map { c in (c, store.teamPage(game.leagueKey, c.id).map { StreakFacts.facts(teamId: c.id, schedule: $0.schedule, sport: game.sport, max: 3) } ?? []) }
         Group {
             if !stakes.isEmpty || facts.contains(where: { !$0.1.isEmpty }) {
-                VStack(alignment: .leading, spacing: 11) {
+                VStack(alignment: .leading, spacing: 12.5) {
                     V2CardHeader(symbol: "scalemass.fill", tint: DS.champagne, title: L.s("What's at stake"),
                                  trailing: stakes.isEmpty ? nil : L.s("If other results stay the same"))
                     ForEach(sides) { c in
                         let st = stakes.first { $0.0.id == c.id }?.1
                         let fs = facts.first { $0.0.id == c.id }?.1 ?? []
                         if st != nil || !fs.isEmpty {
-                            VStack(alignment: .leading, spacing: 6.5) {
-                                HStack(spacing: 6.5) {
-                                    TeamLogo(url: c.logoURL, size: 19, fallbackText: c.abbreviation)
-                                    Text(c.displayShort).font(.system(size: 13, weight: .bold)).foregroundStyle(DS.pearl).lineLimit(1)
-                                    if let st { Text(L.f("now %@", Ordinal.text(st.rank))).font(.system(size: 10.0, weight: .semibold)).foregroundStyle(DS.slate) }
+                            VStack(alignment: .leading, spacing: 7.5) {
+                                HStack(spacing: 7.5) {
+                                    TeamLogo(url: c.logoURL, size: 21.5, fallbackText: c.abbreviation)
+                                    Text(c.displayShort).font(.system(size: 14.5, weight: .bold)).foregroundStyle(DS.pearl).lineLimit(1)
+                                    if let st { Text(L.f("now %@", Ordinal.text(st.rank))).font(.system(size: 11.0, weight: .semibold)).foregroundStyle(DS.slate) }
                                     Spacer(minLength: 0)
                                 }
                                 if let st { StakesLine(stakes: st) }
@@ -153,10 +153,10 @@ struct ResultFactsCard: View {
         }.filter { !$0.1.isEmpty }
         Group {
             if !rows.isEmpty {
-                VStack(alignment: .leading, spacing: 9.5) {
+                VStack(alignment: .leading, spacing: 10.5) {
                     if list.count == 1, let w = list.first {
-                        HStack(spacing: 6.5) {
-                            TeamLogo(url: w.logoURL, size: 17.5, fallbackText: w.abbreviation)
+                        HStack(spacing: 7.5) {
+                            TeamLogo(url: w.logoURL, size: 19.5, fallbackText: w.abbreviation)
                             Text(L.f("%@ by the numbers", w.displayShort)).font(.rounded(17, .heavy)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.8)
                             Spacer(minLength: 0)
                         }
@@ -164,10 +164,10 @@ struct ResultFactsCard: View {
                     } else {
                         Text(L.s("By the numbers")).font(.rounded(17, .heavy)).foregroundStyle(DS.pearl)
                         ForEach(rows, id: \.0.id) { r in
-                            VStack(alignment: .leading, spacing: 5) {
-                                HStack(spacing: 6.5) {
-                                    TeamLogo(url: r.0.logoURL, size: 16, fallbackText: r.0.abbreviation)
-                                    Text(r.0.displayShort).font(.system(size: 11.5, weight: .bold)).foregroundStyle(DS.mist).lineLimit(1)
+                            VStack(alignment: .leading, spacing: 5.5) {
+                                HStack(spacing: 7.5) {
+                                    TeamLogo(url: r.0.logoURL, size: 18, fallbackText: r.0.abbreviation)
+                                    Text(r.0.displayShort).font(.system(size: 13.0, weight: .bold)).foregroundStyle(DS.mist).lineLimit(1)
                                 }
                                 StreakChips(facts: r.1)
                             }

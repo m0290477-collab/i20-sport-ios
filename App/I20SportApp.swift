@@ -39,6 +39,7 @@ struct I20SportApp: App {
                 .onChange(of: deepLink.url) { _, u in if let u { deepLink.url = nil; handle(u) } }
                 .task {
                     Task.detached(priority: .utility) { await TeamNamesLoader.refresh() }
+                    AppIcons.resetRemoved()
                     #if DEBUG
                     if let screen = ScreenRouter.requested, screen != "liveactivity", screen != "widgets" {
                         await ScreenRouter.apply(screen, store: store, router: router)

@@ -4,7 +4,7 @@ import SwiftUI
 struct NotifyBellButton: View {
     @Environment(DataStore.self) private var store
     let target: NotifyTarget
-    var size: CGFloat = 35
+    var size: CGFloat = 39.5
     var disabled: Bool = false
     @State private var showSheet = false
     static var debugShown = false
@@ -91,17 +91,17 @@ struct NotifySheet: View {
     var body: some View {
         VStack(spacing: 0) {
             ScrollView {
-                VStack(spacing: 9.5) {
+                VStack(spacing: 10.5) {
                     head
                     if ended {
                         Text(L.s("This game has ended. No more alerts for it."))
                             .font(.rounded(15, .semibold)).foregroundStyle(Theme.secondary).multilineTextAlignment(.center)
-                            .frame(maxWidth: .infinity).padding(.vertical, 14.5)
+                            .frame(maxWidth: .infinity).padding(.vertical, 16.5)
                     }
                     if !ended { GroupCard {
                         ForEach(Array(events.enumerated()), id: \.element.id) { i, ev in
                             if i > 0 { RowDivider() }
-                            HStack(spacing: 9.5) {
+                            HStack(spacing: 10.5) {
                                 IconChip(symbol: ev.symbol, tint: ev.tint)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(ev.title).font(.rounded(16, .semibold))
@@ -114,12 +114,12 @@ struct NotifySheet: View {
                                 }))
                                 .labelsHidden()
                             }
-                            .padding(.horizontal, 11).padding(.vertical, 8)
+                            .padding(.horizontal, 12.5).padding(.vertical, 9)
                         }
                     } }
                     if case .game(let g) = target, g.sport.isTeamSport, !ended {
                         GroupCard {
-                            HStack(spacing: 9.5) {
+                            HStack(spacing: 10.5) {
                                 IconChip(symbol: "rectangle.inset.filled", tint: Theme.brand)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(L.s("Live pin too")).font(.rounded(16, .semibold))
@@ -128,18 +128,18 @@ struct NotifySheet: View {
                                 Spacer(minLength: 6)
                                 Toggle("", isOn: $liveActivity).labelsHidden()
                             }
-                            .padding(.horizontal, 11).padding(.vertical, 8)
+                            .padding(.horizontal, 12.5).padding(.vertical, 9)
                         }
                     }
                     if denied {
                         Text(L.s("Notifications are off for i24 Sport in the phone's Settings."))
-                            .font(.rounded(13, .semibold)).foregroundStyle(Theme.live).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 5)
+                            .font(.rounded(13, .semibold)).foregroundStyle(Theme.live).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 5.5)
                     } else if case .game = target, !ended {
                         Text(L.s("Ends by itself after full time."))
-                            .font(.rounded(13, .medium)).foregroundStyle(Theme.tertiary).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 5)
+                            .font(.rounded(13, .medium)).foregroundStyle(Theme.tertiary).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 5.5)
                     }
                 }
-                .padding(.horizontal, 11).padding(.top, 14.5).padding(.bottom, 9.5)
+                .padding(.horizontal, 12.5).padding(.top, 16.5).padding(.bottom, 10.5)
             }
             buttons
         }
@@ -155,21 +155,21 @@ struct NotifySheet: View {
     }
 
     private var head: some View {
-        VStack(spacing: 6.5) {
+        VStack(spacing: 7.5) {
             switch target {
             case .game(let g) where g.sport.isTeamSport && g.competitors.count == 2:
-                HStack(spacing: 11) {
-                    TeamLogo(url: g.leftSide?.logoURL, size: 27, fallbackText: g.leftSide?.abbreviation ?? "")
-                    I20Icon(subscribed ? "bell.fill" : "bell", size: 13, weight: .bold).foregroundStyle(Theme.brand)
-                    TeamLogo(url: g.rightSide?.logoURL, size: 27, fallbackText: g.rightSide?.abbreviation ?? "")
+                HStack(spacing: 12.5) {
+                    TeamLogo(url: g.leftSide?.logoURL, size: 30.5, fallbackText: g.leftSide?.abbreviation ?? "")
+                    I20Icon(subscribed ? "bell.fill" : "bell", size: 14.5, weight: .bold).foregroundStyle(Theme.brand)
+                    TeamLogo(url: g.rightSide?.logoURL, size: 30.5, fallbackText: g.rightSide?.abbreviation ?? "")
                 }
                 .environment(\.layoutDirection, .leftToRight)
             case .team(let t):
-                TeamLogo(url: t.logoURL, size: 32, fallbackText: t.abbreviation)
+                TeamLogo(url: t.logoURL, size: 36, fallbackText: t.abbreviation)
             case .league(let k):
-                LeagueLogo(league: LeagueCatalog.league(k), size: 32)
+                LeagueLogo(league: LeagueCatalog.league(k), size: 36)
             default:
-                I20Icon("bell.fill", size: 17.5, weight: .bold).foregroundStyle(Theme.brand)
+                I20Icon("bell.fill", size: 19.5, weight: .bold).foregroundStyle(Theme.brand)
             }
             Text(title).font(.rounded(20, .heavy)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8)
             Text(subtitle).font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary).lineLimit(1).minimumScaleFactor(0.8)
@@ -178,11 +178,11 @@ struct NotifySheet: View {
     }
 
     private var buttons: some View {
-        VStack(spacing: 6.5) {
+        VStack(spacing: 7.5) {
             if !ended { Button { Task { await save() } } label: {
                 Text(subscribed ? L.s("Save") : L.s("Notify me"))
                     .font(.rounded(17, .heavy)).foregroundStyle(.black)
-                    .frame(maxWidth: .infinity).padding(.vertical, 11)
+                    .frame(maxWidth: .infinity).padding(.vertical, 12.5)
                     .background(Capsule().fill(kinds.isEmpty ? Color.white.opacity(0.3) : Theme.brand))
             }
             .buttonStyle(.plain)
@@ -197,12 +197,12 @@ struct NotifySheet: View {
                     dismiss()
                 } label: {
                     Text(L.s("Stop notifications")).font(.rounded(15, .bold)).foregroundStyle(Theme.live)
-                        .frame(maxWidth: .infinity).padding(.vertical, 6.5)
+                        .frame(maxWidth: .infinity).padding(.vertical, 7.5)
                 }
                 .buttonStyle(.plain)
             }
         }
-        .padding(.horizontal, 13).padding(.top, 6.5).padding(.bottom, 9.5)
+        .padding(.horizontal, 14.5).padding(.top, 7.5).padding(.bottom, 10.5)
         .background(DS.night)
     }
 
@@ -244,13 +244,13 @@ struct SubscriptionsSection: View {
         GroupLabel(text: L.s("Games & leagues"))
         GroupCard {
             if subs.isEmpty {
-                HStack(spacing: 9.5) {
+                HStack(spacing: 10.5) {
                     IconChip(symbol: "bell", tint: Theme.tertiary)
                     Text(L.s("Tap the bell on a game, league or team to get its alerts."))
                         .font(.rounded(14, .medium)).foregroundStyle(Theme.secondary)
                     Spacer(minLength: 0)
                 }
-                .padding(11)
+                .padding(12.5)
             }
             ForEach(Array(subs.enumerated()), id: \.element.id) { i, s in
                 if i > 0 { RowDivider() }
@@ -258,7 +258,7 @@ struct SubscriptionsSection: View {
             }
         }
         Text(L.s("Game alerts end by themselves after full time. Swipe left to remove."))
-            .font(.rounded(13, .medium)).foregroundStyle(Theme.tertiary).padding(.horizontal, 13).frame(maxWidth: .infinity, alignment: .leading)
+            .font(.rounded(13, .medium)).foregroundStyle(Theme.tertiary).padding(.horizontal, 14.5).frame(maxWidth: .infinity, alignment: .leading)
     }
 
     static var debugOpen: Bool {
@@ -273,27 +273,27 @@ struct SubscriptionsSection: View {
 private struct SubscriptionRow: View {
     let sub: AlertSub
     var body: some View {
-        HStack(spacing: 9.5) {
+        HStack(spacing: 10.5) {
             ZStack {
                 if sub.scope == .game, let l2 = sub.logo2URL {
-                    TeamLogo(url: sub.logoURL, size: 17.5).offset(x: -5, y: -4)
-                    TeamLogo(url: l2, size: 17.5).offset(x: 5, y: 4)
+                    TeamLogo(url: sub.logoURL, size: 19.5).offset(x: -5.5, y: -4.5)
+                    TeamLogo(url: l2, size: 19.5).offset(x: 5.5, y: 4.5)
                 } else {
-                    TeamLogo(url: sub.logoURL, size: 21)
+                    TeamLogo(url: sub.logoURL, size: 23.5)
                 }
             }
-            .frame(width: 27, height: 27)
-            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.white.opacity(0.07)))
+            .frame(width: 30.5, height: 30.5)
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.white.opacity(0.07)))
             VStack(alignment: .leading, spacing: 2) {
                 Text(sub.title).font(.rounded(16, .semibold)).lineLimit(1)
                 Text(detail).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary).lineLimit(1)
             }
             Spacer(minLength: 6)
             Text(scopeLabel).font(.rounded(12, .bold)).foregroundStyle(Theme.brand)
-                .padding(.horizontal, 6.5).padding(.vertical, 3)
+                .padding(.horizontal, 7.5).padding(.vertical, 3.5)
                 .background(Capsule().fill(Theme.brand.opacity(0.14)))
         }
-        .padding(11)
+        .padding(12.5)
         .contentShape(Rectangle())
     }
 
@@ -328,8 +328,8 @@ struct SwipeToRemoveRow<Content: View>: View {
                 Haptics.select()
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { onRemove() }
             } label: {
-                VStack(spacing: 2.5) {
-                    I20Icon("trash.fill", size: 13, weight: .bold)
+                VStack(spacing: 3.0) {
+                    I20Icon("trash.fill", size: 14.5, weight: .bold)
                     Text(L.s("Remove")).font(.rounded(12, .bold))
                 }
                 .foregroundStyle(.white)

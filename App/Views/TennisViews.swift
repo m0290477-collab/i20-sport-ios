@@ -24,7 +24,7 @@ enum TennisGrid {
 /// Flags for a singles player (one) or a doubles pair (two, stacked).
 struct TennisFlags: View {
     let c: Competitor
-    var width: CGFloat = 17.5
+    var width: CGFloat = 19.5
     var body: some View {
         let flags = c.flags ?? (c.logoURL.map { [$0] } ?? [])
         Group {
@@ -53,7 +53,7 @@ struct TennisSetCells: View {
     let game: Game
     let index: Int
     var cell: CGFloat = 20
-    var size: CGFloat = 13
+    var size: CGFloat = 14.5
     var body: some View {
         let c = game.competitors[index]
         HStack(spacing: 2) {
@@ -84,18 +84,18 @@ struct TennisRow: View {
     private var hidden: Bool { store.scoreHidden(game) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5.5) {
-            HStack(spacing: 5) {
+        VStack(alignment: .leading, spacing: 6.0) {
+            HStack(spacing: 5.5) {
                 Text(game.note ?? "").font(.rounded(13, .bold)).foregroundStyle(Theme.tertiary).lineLimit(1)
                 Spacer(minLength: 8)
-                if game.isLive { Circle().fill(Theme.live).frame(width: 5, height: 5) }
+                if game.isLive { Circle().fill(Theme.live).frame(width: 5.5, height: 5.5) }
                 Text(game.state == .pre ? GameText.dayTime(game.date) : GameText.status(game))
                     .font(.rounded(12, .semibold)).foregroundStyle(game.isLive ? Theme.live : Theme.secondary)
                     .lineLimit(1).fixedSize()
-                    .padding(.trailing, 11)    // sits over the set grid, not over the arrow column
+                    .padding(.trailing, 12.5)    // sits over the set grid, not over the arrow column
             }
             ForEach(Array(game.competitors.prefix(2).enumerated()), id: \.offset) { i, c in
-                HStack(spacing: 6.5) {
+                HStack(spacing: 7.5) {
                     TennisFlags(c: c)
                     Text(c.pairName ?? c.shortName)
                         .font(.rounded(16, (hidden ? ResultTone.plain : GameText.tone(c, in: game)).weight(.medium)))
@@ -105,23 +105,23 @@ struct TennisRow: View {
                     Spacer(minLength: 6)
                     if game.state != .pre {
                         if hidden {
-                            I20Icon("eye.slash", size: 9.5, weight: .regular).foregroundStyle(Theme.tertiary)
+                            I20Icon("eye.slash", size: 10.5, weight: .regular).foregroundStyle(Theme.tertiary)
                         } else {
                             TennisSetCells(game: game, index: i).layoutPriority(2)
                         }
                     }
                     Group {
-                        if c.isWinner == true, !hidden { I20Icon("arrowtriangle.left.fill", size: 6.5, weight: .bold) }
+                        if c.isWinner == true, !hidden { I20Icon("arrowtriangle.left.fill", size: 7.5, weight: .bold) }
                         else { Color.clear }
                     }
-                    .frame(width: 8)
+                    .frame(width: 9)
                 }
-                .frame(minHeight: 21)
+                .frame(minHeight: 23.5)
                 .opacity((hidden ? ResultTone.plain : GameText.tone(c, in: game)).opacity)
             }
         }
         .environment(\.layoutDirection, .leftToRight)
-        .padding(.vertical, 8)
+        .padding(.vertical, 9)
         .contentShape(Rectangle())
         .onTapGesture { if hidden { store.revealed.insert(game.id) } }
     }
@@ -132,8 +132,8 @@ struct TennisScoreCard: View {
     let game: Game
     let hidden: Bool
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6.5) {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 7.5) {
                 Text(game.note ?? "").font(.rounded(14, .bold)).foregroundStyle(Theme.secondary).lineLimit(1)
                 Spacer(minLength: 6)
                 HStack(spacing: 2) {
@@ -143,22 +143,22 @@ struct TennisScoreCard: View {
                     }
                 }
                 .fixedSize()
-                Color.clear.frame(width: 11)
+                Color.clear.frame(width: 12.5)
             }
             ForEach(Array(game.competitors.prefix(2).enumerated()), id: \.offset) { i, c in
-                HStack(spacing: 8) {
-                    TennisFlags(c: c, width: 22.5)
+                HStack(spacing: 9) {
+                    TennisFlags(c: c, width: 25.5)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(c.pairName ?? c.name).font(.rounded(17, (hidden ? ResultTone.plain : GameText.tone(c, in: game)).weight(.semibold))).lineLimit(1).minimumScaleFactor(0.7)
                         if c.pairName != nil { Text(c.name).font(.rounded(12, .medium)).foregroundStyle(Theme.tertiary).lineLimit(1).minimumScaleFactor(0.7) }
                     }
                     Spacer(minLength: 6)
-                    if !hidden, game.state != .pre { TennisSetCells(game: game, index: i, cell: 26, size: 16).layoutPriority(2) }
+                    if !hidden, game.state != .pre { TennisSetCells(game: game, index: i, cell: 26, size: 18).layoutPriority(2) }
                     Group {
-                        if c.isWinner == true, !hidden { I20Icon("trophy.fill", size: 9).foregroundStyle(Theme.gold) }
+                        if c.isWinner == true, !hidden { I20Icon("trophy.fill", size: 10).foregroundStyle(Theme.gold) }
                         else { Color.clear }
                     }
-                    .frame(width: 11)
+                    .frame(width: 12.5)
                 }
                 .opacity((hidden ? ResultTone.plain : GameText.tone(c, in: game)).opacity)
             }
@@ -226,13 +226,13 @@ struct TennisGroupedList<Row: View>: View {
                     withAnimation(Theme.ease) { showLesser.toggle() }
                     Haptics.select()
                 } label: {
-                    HStack(spacing: 5) {
+                    HStack(spacing: 5.5) {
                         Text(showLesser ? L.s("Show less") : L.f("Show %d more", lesser.count))
                         Text(showLesser ? "" : (lesser.count == 1 ? L.s("tournament") : L.s("tournaments"))).foregroundStyle(Theme.secondary)
-                        I20Icon(showLesser ? "chevron.up" : "chevron.down", size: 9.5, weight: .bold)
+                        I20Icon(showLesser ? "chevron.up" : "chevron.down", size: 10.5, weight: .bold)
                     }
                     .font(.rounded(15, .bold)).foregroundStyle(Theme.brand)
-                    .frame(maxWidth: .infinity).padding(.vertical, 9.5)
+                    .frame(maxWidth: .infinity).padding(.vertical, 10.5)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -245,13 +245,13 @@ struct TennisGroupedList<Row: View>: View {
         let open = expanded.contains(t.id)
         let shown = open ? t.games : Array(t.games.prefix(perTournament))
         VStack(spacing: 0) {
-            HStack(spacing: 5) {
-                I20Icon("tennisball.fill", size: 9, weight: .bold).foregroundStyle(Theme.brand)
+            HStack(spacing: 5.5) {
+                I20Icon("tennisball.fill", size: 10, weight: .bold).foregroundStyle(Theme.brand)
                 Text(t.id).font(.rounded(14, .heavy)).lineLimit(1)
                 Spacer()
                 Text(L.f("%d matches", t.games.count)).font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary)
             }
-            .padding(.top, 9.5).padding(.bottom, 2)
+            .padding(.top, 10.5).padding(.bottom, 2)
             ForEach(Array(shown.enumerated()), id: \.element.id) { i, g in
                 if i > 0 { Rectangle().fill(Theme.hairline).frame(height: 1) }
                 row(g, t.games)
@@ -262,12 +262,12 @@ struct TennisGroupedList<Row: View>: View {
                 } label: {
                     Text(open ? L.s("Show less") : L.f("Show %d more", t.games.count - perTournament))
                         .font(.rounded(14, .bold)).foregroundStyle(Theme.secondary)
-                        .frame(maxWidth: .infinity).padding(.vertical, 7)
+                        .frame(maxWidth: .infinity).padding(.vertical, 8)
                         .background(Capsule().fill(Color.white.opacity(0.06)))
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .padding(.vertical, 5)
+                .padding(.vertical, 5.5)
             }
             Rectangle().fill(Theme.hairline).frame(height: 1)
         }

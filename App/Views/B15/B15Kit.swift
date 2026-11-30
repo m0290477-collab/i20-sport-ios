@@ -6,7 +6,7 @@ import SwiftUI
 /// middle, five black pentagons around the rim (cut by the edge as on a real ball) and the seams between the panels.
 /// One `Canvas` (no images, no layers), so it costs nothing in a scrolling list. Used everywhere a goal is shown.
 struct FootballMark: View {
-    var size: CGFloat = 13
+    var size: CGFloat = 14.5
     var body: some View {
         Canvas(rendersAsynchronously: false) { ctx, sz in
             let r = min(sz.width, sz.height) / 2 - 0.5
@@ -59,14 +59,14 @@ struct BoardFactsCard: View {
     let game: Game
     var hidden: Bool = false
     var body: some View {
-        VStack(alignment: .leading, spacing: 9.5) {
+        VStack(alignment: .leading, spacing: 10.5) {
             if !hidden, let goals = game.goals, !goals.isEmpty {
-                Text(L.s("Goals")).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(DS.pearl)
+                Text(L.s("Goals")).font(.system(size: 15.0, weight: .semibold)).foregroundStyle(DS.pearl)
                 ForEach(Array(goals.enumerated()), id: \.offset) { _, gl in
                     goalRow(gl)
                 }
             }
-            VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: 5.5) {
                 line("clock", game.state == .pre ? GameText.dayTime(game.date) : GameText.status(game))
                 if let v = game.venue, !v.isEmpty { line("sportscourt.fill", v) }
                 if let n = GameText.note(game), !n.isEmpty { line("trophy", n) }
@@ -86,21 +86,21 @@ struct BoardFactsCard: View {
     @ViewBuilder
     private func goalRow(_ gl: RowGoal) -> some View {
         let left: Bool = gl.teamId == game.leftSide?.id
-        HStack(spacing: 8) {
+        HStack(spacing: 9) {
             if !left { Spacer(minLength: 0) }
-            if left { FootballMark(size: 13) }
-            Text(goalText(gl)).font(.system(size: 12, weight: .semibold)).foregroundStyle(DS.pearl).lineLimit(1)
+            if left { FootballMark(size: 14.5) }
+            Text(goalText(gl)).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(DS.pearl).lineLimit(1)
             Text(gl.minute).font(.num(14, .semibold)).foregroundStyle(DS.mist)
-            if !left { FootballMark(size: 13) }
+            if !left { FootballMark(size: 14.5) }
             if left { Spacer(minLength: 0) }
         }
         .environment(\.layoutDirection, .leftToRight)
     }
 
     private func line(_ icon: String, _ text: String) -> some View {
-        HStack(spacing: 8) {
-            I20Icon(icon, size: 11, weight: .semibold).foregroundStyle(DS.mist).frame(width: 16)
-            Text(text).font(.system(size: 12, weight: .medium)).foregroundStyle(DS.pearl.opacity(0.85)).lineLimit(2)
+        HStack(spacing: 9) {
+            I20Icon(icon, size: 12.5, weight: .semibold).foregroundStyle(DS.mist).frame(width: 18)
+            Text(text).font(.system(size: 13.5, weight: .medium)).foregroundStyle(DS.pearl.opacity(0.85)).lineLimit(2)
         }
     }
 }

@@ -185,12 +185,12 @@ struct MatchStoryCard: View {
 
     @ViewBuilder private var story: some View {
         let shown = lines ?? MatchStory.cached(game) ?? MatchStory.template(game, detail: detail, mc: mc) ?? []
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 9) {
             V2CardHeader(symbol: "sparkles", tint: DS.lilac, title: L.s("The story"))
-            VStack(alignment: .leading, spacing: 5.5) {
+            VStack(alignment: .leading, spacing: 6.0) {
                 ForEach(Array(shown.enumerated()), id: \.offset) { _, l in
-                    HStack(alignment: .firstTextBaseline, spacing: 7) {
-                        Circle().fill(DS.lilac).frame(width: 4, height: 4)
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Circle().fill(DS.lilac).frame(width: 4.5, height: 4.5)
                         Text(l).font(.rounded(15.5, .medium)).foregroundStyle(DS.pearl).fixedSize(horizontal: false, vertical: true)
                     }
                 }

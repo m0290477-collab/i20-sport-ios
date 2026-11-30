@@ -68,10 +68,10 @@ struct PlayerPageView: View {
     @ViewBuilder private var bodyCore: some View {
         ScrollViewReader { proxy in
         ScrollView {
-            VStack(spacing: 11) {
+            VStack(spacing: 12.5) {
                 hero
                 if showSigning, let s = signing {
-                    SigningDetail(signing: s, showTitle: true).padding(13).glassCard(radius: 17.5)
+                    SigningDetail(signing: s, showTitle: true).padding(14.5).glassCard(radius: 19.5)
                         .transition(.opacity.combined(with: .move(edge: .top)))
                 }
                 if let fm {
@@ -95,7 +95,7 @@ struct PlayerPageView: View {
                     NewsCard(leagueKey: ref.leagueKey, names: [espn.name], title: L.s("News"))
                     if !espn.awards.isEmpty {
                         PPCard(symbol: "trophy.fill", title: L.s("Trophy cabinet"), trailing: L.f("%d titles", espn.awards.count), tint: Theme.gold) {
-                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6.5), count: 3), spacing: 6.5) {
+                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 7.5), count: 3), spacing: 7.5) {
                                 ForEach(espn.awards.prefix(12), id: \.0) { a in PPTrophy(name: a.0, years: a.1) }
                             }
                         }
@@ -106,7 +106,7 @@ struct PlayerPageView: View {
                     PPSkeleton(retry: { Task { await load() } })
                 }
             }
-            .padding(.horizontal, 9.5).padding(.top, 45).padding(.bottom, 32)
+            .padding(.horizontal, 10.5).padding(.top, 50.5).padding(.bottom, 36)
         }
         #if DEBUG
         .task(id: loaded) {
@@ -167,10 +167,10 @@ struct PlayerPageView: View {
         let contract = PP.day(fm?.j["contractEnd"].string).map { L.f("contract to %@", PP.monthYear($0)) }
         // Build 13 (owner, IMG_8923): smaller head-and-shoulders photo in the card's top-trailing corner, fading
         // into the card, never under the text; the shirt number small and fully inside the card's padding.
-        let photoW: CGFloat = 102.5, photoH: CGFloat = 117
-        return VStack(alignment: .leading, spacing: 6.5) {
-            HStack(alignment: .bottom, spacing: 6.5) {
-                VStack(alignment: .leading, spacing: 8) {
+        let photoW: CGFloat = 115.5, photoH: CGFloat = 131.5
+        return VStack(alignment: .leading, spacing: 7.5) {
+            HStack(alignment: .bottom, spacing: 7.5) {
+                VStack(alignment: .leading, spacing: 9) {
                     if let shirt {
                         Text(shirt).font(.num(34, .heavy)).foregroundStyle(.white.opacity(0.28))
                             .lineLimit(1).fixedSize()
@@ -179,8 +179,8 @@ struct PlayerPageView: View {
                     Spacer(minLength: 0)
                     if let teamName {
                         Button { Links.team(teamName, leagueKey: leagueKey ?? (isSoccer ? nil : ref.leagueKey), store: store, router: router) } label: {
-                            HStack(spacing: 5) {
-                                TeamLogo(url: crest, size: 17.5, fallbackText: "")
+                            HStack(spacing: 5.5) {
+                                TeamLogo(url: crest, size: 19.5, fallbackText: "")
                                 Text([TeamNames.display(teamName), league].compactMap { $0 }.joined(separator: " · ")).font(.rounded(15, .bold))
                                     .lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
                             }
@@ -197,24 +197,24 @@ struct PlayerPageView: View {
                     .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.62), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
                     .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.28), .init(color: .black, location: 1)],
                                          startPoint: L.isArabic ? .trailing : .leading, endPoint: L.isArabic ? .leading : .trailing))
-                    .padding(.top, 3)
+                    .padding(.top, 3.5)
                     .accessibilityHidden(true)
             }
             .frame(height: photoH + 4)
             // Build 18: NEW when he joined his club in the last 30 days (tap = the details below the header).
-            HStack(alignment: .firstTextBaseline, spacing: 6.5) {
+            HStack(alignment: .firstTextBaseline, spacing: 7.5) {
                 Text(name).font(.rounded(32, .heavy)).lineLimit(2).minimumScaleFactor(0.6)
                 if signing != nil {
                     Button { withAnimation(Theme.ease) { showSigning.toggle() }; Haptics.select() } label: {
-                        Text(L.s("NEW")).font(.system(size: 9.5, weight: .heavy)).foregroundStyle(.black)
-                            .padding(.horizontal, 5.5).padding(.vertical, 2.5).background(Capsule().fill(DS.mint))
+                        Text(L.s("NEW")).font(.system(size: 10.5, weight: .heavy)).foregroundStyle(.black)
+                            .padding(.horizontal, 6.0).padding(.vertical, 3.0).background(Capsule().fill(DS.mint))
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(L.s("New signing"))
                 }
             }
             Text([position, contract].compactMap { $0 }.joined(separator: " · ")).font(.rounded(15, .semibold)).foregroundStyle(Theme.secondary).lineLimit(2)
-            FlowRow(spacing: 5) {
+            FlowRow(spacing: 5.5) {
                 if let c = fm?.j["country"]["name"].string ?? espn?.nationality { PPChip(text: L.s(c), flag: espn?.flag) }
                 if let age { PPChip(text: bornText.map { L.f("%d · born %@", age, $0) } ?? "\(age)") }
                 if let h = fm?.j["height"].string ?? espn?.height { PPChip(text: h) }
@@ -225,14 +225,14 @@ struct PlayerPageView: View {
                 if let d = espn?.draft, fm == nil { PPChip(text: d) }
             }
         }
-        .padding(.horizontal, 14.5).padding(.top, 13).padding(.bottom, 14.5)
+        .padding(.horizontal, 16.5).padding(.top, 14.5).padding(.bottom, 16.5)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
-            RoundedRectangle(cornerRadius: 22.5, style: .continuous)
+            RoundedRectangle(cornerRadius: 25.5, style: .continuous)
                 .fill(LinearGradient(colors: [tint.opacity(0.55), tint.opacity(0.12)], startPoint: .topTrailing, endPoint: .bottomLeading))
         )
-        .clipShape(RoundedRectangle(cornerRadius: 22.5, style: .continuous))
-        .glassCard(radius: 22.5)
+        .clipShape(RoundedRectangle(cornerRadius: 25.5, style: .continuous))
+        .glassCard(radius: 25.5)
     }
 
     @ViewBuilder private var injury: some View {
@@ -240,7 +240,7 @@ struct PlayerPageView: View {
             let back = PP.day(fm?.j["injury"]["back"].string).map { PP.dayText($0) } ?? espn?.injuryReturn
             Label(t + (back.map { " · \(L.s("Return")) \($0)" } ?? ""), systemImage: "cross.case.fill")
                 .font(.rounded(15, .semibold)).foregroundStyle(.orange).frame(maxWidth: .infinity, alignment: .leading)
-                .padding(11).glassCard(radius: 16)
+                .padding(12.5).glassCard(radius: 18)
         }
     }
 }
@@ -253,15 +253,15 @@ struct SeasonStoryCard: View {
         let lines = Self.lines(fm)
         if !lines.isEmpty {
             PPCard(symbol: "sparkles", title: L.s("Season story"), trailing: storyTrailing) {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 9) {
                     ForEach(Array(lines.enumerated()), id: \.offset) { i, l in
-                        HStack(alignment: .top, spacing: 8) {
-                            I20Icon(l.0, size: 10.5, weight: .bold).foregroundStyle(l.2)
-                                .frame(width: 22.5, height: 22.5).background(RoundedRectangle(cornerRadius: 6.5, style: .continuous).fill(l.2.opacity(0.16)))
+                        HStack(alignment: .top, spacing: 9) {
+                            I20Icon(l.0, size: 12.0, weight: .bold).foregroundStyle(l.2)
+                                .frame(width: 25.5, height: 25.5).background(RoundedRectangle(cornerRadius: 7.5, style: .continuous).fill(l.2.opacity(0.16)))
                             Text(l.1).font(.rounded(16, .semibold)).fixedSize(horizontal: false, vertical: true)
                             Spacer(minLength: 0)
                         }
-                        if i < lines.count - 1 { Rectangle().fill(Theme.hairline).frame(height: 1).padding(.leading, 30.5) }
+                        if i < lines.count - 1 { Rectangle().fill(Theme.hairline).frame(height: 1).padding(.leading, 34.5) }
                     }
                 }
             }
@@ -329,7 +329,7 @@ struct StrengthsCard: View {
         let weak = items.filter { ($0["pct"].int ?? 100) <= 15 && !Self.lowIsGood($0["key"].string ?? "") }.prefix(3)
         if !strong.isEmpty || !weak.isEmpty {
             PPCard(symbol: "slider.horizontal.3", title: L.s("Strengths & weak spots"), trailing: versus) {
-                FlowRow(spacing: 6.5) {
+                FlowRow(spacing: 7.5) {
                     ForEach(Array(strong.enumerated()), id: \.offset) { chip($0.element, good: true) }
                     ForEach(Array(weak.enumerated()), id: \.offset) { chip($0.element, good: false) }
                 }
@@ -340,14 +340,14 @@ struct StrengthsCard: View {
     static func lowIsGood(_ k: String) -> Bool { ["yellow_cards", "red_cards", "fouls", "dispossessed", "dribbled_past", "goals_conceded", "goals_conceded_while_on_pitch", "expected_goals_against_while_on_pitch", "penalty_goals_conceded", "error_led_to_goal"].contains(k) }
     private func chip(_ x: J, good: Bool) -> some View {
         let p = x["pct"].int ?? 0
-        return HStack(spacing: 5) {
+        return HStack(spacing: 5.5) {
             Text(L.s(x["title"].string ?? "")).font(.rounded(14, .bold)).lineLimit(1)
             Text(good ? L.f("top %d%%", max(1, 100 - p)) : L.f("bottom %d%%", max(1, p)))
                 .font(.num(12, .heavy)).foregroundStyle(.black)
-                .padding(.horizontal, 5.5).padding(.vertical, 2.5)
+                .padding(.horizontal, 6.0).padding(.vertical, 3.0)
                 .background(Capsule().fill(good ? Color(red: 0.3, green: 0.85, blue: 0.5) : Color(red: 1, green: 0.55, blue: 0.4)))
         }
-        .padding(.horizontal, 8).frame(height: 27)
+        .padding(.horizontal, 9).frame(height: 30.5)
         .fixedSize()   // build 13: never "Tackles top…"
         .background(Capsule().fill(Color.white.opacity(0.06)))
         .overlay(Capsule().strokeBorder((good ? Color(red: 0.3, green: 0.85, blue: 0.5) : Color(red: 1, green: 0.55, blue: 0.4)).opacity(0.45)))
@@ -364,18 +364,18 @@ struct FormCard: View {
         let games = Array(fm.j["recent"].array.filter { ($0["rating"].double ?? 0) > 0 }.prefix(5).reversed())
         if games.count >= 2 {
             PPCard(symbol: "flame.fill", title: L.f("Form · last %d ratings", games.count), trailing: L.s("oldest → newest")) {
-                HStack(spacing: 6.5) {
+                HStack(spacing: 7.5) {
                     ForEach(Array(games.enumerated()), id: \.offset) { _, g in
                         Button { Links.game(date: PP.iso(g["date"].string), team: team, opponent: g["opponent"].string, leagueKey: leagueKey, store: store, router: router) } label: {
-                            VStack(spacing: 5) {
-                                TeamLogo(url: g["opponentCrest"].url, size: 24, fallbackText: String((g["opponent"].string ?? "").prefix(3)))
+                            VStack(spacing: 5.5) {
+                                TeamLogo(url: g["opponentCrest"].url, size: 27, fallbackText: String((g["opponent"].string ?? "").prefix(3)))
                                 let r = g["rating"].double ?? 0
-                                Text(String(format: "%.1f", r)).font(.num(15, .heavy)).foregroundStyle(.black).frame(width: 35, height: 21)
-                                    .background(RoundedRectangle(cornerRadius: 5.5, style: .continuous).fill(PPGameRow.ratingColor(r)))
+                                Text(String(format: "%.1f", r)).font(.num(15, .heavy)).foregroundStyle(.black).frame(width: 39.5, height: 23.5)
+                                    .background(RoundedRectangle(cornerRadius: 6.0, style: .continuous).fill(PPGameRow.ratingColor(r)))
                                 Text(result(g)).font(.rounded(11, .bold)).foregroundStyle(Theme.secondary).lineLimit(1).minimumScaleFactor(0.7)
                             }
-                            .frame(maxWidth: .infinity).padding(.vertical, 8)
-                            .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color.white.opacity(0.05)))
+                            .frame(maxWidth: .infinity).padding(.vertical, 9)
+                            .background(RoundedRectangle(cornerRadius: 12.5, style: .continuous).fill(Color.white.opacity(0.05)))
                         }
                         .buttonStyle(PressableRowStyle())
                     }
@@ -401,13 +401,13 @@ struct RadarCard: View {
         let items = fm.j["traits"]["items"].array
         if items.count >= 4 {
             PPCard(symbol: "hexagon", title: L.s("How he compares"), trailing: StrengthsCardTitle.versus(fm)) {
-                VStack(spacing: 6.5) {
+                VStack(spacing: 7.5) {
                     RadarShape(values: items.map { Double($0["pct"].int ?? 0) / 100 }, labels: items.map { L.s($0["title"].string ?? "") }, pcts: items.map { $0["pct"].int ?? 0 }, tint: tint,
                                showPlayer: showPlayer, showAverage: showAverage)
-                        .frame(height: 184)
+                        .frame(height: 207)
                         .animation(.easeOut(duration: 0.2), value: showPlayer)
                         .animation(.easeOut(duration: 0.2), value: showAverage)
-                    HStack(spacing: 6.5) {
+                    HStack(spacing: 7.5) {
                         legendChip(fm.name, on: showPlayer, color: DS.mint, dashed: false) { showPlayer.toggle() }
                         legendChip(L.s("Average for the position"), on: showAverage, color: DS.mist, dashed: true) { showAverage.toggle() }
                     }
@@ -421,15 +421,15 @@ extension RadarCard {
     /// A legend chip that shows / hides its polygon; highlighted when on, text fits (scales, two lines at most).
     fileprivate func legendChip(_ title: String, on: Bool, color: Color, dashed: Bool, _ action: @escaping () -> Void) -> some View {
         Button { Haptics.select(); action() } label: {
-            HStack(spacing: 5) {
+            HStack(spacing: 5.5) {
                 Capsule().stroke(color, style: StrokeStyle(lineWidth: 2, dash: dashed ? [3, 2] : []))
                     .background(Capsule().fill(dashed ? Color.clear : color.opacity(on ? 0.5 : 0)))
-                    .frame(width: 13, height: 6.5)
+                    .frame(width: 14.5, height: 7.5)
                 Text(title).font(.rounded(12.5, .semibold)).lineLimit(2).minimumScaleFactor(0.8)
                     .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
             }
             .foregroundStyle(on ? DS.pearl : DS.slate)
-            .padding(.horizontal, 8).padding(.vertical, 5.5)
+            .padding(.horizontal, 9).padding(.vertical, 6.0)
             .frame(maxWidth: .infinity)
             .background(Capsule().fill(on ? color.opacity(0.16) : Color.white.opacity(0.04)))
             .overlay(Capsule().strokeBorder(on ? color.opacity(0.45) : DS.hairline, lineWidth: 0.8))
@@ -489,7 +489,7 @@ struct RadarShape: View {
                         Text(labels[i]).font(.rounded(11, .bold)).lineLimit(2).multilineTextAlignment(.center)
                         Text(L.f("better than %d%%", pcts[i])).font(.rounded(10, .semibold)).foregroundStyle(Theme.gold)
                     }
-                    .frame(width: 73.5)
+                    .frame(width: 82.5)
                     .position(pt(i, 1.27))
                 }
             }
@@ -504,7 +504,7 @@ struct ShotsFacedCard: View {
     var body: some View {
         let saved = shots.filter { $0["goal"].bool != true }.count, goals = shots.count - saved
         PPCard(symbol: "soccerball", title: L.s("Shots he faced"), trailing: L.s("where they crossed the line")) {
-            VStack(spacing: 6.5) {
+            VStack(spacing: 7.5) {
                 GeometryReader { geo in
                     let w = geo.size.width, h = geo.size.height
                     ZStack(alignment: .topLeading) {
@@ -514,15 +514,15 @@ struct ShotsFacedCard: View {
                         ForEach(Array(shots.enumerated()), id: \.offset) { _, s in
                             let x = ((s["x"].double ?? 34) - 30.34) / 7.32, y = (s["y"].double ?? 0) / 2.44
                             Circle().fill(s["goal"].bool == true ? Color(red: 1, green: 0.35, blue: 0.3) : Color(red: 0.3, green: 0.85, blue: 0.5))
-                                .frame(width: 8, height: 8)
+                                .frame(width: 9, height: 9)
                                 .position(x: 4 + CGFloat(min(1.05, max(-0.05, x))) * (w - 8), y: h - CGFloat(min(1.1, max(0, y))) * (h - 8))
                         }
                     }
                 }
-                .frame(height: 96)
-                .padding(.horizontal, 16)
+                .frame(height: 108)
+                .padding(.horizontal, 18)
                 .environment(\.layoutDirection, .leftToRight)
-                HStack(spacing: 13) {
+                HStack(spacing: 14.5) {
                     Label(L.f("Saved · %d", saved), systemImage: "circle.fill").foregroundStyle(Color(red: 0.3, green: 0.85, blue: 0.5))
                     Label(L.f("Goal · %d", goals), systemImage: "circle.fill").foregroundStyle(Color(red: 1, green: 0.35, blue: 0.3))
                 }
@@ -573,7 +573,7 @@ struct TrophyCard: View {
         if !items.isEmpty {
             let total = items.compactMap { $0["won"].int }.reduce(0, +)
             PPCard(symbol: "trophy.fill", title: L.s("Trophy cabinet"), trailing: total == 1 ? L.s("1 title") : L.f("%d titles", total), tint: Theme.gold) {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6.5), count: 3), spacing: 6.5) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 7.5), count: 3), spacing: 7.5) {
                     ForEach(Array(items.prefix(12).enumerated()), id: \.offset) { _, t in
                         PPTrophy(name: t["name"].string ?? "", years: PPTrophy.years(t["seasons"].array.compactMap(\.string)), count: t["won"].int ?? 1)
                     }
@@ -615,7 +615,7 @@ struct ValueCard: View {
         let pts = values.compactMap { v -> (Date, Double)? in guard let d = PP.day(v["date"].string), let x = v["value"].double else { return nil }; return (d, x / 1_000_000) }
         if pts.count >= 3, let peak = pts.max(by: { $0.1 < $1.1 }), let now = pts.last {
             PPCard(symbol: "chart.line.uptrend.xyaxis", title: L.s("Estimated value"), trailing: "\(Calendar.current.component(.year, from: pts[0].0)) – " + L.s("today")) {
-                VStack(alignment: .leading, spacing: 6.5) {
+                VStack(alignment: .leading, spacing: 7.5) {
                     Chart {
                         ForEach(Array(pts.enumerated()), id: \.offset) { _, p in
                             AreaMark(x: .value("d", p.0), y: .value("v", p.1)).foregroundStyle(LinearGradient(colors: [DS.mint.opacity(0.35), .clear], startPoint: .top, endPoint: .bottom))
@@ -623,7 +623,7 @@ struct ValueCard: View {
                         }
                     }
                     .chartYAxis(.hidden)
-                    .frame(height: 112)
+                    .frame(height: 126)
                     .environment(\.layoutDirection, .leftToRight)
                     HStack {
                         Text(L.f("Peak €%@m · %@", String(format: "%.1f", peak.1), peak.0.formatted(.dateTime.month(.abbreviated).year().locale(L.language.locale)))).font(.rounded(13, .bold)).foregroundStyle(Theme.secondary)
@@ -648,7 +648,7 @@ struct ESPNStoryCard: View {
             // The feed's last row can be the career total: title it so ("Season story · Career" read wrong).
             let career = row.0.lowercased().contains("career")
             PPCard(symbol: "sparkles", title: career ? L.s("Career in numbers") : L.s("Season story"), trailing: career ? nil : row.0) {
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 6.5), GridItem(.flexible(), spacing: 6.5), GridItem(.flexible(), spacing: 6.5)], spacing: 6.5) {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 7.5), GridItem(.flexible(), spacing: 7.5), GridItem(.flexible(), spacing: 7.5)], spacing: 7.5) {
                     ForEach(Array(pairs.enumerated()), id: \.offset) { _, x in PPTile(value: x.1, label: StatNames.label(x.0, value: x.1)) }
                 }
             }
@@ -684,13 +684,13 @@ struct ESPNGamesCard: View {
             VStack(spacing: 0) {
                 ForEach(Array(t.rows.prefix(8).enumerated()), id: \.offset) { i, r in
                     if i > 0 { Rectangle().fill(Theme.hairline).frame(height: 1) }
-                    HStack(spacing: 8) {
+                    HStack(spacing: 9) {
                         Text(r.0).font(.rounded(15, .bold)).lineLimit(1).minimumScaleFactor(0.7)
                         Spacer(minLength: 6)
                         Text(zip(t.labels, r.1).prefix(3).map { "\($0.1) \(StatNames.plain($0.0).lowercased())" }.joined(separator: " · "))
                             .font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary).lineLimit(1).minimumScaleFactor(0.7)
                     }
-                    .frame(minHeight: 35)
+                    .frame(minHeight: 39.5)
                 }
             }
         }
@@ -704,18 +704,18 @@ struct ESPNTableCard: View {
     var body: some View {
         PPCard(symbol: symbol, title: title) {
             ScrollView(.horizontal, showsIndicators: false) {
-                Grid(alignment: .trailing, horizontalSpacing: 11, verticalSpacing: 7) {
-                    GridRow { Text("").gridColumnAlignment(.leading); ForEach(t.labels, id: \.self) { Text(StatNames.plain($0)).lineLimit(2).frame(maxWidth: 51).fixedSize(horizontal: false, vertical: true) } }
+                Grid(alignment: .trailing, horizontalSpacing: 12.5, verticalSpacing: 8) {
+                    GridRow { Text("").gridColumnAlignment(.leading); ForEach(t.labels, id: \.self) { Text(StatNames.plain($0)).lineLimit(2).frame(maxWidth: 57.5).fixedSize(horizontal: false, vertical: true) } }
                         .font(.rounded(11, .semibold)).foregroundStyle(Theme.tertiary)
                     ForEach(Array(t.rows.suffix(8).enumerated()), id: \.offset) { _, r in
                         GridRow {
-                            Text(r.0).lineLimit(1).frame(minWidth: 72, alignment: .leading)
+                            Text(r.0).lineLimit(1).frame(minWidth: 81, alignment: .leading)
                             ForEach(Array(r.1.enumerated()), id: \.offset) { _, v in Text(v).lineLimit(1).fixedSize() }
                         }
                         .font(.num(14, .semibold)).monospacedDigit()
                     }
                 }
-                .padding(.trailing, 9.5)
+                .padding(.trailing, 10.5)
             }
             .environment(\.layoutDirection, .leftToRight)
         }

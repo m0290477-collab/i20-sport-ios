@@ -8,7 +8,7 @@ import UIKit
 
 enum DS {
     /// Build 20: app-wide "zoomed out" scale (owner: everything ~80%, design unchanged). Font helpers multiply by it.
-    static let k: CGFloat = 0.8
+    static let k: CGFloat = 0.9
     // Neutrals
     static let ink = Color(hex: "07090B")        // Lock Screen / OLED
     static let night = Color(hex: "0C1013")      // app background
@@ -36,20 +36,20 @@ enum DS {
 
     /// Radii (continuous corners).
     enum R {
-        static let badge: CGFloat = 8
-        static let control: CGFloat = 11
-        static let card: CGFloat = 17.5
-        static let sheet: CGFloat = 24
+        static let badge: CGFloat = 9
+        static let control: CGFloat = 12.5
+        static let card: CGFloat = 19.5
+        static let sheet: CGFloat = 27
     }
 
     /// 4-pt grid. Screen margin 20, card padding 16.
     enum S {
-        static let x1: CGFloat = 3, x2: CGFloat = 6.5, x3: CGFloat = 9.5, x4: CGFloat = 13
-        static let x5: CGFloat = 16, x6: CGFloat = 19, x8: CGFloat = 25.5, x10: CGFloat = 32
-        static let margin: CGFloat = 16
-        static let cardPad: CGFloat = 13
+        static let x1: CGFloat = 3.5, x2: CGFloat = 7.5, x3: CGFloat = 10.5, x4: CGFloat = 14.5
+        static let x5: CGFloat = 18, x6: CGFloat = 21.5, x8: CGFloat = 28.5, x10: CGFloat = 36
+        static let margin: CGFloat = 18
+        static let cardPad: CGFloat = 14.5
         /// Space the floating tab bar takes at the bottom of every section.
-        static let tabBarClearance: CGFloat = 22.5     // build 9: no tab bar any more, just end-of-list breathing room
+        static let tabBarClearance: CGFloat = 25.5     // build 9: no tab bar any more, just end-of-list breathing room
     }
 
     /// Motion: soft and minimal. Tap 160 ms, move 240 ms. Reduce Motion = an instant change / cross-fade.
@@ -70,7 +70,7 @@ extension Font {
         .system(size: size * DS.k, weight: weight, design: .serif)
     }
     /// Overline: semibold caps with a little tracking (apply `.tracking(L.isArabic ? 0 : 0.8)` + uppercase text).
-    static let overline = Font.system(size: 10.0, weight: .semibold)
+    static let overline = Font.system(size: 11.0, weight: .semibold)
 }
 
 // MARK: - Surfaces
@@ -122,7 +122,7 @@ struct NightBackground: View {
 /// One of our line icons (24-pt grid, 1.8 stroke). `on` = duotone selected state where it exists.
 struct Glyph: View {
     let name: String
-    var size: CGFloat = 17.5
+    var size: CGFloat = 19.5
     var on: Bool = false
     var body: some View {
         Image(on && Glyph.hasOn.contains(name) ? "ic.\(name).duo" : "ic.\(name)")
@@ -141,7 +141,7 @@ struct Glyph: View {
 /// A colour-coded match-event icon (goal, cards, sub, VAR …), drawn in its own colours.
 struct EventGlyph: View {
     let name: String
-    var size: CGFloat = 17.5
+    var size: CGFloat = 19.5
     var body: some View {
         // Build 15 (owner IMG_8933): every goal mark is our own realistic football.
         switch name {
@@ -166,7 +166,7 @@ struct EventGlyph: View {
 /// the system symbol (so nothing is ever blank).
 struct I20Icon: View {
     let systemName: String
-    var size: CGFloat = 13.5
+    var size: CGFloat = 15.0
     var weight: Font.Weight = .semibold
     init(_ systemName: String, size: CGFloat = 17, weight: Font.Weight = .semibold) {
         self.systemName = systemName
@@ -268,7 +268,7 @@ enum GlyphMap {
 /// The live dot: coral, breathing gently (opacity 1 → .55 → 1 over 2.4 s). Static with Reduce Motion, and static
 /// unless `breathing` is set (only the few prominent places breathe, so long lists never animate).
 struct LiveDot: View {
-    var size: CGFloat = 5.5
+    var size: CGFloat = 6.0
     var breathing: Bool = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var low = false
@@ -286,7 +286,7 @@ struct LiveDot: View {
 /// Coral live pill: dot + minute on a soft coral wash ("● 74′ · 2nd half").
 struct LiveCapsule: View {
     let text: String
-    var size: CGFloat = 11
+    var size: CGFloat = 12.5
     var breathing: Bool = false
     var body: some View {
         HStack(spacing: size * 0.4) {
@@ -312,7 +312,7 @@ struct UnderlineTabs<T: Hashable>: View {
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 17.5) {
+                HStack(spacing: 19.5) {
                     ForEach(items, id: \.self) { item in
                         Button {
                             guard item != selection else { return }
@@ -320,20 +320,20 @@ struct UnderlineTabs<T: Hashable>: View {
                             selection = item
                             Haptics.select()
                         } label: {
-                            VStack(spacing: 7) {
+                            VStack(spacing: 8) {
                                 Text(title(item))
-                                    .font(.system(size: 13, weight: item == selection ? .semibold : .medium))
+                                    .font(.system(size: 14.5, weight: item == selection ? .semibold : .medium))
                                     .foregroundStyle(item == selection ? DS.pearl : DS.slate)
                                     .lineLimit(1).fixedSize()
                                     .transaction { $0.animation = nil }
                                 ZStack {
-                                    Capsule().fill(Color.clear).frame(height: 2.5)
+                                    Capsule().fill(Color.clear).frame(height: 3.0)
                                     if item == selection {
-                                        Capsule().fill(DS.mint).frame(height: 2.5).matchedGeometryEffect(id: "ul", in: ns)
+                                        Capsule().fill(DS.mint).frame(height: 3.0).matchedGeometryEffect(id: "ul", in: ns)
                                     }
                                 }
                             }
-                            .padding(.top, 8)
+                            .padding(.top, 9)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
