@@ -260,8 +260,22 @@ struct EventsListCard: View {
             }
             .font(.system(size: 14, weight: .bold)).frame(width: 22)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title(e)).font(.rounded(15, .bold)).lineLimit(1)
-                if let s = subtitle(e) { Text(s).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary).lineLimit(2) }
+                if e.type == "Substitution", let inName = e.subIn, !inName.isEmpty {
+                    // Build 15 (owner IMG_8933: "Karim Adeyemi ↔ Anthon…" cut off): in and out on their own lines.
+                    HStack(spacing: 5) {
+                        Image(systemName: "arrow.up").font(.system(size: 11, weight: .heavy)).foregroundStyle(DS.mint)
+                        Text(inName).font(.rounded(15, .bold)).lineLimit(1).minimumScaleFactor(0.8)
+                    }
+                    if let outName = e.subOut, !outName.isEmpty {
+                        HStack(spacing: 5) {
+                            Image(systemName: "arrow.down").font(.system(size: 11, weight: .heavy)).foregroundStyle(DS.coral)
+                            Text(outName).font(.rounded(14, .medium)).foregroundStyle(Theme.secondary).lineLimit(1).minimumScaleFactor(0.8)
+                        }
+                    }
+                } else {
+                    Text(title(e)).font(.rounded(15, .bold)).lineLimit(1)
+                    if let s = subtitle(e) { Text(s).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary).lineLimit(2) }
+                }
             }
             Spacer(minLength: 4)
             if e.type != "Half", let team { TeamLogo(url: team.logoURL, size: 22, fallbackText: team.abbreviation) }

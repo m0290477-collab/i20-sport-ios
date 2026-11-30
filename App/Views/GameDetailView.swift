@@ -246,10 +246,10 @@ struct GameCardPeek: View {
             } else {
                 Text(g.eventName ?? g.name).font(.rounded(24, .heavy)).multilineTextAlignment(.center)
             }
+            // Build 15: real content while swiping (what the list knows), never grey blocks.
             VStack(spacing: 12) {
-                RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(0.06)).frame(height: 36)
-                RoundedRectangle(cornerRadius: 22).fill(Color.white.opacity(0.05)).frame(height: 150)
-                RoundedRectangle(cornerRadius: 22).fill(Color.white.opacity(0.04)).frame(height: 220)
+                Color.clear.frame(height: 36)
+                BoardFactsCard(game: g, hidden: hidden)
             }
             .padding(.top, 14)
             Spacer(minLength: 0)
@@ -502,7 +502,7 @@ struct GameDetailView: View {
                 } header: {
                     PillTabs(items: tabs, selection: $tab) { $0.title }
                         .padding(.bottom, 4)
-                        .background((card ? DS.night.opacity(0.92) : Theme.base).opacity(collapse > 0.02 ? 1 : 0))
+                        .background((card ? DS.night : Theme.base).opacity(collapse > 0.02 ? 1 : 0))   // build 15: opaque (nothing shows through)
                 }
                 #if DEBUG
                 Color.clear.frame(height: 1).id("dbg-bottom")
@@ -1086,7 +1086,8 @@ extension GameDetailView {
                               currentMinute: g.isLive ? g.clockSeconds.map { Int($0 / 60) } : (g.state == .post ? 90 : nil))
                 EventsListCard(game: g, events: m.events, homeColor: homeColor, awayColor: awayColor)
             } else if !hiddenNow, let d = detail { KeyMomentsCard(game: g, plays: d.plays, homeColor: homeColor, awayColor: awayColor) }
-            else if detail == nil, !gaveUp { SkeletonCard(lines: 5) }
+            // Build 15: never placeholders when the list already knows the game (goals, minute, venue).
+            else if detail == nil { BoardFactsCard(game: g, hidden: hiddenNow) }
             if let m = mc, !hiddenNow { FanRatingsCard(game: g, mc: m, homeColor: homeColor, awayColor: awayColor) }
             if g.sport.isTeamSport { WinVoteCard(game: g, homeColor: homeColor, awayColor: awayColor) }
             if let m = mc {
@@ -1486,12 +1487,15 @@ struct BoxScoreTab: View {
             Segmented(items: [game.leftSide, game.rightSide].compactMap { $0?.id }, selection: $teamId) { id in
                 game.competitors.first { $0.id == id }?.shortName ?? ""
             }
-            let mine = tables.filter { $0.teamId == teamId }
+            let mine = ordered(tables.filter { $0.teamId == teamId }).map { BoxOrder.keyFirst($0, leagueKey: game.leagueKey) }
             if mine.isEmpty { EmptyCard(title: L.s("No stats yet")).card() }
-            ForEach(ordered(mine)) { t in
+            // Build 15 (owner IMG_8930): tables with the same columns (Starters / Bench) share one fixed layout, so
+            // headers and values line up and both tables look the same.
+            let layout = BoxLayout(mine)
+            ForEach(mine) { t in
                 VStack(alignment: .leading, spacing: 8) {
                     Text(t.title == "Starters" ? L.s("Starters") : t.title == "Bench" ? L.s("Bench") : t.title).font(.rounded(18, .heavy))
-                    BoxScoreGrid(game: game, table: t)
+                    BoxScoreGrid(game: game, table: t, layout: layout.cols(for: t))
                 }
                 .card()
             }
@@ -1515,9 +1519,28 @@ extension BoxScoreTab {
 
 /// Box score table: the player column stays put; the stat columns (header + values in one Grid, so they
 /// always line up) scroll sideways, with a fade at the right edge while more columns are hidden.
+/// Build 15: one column layout per set of labels (Starters and Bench share it), from the longest text in each column.
+struct BoxLayout {
+    struct Cols: Equatable { var name: CGFloat; var cols: [CGFloat] }
+    private var byLabels: [[String]: Cols] = [:]
+    init(_ tables: [BoxScoreTable]) {
+        for (labels, group) in Dictionary(grouping: tables, by: \.labels) {
+            let longestName = group.flatMap(\.rows).map(\.name.count).max() ?? 8
+            let name = min(170, max(96, CGFloat(longestName) * 8.2 + 36))
+            let cols = labels.indices.map { i -> CGFloat in
+                let chars = max(labels[i].count, group.flatMap(\.rows).map { i < $0.values.count ? $0.values[i].count : 0 }.max() ?? 1)
+                return max(26, CGFloat(chars) * 9.4 + 4)
+            }
+            byLabels[labels] = Cols(name: name, cols: cols)
+        }
+    }
+    func cols(for t: BoxScoreTable) -> Cols { byLabels[t.labels] ?? Cols(name: 120, cols: t.labels.map { _ in 34 }) }
+}
+
 struct BoxScoreGrid: View {
     let game: Game
     let table: BoxScoreTable
+    var layout: BoxLayout.Cols? = nil
     @State private var moreRight = true
     private let rowH: CGFloat = 38
     private let headH: CGFloat = 22
@@ -1534,9 +1557,10 @@ struct BoxScoreGrid: View {
                     NavigationLink(value: PlayerRef(leagueKey: game.leagueKey, athleteId: r.id, name: r.name, photo: r.headshotURL)) {
                         HStack(spacing: 8) {
                             BoxHeadshot(url: r.headshotURL, jersey: r.jersey, color: teamColor)
-                            Text(r.name).font(.rounded(15, .medium)).lineLimit(1).fixedSize()
+                            if layout != nil { Text(r.name).font(.rounded(15, .medium)).lineLimit(1).minimumScaleFactor(0.8) }
+                            else { Text(r.name).font(.rounded(15, .medium)).lineLimit(1).fixedSize() }
                         }
-                        .frame(height: rowH, alignment: .leading)
+                        .frame(width: layout?.name, height: rowH, alignment: .leading)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -1545,6 +1569,7 @@ struct BoxScoreGrid: View {
             .fixedSize(horizontal: true, vertical: false)
             .padding(.trailing, 6)
             ScrollView(.horizontal, showsIndicators: false) {
+                if let layout { fixedColumns(layout).padding(.leading, 4).padding(.trailing, 18) } else {
                 Grid(alignment: .trailing, horizontalSpacing: 14, verticalSpacing: 0) {
                     GridRow {
                         ForEach(Array(table.labels.enumerated()), id: \.offset) { _, l in
@@ -1562,6 +1587,7 @@ struct BoxScoreGrid: View {
                     }
                 }
                 .padding(.leading, 4).padding(.trailing, 18)
+                }
             }
             .onScrollGeometryChange(for: Bool.self) { g in
                 g.contentOffset.x + g.containerSize.width < g.contentSize.width - 6
@@ -1575,6 +1601,26 @@ struct BoxScoreGrid: View {
             }
         }
         .environment(\.layoutDirection, .leftToRight)
+    }
+
+    /// Fixed column widths (shared with the team's other table of the same columns).
+    private func fixedColumns(_ l: BoxLayout.Cols) -> some View {
+        VStack(alignment: .trailing, spacing: 0) {
+            HStack(spacing: 10) {
+                ForEach(Array(table.labels.enumerated()), id: \.offset) { i, lab in
+                    Text(lab).font(.rounded(12, .bold)).foregroundStyle(Theme.tertiary).lineLimit(1)
+                        .frame(width: l.cols[safe: i] ?? 34, height: headH, alignment: .trailing)
+                }
+            }
+            ForEach(table.rows) { r in
+                HStack(spacing: 10) {
+                    ForEach(Array(r.values.enumerated()), id: \.offset) { i, v in
+                        Text(v).font(.num(15, i == 0 ? .bold : .medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+                            .frame(width: l.cols[safe: i] ?? 34, height: rowH, alignment: .trailing)
+                    }
+                }
+            }
+        }
     }
 }
 

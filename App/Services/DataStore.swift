@@ -74,7 +74,7 @@ final class DataStore {
     @ObservationIgnored private var boardIndex: [String: [String: Int]] = [:]
     private let failedBox = Slices<Bool>()
     private var failed: FailedSet { FailedSet(box: failedBox) }
-    struct FailedSet {
+    @MainActor struct FailedSet {
         let box: Slices<Bool>
         func contains(_ k: String) -> Bool { box[k] == true }
         @discardableResult func insert(_ k: String) -> (inserted: Bool, memberAfterInsert: String) {

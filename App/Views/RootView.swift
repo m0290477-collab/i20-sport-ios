@@ -399,6 +399,33 @@ struct MainShellScreen: View {
     var body: some View {
         VStack(spacing: 0) {
             MainHeader(ns: pillNS)
+            if B15Keep.on {
+                // Build 15 (audit #7): Home and the last league page stay alive under a section switch (shown / hidden,
+                // never torn down and rebuilt), so a switch back is one frame. Other sections are built as before.
+                ZStack {
+                    ScoreboardPage(kind: .home)
+                        .environment(\.i20Main, true)
+                        .opacity(router.main == .home ? 1 : 0)
+                        .allowsHitTesting(router.main == .home)
+                        .accessibilityHidden(router.main != .home)
+                    if let k = shownLeague {
+                        let on = router.main == .league(k)
+                        ScoreboardPage(kind: .league(k))
+                            .environment(\.i20Main, true)
+                            .id("league-" + k)
+                            .opacity(on ? 1 : 0)
+                            .allowsHitTesting(on)
+                            .accessibilityHidden(!on)
+                    }
+                    if !isKept {
+                        content
+                            .environment(\.i20Main, true)
+                            .id(contentID)
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .transaction { $0.animation = nil }
+            } else {
             content
                 .environment(\.i20Main, true)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -407,7 +434,9 @@ struct MainShellScreen: View {
                 // once and the new one fades in over 120 ms; only the background palette animates (SectionBackdrop).
                 // Build 14 (owner: lists fade on a league switch): the new screen is simply there, no fade.
                 .transition(B11Legacy.on ? .opacity : .identity)
+            }
         }
+        .onChange(of: router.main, initial: true) { _, m in if case .league(let k) = m, keptLeague != k { keptLeague = k } }
         .animation(B11Legacy.on ? .easeInOut(duration: 0.22) : nil, value: contentID)
         .overlay(alignment: .topTrailing) {
             if router.showMenu {
@@ -423,6 +452,15 @@ struct MainShellScreen: View {
                 }
                 .zIndex(5)
             }
+        }
+    }
+
+    @State private var keptLeague: String?
+    private var shownLeague: String? { if case .league(let k) = router.main { return k }; return keptLeague }
+    private var isKept: Bool {
+        switch router.main {
+        case .home, .league: return true
+        default: return false
         }
     }
 

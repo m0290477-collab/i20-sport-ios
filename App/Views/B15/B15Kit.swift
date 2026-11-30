@@ -63,17 +63,7 @@ struct BoardFactsCard: View {
             if !hidden, let goals = game.goals, !goals.isEmpty {
                 Text(L.s("Goals")).font(.system(size: 17, weight: .semibold)).foregroundStyle(DS.pearl)
                 ForEach(Array(goals.enumerated()), id: \.offset) { _, gl in
-                    let left = gl.teamId == game.leftSide?.id
-                    HStack(spacing: 10) {
-                        if !left { Spacer(minLength: 0) }
-                        if left { FootballMark(size: 16) }
-                        Text(gl.name + (gl.penalty ? " (" + L.s("pen") + ")" : "") + (gl.ownGoal ? " (" + L.s("OG") + ")" : ""))
-                            .font(.system(size: 15, weight: .semibold)).foregroundStyle(DS.pearl).lineLimit(1)
-                        Text(gl.minute).font(.num(14, .semibold)).foregroundStyle(DS.mist)
-                        if !left { FootballMark(size: 16) }
-                        if left { Spacer(minLength: 0) }
-                    }
-                    .environment(\.layoutDirection, .leftToRight)
+                    goalRow(gl)
                 }
             }
             VStack(alignment: .leading, spacing: 6) {
@@ -84,6 +74,27 @@ struct BoardFactsCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()
+    }
+
+    private func goalText(_ gl: RowGoal) -> String {
+        var t = gl.name
+        if gl.penalty { t += " (" + L.s("pen") + ")" }
+        if gl.ownGoal { t += " (" + L.s("OG") + ")" }
+        return t
+    }
+
+    @ViewBuilder
+    private func goalRow(_ gl: RowGoal) -> some View {
+        let left: Bool = gl.teamId == game.leftSide?.id
+        HStack(spacing: 10) {
+            if !left { Spacer(minLength: 0) }
+            if left { FootballMark(size: 16) }
+            Text(goalText(gl)).font(.system(size: 15, weight: .semibold)).foregroundStyle(DS.pearl).lineLimit(1)
+            Text(gl.minute).font(.num(14, .semibold)).foregroundStyle(DS.mist)
+            if !left { FootballMark(size: 16) }
+            if left { Spacer(minLength: 0) }
+        }
+        .environment(\.layoutDirection, .leftToRight)
     }
 
     private func line(_ icon: String, _ text: String) -> some View {

@@ -39,6 +39,17 @@ enum B14Heat {
     }
 }
 
+/// Build 15: `-legacy15 YES` (debug only) runs build 14's section switch (screens torn down and rebuilt) for an A/B.
+enum B15Keep {
+    @MainActor static var on: Bool {
+        #if DEBUG
+        !UserDefaults.standard.bool(forKey: "legacy15")
+        #else
+        true
+        #endif
+    }
+}
+
 enum B13PagingLegacy {
     @MainActor static var on: Bool {
         #if DEBUG

@@ -56,9 +56,14 @@ struct ScoreboardPage: View {
                 } else {
                     if case .home = kind, day == .today, pickedDay == nil {
                         // Build 14 (owner item 1): a followed team's match day opens on its big card.
-                        if let md = MatchDayPick.pick(store: store) { MatchDayCard(game: md.0, teamId: md.1).id("matchday-" + md.0.id).padding(.bottom, 12) }
-                        if !store.prefs.followedPlayers.isEmpty { YourPlayersCard().padding(.bottom, 12) }
-                        if !store.prefs.followedTeams.isEmpty { MyTeamsSummaryCard().padding(.bottom, 12) }
+                        // Build 15 (day switch 59 → 135 ms in b14): these cards come and go with the day WITHOUT the
+                        // segment's animation (an animated removal re-laid the whole list out over several frames).
+                        Group {
+                            if let md = MatchDayPick.pick(store: store) { MatchDayCard(game: md.0, teamId: md.1).id("matchday-" + md.0.id).padding(.bottom, 12) }
+                            if !store.prefs.followedPlayers.isEmpty { YourPlayersCard().padding(.bottom, 12) }
+                            if !store.prefs.followedTeams.isEmpty { MyTeamsSummaryCard().padding(.bottom, 12) }
+                        }
+                        .transaction { $0.animation = nil }
                     }
                     if case .league(let k) = kind, LeagueCatalog.isResultsOnly(k) {
                         Label(L.s("Results only · final scores, no live updates"), systemImage: "flag.checkered")
@@ -89,7 +94,7 @@ struct ScoreboardPage: View {
                         Color.clear.frame(height: 14).h3Segment(.bottom)
                     }
                     // Build 14 (owner item 4): who's hot this week, after the day's games (a lazy child: built when it scrolls in).
-                    if case .home = kind, day == .today, pickedDay == nil { HotThisWeekCard().id("hot") }
+                    if case .home = kind, day == .today, pickedDay == nil { HotThisWeekCard().id("hot").transaction { $0.animation = nil } }
                     if case .league(let k) = kind, let def = LeagueCatalog.league(k) {
                         // Build 13 (owner: league pages stutter): each extra is its own lazy child (built when it
                         // scrolls in), not one big block built in a single frame.
@@ -109,6 +114,13 @@ struct ScoreboardPage: View {
             guard !didTop else { return }
             didTop = true
             if case .league = kind { withAnimation(nil) { proxy.scrollTo("top", anchor: .top) } }
+        }
+        .onChange(of: onScreen) { _, on in
+            // Build 15: kept-alive league pages come back at their top when switched to from the menu.
+            if on, case .league = kind, router.path.isEmpty { withAnimation(nil) { proxy.scrollTo("top", anchor: .top) } }
+            #if DEBUG
+            if on, case .league = kind { PerfProbe.endAfterFrame("tab_switch_ms"); PerfProbe.endAfterFrame("section_switch_ms") }
+            #endif
         }
         #if DEBUG
         .onAppear {
@@ -161,6 +173,9 @@ struct ScoreboardPage: View {
         }
         .task(id: "\(leagues.sorted())|\(day.rawValue)|\(onScreen)") {
             await store.loadViews(leagues: leagues, day: day)
+            // Build 15: the crest warm-up waits a few frames, so a day / league switch draws first.
+            try? await Task.sleep(for: .milliseconds(150))
+            guard !Task.isCancelled else { return }
             // Build 14: every crest this list (and a league page's table) will draw, decoded before it scrolls in.
             if onScreen {
                 var logos = leagues.flatMap { store.games($0, day) }.flatMap { $0.competitors.map(\.logoURL) }

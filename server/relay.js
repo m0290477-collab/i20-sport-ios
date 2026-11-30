@@ -711,7 +711,22 @@ async function teamCentre(key, name) {
   const players = squad.filter((m) => m.group !== 'coach').map((m) => ({ id: String(m.id), name: m.name, number: m.shirtNumber ?? null, group: m.group, rating: m.rating ?? null, goals: m.goals ?? 0, assists: m.assists ?? 0, age: m.age ?? null, country: m.cname || null }));
   const trophies = (t.history?.trophyList || []).filter((x) => (x.won || 0) > 0).map((x) => ({ name: String(x.name || ''), won: x.won || 0, runnerup: x.runnerup || 0,
     last: String(x.seasonsWon || '').split(',')[0] || null })).sort((a, b) => b.won - a.won).slice(0, 12);
-  return { teamId: String(id), trophies, last10, upcoming, injured, topScorer: top ? { id: String(top.id), name: top.name, goals: top.goals || 0, assists: top.assists || 0 } : null, players, tablePos: posOf(id) };
+  // Build 15 (owner: every team has its own transfers): players in / out (this and last window as the feed lists
+  // them), the other club with its crest, fee / free / loan, date. Contract extensions are left out.
+  const trOf = (x, dir) => {
+    const inn = dir === 'in';
+    const ft = String(x.fee?.feeText || '').toLowerCase();
+    return { dir, playerId: String(x.playerId || ''), name: x.name || '', pos: x.position?.label || null, date: fmDate(x.transferDate),
+      clubId: String((inn ? x.fromClubId : x.toClubId) || ''), club: (inn ? (x.fromClubFullName || x.fromClub) : (x.toClubFullName || x.toClub)) || '',
+      fee: typeof x.fee?.value === 'number' && x.fee.value > 0 ? x.fee.value : null,
+      free: /free/.test(ft), loan: !!x.onLoan || /loan/.test(ft) };
+  };
+  const trData = t.transfers?.data || {};
+  const transfers = [
+    ...(trData['Players in'] || []).filter((x) => !x.contractExtension).slice(0, 40).map((x) => trOf(x, 'in')),
+    ...(trData['Players out'] || []).filter((x) => !x.contractExtension).slice(0, 40).map((x) => trOf(x, 'out')),
+  ];
+  return { teamId: String(id), trophies, transfers, last10, upcoming, injured, topScorer: top ? { id: String(top.id), name: top.name, goals: top.goals || 0, assists: top.assists || 0 } : null, players, tablePos: posOf(id) };
 }
 
 // ---------------------------------------------------------------- routes
@@ -1317,6 +1332,8 @@ Object.assign(routes, b10.routes);
 // Build 15: compact scoreboard / summary for the phone (pruned, resized crests, gzip + ETag) and live diffs.
 const b15 = require('./b15').make({ SITE, UA, log, dataDir: DATA });
 Object.assign(routes, b15.routes);
+const b15hub = require('./b15hub').make({ UA, log });
+Object.assign(routes, b15hub.routes);
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');

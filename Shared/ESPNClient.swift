@@ -520,6 +520,7 @@ public struct ESPNClient: Sendable {
                 }
             }
         }
+        box = box.map { BoxOrder.keyFirst($0, leagueKey: leagueKey) }
 
         // Standings embedded in summary
         let standings = Self.standingsTables(fromGroups: j["standings"]["groups"].array, leagueKey: leagueKey, embedded: true)
