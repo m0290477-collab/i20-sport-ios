@@ -251,9 +251,10 @@ struct ScoreboardPage: View {
             .frame(maxWidth: .infinity).padding(.vertical, 32).padding(.horizontal, 16)
             .h3Segment(.middle)
         } else {
-            ForEach(Array(dated.enumerated()), id: \.element.0) { i, sec in
-                if i > 0 { H3Divider(inset: false).h3Segment(.middle) }
-                H3LeagueHeader(leagueKey: sec.0, live: sec.1.filter(\.isLive).count, subtitle: Self.commonNote(sec.1)).h3Segment(.middle)
+            // Build 19 (owner, IMG_8962): each league is its own card with a clear gap, header on a lighter band.
+            ForEach(Array(dated.enumerated()), id: \.element.0) { _, sec in
+                H3CardBreak()
+                H3LeagueHeader(leagueKey: sec.0, live: sec.1.filter(\.isLive).count, subtitle: Self.commonNote(sec.1)).h3LeagueHead(sec.0)
                 rows(sec.1, showLeague: false)
             }
         }
@@ -311,14 +312,16 @@ struct ScoreboardPage: View {
             if sections.isEmpty {
                 stateBlock(leagues: store.prefs.homeLeagues + store.myTeamLeagues)
             } else {
-                ForEach(Array(sections.enumerated()), id: \.element.id) { i, sec in
-                    if i > 0 { H3Divider(inset: false).h3Segment(.middle) }
+                // Build 19 (owner, IMG_8962): the day bar closes its own card; each league is its own card with a
+                // clear gap, its header on a lighter band. The last card is closed by the shared bottom piece.
+                ForEach(Array(sections.enumerated()), id: \.element.id) { _, sec in
+                    H3CardBreak()
                     if sec.mine {
                         H3LeagueHeader(leagueKey: sec.games.first?.leagueKey ?? "", title: L.s("My Teams"), glyph: "star_on",
-                                       live: sec.games.filter(\.isLive).count).h3Segment(.middle)
+                                       live: sec.games.filter(\.isLive).count).h3LeagueHead("")
                     } else {
                         H3LeagueHeader(leagueKey: sec.id, live: sec.games.filter(\.isLive).count,
-                                       subtitle: Self.commonNote(sec.games)).h3Segment(.middle)
+                                       subtitle: Self.commonNote(sec.games)).h3LeagueHead(sec.id)
                     }
                     rows(sec.games, showLeague: sec.mine)
                 }

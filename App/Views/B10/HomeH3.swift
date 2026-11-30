@@ -7,7 +7,11 @@ import SwiftUI
 // clock, scorer lines under live and finished football rows, a starting-grid block for motorsport. No odds.
 // The card is drawn in segments (top · sections · bottom) that join seamlessly, so the rows stay lazy.
 
-enum H3Segment { case top, middle, bottom, single }
+enum H3Segment {
+    case top, middle, bottom, single
+    /// Build 19 (owner, IMG_8962): the top of one league's own card — its header row on a slightly lighter solid band.
+    case head
+}
 
 /// Background of one segment of the big Home card.
 struct H3CardSegment: ViewModifier {
@@ -17,7 +21,7 @@ struct H3CardSegment: ViewModifier {
         let r: CGFloat = 28
         let shape: UnevenRoundedRectangle = {
             switch segment {
-            case .top: return UnevenRoundedRectangle(topLeadingRadius: r, bottomLeadingRadius: 0, bottomTrailingRadius: 0, topTrailingRadius: r, style: .continuous)
+            case .top, .head: return UnevenRoundedRectangle(topLeadingRadius: r, bottomLeadingRadius: 0, bottomTrailingRadius: 0, topTrailingRadius: r, style: .continuous)
             case .middle: return UnevenRoundedRectangle(topLeadingRadius: 0, bottomLeadingRadius: 0, bottomTrailingRadius: 0, topTrailingRadius: 0, style: .continuous)
             case .bottom: return UnevenRoundedRectangle(topLeadingRadius: 0, bottomLeadingRadius: r, bottomTrailingRadius: r, topTrailingRadius: 0, style: .continuous)
             case .single: return UnevenRoundedRectangle(topLeadingRadius: r, bottomLeadingRadius: r, bottomTrailingRadius: r, topTrailingRadius: r, style: .continuous)
@@ -30,7 +34,8 @@ struct H3CardSegment: ViewModifier {
                     if segment == .top || segment == .single {
                         shape.fill(LinearGradient(colors: [Color.white.opacity(0.08), .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.35)))
                     }
-                    if let tint { shape.fill(tint.opacity(0.10)) }
+                    if segment == .head { shape.fill(Color.white.opacity(0.045)) }
+                    if let tint { shape.fill(tint.opacity(segment == .head ? 0.12 : 0.10)) }
                 }
             }
             .overlay {
@@ -48,7 +53,7 @@ struct H3CardSegment: ViewModifier {
                     Path { p in
                         let w = g.size.width, h = g.size.height
                         switch segment {
-                        case .top:
+                        case .top, .head:
                             p.move(to: CGPoint(x: 0, y: h)); p.addLine(to: CGPoint(x: 0, y: r))
                             p.addQuadCurve(to: CGPoint(x: r, y: 0), control: .zero)
                             p.addLine(to: CGPoint(x: w - r, y: 0))
@@ -77,6 +82,24 @@ struct H3CardSegment: ViewModifier {
 
 extension View {
     func h3Segment(_ s: H3Segment, tint: Color? = nil) -> some View { modifier(H3CardSegment(segment: s, tint: tint)) }
+    /// Build 19: a league header as the top of its own card — lighter solid band, a thin league-tinted accent on the
+    /// leading edge (solid fills only).
+    func h3LeagueHead(_ leagueKey: String) -> some View {
+        let c = Color(hex: LeagueCatalog.league(leagueKey)?.colorHex ?? "4BE3A8")
+        return self.padding(.bottom, 10)
+            .overlay(alignment: .leading) { Capsule().fill(c.opacity(0.9)).frame(width: 3).padding(.top, 16).padding(.bottom, 12) }
+            .h3Segment(.head, tint: c)
+    }
+}
+
+/// Build 19: ends one league card and leaves a clear gap before the next one.
+struct H3CardBreak: View {
+    var body: some View {
+        VStack(spacing: 0) {
+            Color.clear.frame(height: 8).h3Segment(.bottom)
+            Color.clear.frame(height: 14)
+        }
+    }
 }
 
 /// Inline league header inside the card: logo · name › · "1 LIVE".
