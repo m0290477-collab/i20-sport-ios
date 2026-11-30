@@ -7,7 +7,7 @@ struct GameLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: GameActivityAttributes.self) { context in
             LockScreenGame(attrs: context.attributes, state: context.state)
-                .activityBackgroundTint(Color(red: 0.075, green: 0.094, blue: 0.11))
+                .activityBackgroundTint(Color(red: 0.043, green: 0.071, blue: 0.086))
                 .activitySystemActionForegroundColor(.white)
                 .widgetURL(url(context.attributes))
         } dynamicIsland: { context in
@@ -19,14 +19,14 @@ struct GameLiveActivity: Widget {
                         .padding(.horizontal, 4).padding(.bottom, 4)
                 }
             } compactLeading: {
-                HStack(spacing: 4) { laLogo(sides.left, 18); laScore(sides.left.score, s.hidden).font(.system(size: 15, weight: .heavy, design: .rounded)).monospacedDigit() }
+                HStack(spacing: 5) { laLogo(sides.left, 20); laScore(sides.left.score, s.hidden).font(.system(size: 16, weight: .heavy, design: .rounded)).monospacedDigit() }
             } compactTrailing: {
-                HStack(spacing: 4) { laScore(sides.right.score, s.hidden).font(.system(size: 15, weight: .heavy, design: .rounded)).monospacedDigit(); laLogo(sides.right, 18) }
+                HStack(spacing: 5) { laScore(sides.right.score, s.hidden).font(.system(size: 16, weight: .heavy, design: .rounded)).monospacedDigit(); laLogo(sides.right, 20) }
             } minimal: {
                 Text(s.hidden ? "–" : "\(sides.left.score)-\(sides.right.score)").font(.caption2.weight(.heavy)).monospacedDigit()
             }
             .widgetURL(url(a))
-            .keylineTint(Color(hex: a.homeColorHex))
+            .keylineTint(LAGameBody.emerald)
         }
     }
 

@@ -109,98 +109,95 @@ struct LAPreGame: View {
     }
 }
 
-/// The game body shared by the Lock Screen and the expanded Dynamic Island:
-///            League
-///  ★ [crest]  0      50:18      1  [crest]
-///     RMA                             ALA
-///  ▍ last play
+/// The game body shared by the Lock Screen and the expanded Dynamic Island (build 19, i20's own design):
+///   i20 · LEAGUE
+///  [crest]   2   ( ● 67:12 )   1   [crest]
+///   Name                            Name
+///  ▍ last play (one line)
 struct LAGameBody: View {
     let attrs: GameActivityAttributes
     let state: GameActivityAttributes.ContentState
-    var crest: CGFloat = 40
+    var crest: CGFloat = 42
     var scoreSize: CGFloat = 40
+
+    static let emerald = Color(red: 0, green: 0.816, blue: 0.518)       // #00D084
+    static let mint = Color(red: 0.294, green: 0.890, blue: 0.659)      // #4BE3A8
+    static let champagne = Color(red: 0.914, green: 0.812, blue: 0.584) // #E9CF95
 
     var body: some View {
         let sides = laSides(attrs, state)
         let pre = !state.isLive && !state.isFinal && attrs.kickoff != nil
-        VStack(spacing: 6) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(attrs.leagueName.uppercased()).font(.system(size: 12, weight: .heavy, design: .rounded)).tracking(0.6)
-                        .foregroundStyle(Color.white.opacity(0.85)).lineLimit(1).minimumScaleFactor(0.75)
-                        .shadow(color: .black.opacity(0.35), radius: 2)
-                    if pre, let sub = attrs.subtitle, !sub.isEmpty {
-                        Text(sub).font(.system(size: 11, weight: .medium, design: .rounded))
-                            .foregroundStyle(Color.white.opacity(0.55)).lineLimit(1)
-                    }
-                }
-                Spacer(minLength: 6)
-                if state.isLive || state.isFinal {
-                    HStack(spacing: 4) {
-                        if state.isLive { Circle().fill(Color(red: 1, green: 0.322, blue: 0.278)).frame(width: 6, height: 6) }
-                        Text(state.isLive ? "LIVE" : "FINAL").font(.system(size: 11, weight: .heavy, design: .rounded))
-                    }
-                    .foregroundStyle(state.isLive ? Color(red: 1, green: 0.541, blue: 0.502) : .white)
-                    .padding(.horizontal, 8).padding(.vertical, 3)
-                    .background(Capsule().fill(state.isLive ? Color(red: 1, green: 0.322, blue: 0.278).opacity(0.18) : Color.white.opacity(0.10)))
-                    .fixedSize()
-                    .layoutPriority(1)
-                }
+        VStack(spacing: 8) {
+            HStack(spacing: 6) {
+                Text("i20").font(.system(size: 12, weight: .black, design: .rounded)).italic().foregroundStyle(Self.mint)
+                Capsule().fill(Color.white.opacity(0.25)).frame(width: 1, height: 10)
+                Text(attrs.leagueName.uppercased()).font(.system(size: 11.5, weight: .heavy, design: .rounded)).tracking(0.6)
+                    .foregroundStyle(Self.champagne.opacity(0.9)).lineLimit(1).minimumScaleFactor(0.7)
+                Spacer(minLength: 0)
             }
-            HStack(alignment: .center, spacing: 10) {
+            HStack(alignment: .center, spacing: 8) {
                 let tones = state.isFinal && !state.hidden ? ResultTone.pair(Int(sides.left.score), Int(sides.right.score)) : (.plain, .plain)
                 team(sides.left, star: .leading).opacity(tones.0.opacity)
                 if !pre { score(sides.left.score).opacity(tones.0.opacity) }
-                Spacer(minLength: 4)
-                if pre, let ko = attrs.kickoff { LAPreGame(kickoff: ko).frame(minWidth: 120) }
-                else { LAClock(state: state).frame(minWidth: 70) }
-                Spacer(minLength: 4)
+                Spacer(minLength: 2)
+                center(pre: pre)
+                Spacer(minLength: 2)
                 if !pre { score(sides.right.score).opacity(tones.1.opacity) }
                 team(sides.right, star: .trailing).opacity(tones.1.opacity)
             }
-            if let hot = state.hotMoment, !state.hidden, !hot.isEmpty {
-                HStack(spacing: 5) {
-                    Image(systemName: "flame.fill").font(.system(size: 11, weight: .bold)).foregroundStyle(Color(red: 1, green: 0.55, blue: 0.15))
-                    Text(hot).font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundStyle(.white.opacity(0.85)).lineLimit(1)
-                    Spacer(minLength: 0)
-                }
-            }
-            if let p = state.lastPlay, !state.hidden, !p.isEmpty {
-                HStack(alignment: .top, spacing: 8) {
+            if let p = state.lastPlay, !state.hidden, !p.isEmpty, state.isLive {
+                HStack(alignment: .center, spacing: 7) {
                     Capsule().fill(state.lastPlayTeamIsHome == nil ? Color.white.opacity(0.45)
-                                   : Color(hex: state.lastPlayTeamIsHome == true ? attrs.homeColorHex : attrs.awayColorHex)).frame(width: 3)
-                    Text(p).font(.system(size: 14, weight: .medium, design: .rounded)).foregroundStyle(.white)
-                        .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                                   : Color(hex: state.lastPlayTeamIsHome == true ? attrs.homeColorHex : attrs.awayColorHex)).frame(width: 3, height: 14)
+                    Text(p).font(.system(size: 13, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.85)).lineLimit(1)
                     Spacer(minLength: 0)
                 }
-                .fixedSize(horizontal: false, vertical: true)   // accent bar as tall as the text, no taller
-                .padding(.top, 2)
             }
         }
         .environment(\.layoutDirection, .leftToRight)
     }
 
+    @ViewBuilder private func center(pre: Bool) -> some View {
+        if pre, let ko = attrs.kickoff {
+            LAPreGame(kickoff: ko).frame(minWidth: 110)
+        } else if state.isLive && !state.hidden {
+            HStack(spacing: 5) {
+                Circle().fill(Self.emerald).frame(width: 7, height: 7)
+                LAClock(state: state, size: 15).foregroundStyle(Self.mint)
+            }
+            .padding(.horizontal, 10).frame(height: 26)
+            .background(Capsule().fill(Self.emerald.opacity(0.16)))
+            .overlay(Capsule().strokeBorder(Self.emerald.opacity(0.45), lineWidth: 1))
+            .frame(minWidth: 76)
+        } else {
+            Text(state.isFinal ? "FT" : state.status)
+                .font(.system(size: 14, weight: .heavy, design: .rounded)).foregroundStyle(.white.opacity(0.85))
+                .lineLimit(1).minimumScaleFactor(0.6)
+                .padding(.horizontal, 10).frame(height: 26)
+                .background(Capsule().fill(Color.white.opacity(0.10)))
+                .frame(minWidth: 60)
+        }
+    }
+
     private func score(_ s: String) -> some View {
-        laScore(s, state.hidden).font(.system(size: scoreSize, weight: .semibold, design: .rounded)).monospacedDigit()
+        laScore(s, state.hidden).font(.system(size: scoreSize, weight: .heavy, design: .rounded)).monospacedDigit()
             .foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.6)
     }
 
     private func team(_ s: LASide, star: HorizontalEdge) -> some View {
-        VStack(spacing: 3) {
+        VStack(spacing: 4) {
             laLogo(s, crest)
-            // Build 12: the full name, scaled to fit (two lines at most), never the 3-letter code.
-            Text(s.name.isEmpty ? s.abbr : s.name).font(.system(size: 13, weight: .bold, design: .rounded))
-                .foregroundStyle(Color.white.opacity(0.8))
-                .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.55)
-                .fixedSize(horizontal: false, vertical: true)
+            Text(s.name.isEmpty ? s.abbr : s.name).font(.system(size: 12.5, weight: .bold, design: .rounded))
+                .foregroundStyle(Color.white.opacity(0.82))
+                .multilineTextAlignment(.center).lineLimit(1).minimumScaleFactor(0.55)
         }
         .overlay(alignment: star == .leading ? .topLeading : .topTrailing) {
             if s.followed {
-                Image(systemName: "star.fill").font(.system(size: 9, weight: .bold)).foregroundStyle(.white)
-                    .offset(x: star == .leading ? -12 : 12, y: 12)
+                Image(systemName: "star.fill").font(.system(size: 9, weight: .bold)).foregroundStyle(Self.champagne)
+                    .offset(x: star == .leading ? -8 : 8, y: 0)
             }
         }
-        .frame(width: max(crest + 14, 70))
+        .frame(width: max(crest + 22, 72))
     }
 }
 
@@ -216,10 +213,12 @@ struct LockScreenGame: View {
             .padding(.horizontal, 18).padding(.vertical, 14)
             .background(
                 // v3 "Soft Night": night surface, each team's colour only as a quiet halo from its side.
-                ZStack {
-                    Color(red: 0.075, green: 0.094, blue: 0.11)
-                    RadialGradient(colors: [home.opacity(0.30), .clear], center: .topLeading, startRadius: 0, endRadius: 240)
-                    RadialGradient(colors: [away.opacity(0.30), .clear], center: .topTrailing, startRadius: 0, endRadius: 240)
+                // Build 19: i20 night with each team's colour as a quiet wash from its side + a thin emerald base line.
+                ZStack(alignment: .bottom) {
+                    Color(red: 0.043, green: 0.071, blue: 0.086)
+                    LinearGradient(colors: [home.opacity(0.26), .clear, away.opacity(0.26)], startPoint: .leading, endPoint: .trailing)
+                    LinearGradient(colors: [LAGameBody.emerald.opacity(0), LAGameBody.emerald.opacity(0.7), LAGameBody.emerald.opacity(0)], startPoint: .leading, endPoint: .trailing)
+                        .frame(height: 1.5)
                 }
             )
     }
