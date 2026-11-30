@@ -197,6 +197,7 @@ extension FollowHitRow {
                     HStack(spacing: 6) {
                         Text(player.name).font(.rounded(16, .bold)).lineLimit(1)
                         if let f = player.flag { Text(f).font(.system(size: 13)) }
+                        NewBadge(name: player.name, team: player.team, size: 9.5)   // build 18: joined in the last 30 days
                     }
                     Text([player.team, player.position.map { L.s($0.prefix(1).uppercased() + $0.dropFirst()) }].compactMap { $0 }.joined(separator: " · "))
                         .font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary).lineLimit(1)

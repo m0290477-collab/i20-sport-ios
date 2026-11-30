@@ -552,7 +552,7 @@ enum MenuMotion {
 
 // MARK: - Header
 
-/// i20 Sport wordmark · round glass search · glass pill with the current section (icon + name). Tapping the pill
+/// i20 Sport wordmark · calendar · glass pill with the current section (icon + name). Tapping the pill
 /// opens the C5 menu out of it; picking a section collapses it back with the new name.
 struct MainHeader: View {
     @Environment(Router.self) private var router
@@ -564,9 +564,8 @@ struct MainHeader: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(L.s("Home"))
             Spacer(minLength: 8)
-            GlassCircleButton(glyph: "search", size: 44, tint: router.main.palette.glowColor.opacity(0.35)) { router.go(.search) }
-                .accessibilityLabel(L.s("Search"))
-            // Build 11: Calendar left the menu: a glass button beside search opens the date drawer (jumps Home).
+            // Build 18 (owner): no search button in the header (Search stays in the ☰ menu).
+            // Build 11: Calendar left the menu: a glass button opens the date drawer (jumps Home).
             GlassCircleButton(glyph: "calendar", size: 44, tint: router.main.palette.glowColor.opacity(0.35)) {
                 DrawerCenter.shared.present(height: 0.66) { CalendarDrawer() }
             }

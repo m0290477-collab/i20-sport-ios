@@ -406,18 +406,6 @@ final class LegendsStore {
         return byYear.keys.sorted().map { y in running += titleYears[y] ?? 0; return YearEntry(year: y, lines: byYear[y] ?? [], titlesSoFar: running) }
     }
 
-    /// Ad-hoc comparison of any two legends of the same sport: rows are the stat keys they share.
-    func customMatchup(_ a: Legend, _ b: Legend) -> Matchup {
-        let lowerWins: Set<String> = ["losses", "int", "era", "pb100", "pb200"]
-        let keys = a.stats.map(\.key).filter { k in b.stat(k) != nil }
-        return Matchup(id: "custom-\(a.id)-\(b.id)", a: a.id, b: b.id, pinned: false, live: nil, snapshot: nil,
-                       titleEn: "\(a.nameEn) vs \(b.nameEn)", titleAr: "\(a.nameAr) ضد \(b.nameAr)",
-                       rows: keys.compactMap { k in
-                           guard let s = a.stat(k) else { return nil }
-                           return MatchupRow(labelEn: s.labelEn, labelAr: s.labelAr, aKey: k, bKey: k, higherWins: !lowerWins.contains(k))
-                       })
-    }
-
     /// Fun, no-money quiz generated only from the bundled figures: "Who has more X?".
     struct QuizQuestion: Identifiable { let id = UUID(); let prompt: String; let options: [Legend]; let answerId: String; let detail: String }
 

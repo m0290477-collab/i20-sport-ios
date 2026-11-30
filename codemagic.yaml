@@ -523,7 +523,6 @@ workflows:
               shoot m_07_moments_nfl 30 -screen moments -mfilter big -demoleague football/nfl
               shoot m_08_legends 16 -screen legends
               shoot m_09_rivalries 16 -screen legends -legendspane rivalries
-              shoot m_10_compare 16 -screen legends -legendspane compare
               shoot m_11_calendar 12 -screen calendar
               shoot m_12_homeday 18 -screen homeday -calday -3
               shoot m_13_game_soccer 28 -screen game -league soccer/eng.1

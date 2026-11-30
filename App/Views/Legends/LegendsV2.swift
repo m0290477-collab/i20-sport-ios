@@ -124,8 +124,8 @@ struct LegendsHomeView: View {
     @State private var selectedMatchup: Matchup?
     @State private var showQuiz = false
     @State private var hero = 0
-    /// Build 11 (owner): Legends is also the home of Rivalries and Compare, switched inline (no pages).
-    enum Pane: String, CaseIterable, Hashable { case legends, rivalries, compare }
+    /// Build 11 (owner): Legends is also the home of Rivalries, switched inline (no pages). Build 18: Compare removed (owner).
+    enum Pane: String, CaseIterable, Hashable { case legends, rivalries }
     @State private var pane: Pane = .legends
 
     private var sports: [LegendSport] { (store.file?.sports ?? []).filter { s in store.all.contains { $0.sport == s.id } } }
@@ -157,13 +157,11 @@ struct LegendsHomeView: View {
                     switch p {
                     case .legends: L.s("Legends")
                     case .rivalries: L.s("Rivalries")
-                    case .compare: L.s("Compare")
                     }
                 }
                 switch pane {
                 case .legends: legendsPane
                 case .rivalries: rivalriesPane
-                case .compare: LegendCompareBlock()
                 }
                 if let d = store.file?.researchedOn {
                     Text(L.f("Stats updated %@", d)).font(.rounded(12, .medium)).foregroundStyle(Theme.tertiary).frame(maxWidth: .infinity)
@@ -279,16 +277,6 @@ struct LegendsHomeView: View {
                 .padding(12)
                 .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(LinearGradient(colors: [HOF.goldSoft, DS.s1], startPoint: .leading, endPoint: .trailing)))
                 .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(HOF.gold.opacity(0.35)))
-            }
-            .buttonStyle(PressableRowStyle())
-            Button { Haptics.select(); pane = .compare } label: {
-                VStack(spacing: 4) {
-                    I20Icon("arrow.left.arrow.right", size: 18, weight: .bold).foregroundStyle(Theme.brand)
-                    Text(L.s("Compare")).font(.rounded(13, .bold))
-                }
-                .frame(width: 92, height: 66)
-                .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(DS.s1))
-                .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Theme.cardStroke))
             }
             .buttonStyle(PressableRowStyle())
         }

@@ -151,53 +151,6 @@ struct SourcesFooter: View {
     }
 }
 
-// MARK: - Custom compare (build 11: inline pane of the Legends screen, no page of its own)
-
-struct LegendCompareBlock: View {
-    @Environment(LegendsStore.self) private var store
-    @State private var a: String = "messi"
-    @State private var b: String = "ronaldo"
-
-    var body: some View {
-        VStack(spacing: 14) {
-            Text(L.s("Pick two legends of the same sport and see who leads."))
-                .font(.system(size: 15, weight: .medium)).foregroundStyle(DS.mist)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            HStack {
-                picker($a, exclude: b, sport: nil)
-                Text("VS").font(.serif(17)).foregroundStyle(Theme.tertiary)
-                picker($b, exclude: a, sport: store.legends[a]?.sport)
-            }
-            .padding(.vertical, 12)
-            .background(CardBackground(tint: HOF.gold, radius: 22))
-            if let la = store.legends[a], let lb = store.legends[b], la.sport == lb.sport {
-                MatchupCard(matchup: store.customMatchup(la, lb), large: true)
-            }
-        }
-        .onChange(of: a) { _, new in
-            // Keep both picks in the same sport.
-            if store.legends[b]?.sport != store.legends[new]?.sport {
-                b = store.all.first { $0.sport == store.legends[new]?.sport && $0.id != new }?.id ?? b
-            }
-        }
-    }
-
-    private func picker(_ sel: Binding<String>, exclude: String, sport: String?) -> some View {
-        Menu {
-            ForEach(store.all.filter { $0.id != exclude && (sport == nil || $0.sport == sport) }) { l in
-                Button(l.name) { sel.wrappedValue = l.id }
-            }
-        } label: {
-            VStack(spacing: 6) {
-                if let l = store.legends[sel.wrappedValue] { LegendFace(legend: l, size: 70, ring: nil); Text(l.name).font(.rounded(12, .semibold)).lineLimit(1) }
-                I20Icon("chevron.up.chevron.down", size: 11, weight: .regular).foregroundStyle(Theme.tertiary)
-            }
-            .frame(maxWidth: .infinity)
-        }
-        .buttonStyle(.plain)
-    }
-}
-
 // MARK: - Credits & Licenses (photo credits required by the free licences)
 
 struct CreditsView: View {
