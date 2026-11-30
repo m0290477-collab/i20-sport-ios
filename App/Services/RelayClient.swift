@@ -146,7 +146,10 @@ final class RelayClient {
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.httpBody = try? JSONSerialization.data(withJSONObject: body)
         req.timeoutInterval = 6
-        guard let (d, r) = try? await URLSession.shared.data(for: req), (r as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        let t0 = PerfHooks.now()
+        let res = try? await URLSession.shared.data(for: req)
+        PerfHooks.net(req.url, via: "relay", status: (res?.1 as? HTTPURLResponse)?.statusCode ?? -1, bytes: res?.0.count ?? 0, since: t0)
+        guard let (d, r) = res, (r as? HTTPURLResponse)?.statusCode == 200 else { return nil }
         return try? J(data: d)
     }
 
@@ -160,7 +163,10 @@ final class RelayClient {
         // The relay answers 503 "busy" when a game page fires many match-centre lookups at once (it rate-limits
         // its upstream). Those are retried a few times with a short, jittered back-off instead of leaving a card empty.
         for attempt in 0..<tries {
-            guard let (d, r) = try? await URLSession.shared.data(for: req), let http = r as? HTTPURLResponse else { return nil }
+            let t0 = PerfHooks.now()
+            let res = try? await URLSession.shared.data(for: req)
+            PerfHooks.net(url, via: "relay", status: (res?.1 as? HTTPURLResponse)?.statusCode ?? -1, bytes: res?.0.count ?? 0, since: t0)
+            guard let (d, r) = res, let http = r as? HTTPURLResponse else { return nil }
             if http.statusCode == 200 { return await Self.parseOffMain(d) }
             guard http.statusCode == 503, attempt < tries - 1, !Task.isCancelled else { return nil }
             try? await Task.sleep(for: .milliseconds(Int.random(in: 600...1100) * (attempt + 1)))

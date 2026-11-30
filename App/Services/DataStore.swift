@@ -169,7 +169,8 @@ final class DataStore {
     }
 
     /// Games of followed teams across their leagues for a day tab.
-    func myTeamsGames(_ day: DayTab) -> [Game] {
+    func myTeamsGames(_ day: DayTab) -> [Game] { PerfHooks.span("list.myteams") { myTeamsGamesCore(day) } }
+    private func myTeamsGamesCore(_ day: DayTab) -> [Game] {
         let byLeague = Dictionary(grouping: prefs.followedTeams, by: \.leagueKey)
         var out: [Game] = []
         for (league, ts) in byLeague {
@@ -215,7 +216,8 @@ final class DataStore {
         }
     }
 
-    private func apply(_ fresh: ESPNClient.Scoreboard, key: String) {
+    private func apply(_ fresh: ESPNClient.Scoreboard, key: String) { PerfHooks.span("store.apply") { applyCore(fresh, key: key) } }
+    private func applyCore(_ fresh: ESPNClient.Scoreboard, key: String) {
         if let old = scoreboards[key] {
             let oldScores = Dictionary(old.games.map { ($0.id, $0.competitors.map { $0.score ?? "" }) }, uniquingKeysWith: { a, _ in a })
             for g in fresh.games where g.isLive {
@@ -326,7 +328,7 @@ final class DataStore {
             let old = await MainActor.run { self.failures = 0; return self.details[game.id] }
             let same = old.map { DataStore.sameContent($0, d) } ?? false
             if same { await MainActor.run { self.fetchedAt[key] = Date() }; return }
-            let write = await MainActor.run { () -> Bool in
+            let write = await MainActor.run { () -> Bool in PerfHooks.span("store.detail") {
                 if let old = self.details[game.id] {
                     if old.game.competitors.map({ $0.score ?? "" }) != d.game.competitors.map({ $0.score ?? "" }) {
                         self.scoreTick[game.id, default: 0] += 1
@@ -338,7 +340,7 @@ final class DataStore {
                 let due = d.game.state != .live || Date().timeIntervalSince(self.diskWrites[key] ?? .distantPast) > 30
                 if due { self.diskWrites[key] = Date() }
                 return due
-            }
+            } }
             if write { await cache.write(d, key: key) }
         }
     }
@@ -386,7 +388,8 @@ final class DataStore {
     /// Build 15 (relay diffs): score / clock / status for changed games patch today's board in memory, no refetch.
     /// Returns true when a full refetch is still worth doing (a soccer goal: the scorer line; a game starting or ending;
     /// a game the board does not have).
-    func applyDiffs(_ league: String, _ diffs: [J]) -> Bool {
+    func applyDiffs(_ league: String, _ diffs: [J]) -> Bool { PerfHooks.span("store.diffs") { applyDiffsCore(league, diffs) } }
+    private func applyDiffsCore(_ league: String, _ diffs: [J]) -> Bool {
         let key = sbKey(league, .today)
         guard !diffs.isEmpty, var sb = scoreboards[key] else { return true }
         var full = false, any = false

@@ -8,7 +8,9 @@ struct GameRow: View {
     /// The section header already shows this note (round/stage shared by every game in the league).
     var hideNote: Bool = false
 
-    var body: some View {
+    var body: some View { PerfHooks.body("row") { bodyCore } }
+
+    @ViewBuilder private var bodyCore: some View {
         if game.sport.isTeamSport, game.competitors.count == 2 {
             teamRow
         } else if game.sport == .tennis, game.competitors.count == 2 {

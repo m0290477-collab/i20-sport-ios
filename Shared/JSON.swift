@@ -8,7 +8,7 @@ import Foundation
 public struct J: @unchecked Sendable {
     public let raw: Any?
     public init(_ raw: Any?) { self.raw = raw }
-    public init(data: Data) throws { raw = try JSONSerialization.jsonObject(with: data) }
+    public init(data: Data) throws { raw = try PerfHooks.span("json.decode") { try JSONSerialization.jsonObject(with: data) } }
 
     public subscript(_ key: String) -> J { J((raw as? [String: Any])?[key]) }
     public subscript(_ i: Int) -> J {

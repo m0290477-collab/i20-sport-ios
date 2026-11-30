@@ -48,7 +48,9 @@ struct GameSheet: View {
 
     private struct SettleKey: Equatable { let pos: String?; let idle: Bool }
 
-    var body: some View {
+    var body: some View { PerfHooks.body("gamesheet") { bodyCore } }
+
+    @ViewBuilder private var bodyCore: some View {
         GeometryReader { geo in
             let bottom = geo.safeAreaInsets.bottom
             VStack(spacing: 10) {
@@ -496,7 +498,9 @@ struct GameDetailView: View {
         }
     }
 
-    var body: some View {
+    var body: some View { PerfHooks.body("game") { bodyCore } }
+
+    @ViewBuilder private var bodyCore: some View {
         ScrollViewReader { proxy in
         ScrollView {
             LazyVStack(spacing: 14, pinnedViews: [.sectionHeaders]) {
@@ -684,7 +688,9 @@ struct GameDetailView: View {
             } else if LiveEventBus.shared.openEventId == game.eventId { LiveEventBus.shared.openEventId = nil }
         }
         .onDisappear { if LiveEventBus.shared.openEventId == game.eventId { LiveEventBus.shared.openEventId = nil } }
+        .onChange(of: rawDetail != nil, initial: true) { _, has in if has, isCurrent { PerfNav.content("game") } }
         .onAppear {
+            if isCurrent { PerfNav.appeared("game") }
             lastLeft = Int(g.leftSide?.score ?? "") ?? 0; lastRight = Int(g.rightSide?.score ?? "") ?? 0
             #if DEBUG
             if isCurrent { PerfProbe.endAfterFrame("home_to_game_ms") }

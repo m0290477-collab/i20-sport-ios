@@ -104,7 +104,10 @@ public struct ESPNClient: Sendable {
         req.timeoutInterval = 6
         req.setValue("application/json", forHTTPHeaderField: "Accept")
         if onlyIfChanged, let e = await Self.gate.etag(key) { req.setValue(e, forHTTPHeaderField: "If-None-Match") }
-        if let (data, resp) = try? await session.data(for: req), let h = resp as? HTTPURLResponse {
+        let t0 = PerfHooks.now()
+        let res = try? await session.data(for: req)
+        PerfHooks.net(url, via: "fast", status: (res?.1 as? HTTPURLResponse)?.statusCode ?? -1, bytes: res?.0.count ?? 0, since: t0)
+        if let (data, resp) = res, let h = resp as? HTTPURLResponse {
             if h.statusCode == 304 { throw ClientError.notModified }
             if h.statusCode == 200, let j = try? J(data: data) {
                 await Self.gate.ok(key, etag: h.value(forHTTPHeaderField: "ETag"))
@@ -603,8 +606,11 @@ public struct ESPNClient: Sendable {
         var req = URLRequest(url: url)
         req.timeoutInterval = 6
         req.setValue("application/json", forHTTPHeaderField: "Accept")
-        guard let (d, r) = try? await session.data(for: req), (r as? HTTPURLResponse)?.statusCode == 200,
-              let a = try? JSONDecoder().decode(RelayTables.self, from: d), !a.tables.isEmpty else { return nil }
+        let t0 = PerfHooks.now()
+        let res = try? await session.data(for: req)
+        PerfHooks.net(url, via: "relay", status: (res?.1 as? HTTPURLResponse)?.statusCode ?? -1, bytes: res?.0.count ?? 0, since: t0)
+        guard let (d, r) = res, (r as? HTTPURLResponse)?.statusCode == 200,
+              let a = PerfHooks.span("json.codable", { try? JSONDecoder().decode(RelayTables.self, from: d) }), !a.tables.isEmpty else { return nil }
         return a.tables
     }
 

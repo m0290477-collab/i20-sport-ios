@@ -16,6 +16,8 @@ struct SettingsView: View {
     @State private var showLanguage = false
     @State private var showIcons = false
     @State private var showFavourites = false
+    /// Build 16: "Send speed report" (TestFlight / internal builds only).
+    @State private var perfSending = false
     @State private var pushPolicy: Bool = {
         #if DEBUG
         return UserDefaults.standard.string(forKey: "push") == "privacy"
@@ -119,6 +121,23 @@ struct SettingsView: View {
                         navRow("doc.text.fill", DS.sky, L.s("Terms of Use"), nil) { PolicyView(kind: .terms) }
                         RowDivider()
                         navRow("camera.fill", Theme.gold, L.s("Photo credits"), nil) { CreditsView() }
+                    }
+                    if PerfGate.enabled {
+                        GroupCard {
+                            Button {
+                                guard !perfSending else { return }
+                                Haptics.select(); perfSending = true
+                                Task {
+                                    let ok = await PerfRecorder.shared.sendNow()
+                                    perfSending = false
+                                    ToastCenter.shared.show(ok ? L.s("Speed report sent") : L.s("Couldn't send, will retry"),
+                                                            symbol: ok ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
+                                }
+                            } label: {
+                                row("speedometer", DS.sky, L.s("Send speed report"), perfSending ? L.s("Sending…") : nil)
+                            }
+                            .buttonStyle(PressableRowStyle())
+                        }
                     }
                     VStack(spacing: 4) {
                         Image("BrandMark").resizable().frame(width: 44, height: 44).clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))

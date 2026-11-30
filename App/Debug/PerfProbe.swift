@@ -57,7 +57,7 @@ enum PeekPager {
         if let v = UserDefaults.standard.object(forKey: "peekpager") as? Bool { return v }
         return defaultOn
     }
-    static let defaultOn = false
+    static let defaultOn = true   // build 16: on by default (lighter neighbours); `-peekpager NO` for the old pager
 }
 
 enum B13PagingLegacy {

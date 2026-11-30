@@ -45,7 +45,9 @@ struct ScoreboardPage: View {
         }
     }
 
-    var body: some View {
+    var body: some View { PerfHooks.body("scoreboard") { bodyCore } }
+
+    @ViewBuilder private var bodyCore: some View {
         ScrollViewReader { proxy in
         ScrollView {
             LazyVStack(spacing: 0) {
@@ -109,6 +111,8 @@ struct ScoreboardPage: View {
         }
         .scrollIndicators(.hidden)
         .defaultScrollAnchor(.top)
+        .onChange(of: onScreen, initial: true) { _, on in if on { PerfNav.appeared(perfName) } }
+        .onChange(of: perfHasContent, initial: true) { _, v in if v { PerfNav.content(perfName) } }
         .onAppear {
             // Build 14: a league page switched to from the menu starts at its top (once; a pop back keeps its place).
             guard !didTop else { return }
@@ -265,7 +269,17 @@ struct ScoreboardPage: View {
     /// only followed teams in leagues not on Home get a "My Teams" section).
     private struct Section: Identifiable { let id: String; let games: [Game]; let mine: Bool }
 
-    private var homeSections: [Section] {
+    private var perfName: String {
+        switch kind { case .home: "home"; case .myTeams: "myTeams"; case .league(let k): "league:" + k }
+    }
+    /// Build 16 perf: the screen shows its first content (games, or a settled empty / error state).
+    private var perfHasContent: Bool {
+        guard PerfHooks.on, onScreen else { return false }
+        return leagues.contains { !store.games($0, day).isEmpty } || !leagues.contains { store.isLoading($0, day) }
+    }
+
+    private var homeSections: [Section] { PerfHooks.span("list.sections") { homeSectionsCore } }
+    private var homeSectionsCore: [Section] {
         var out: [Section] = []
         for k in store.prefs.homeLeagues where LeagueCatalog.league(k) != nil {
             let g = sorted(store.games(k, day))
@@ -278,7 +292,8 @@ struct ScoreboardPage: View {
     }
 
     /// Live first, then by time (finished games keep their order at the end of a live day).
-    private func sorted(_ g: [Game]) -> [Game] {
+    private func sorted(_ g: [Game]) -> [Game] { PerfHooks.span("list.sort") { sortedCore(g) } }
+    private func sortedCore(_ g: [Game]) -> [Game] {
         func before(_ a: Game, _ b: Game) -> Bool {
             if a.isLive != b.isLive { return a.isLive }
             return a.date < b.date

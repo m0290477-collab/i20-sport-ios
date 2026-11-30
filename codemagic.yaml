@@ -167,6 +167,20 @@ workflows:
               v3_cpu home_idle -screen home
               v3_cpu game_live -screen game -tab facts
             fi
+            if [ "$SHOTS" = "22" ]; then
+              # Build 16: perf recorder on (-perfrec YES, debug), quick screens sanity + the probe drive (navigations,
+              # game-card paging with PeekPager now on by default); batches go to the relay's POST /perf.
+              shoot 00_warmup 20 -screen home -perfrec YES
+              shoot p_01_home 24 -screen home -perfrec YES
+              shoot p_02_game 30 -screen game -league soccer/eng.1 -prefer post -tab facts -perfrec YES
+              shoot p_03_team 30 -screen team -teamleague soccer/eng.1 -teamid 359 -perfrec YES
+              shoot p_04_league 26 -screen leaguepage -league basketball/nba -perfrec YES
+              shoot p_05_settings 16 -screen settings -perfrec YES
+              shoot p_06_settings_off 16 -screen settings
+              shoot p_07_probe 120 -screen perf -perf YES -perfrec YES
+              shoot p_08_probe_norec 110 -screen perf -perf YES
+              for f in "$OUT"/${P}stdout_p_0*.log; do echo "== $f"; grep "PERF " "$f"; done > "$OUT/perf_b16.txt" 2>/dev/null || true
+            fi
             if [ "$SHOTS" = "21" ]; then
               # Build 15 (server-first): six English screens (Home, game Summary, NBA box score, events with subs,
               # NFL team Stats, Arsenal Transfers) + extra checks, then perf A/B: b13 (c2ef108), b14 (5fb85ef),
@@ -668,7 +682,7 @@ workflows:
               shoot g_07_builder_share 30 -screen builder -builderdemo "Real Madrid" -buildershare YES
               shoot g_08_lineup_bench 32 -screen game -league soccer/ita.1 -event 401875081 -tab lineup -scrolly 1350
               shoot g_09_lineup_rating 30 -screen game -league soccer/ita.1 -event 401875081 -tab lineup
-            elif [ -n "$SHOTS" ] && [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ] && [ "$SHOTS" != "10" ] && [ "$SHOTS" != "11" ] && [ "$SHOTS" != "12" ] && [ "$SHOTS" != "13" ] && [ "$SHOTS" != "13s" ] && [ "$SHOTS" != "14" ] && [ "$SHOTS" != "14r" ] && [ "$SHOTS" != "15" ] && [ "$SHOTS" != "15p" ] && [ "$SHOTS" != "16" ] && [ "$SHOTS" != "17" ] && [ "$SHOTS" != "18" ] && [ "$SHOTS" != "19" ] && [ "$SHOTS" != "20" ]; then
+            elif [ -n "$SHOTS" ] && [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ] && [ "$SHOTS" != "10" ] && [ "$SHOTS" != "11" ] && [ "$SHOTS" != "12" ] && [ "$SHOTS" != "13" ] && [ "$SHOTS" != "13s" ] && [ "$SHOTS" != "14" ] && [ "$SHOTS" != "14r" ] && [ "$SHOTS" != "15" ] && [ "$SHOTS" != "15p" ] && [ "$SHOTS" != "16" ] && [ "$SHOTS" != "17" ] && [ "$SHOTS" != "18" ] && [ "$SHOTS" != "19" ] && [ "$SHOTS" != "20" ] && [ "$SHOTS" != "22" ]; then
               # Build-7 verification: the full build-7 list (restored) + round-2 owner fixes (f_).
               shoot 00_warmup 20 -screen home
               shoot f_01_lineup_rating 30 -screen game -league soccer/ita.1 -event 401875081 -tab lineup
@@ -726,7 +740,7 @@ workflows:
               shoot d_26_live_home 18 -screen home -liveonly YES
               shoot d_27_nba_game 26 -screen game -league basketball/nba
               shoot d_28_league_table 18 -screen league -tab table
-            elif [ "$P" = "pm_" ] && [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ] && [ "$SHOTS" != "10" ] && [ "$SHOTS" != "11" ] && [ "$SHOTS" != "12" ] && [ "$SHOTS" != "13" ] && [ "$SHOTS" != "13s" ] && [ "$SHOTS" != "14" ] && [ "$SHOTS" != "14r" ] && [ "$SHOTS" != "15" ] && [ "$SHOTS" != "15p" ] && [ "$SHOTS" != "16" ] && [ "$SHOTS" != "17" ] && [ "$SHOTS" != "18" ] && [ "$SHOTS" != "19" ] && [ "$SHOTS" != "20" ]; then
+            elif [ "$P" = "pm_" ] && [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ] && [ "$SHOTS" != "10" ] && [ "$SHOTS" != "11" ] && [ "$SHOTS" != "12" ] && [ "$SHOTS" != "13" ] && [ "$SHOTS" != "13s" ] && [ "$SHOTS" != "14" ] && [ "$SHOTS" != "14r" ] && [ "$SHOTS" != "15" ] && [ "$SHOTS" != "15p" ] && [ "$SHOTS" != "16" ] && [ "$SHOTS" != "17" ] && [ "$SHOTS" != "18" ] && [ "$SHOTS" != "19" ] && [ "$SHOTS" != "20" ] && [ "$SHOTS" != "22" ]; then
               shoot 00_offline_firstlaunch 10 -screen home -offline YES
               shoot 01_onboarding 8 -screen onboarding
               shoot 02_customize 10 -screen customize
@@ -783,7 +797,7 @@ workflows:
               cpu_sample home_idle -screen home
               cpu_sample game_live -screen game -tab facts
               cpu_sample game_stats -screen game -tab stats -league soccer/esp.1
-            elif [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ] && [ "$SHOTS" != "10" ] && [ "$SHOTS" != "11" ] && [ "$SHOTS" != "12" ] && [ "$SHOTS" != "13" ] && [ "$SHOTS" != "13s" ] && [ "$SHOTS" != "14" ] && [ "$SHOTS" != "14r" ] && [ "$SHOTS" != "15" ] && [ "$SHOTS" != "15p" ] && [ "$SHOTS" != "16" ] && [ "$SHOTS" != "17" ] && [ "$SHOTS" != "18" ] && [ "$SHOTS" != "19" ] && [ "$SHOTS" != "20" ]; then
+            elif [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ] && [ "$SHOTS" != "10" ] && [ "$SHOTS" != "11" ] && [ "$SHOTS" != "12" ] && [ "$SHOTS" != "13" ] && [ "$SHOTS" != "13s" ] && [ "$SHOTS" != "14" ] && [ "$SHOTS" != "14r" ] && [ "$SHOTS" != "15" ] && [ "$SHOTS" != "15p" ] && [ "$SHOTS" != "16" ] && [ "$SHOTS" != "17" ] && [ "$SHOTS" != "18" ] && [ "$SHOTS" != "19" ] && [ "$SHOTS" != "20" ] && [ "$SHOTS" != "22" ]; then
               # A freshly booted second simulator takes ~10 s per TLS trust check at first; warm it up.
               shoot 00_warmup 25 -screen home
               shoot 03_home 16 -screen home

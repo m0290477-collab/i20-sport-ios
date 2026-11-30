@@ -1337,6 +1337,9 @@ const b15hub = require('./b15hub').make({ UA, log });
 Object.assign(routes, b15hub.routes);
 const b15d = require('./b15derive').make({ UA, log, PORT, dataDir: DATA });
 Object.assign(routes, b15d.routes);
+// Build 16: on-device speed telemetry (POST /perf, GET /perf/summary on the loopback).
+const b16perf = require('./b16perf').make({ dataDir: DATA, log, allow });
+Object.assign(routes, b16perf.routes);
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');

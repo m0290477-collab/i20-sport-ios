@@ -60,7 +60,9 @@ struct PlayerPageView: View {
         return fm.flatMap { PP.fmLeagues[$0.j["league"]["id"].string ?? ""] ?? PP.leagueKey(named: $0.j["league"]["name"].string) }
     }
 
-    var body: some View {
+    var body: some View { PerfHooks.body("player") { bodyCore } }
+
+    @ViewBuilder private var bodyCore: some View {
         ScrollViewReader { proxy in
         ScrollView {
             VStack(spacing: 14) {
@@ -109,6 +111,8 @@ struct PlayerPageView: View {
         .scrollIndicators(.hidden)
         .background(ScreenBackground(tint: tint).ignoresSafeArea())
         .pageChrome()
+        .onAppear { PerfNav.appeared("player"); if loaded { PerfNav.content("player") } }
+        .onChange(of: loaded) { _, v in if v { PerfNav.content("player") } }
         #if DEBUG
         .onAppear { PerfProbe.endAfterFrame("player_first_ms") }
         #endif

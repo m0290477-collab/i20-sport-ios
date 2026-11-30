@@ -153,15 +153,61 @@ enum DetailRoute: Hashable {
 @MainActor
 @Observable
 final class Router {
-    var main: MainSection = .home
-    var path = NavigationPath()
+    var main: MainSection = .home { didSet { if main != oldValue { perfNav() } } }
+    var path = NavigationPath() { didSet { perfPush = Self.perfFit(perfPush, path.count); perfRouteChanged() } }
     /// The C5 popover under the header pill.
     var showMenu = false
-    var gameSheet: GameSheetContext? { didSet { if gameSheet == nil { sheetPath = NavigationPath() } } }
+    var gameSheet: GameSheetContext? {
+        didSet {
+            if gameSheet == nil { sheetPath = NavigationPath() }
+            if (gameSheet == nil) != (oldValue == nil) { if gameSheet != nil { perfNav() } else { perfRouteChanged() } }
+        }
+    }
     /// Build 10: the game card's own stack. `push` targets it while the card is open, so a link inside the card
     /// (a player, a coach, a team) opens on top of the card instead of behind it.
-    var sheetPath = NavigationPath()
+    var sheetPath = NavigationPath() { didSet { perfSheetPush = Self.perfFit(perfSheetPush, sheetPath.count); perfRouteChanged() } }
     var showOnboarding = false
+
+    // MARK: Build 16 perf telemetry: the route name of what is on screen ("home", "league:soccer/eng.1", "game",
+    // "home/team", "game/player" …) for hang / hitch attribution and tap → first-content timing.
+    @ObservationIgnored private var perfPush: [String] = []
+    @ObservationIgnored private var perfSheetPush: [String] = []
+    @ObservationIgnored private var perfLast = "launch"
+    var perfRoute: String {
+        if gameSheet != nil { return (["game"] + perfSheetPush).joined(separator: "/") }
+        return ([Self.perfName(main)] + perfPush).joined(separator: "/")
+    }
+    static func perfName(_ s: MainSection) -> String {
+        switch s {
+        case .league(let k): "league:" + k
+        default: String(describing: s)
+        }
+    }
+    static func perfName(push v: Any) -> String {
+        switch v {
+        case is TeamRef: "team"
+        case is PlayerRef: "player"
+        case let d as DetailRoute:
+            switch d { case .legend: "legend"; case .bracket: "bracket"; case .credits: "credits"; case .privacy: "privacy" }
+        default: String(describing: type(of: v)).lowercased()
+        }
+    }
+    private static func perfFit(_ a: [String], _ n: Int) -> [String] {
+        a.count == n ? a : a.count > n ? Array(a.prefix(n)) : a + Array(repeating: "detail", count: n - a.count)
+    }
+    private func perfRouteChanged() {
+        guard PerfHooks.on else { return }
+        let r = perfRoute
+        if r != perfLast { perfLast = r; PerfRecorder.shared.setRoute(r) }
+    }
+    /// A navigation the user started: route timing + attribution.
+    private func perfNav(from start: String? = nil) {
+        guard PerfHooks.on else { return }
+        let from = start ?? perfLast, r = perfRoute
+        perfLast = r
+        PerfRecorder.shared.setRoute(r)
+        PerfNav.start(r, from: from)
+    }
     /// Step the onboarding cover opens on (0 = welcome; 1 = leagues, for upgrades).
     var onboardingStart = 0
 
@@ -208,7 +254,13 @@ final class Router {
             }
             return
         }
-        if gameSheet != nil { sheetPath.append(v) } else { path.append(v) }
+        let from = perfLast
+        if gameSheet != nil {
+            perfSheetPush.append(Self.perfName(push: v)); sheetPath.append(v)
+        } else {
+            perfPush.append(Self.perfName(push: v)); path.append(v)
+        }
+        perfNav(from: from)
     }
 
     func open(_ games: [Game], at game: Game) {

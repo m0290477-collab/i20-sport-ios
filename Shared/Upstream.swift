@@ -35,15 +35,32 @@ public enum Upstream {
             var rr = req
             rr.url = r
             rr.timeoutInterval = min(req.timeoutInterval, 8)
-            if let (d, resp) = try? await session.data(for: rr), let h = resp as? HTTPURLResponse {
+            let t0 = PerfHooks.now()
+            let res = try? await session.data(for: rr)
+            PerfHooks.net(u, via: "relay", status: (res?.1 as? HTTPURLResponse)?.statusCode ?? -1, bytes: res?.0.count ?? 0, since: t0)
+            if let (d, resp) = res, let h = resp as? HTTPURLResponse {
                 // 2xx / 304, or the original host's own refusal (404 …): that is the answer.
                 if (200..<300).contains(h.statusCode) || h.statusCode == 304 { return (d, resp) }
                 if h.value(forHTTPHeaderField: "X-Up") != nil { return (d, resp) }
-                if h.statusCode == 429 { return try await session.data(for: req) }   // busy for this one request only
+                if h.statusCode == 429 { return try await direct(req, session) }   // busy for this one request only
             }
             await gate.fail()
         }
-        return try await session.data(for: req)
+        return try await direct(req, session)
+    }
+
+    /// The original host (relay down, or a host the relay does not serve). Build 16: timed for the perf recorder.
+    private static func direct(_ req: URLRequest, _ session: URLSession) async throws -> (Data, URLResponse) {
+        guard PerfHooks.on else { return try await session.data(for: req) }
+        let t0 = PerfHooks.now()
+        do {
+            let (d, r) = try await session.data(for: req)
+            PerfHooks.net(req.url, via: relayed(req.url ?? URL(fileURLWithPath: "/")) == nil ? "direct" : "fallback", status: (r as? HTTPURLResponse)?.statusCode ?? -1, bytes: d.count, since: t0)
+            return (d, r)
+        } catch {
+            PerfHooks.net(req.url, via: "direct-fail", status: -1, bytes: 0, since: t0)
+            throw error
+        }
     }
 
     public static func data(from url: URL, session: URLSession = .shared) async throws -> (Data, URLResponse) {

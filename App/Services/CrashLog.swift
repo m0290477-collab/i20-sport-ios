@@ -18,8 +18,15 @@ final class CrashLog: NSObject, MXMetricManagerSubscriber {
         Task.detached(priority: .background) { await self.flush() }
     }
 
+    /// Build 16: daily MetricKit metrics (hitch rate, CPU, hang time, launch) go to the perf recorder (TestFlight only).
+    func didReceive(_ payloads: [MXMetricPayload]) {
+        for p in payloads { PerfRecorder.shared.metricKit("mx", p.jsonRepresentation()) }
+    }
+
     func didReceive(_ payloads: [MXDiagnosticPayload]) {
         for p in payloads {
+            // Build 16: hang / CPU / disk diagnostics (with their call-stack trees) also feed the speed report.
+            PerfRecorder.shared.metricKit("mxdiag", p.jsonRepresentation())
             let kind = !(p.crashDiagnostics ?? []).isEmpty ? "crash" : !(p.hangDiagnostics ?? []).isEmpty ? "hang" : "diagnostic"
             let rec: [String: Any] = ["kind": kind, "payload": (try? JSONSerialization.jsonObject(with: p.jsonRepresentation())) ?? [:]]
             if let d = try? JSONSerialization.data(withJSONObject: rec) {

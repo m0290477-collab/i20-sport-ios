@@ -15,4 +15,12 @@ extension L {
         "Team leaders": "قادة الفريق",
         "Transactions": "التعاملات",
     ]
+
+    /// Build 16: speed report (TestFlight / internal builds).
+    static let ar18: [String: String] = [
+        "Send speed report": "إرسال تقرير السرعة",
+        "Speed report sent": "تم إرسال تقرير السرعة",
+        "Couldn't send, will retry": "تعذّر الإرسال، سنعيد المحاولة",
+        "Sending…": "جارٍ الإرسال…",
+    ]
 }

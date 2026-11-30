@@ -99,6 +99,9 @@ actor ImageCache {
     /// Decodes and downsamples in one pass with ImageIO (max 480 px: crests and faces never draw larger
     /// than ~160 pt). Rejects non-image bodies (HTML error pages) instead of handing UIKit corrupt data.
     nonisolated static func decode(_ data: Data, maxPixel: Int = 480) -> UIImage? {
+        PerfHooks.span("image.decode") { decodeCore(data, maxPixel: maxPixel) }
+    }
+    nonisolated private static func decodeCore(_ data: Data, maxPixel: Int) -> UIImage? {
         guard data.count > 64,
               let src = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
               CGImageSourceGetCount(src) > 0 else { return nil }

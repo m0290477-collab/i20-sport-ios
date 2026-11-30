@@ -40,8 +40,11 @@ final class Derived {
         guard let url = URL(string: base + path) else { return nil }
         var req = URLRequest(url: url); req.timeoutInterval = timeout
         req.setValue("application/json", forHTTPHeaderField: "Accept")
-        guard let (d, r) = try? await URLSession.shared.data(for: req), (r as? HTTPURLResponse)?.statusCode == 200 else { return nil }
-        return await Task.detached(priority: .userInitiated) { try? JSONDecoder().decode(T.self, from: d) }.value
+        let t0 = PerfHooks.now()
+        let res = try? await URLSession.shared.data(for: req)
+        PerfHooks.net(url, via: "relay", status: (res?.1 as? HTTPURLResponse)?.statusCode ?? -1, bytes: res?.0.count ?? 0, since: t0)
+        guard let (d, r) = res, (r as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        return await Task.detached(priority: .userInitiated) { PerfHooks.span("json.codable") { try? JSONDecoder().decode(T.self, from: d) } }.value
     }
 
     private static func q(_ s: String) -> String { s.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "-._~"))) ?? s }

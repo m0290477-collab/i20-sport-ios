@@ -76,7 +76,9 @@ struct TeamPageView: View {
     @State private var debugScroll = ScrollPosition(edge: .top)
     #endif
 
-    var body: some View {
+    var body: some View { PerfHooks.body("team") { bodyCore } }
+
+    @ViewBuilder private var bodyCore: some View {
         ScrollView {
             VStack(spacing: 14) {
                 header
@@ -118,6 +120,8 @@ struct TeamPageView: View {
         #endif
         .background(ScreenBackground(tint: color))
         .pageChrome()
+        .onAppear { PerfNav.appeared("team"); if page != nil || seed != nil { PerfNav.content("team") } }
+        .onChange(of: page?.team.id) { _, v in if v != nil { PerfNav.content("team") } }
         #if DEBUG
         .onAppear { if page != nil || seed != nil { PerfProbe.endAfterFrame("team_first_ms") } }
         .onChange(of: page?.team.id) { _, v in if v != nil { PerfProbe.endAfterFrame("team_first_ms") } }
