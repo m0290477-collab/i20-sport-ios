@@ -13,7 +13,7 @@ import Observation
 @Observable
 final class Derived {
     static let shared = Derived()
-    static let base = "https://srv.irqus.com/i20/"
+    nonisolated static let base = "https://srv.irqus.com/i20/"
     /// `-norelayfast YES` (perf A/B) works everything out on the phone, as before build 15.
     nonisolated static var enabled: Bool { Upstream.enabled }
 
@@ -173,7 +173,7 @@ actor FaceBoxes {
             let again = retry
             Task {
                 try? await Task.sleep(for: .seconds(2.5))
-                await self.requeue(again)
+                self.requeue(again)
             }
         }
         if known.count > 4000 { known.removeAll() }

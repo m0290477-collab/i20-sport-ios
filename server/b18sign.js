@@ -29,7 +29,7 @@ function parseSentence(s) {
   if (/^(?:the|a|an)\s/i.test(rest)) return [];
   // Who: "POS Name and POS Name" up to the clause that says how.
   rest = rest.replace(/\.\s*$/, '');
-  const cut = rest.search(/\s(?:to (?:a|an|the|terms)\b|from\b|off waivers\b|on (?:a|an)\b|in exch|for\b)|;|$/);
+  const cut = rest.search(/\s(?:to (?:a|an|the|terms)\b|from\b|off waivers\b|on (?:a|an|the|minor|major|rest|two|ten|10|seven|practice|reserve)\b|in exch|for\b)|;|$/);
   const who = rest.slice(0, cut < 0 ? rest.length : cut);
   const tail = rest.slice(who.length);
   let from = null;

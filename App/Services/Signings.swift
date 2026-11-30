@@ -28,6 +28,13 @@ struct Signing: Codable, Hashable, Identifiable {
     var value: String?
 
     var id: String { s + "|" + n + "|" + (to.id ?? to.name) }
+    /// The player's name. Build 18: a transaction line the relay could not cut ("Alex Carrillo on minor league
+    /// contract") keeps only the name part.
+    var name: String {
+        if let r = n.range(of: #"\s+(on|to|from|for)\s+(a|an|the|minor|major|terms|rest|two|ten|10|seven|practice|waivers|reserve)\b.*$"#,
+                           options: [.regularExpression, .caseInsensitive]) { return String(n[..<r.lowerBound]) }
+        return n
+    }
     var date: Date? { MCDate.parse(d) }
     var photo: URL? { pid.flatMap { $0.isEmpty ? nil : URL(string: "https://images.fotmob.com/image_resources/playerimages/\($0).png") } }
     var untilYear: Int? { until.flatMap { Int($0.prefix(4)) } }
@@ -101,7 +108,7 @@ final class Signings {
     private func apply(_ items: [Signing]) {
         let cutoff = Date().addingTimeInterval(-30 * 86400)
         var m: [String: [Signing]] = [:]
-        for s in items where (s.date ?? .distantPast) >= cutoff { m[SearchIndex.fold(s.n), default: []].append(s) }
+        for s in items where (s.date ?? .distantPast) >= cutoff { m[SearchIndex.fold(s.name), default: []].append(s) }
         if m != byName { byName = m }
         version += 1
     }
@@ -202,7 +209,7 @@ struct SigningDetail: View {
                 HStack(spacing: 6) {
                     Text(L.s("NEW")).font(.system(size: 11, weight: .heavy)).foregroundStyle(.black)
                         .padding(.horizontal, 6).padding(.vertical, 2).background(Capsule().fill(DS.mint))
-                    Text(signing.n).font(.rounded(16, .heavy)).foregroundStyle(DS.pearl).lineLimit(1)
+                    Text(signing.name).font(.rounded(16, .heavy)).foregroundStyle(DS.pearl).lineLimit(1)
                 }
             }
             line(L.s("Joined"), value: [signing.to.name, signing.date.map { GameText.shortDate($0) }].compactMap { $0 }.joined(separator: " · "), crest: signing.to.crest)
@@ -260,14 +267,21 @@ struct TeamSigningsCard: View {
         }
     }
 
+    @Environment(DataStore.self) private var store
+    /// US leagues: the signing carries no photo id, so the club's roster headshot (same name) is used.
+    private func rosterPhoto(_ s: Signing) -> URL? {
+        let k = SearchIndex.fold(s.name)
+        return store.teamPage(leagueKey, teamId)?.roster.first { SearchIndex.fold($0.name) == k }?.headshotURL
+    }
+
     private func row(_ s: Signing) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Button { withAnimation(Theme.ease) { open = open == s.id ? nil : s.id }; Haptics.select() } label: {
                 HStack(spacing: 10) {
-                    BoxHeadshot(url: s.photo, jersey: nil, color: color).scaleEffect(36 / 28).frame(width: 36, height: 36)
+                    BoxHeadshot(url: s.photo ?? rosterPhoto(s), jersey: nil, color: color).scaleEffect(36 / 28).frame(width: 36, height: 36)
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 6) {
-                            Text(s.n).font(.rounded(15, .bold)).foregroundStyle(DS.pearl).lineLimit(1)
+                            Text(s.name).font(.rounded(15, .bold)).foregroundStyle(DS.pearl).lineLimit(1)
                             Text(L.s("NEW")).font(.system(size: 9.5, weight: .heavy)).foregroundStyle(.black)
                                 .padding(.horizontal, 5).padding(.vertical, 1.5).background(Capsule().fill(DS.mint)).fixedSize()
                         }
@@ -293,7 +307,7 @@ struct TeamSigningsCard: View {
                     .padding(12)
                     .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(0.05)))
                 if s.s == "soccer", let pid = s.pid, !pid.isEmpty {
-                    Button { router.push(PlayerRef(leagueKey: leagueKey, athleteId: "fm" + pid, name: s.n, fmId: pid, photo: s.photo)) } label: {
+                    Button { router.push(PlayerRef(leagueKey: leagueKey, athleteId: "fm" + pid, name: s.name, fmId: pid, photo: s.photo)) } label: {
                         Text(L.s("Player profile")).font(.rounded(13, .heavy)).foregroundStyle(DS.mint)
                     }
                     .buttonStyle(.plain)
