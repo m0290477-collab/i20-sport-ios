@@ -142,6 +142,16 @@ struct GameSheet: View {
             guard !Task.isCancelled else { return }
             // Build 14 (audit): far pages go first, then one neighbour per frame (next, then previous), never two full
             // pages built in one frame.
+            // Build 15: neighbours stay the light peek (their data is read ahead, no views built), so nothing heavy
+            // is built between swipes; only the page that comes to rest becomes the full page.
+            if PeekPager.on {
+                if live != [p] { withTransaction(t) { live = [p] } }
+                let ds = DataStore.shared
+                let near = [ci + 1, ci - 1, ci + 2].compactMap { games[safe: $0] }
+                if !Heat.constrained { ImageCache.warmCrests([ci - 2, ci - 1, ci + 1, ci + 2].compactMap { games[safe: $0] }.flatMap { $0.competitors.map(\.logoURL) }) }
+                await withTaskGroup(of: Void.self) { group in for g in near { group.addTask { await ds.prefetchDetail(g) } } }
+                return
+            }
             let keep = Set([ci - 1, ci, ci + 1].compactMap { games[safe: $0]?.id })
             if !live.isSubset(of: keep) { withTransaction(t) { live.formIntersection(keep) } }
             // Build 15: neighbours' details are read (disk first) before their pages are built, so a neighbour is

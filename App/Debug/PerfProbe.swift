@@ -50,6 +50,16 @@ enum B15Keep {
     }
 }
 
+/// Build 15: game-card neighbours as the light peek (`-peekpager YES|NO` overrides the default for A/B runs).
+enum PeekPager {
+    @MainActor static var on: Bool {
+        if let v = UserDefaults.standard.object(forKey: "peekpager") as? String { return v == "YES" || v == "1" }
+        if let v = UserDefaults.standard.object(forKey: "peekpager") as? Bool { return v }
+        return defaultOn
+    }
+    static let defaultOn = false
+}
+
 enum B13PagingLegacy {
     @MainActor static var on: Bool {
         #if DEBUG

@@ -279,10 +279,13 @@ struct ScoreboardPage: View {
 
     /// Live first, then by time (finished games keep their order at the end of a live day).
     private func sorted(_ g: [Game]) -> [Game] {
-        g.sorted { a, b in
+        func before(_ a: Game, _ b: Game) -> Bool {
             if a.isLive != b.isLive { return a.isLive }
             return a.date < b.date
         }
+        // Build 15: day lists come from the relay in kick-off order, so outside live play they are already in order.
+        if zip(g, g.dropFirst()).allSatisfy({ !before($1, $0) }) { return g }
+        return g.sorted(by: before)
     }
 
     @ViewBuilder
