@@ -51,7 +51,6 @@ struct MatchCenterData: Hashable {
     var awayCoachInfo: MCCoach? = nil
     var homeSquad: MCSquadInfo? = nil
     var awaySquad: MCSquadInfo? = nil
-    var hasVideo = false
     var matchId: String? = nil
     static func == (a: Self, b: Self) -> Bool { a.potmName == b.potmName && a.shots == b.shots && a.topStats == b.topStats && a.events == b.events && a.statGroups == b.statGroups && a.momentum.count == b.momentum.count }
     func hash(into h: inout Hasher) { h.combine(potmName); h.combine(shots.count); h.combine(events.count) }
@@ -186,8 +185,7 @@ final class MatchCenterStore {
             statGroups: statGroups, h2hMatches: meetings, form: form, info: info, weather: weather,
             homeCoach: j["coaches"]["home"].string, awayCoach: j["coaches"]["away"].string,
             homeCoachInfo: coach(j["coachInfo"]["home"]), awayCoachInfo: coach(j["coachInfo"]["away"]),
-            homeSquad: squad(j["squadInfo"]["home"]), awaySquad: squad(j["squadInfo"]["away"]),
-            hasVideo: j["hasVideo"].bool ?? false)
+            homeSquad: squad(j["squadInfo"]["home"]), awaySquad: squad(j["squadInfo"]["away"]))
     }
 }
 

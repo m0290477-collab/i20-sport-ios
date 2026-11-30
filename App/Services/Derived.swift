@@ -3,7 +3,7 @@ import Observation
 
 // MARK: - Build 15 (owner: "everything heavy on my server")
 //
-// The derived numbers the phone used to work out itself — live table, what's at stake, streak facts, who's hot,
+// The derived numbers the phone used to work out itself — live table, what's at stake, streak facts,
 // face crop boxes — come ready from the relay (server/b15derive.js). The call sites stay the same: each one asks
 // here first and only when the relay has no answer (yet, or at all) does the phone's own code run, as a silent
 // fallback. Answers are per-key observable slices, so a landing answer redraws only the view that asked for it.
@@ -119,27 +119,6 @@ final class Derived {
         case "hu": return StreakFact(id: "hu", text: L.f("Unbeaten at home in %d", n), tone: .good, symbol: "house.fill")
         case "aw": return StreakFact(id: "aw", text: L.f("Won %d straight away", n), tone: .good, symbol: "airplane")
         default: return nil
-        }
-    }
-
-    // MARK: Who's hot
-
-    private struct HotAnswer: Decodable {
-        struct P: Decodable {
-            let name: String; let athleteId: String?; let leagueKey: String; let teamId: String; let teamName: String; let teamFull: String?
-            let teamLogo: URL?; let headshot: URL?; let kind: String; let total: Double; let games: Int; let values: [Int]; let detail: String?; let score: Double
-        }
-        let players: [P]
-    }
-
-    nonisolated static func hot(_ leagues: [String]) async -> [HotPlayer]? {
-        guard enabled, !leagues.isEmpty else { return nil }
-        guard let a = await fetch("x/hot?leagues=" + q(leagues.joined(separator: ",")), HotAnswer.self, timeout: 12) else { return nil }
-        return a.players.map { p in
-            HotPlayer(name: p.name, athleteId: p.athleteId, leagueKey: p.leagueKey, teamId: p.teamId,
-                      teamName: p.teamFull.flatMap { TeamNames.arabic($0, alt: p.teamName) } ?? p.teamName,
-                      teamLogo: p.teamLogo, headshot: p.headshot, kind: p.kind, total: p.total, games: p.games, values: p.values,
-                      detail: p.detail, score: p.score)
         }
     }
 }

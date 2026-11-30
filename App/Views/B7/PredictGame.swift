@@ -1,51 +1,23 @@
 import SwiftUI
 
-/// Predict game: pick scores for upcoming soccer matches, play in private leagues with friends.
-/// Anonymous (nickname + 6-letter invite code), no money, no prizes. Exact score 3 points, right result 1.
+/// Predict game: pick scores for upcoming soccer matches. Anonymous, no money, no prizes. Exact score 3 points,
+/// right result 1. Build 18 (owner): no friends leagues / leaderboard until the server has real players.
 @MainActor
 @Observable
 final class PredictStore {
     static let shared = PredictStore()
-    struct League: Identifiable, Hashable { var id: String { code }; let code: String; let name: String; let members: Int }
-    struct Row: Identifiable, Hashable { let id: String; let nick: String; let points: Int; let exact: Int; let played: Int }
     struct Pick: Hashable { let home: Int; let away: Int; let result: [Int]?; let points: Int? }
 
-    private(set) var leagues: [League] = []
     private(set) var picks: [String: Pick] = [:]            // "league#eventId"
-    private(set) var boards: [String: (rows: [Row], me: String)] = [:]
     var lastError: String?
 
+    /// Shown as the initials on the menu's avatar (set in earlier builds for private leagues).
     var nickname: String = AppGroup.defaults.string(forKey: "i20.nick") ?? "" {
         didSet { AppGroup.defaults.set(String(nickname.prefix(20)), forKey: "i20.nick") }
     }
     private var dev: String { RelayClient.shared.deviceId }
     static func key(_ g: Game) -> String { g.leagueKey + "#" + g.eventId }
 
-    func refreshLeagues() async {
-        guard let j = await RelayClient.shared.get("pl/mine", ["device": dev]) else { return }
-        leagues = j["leagues"].array.map { League(code: $0["code"].string ?? "", name: $0["name"].string ?? "", members: $0["members"].int ?? 1) }
-    }
-    func create(name: String) async -> Bool {
-        guard let j = await RelayClient.shared.post("pl/create", ["device": dev, "nick": nickname, "name": name]), j["code"].string != nil else {
-            lastError = L.s("Couldn't create the league. Check your connection."); return false
-        }
-        await refreshLeagues(); return true
-    }
-    func join(code: String) async -> Bool {
-        guard let j = await RelayClient.shared.post("pl/join", ["device": dev, "nick": nickname, "code": code.uppercased()]), j["code"].string != nil else {
-            lastError = L.s("No league with that code."); return false
-        }
-        await refreshLeagues(); return true
-    }
-    func leave(_ code: String) async {
-        _ = await RelayClient.shared.post("pl/leave", ["device": dev, "code": code])
-        await refreshLeagues()
-    }
-    func board(_ code: String) async {
-        guard let j = await RelayClient.shared.get("pl/board", ["device": dev, "code": code]) else { return }
-        let rows = j["rows"].array.map { Row(id: $0["id"].string ?? UUID().uuidString, nick: $0["nick"].string ?? "", points: $0["points"].int ?? 0, exact: $0["exact"].int ?? 0, played: $0["played"].int ?? 0) }
-        boards[code] = (rows, j["me"].string ?? "")
-    }
     func loadPicks(_ games: [Game]) async {
         guard !games.isEmpty else { return }
         let keys = games.prefix(80).map(Self.key).joined(separator: ",")
@@ -73,9 +45,6 @@ struct PredictView: View {
     /// v3: shown inside the Play tab (title + games row, no close button) instead of as a sheet.
     var embedded: Bool = false
     @State private var showQuiz = false
-    enum Tab: Hashable { case picks, leagues }
-    @State private var tab: Tab = .picks
-    @State private var nickDraft = ""
     @State private var games: [Game] = []
     @State private var loading = true
     private var ps: PredictStore { PredictStore.shared }
@@ -90,12 +59,7 @@ struct PredictView: View {
             LazyVStack(spacing: 12) {
                 SheetHeader(title: L.s("Predict"), subtitle: L.s("Exact score 3 points, right result 1. Just for fun, no money."),
                             trailing: AnyView(CircleIconButton(systemImage: "xmark", size: 40) { dismiss() }), info: .predict)
-                if ps.nickname.isEmpty {
-                    nicknameCard
-                } else {
-                    Segmented(items: [Tab.picks, .leagues], selection: $tab) { $0 == .picks ? L.s("My picks") : L.s("Leagues") }
-                    if tab == .picks { picksList } else { PredictLeaguesView() }
-                }
+                picksList
             }
             .padding(.horizontal, 14).padding(.bottom, DS.S.tabBarClearance)
         }
@@ -104,22 +68,6 @@ struct PredictView: View {
         .background(NightBackground(glow: DS.lilac))
         .task { await loadGames() }
         .preferredColorScheme(.dark)
-    }
-
-    private var nicknameCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            V2CardHeader(symbol: "person.crop.circle.badge.questionmark", tint: Theme.gold, title: L.s("Pick a nickname"))
-            Text(L.s("Only members of your private leagues see it. No account, no email.")).font(.rounded(14, .medium)).foregroundStyle(Theme.secondary)
-            StyledField(placeholder: L.s("Nickname"), text: $nickDraft)
-            Button {
-                let n = nickDraft.trimmingCharacters(in: .whitespaces)
-                guard n.count >= 2 else { return }
-                Haptics.select(); ps.nickname = n; nickDraft = ""
-            } label: { PrimaryLabel(title: L.s("Continue")) }
-            .buttonStyle(.plain)
-            .disabled(nickDraft.trimmingCharacters(in: .whitespaces).count < 2)
-        }
-        .card(tint: Theme.gold.opacity(0.5))
     }
 
     @State private var focus: String?
@@ -178,8 +126,6 @@ struct PredictView: View {
             stat("\(pts)", L.s("Points"))
             Rectangle().fill(Theme.hairline).frame(width: 1, height: 34)
             stat("\(exact)", L.s("Exact scores"))
-            Rectangle().fill(Theme.hairline).frame(width: 1, height: 34)
-            stat("\(ps.leagues.count)", L.s("Leagues"))
         }
         .padding(.vertical, 12).glassCard(radius: 22)
     }
@@ -232,7 +178,6 @@ struct PredictView: View {
         out.sort { $0.date < $1.date }
         games = Array(out.prefix(40))
         await ps.loadPicks(games)
-        await ps.refreshLeagues()
         loading = false
     }
 }
@@ -334,97 +279,5 @@ struct PrimaryLabel: View {
         Text(title).font(.rounded(16, .heavy)).foregroundStyle(.black)
             .frame(maxWidth: .infinity).frame(height: 46)
             .background(Capsule().fill(tint))
-    }
-}
-
-struct PredictLeaguesView: View {
-    @State private var newName = ""
-    @State private var code = ""
-    @State private var open: String?
-    @State private var message: String?
-    private var ps: PredictStore { PredictStore.shared }
-    var body: some View {
-        VStack(spacing: 12) {
-            if ps.leagues.isEmpty {
-                EmptyCard(title: L.s("No leagues yet"), subtitle: L.s("Start one and send the code to friends, or join with theirs.")).card()
-            }
-            ForEach(ps.leagues) { lg in
-                VStack(alignment: .leading, spacing: 10) {
-                    Button { withAnimation(Theme.ease) { open = open == lg.code ? nil : lg.code } } label: {
-                        HStack(spacing: 10) {
-                            Image(systemName: "trophy.fill").foregroundStyle(Theme.gold).font(.system(size: 18, weight: .bold))
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(lg.name).font(.rounded(18, .heavy))
-                                Text(L.f("%d players · code %@", lg.members, lg.code)).font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary)
-                            }
-                            Spacer()
-                            Image(systemName: open == lg.code ? "chevron.up" : "chevron.down").foregroundStyle(Theme.tertiary)
-                        }
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    if open == lg.code {
-                        board(lg.code)
-                        HStack(spacing: 8) {
-                            ShareLink(item: L.f("Join my i20 Sport predict league \"%@\" with code %@", lg.name, lg.code)) {
-                                Label(L.s("Invite"), systemImage: "square.and.arrow.up").font(.rounded(14, .heavy))
-                                    .frame(maxWidth: .infinity).frame(height: 40).background(Capsule().fill(Theme.brand)).foregroundStyle(.black)
-                            }
-                            Button { Task { await ps.leave(lg.code) } } label: {
-                                Text(L.s("Leave")).font(.rounded(14, .heavy)).frame(maxWidth: .infinity).frame(height: 40)
-                                    .background(Capsule().fill(Color.white.opacity(0.1)))
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                }
-                .card(tint: Theme.gold.opacity(0.35))
-                .task(id: open == lg.code) { if open == lg.code { await ps.board(lg.code) } }
-            }
-            VStack(alignment: .leading, spacing: 10) {
-                V2CardHeader(symbol: "plus.circle.fill", tint: Theme.brand, title: L.s("Start a league"))
-                StyledField(placeholder: L.s("League name"), text: $newName)
-                Button {
-                    let n = newName.trimmingCharacters(in: .whitespaces); guard n.count >= 2 else { return }
-                    Task { if await ps.create(name: n) { newName = ""; message = nil } else { message = ps.lastError } }
-                } label: { PrimaryLabel(title: L.s("Create")) }
-                .buttonStyle(.plain)
-            }
-            .card()
-            VStack(alignment: .leading, spacing: 10) {
-                V2CardHeader(symbol: "person.badge.plus", tint: Color(red: 0.4, green: 0.65, blue: 1), title: L.s("Join with a code"))
-                StyledField(placeholder: "ABC123", text: $code)
-                    .textInputAutocapitalization(.characters)
-                Button {
-                    let c = code.trimmingCharacters(in: .whitespaces); guard c.count == 6 else { return }
-                    Task { if await ps.join(code: c) { code = ""; message = nil } else { message = ps.lastError } }
-                } label: { PrimaryLabel(title: L.s("Join"), tint: Color(red: 0.4, green: 0.65, blue: 1)) }
-                .buttonStyle(.plain)
-            }
-            .card()
-            if let message { Text(message).font(.rounded(14, .semibold)).foregroundStyle(Theme.live) }
-        }
-        .task { await ps.refreshLeagues() }
-    }
-
-    @ViewBuilder
-    private func board(_ code: String) -> some View {
-        if let b = ps.boards[code] {
-            VStack(spacing: 0) {
-                ForEach(Array(b.rows.enumerated()), id: \.element.id) { i, r in
-                    HStack(spacing: 10) {
-                        Text("\(i + 1)").font(.num(15, .heavy)).monospacedDigit().foregroundStyle(i == 0 ? Theme.gold : Theme.secondary).frame(width: 24)
-                        Text(r.nick).font(.rounded(16, r.id == b.me ? .heavy : .semibold)).foregroundStyle(r.id == b.me ? Theme.brand : .white).lineLimit(1)
-                        Spacer()
-                        Text(L.f("%d exact", r.exact)).font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary)
-                        Text("\(r.points)").font(.num(18, .heavy)).monospacedDigit().frame(width: 40, alignment: .trailing)
-                    }
-                    .padding(.vertical, 8)
-                    Rectangle().fill(Theme.hairline).frame(height: 1)
-                }
-            }
-        } else {
-            SkeletonCard(lines: 3)
-        }
     }
 }

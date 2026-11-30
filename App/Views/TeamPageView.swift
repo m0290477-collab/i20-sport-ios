@@ -67,9 +67,10 @@ struct TeamPageView: View {
     /// Build 15: football clubs get Overview + Transfers, US teams (NFL / NBA / NHL / MLB) a Stats hub first.
     private var sections: [TeamSection] { Self.sections(ref.leagueKey) }
     static func sections(_ leagueKey: String) -> [TeamSection] {
+        // Build 18 (owner): every club page has its own transfers (new signings from the relay, all sports).
         if CentreStore.supports(leagueKey) { return [.overview, .transfers, .schedule, .results, .roster] }
-        if TeamHub.supports(leagueKey) { return [.stats, .schedule, .results, .roster] }
-        return [.schedule, .results, .roster]
+        if TeamHub.supports(leagueKey) { return [.stats, .transfers, .schedule, .results, .roster] }
+        return [.schedule, .results, .roster, .transfers]
     }
 
     #if DEBUG
@@ -89,7 +90,12 @@ struct TeamPageView: View {
                         if let n = page?.team.name ?? seed?.name { TeamOverviewCards(leagueKey: ref.leagueKey, teamName: n, color: color) } else { Color.clear.frame(height: 220) }
                     case .stats: TeamHubSection(leagueKey: ref.leagueKey, teamId: ref.teamId, color: color)
                     case .transfers:
-                        if let n = page?.team.name ?? seed?.name { TeamTransfersSection(leagueKey: ref.leagueKey, teamName: n, color: color) } else { SkeletonCard(lines: 4) }
+                        if let n = page?.team.name ?? seed?.name {
+                            VStack(spacing: 14) {
+                                TeamSigningsCard(leagueKey: ref.leagueKey, teamId: ref.teamId, teamName: n, color: color)
+                                if CentreStore.supports(ref.leagueKey) { TeamTransfersSection(leagueKey: ref.leagueKey, teamName: n, color: color) }
+                            }
+                        } else { SkeletonCard(lines: 4) }
                     case .schedule: games(upcoming: true)
                     case .results:
                         VStack(spacing: 14) {
@@ -191,18 +197,6 @@ struct TeamPageView: View {
                 if let t = page?.team, AlertSubs.supports(t.leagueKey) {
                     NotifyBellButton(target: .team(t), size: 40)
                 }
-                if FeatureFlags.goalAlerts { Button {
-                    Task {
-                        if store.prefs.goalAlertTeams.contains(key) { store.prefs.goalAlertTeams.remove(key) }
-                        else if await GoalAlerts.requestPermission() { store.prefs.goalAlertTeams.insert(key) }
-                    }
-                } label: {
-                    let on = store.prefs.goalAlertTeams.contains(key)
-                    Image(systemName: on ? "soccerball.inverse" : "soccerball")
-                        .font(.rounded(15, .semibold)).frame(width: 36, height: 36)
-                        .background(Circle().fill(on ? Color.white.opacity(0.35) : Color.white.opacity(0.15)))
-                }
-                .accessibilityLabel(L.s("Goal alerts")) }
                 Button {
                     Task {
                         let n = await FixtureCalendar.add(page?.schedule ?? [], teamName: page?.team.name ?? "")
@@ -257,7 +251,10 @@ struct TeamPageView: View {
                         PlayerDot(urls: [p.headshotURL].compactMap { $0 }, number: p.jersey ?? "", color: color, size: 36)
                     }
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(p.name).font(.rounded(15, .semibold))
+                        HStack(spacing: 6) {
+                            Text(p.name).font(.rounded(15, .semibold))
+                            NewBadge(name: p.name, team: page?.team.name ?? seed?.name)
+                        }
                         Text([p.position, p.nationality].compactMap { $0 }.joined(separator: " · ")).font(.rounded(12, .regular)).foregroundStyle(Theme.tertiary)
                     }
                     Spacer()

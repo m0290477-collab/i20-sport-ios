@@ -134,7 +134,8 @@ enum MatchStory {
     }
 }
 
-/// Shown in Summary, under the 30-second catch-up. Hidden entirely when the phone has no on-device model.
+/// Shown at the top of Summary for finished games. Build 18 (owner): the story when this phone's on-device model
+/// writes one, otherwise the 30-second catch-up — never both.
 struct MatchStoryCard: View {
     let game: Game
     let detail: GameDetail?
@@ -144,38 +145,41 @@ struct MatchStoryCard: View {
     @Environment(\.i20PageCurrent) private var pageCurrent
 
     var body: some View {
-        if game.state == .post, MatchStory.available, !failed {
-            VStack(alignment: .leading, spacing: 10) {
-                V2CardHeader(symbol: "sparkles", tint: DS.lilac, title: L.s("The story"), trailing: L.s("Written on this phone"))
-                if let lines {
-                    VStack(alignment: .leading, spacing: 7) {
-                        ForEach(Array(lines.enumerated()), id: \.offset) { _, l in
-                            HStack(alignment: .firstTextBaseline, spacing: 9) {
-                                Circle().fill(DS.lilac).frame(width: 5, height: 5)
-                                Text(l).font(.rounded(15.5, .medium)).foregroundStyle(DS.pearl).fixedSize(horizontal: false, vertical: true)
-                            }
-                        }
-                    }
-                } else {
-                    VStack(alignment: .leading, spacing: 8) {
-                        ForEach(0..<3, id: \.self) { i in
-                            RoundedRectangle(cornerRadius: 5).fill(Color.white.opacity(0.08)).frame(height: 12)
-                                .frame(maxWidth: i == 2 ? 180 : .infinity, alignment: .leading)
+        if game.state == .post, MatchStory.available, !failed { story }
+        else if game.state == .post, let d = detail { CatchUpCard(game: game, detail: d) }
+    }
+
+    @ViewBuilder private var story: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            V2CardHeader(symbol: "sparkles", tint: DS.lilac, title: L.s("The story"), trailing: L.s("Written on this phone"))
+            if let lines {
+                VStack(alignment: .leading, spacing: 7) {
+                    ForEach(Array(lines.enumerated()), id: \.offset) { _, l in
+                        HStack(alignment: .firstTextBaseline, spacing: 9) {
+                            Circle().fill(DS.lilac).frame(width: 5, height: 5)
+                            Text(l).font(.rounded(15.5, .medium)).foregroundStyle(DS.pearl).fixedSize(horizontal: false, vertical: true)
                         }
                     }
                 }
+            } else {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(0..<3, id: \.self) { i in
+                        RoundedRectangle(cornerRadius: 5).fill(Color.white.opacity(0.08)).frame(height: 12)
+                            .frame(maxWidth: i == 2 ? 180 : .infinity, alignment: .leading)
+                    }
+                }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .card(tint: DS.lilac.opacity(0.35))
-            .task(id: game.id + (game.leftSide?.score ?? "") + (game.rightSide?.score ?? "") + "\(pageCurrent)") {
-                if let c = MatchStory.cached(game) { lines = c; return }
-                // Build 14 (audit / heat): only on the page on show, after it has settled for 2 s, never when hot.
-                guard pageCurrent else { return }
-                if Heat.constrained { failed = true; return }
-                try? await Task.sleep(for: .seconds(2))
-                guard !Task.isCancelled else { return }
-                if let t = await MatchStory.generate(game, detail: detail, mc: mc) { lines = t } else if lines == nil { failed = true }
-            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card(tint: DS.lilac.opacity(0.35))
+        .task(id: game.id + (game.leftSide?.score ?? "") + (game.rightSide?.score ?? "") + "\(pageCurrent)") {
+            if let c = MatchStory.cached(game) { lines = c; return }
+            // Build 14 (audit / heat): only on the page on show, after it has settled for 2 s, never when hot.
+            guard pageCurrent else { return }
+            if Heat.constrained { failed = true; return }
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            if let t = await MatchStory.generate(game, detail: detail, mc: mc) { lines = t } else if lines == nil { failed = true }
         }
     }
 }

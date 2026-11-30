@@ -1,13 +1,13 @@
 import SwiftUI
 import UIKit
 
-// MARK: - Build 9: launch gate (≤ 2 s)
+// MARK: - Build 9: launch gate (build 18: 1 s, up to 1.5 s only while data loads)
 //
 // Cold launch (and a return after 10+ minutes in the background) opens on a short gate while Home's scoreboards,
 // the followed teams' boards and their crests are fetched. It is personal: with a followed team it shows that
 // team's crest glowing in its colour and the team's most relevant game sliding in under it (live > next > last);
-// with nothing followed, the animated i20 Halo logo. The app enters as soon as the data is ready, never later than
-// 2 s (the disk snapshot is shown when the network is slow, so it is never blank). Reduce Motion: plain fade.
+// with nothing followed, the animated i20 Halo logo. The app enters after 1 s when the data is ready, otherwise as
+// soon as it is, never later than 1.5 s (the disk snapshot is shown when the network is slow). Reduce Motion: fade.
 
 @MainActor
 @Observable
@@ -15,9 +15,10 @@ final class LaunchGate {
     static let shared = LaunchGate()
     private(set) var visible = false
     /// Minimum on-screen time so the gate never flickers (the logo/score needs a beat to read).
-    /// Build 10: the G3 "Ball drop" gate plays for 3 s (owner's choice); data loads underneath meanwhile.
-    static let minShow: Double = 3.0
-    static let maxShow: Double = 3.0
+    /// Build 10: the G3 "Ball drop" gate played for 3 s. Build 18 (owner): 1 s; it stays longer only while the
+    /// data is not ready yet, and never past 1.5 s (the disk snapshot is shown when the network is slow).
+    static let minShow: Double = 1.0
+    static let maxShow: Double = 1.5
     @ObservationIgnored private var backgroundAt: Date?
     @ObservationIgnored private var started = false
     @ObservationIgnored private(set) var shownAt = Date()
@@ -60,7 +61,7 @@ final class LaunchGate {
     private func run(store: DataStore) {
         visible = true; shownAt = Date(); fresh = false
         Task { @MainActor in
-            // Whichever comes first: data ready, or the 2 s cap (the network is never waited on longer).
+            // Whichever comes first: data ready, or the 1.5 s cap (the network is never waited on longer).
             self.fresh = await withCheckedContinuation { (cont: CheckedContinuation<Bool, Never>) in
                 let once = Once()
                 Task { @MainActor in await Self.prefetch(store: store); if once.fire() { cont.resume(returning: true) } }
@@ -220,19 +221,20 @@ struct LaunchGateView: View {
             return
         }
         Task { @MainActor in
-            // 0.0–0.4 s: the ball falls onto the stem of the ı.
-            withAnimation(.easeIn(duration: 0.4)) { dropY = 0; spin = 0 }
-            try? await Task.sleep(for: .milliseconds(400))
-            // 0.4–0.9 s: one bounce, the emerald ripple spreads, the wordmark lights up.
+            // Build 18: the whole drop fits the 1 s gate.
+            // 0.0–0.25 s: the ball falls onto the stem of the ı.
+            withAnimation(.easeIn(duration: 0.25)) { dropY = 0; spin = 0 }
+            try? await Task.sleep(for: .milliseconds(250))
+            // 0.25–0.55 s: one bounce, the emerald ripple spreads, the wordmark lights up.
             Haptics.tap()
-            withAnimation(.easeOut(duration: 0.22)) { dropY = -size * 0.42; lit = true; spin = 40 }
-            withAnimation(.easeOut(duration: 0.9)) { ripple = true }
-            try? await Task.sleep(for: .milliseconds(220))
-            withAnimation(.easeIn(duration: 0.26)) { dropY = 0; spin = 70 }
-            try? await Task.sleep(for: .milliseconds(280))
-            // 0.9–1.6 s: the ball becomes the coral dot; SPORT and the game fade in.
-            withAnimation(.spring(response: 0.5, dampingFraction: 0.78)) { dot = true }
-            withAnimation(.easeOut(duration: 0.5).delay(0.2)) { sportIn = true }
+            withAnimation(.easeOut(duration: 0.14)) { dropY = -size * 0.42; lit = true; spin = 40 }
+            withAnimation(.easeOut(duration: 0.6)) { ripple = true }
+            try? await Task.sleep(for: .milliseconds(140))
+            withAnimation(.easeIn(duration: 0.16)) { dropY = 0; spin = 70 }
+            try? await Task.sleep(for: .milliseconds(160))
+            // 0.55–0.85 s: the ball becomes the coral dot; SPORT and the game fade in.
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { dot = true }
+            withAnimation(.easeOut(duration: 0.3)) { sportIn = true }
         }
     }
 }

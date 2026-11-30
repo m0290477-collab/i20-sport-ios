@@ -128,7 +128,6 @@ enum ScreenRouter {
             router.jumpHome(to: Calendar.current.date(byAdding: .day, value: off, to: Date()) ?? Date())
         case "search": router.showSearch = true
         case "customize": router.showCustomize = true
-        case "transfers": router.tool = .transfers
         case "predict":
             if let n = UserDefaults.standard.string(forKey: "nick") { PredictStore.shared.nickname = n }
             router.tool = .predict
@@ -148,9 +147,9 @@ enum ScreenRouter {
         case "quiz": router.go(.quiz)
         case "myxi": router.go(.myXI)
         case "section":
-            // `-section transfers|predict|quiz|myXI|…` any main section by name.
+            // `-section predict|quiz|myXI|…` any main section by name.
             let n = UserDefaults.standard.string(forKey: "section") ?? ""
-            let all: [MainSection] = [.home, .myTeams, .search, .moments, .legends, .play, .predict, .quiz, .myXI, .transfers, .myPlayers,
+            let all: [MainSection] = [.home, .myTeams, .search, .moments, .legends, .play, .predict, .quiz, .myXI, .myPlayers,
                                       .customize, .widgets, .alerts, .settings]
             router.go(all.first { String(describing: $0) == n } ?? .home)
         case "menuslow":

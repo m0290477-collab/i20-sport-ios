@@ -41,6 +41,9 @@ struct PlayerPageView: View {
     @State private var fm: FMProfile?
     @State private var loaded = false
     @State private var photoURLs: [URL] = []
+    @State private var showSigning = false
+    /// Build 18: his signing when he joined a club in the last 30 days (relay data).
+    private var signing: Signing? { Signings.shared.lookup(fm?.name ?? espn?.name ?? ref.name, team: fm?.j["team"]["name"].string ?? espn?.team) }
 
     init(ref: PlayerRef) {
         self.ref = ref
@@ -67,6 +70,10 @@ struct PlayerPageView: View {
         ScrollView {
             VStack(spacing: 14) {
                 hero
+                if showSigning, let s = signing {
+                    SigningDetail(signing: s, showTitle: true).padding(16).glassCard(radius: 22)
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                }
                 if let fm {
                     injury
                     SeasonStoryCard(fm: fm)
@@ -96,7 +103,6 @@ struct PlayerPageView: View {
                 } else {
                     PPSkeleton()
                 }
-                if loaded, fm != nil || espn != nil { compareButton }
             }
             .padding(.horizontal, 12).padding(.top, 56).padding(.bottom, 40)
         }
@@ -193,7 +199,18 @@ struct PlayerPageView: View {
                     .accessibilityHidden(true)
             }
             .frame(height: photoH + 4)
-            Text(name).font(.rounded(32, .heavy)).lineLimit(2).minimumScaleFactor(0.6)
+            // Build 18: NEW when he joined his club in the last 30 days (tap = the details below the header).
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(name).font(.rounded(32, .heavy)).lineLimit(2).minimumScaleFactor(0.6)
+                if signing != nil {
+                    Button { withAnimation(Theme.ease) { showSigning.toggle() }; Haptics.select() } label: {
+                        Text(L.s("NEW")).font(.system(size: 12, weight: .heavy)).foregroundStyle(.black)
+                            .padding(.horizontal, 7).padding(.vertical, 3).background(Capsule().fill(DS.mint))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(L.s("New signing"))
+                }
+            }
             Text([position, contract].compactMap { $0 }.joined(separator: " · ")).font(.rounded(15, .semibold)).foregroundStyle(Theme.secondary).lineLimit(2)
             FlowRow(spacing: 6) {
                 if let c = fm?.j["country"]["name"].string ?? espn?.nationality { PPChip(text: L.s(c), flag: espn?.flag) }
@@ -223,19 +240,6 @@ struct PlayerPageView: View {
                 .font(.rounded(15, .semibold)).foregroundStyle(.orange).frame(maxWidth: .infinity, alignment: .leading)
                 .padding(14).glassCard(radius: 20)
         }
-    }
-
-    private var compareButton: some View {
-        Button {
-            let left = CompareSide(name: name, fmId: fm?.id, espn: espn == nil ? nil : ref, team: fm?.j["team"]["name"].string ?? espn?.team,
-                                   photo: photoURLs.first, position: fm?.j["position"]["key"].string)
-            DrawerCenter.shared.present(height: 0.86) { CompareDrawer(left: left, leftFM: fm, leftESPN: espn, sportKey: ref.leagueKey) }
-        } label: {
-            Label(L.s("Compare with…"), systemImage: "arrow.left.arrow.right")
-                .font(.rounded(17, .heavy)).frame(maxWidth: .infinity).frame(height: 54)
-                .i20Glass(Capsule(), tint: DS.emerald.opacity(0.4), interactive: true)
-        }
-        .buttonStyle(.plain)
     }
 }
 
@@ -713,176 +717,5 @@ struct ESPNTableCard: View {
             }
             .environment(\.layoutDirection, .leftToRight)
         }
-    }
-}
-
-// MARK: - Compare (inline drawer, wired to the search index; suggestions before typing)
-
-struct CompareSide: Hashable {
-    var name: String
-    var fmId: String?
-    var espn: PlayerRef?
-    var team: String?
-    var photo: URL?
-    var position: String?
-}
-
-struct CompareDrawer: View {
-    let left: CompareSide
-    let leftFM: FMProfile?
-    let leftESPN: PlayerProfile?
-    let sportKey: String
-    @Environment(DataStore.self) private var store
-    @State private var typed = ""
-    @State private var query = PlayerQuery()
-    @State private var right: CompareSide?
-    @State private var rightFM: FMProfile?
-    @State private var rightESPN: PlayerProfile?
-    @State private var roster: [PlayerRef] = []
-    @FocusState private var focused: Bool
-
-    private var soccer: Bool { sportKey.hasPrefix("soccer") }
-
-    var body: some View {
-        VStack(spacing: 0) {
-            DrawerTitle(title: L.s("Compare"), subtitle: right == nil ? L.f("%@ vs …", left.name) : L.f("%@ vs %@", left.name, right!.name),
-                        trailing: right == nil ? nil : AnyView(Button(L.s("Change")) { right = nil; rightFM = nil; rightESPN = nil }.font(.rounded(16, .heavy)).foregroundStyle(DS.mint)))
-            if let right { result(right) } else { picker }
-        }
-        .task { if !soccer { await loadRoster() } }
-    }
-
-    private var picker: some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 10) {
-                I20Icon("magnifyingglass", size: 16, weight: .semibold).foregroundStyle(Theme.secondary)
-                TextField(L.s("Search any player"), text: $typed).font(.rounded(17, .semibold)).autocorrectionDisabled().textInputAutocapitalization(.words).focused($focused)
-                if query.pending { ProgressView().controlSize(.small).tint(.white) }
-            }
-            .padding(.horizontal, 14).frame(height: 48)
-            .i20Glass(RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .padding(.horizontal, 14)
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0) {
-                    let q = typed.trimmingCharacters(in: .whitespaces)
-                    if soccer {
-                        let list: [PlayerQuery.Hit] = q.count >= 2 ? query.hits : suggestions
-                        if q.count < 2 { Text(L.s("Suggestions")).font(.rounded(14, .heavy)).foregroundStyle(Theme.secondary).padding(.vertical, 6) }
-                        ForEach(list.filter { $0.id != left.fmId }) { h in
-                            Button { pick(CompareSide(name: h.name, fmId: h.id, espn: nil, team: h.team, photo: h.photoURL, position: h.pos)) } label: { row(h.name, h.team, h.photoURL) }
-                                .buttonStyle(PressableRowStyle())
-                        }
-                        if q.count >= 2, query.hits.isEmpty, !query.pending { Text(L.s("No players found")).font(.rounded(14, .semibold)).foregroundStyle(Theme.secondary).padding(.vertical, 8) }
-                    } else {
-                        let list = roster.filter { q.count < 2 || $0.name.localizedCaseInsensitiveContains(q) }.prefix(60)
-                        if roster.isEmpty { ForEach(0..<4, id: \.self) { _ in SkeletonRow() } }
-                        ForEach(Array(list)) { r in
-                            Button { pick(CompareSide(name: r.name, fmId: nil, espn: r, team: nil, photo: nil, position: nil)) } label: { row(r.name, nil, nil) }.buttonStyle(PressableRowStyle())
-                        }
-                    }
-                }
-                .padding(.horizontal, 16).padding(.bottom, 20)
-            }
-            .scrollDismissesKeyboard(.interactively)
-        }
-        .task(id: typed) { if soccer { await query.run(typed, timeout: 3) } }
-    }
-
-    /// Before typing: players of the same position from the same club and the top of the index.
-    private var suggestions: [PlayerQuery.Hit] {
-        SearchIndex.shared.warm()
-        let pos = left.position.map { $0.hasPrefix("keeper") ? "k" : nil } ?? nil
-        let all = SearchIndex.shared.players
-        let sameTeam = all.filter { $0.team != nil && $0.team == left.team && $0.name != left.name }.prefix(4)
-        let top = all.filter { pos == nil || $0.pos == pos }.sorted { $0.rank < $1.rank }.prefix(16)
-        var seen = Set<String>()
-        return (Array(sameTeam) + Array(top)).filter { seen.insert($0.id).inserted }.prefix(18).map(PlayerQuery.hit)
-    }
-
-    private func row(_ name: String, _ team: String?, _ photo: URL?) -> some View {
-        HStack(spacing: 12) {
-            PPFace(urls: photo.map { [$0] } ?? [], name: name, size: 42)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(name).font(.rounded(16, .bold)).lineLimit(1)
-                if let team { Text(team).font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary).lineLimit(1) }
-            }
-            Spacer()
-            I20Icon("chevron.forward", size: 12, weight: .heavy).foregroundStyle(Theme.tertiary)
-        }
-        .frame(minHeight: 54).contentShape(Rectangle())
-    }
-
-    private func pick(_ s: CompareSide) {
-        Haptics.select(); focused = false
-        right = s
-        Task {
-            if let id = s.fmId, let j = await PP.get("pp/player", ["id": id]) { rightFM = FMProfile(j: j) }
-            if let r = s.espn { rightESPN = await PlayerService.load(r) }
-        }
-    }
-
-    @ViewBuilder private func result(_ r: CompareSide) -> some View {
-        ScrollView {
-            VStack(spacing: 12) {
-                HStack {
-                    side(left.name, left.photo); Spacer(); Text(L.s("vs")).font(.rounded(15, .heavy)).foregroundStyle(Theme.tertiary); Spacer(); side(r.name, r.photo ?? rightFM?.j["photo"].url)
-                }
-                let rows = compareRows
-                if rows.isEmpty { PPSkeleton() }
-                VStack(spacing: 0) {
-                    ForEach(Array(rows.enumerated()), id: \.offset) { i, x in
-                        if i > 0 { Rectangle().fill(Theme.hairline).frame(height: 1) }
-                        let a = Double(x.1.replacingOccurrences(of: ",", with: "")) ?? 0, b = Double(x.2.replacingOccurrences(of: ",", with: "")) ?? 0
-                        let flip = StrengthsCard.lowIsGood(x.3)
-                        HStack {
-                            Text(x.1).font(.num(17, .heavy)).foregroundStyle((flip ? a < b : a > b) ? DS.mint : .white).frame(width: 70, alignment: .leading)
-                            Spacer(); Text(x.0).font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary).multilineTextAlignment(.center); Spacer()
-                            Text(x.2).font(.num(17, .heavy)).foregroundStyle((flip ? b < a : b > a) ? DS.mint : .white).frame(width: 70, alignment: .trailing)
-                        }
-                        .frame(minHeight: 40)
-                    }
-                }
-                .padding(14).glassCard(radius: 22)
-                .environment(\.layoutDirection, .leftToRight)
-            }
-            .padding(.horizontal, 14).padding(.bottom, 20)
-        }
-    }
-
-    private func side(_ name: String, _ photo: URL?) -> some View {
-        VStack(spacing: 6) {
-            PPFace(urls: photo.map { [$0] } ?? [], name: name, size: 64)
-            Text(name).font(.rounded(14, .heavy)).lineLimit(2).multilineTextAlignment(.center).frame(width: 120)
-        }
-    }
-
-    /// (label, left, right, key)
-    private var compareRows: [(String, String, String, String)] {
-        if let a = leftFM, let b = rightFM {
-            let keys = a.keeper && b.keeper
-                ? ["saves", "save_percentage", "goals_conceded", "goals_prevented", "clean_sheet_team_title", "long_ball_succeeeded_accuracy"]
-                : ["goals", "assists", "expected_goals", "expected_assists", "shots", "chances_created", "successful_passes_accuracy", "dribbles_succeeded", "duel_won_percent", "recoveries"]
-            let top: [(String, String, String, String)] = ["rating", "matches_uppercase", "minutes_played"].compactMap { k in
-                guard let x = a.j["top"].array.first(where: { $0["key"].string == k }), let y = b.j["top"].array.first(where: { $0["key"].string == k }) else { return nil }
-                return (L.s(x["title"].string ?? k), x["value"].string ?? "–", y["value"].string ?? "–", k)
-            }
-            return top + keys.compactMap { k in
-                guard let x = a.item(k) else { return nil }
-                return (L.s(x["title"].string ?? k), x["value"].string ?? "–", b.val(k) ?? "–", k)
-            }
-        }
-        if let a = leftESPN?.seasons, let b = rightESPN?.seasons, let ra = a.rows.last, let rb = b.rows.last {
-            return a.labels.enumerated().map { i, l in (StatNames.plain(l), ra.1[safe: i] ?? "–", b.labels.firstIndex(of: l).flatMap { rb.1[safe: $0] } ?? "–", l) }
-        }
-        return []
-    }
-
-    private func loadRoster() async {
-        var list: [PlayerRef] = []
-        for t in store.prefs.followedTeams where t.leagueKey == sportKey { await store.loadTeamPage(t.leagueKey, teamId: t.teamId) }
-        for (k, page) in store.teamPagesSnapshot where k.hasPrefix(sportKey + "#") {
-            list += page.roster.map { PlayerRef(leagueKey: sportKey, athleteId: $0.id, name: $0.name) }
-        }
-        roster = list.filter { $0.athleteId != left.espn?.athleteId }.sorted { $0.name < $1.name }
     }
 }

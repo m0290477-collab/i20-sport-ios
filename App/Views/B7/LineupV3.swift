@@ -191,6 +191,7 @@ struct LineupTabV3: View {
                                 HStack(spacing: 5) {
                                     I20Icon("arrow.up", size: 10, weight: .black).foregroundStyle(Theme.brand)
                                     Text(p.name).font(.rounded(15, .semibold)).lineLimit(1)
+                                    NewBadge(name: p.name, team: side.name, size: 9)
                                 }
                                 if let o = off {
                                     HStack(spacing: 5) {
@@ -224,7 +225,10 @@ struct LineupTabV3: View {
                             HStack(spacing: 8) {
                                 PlayerFaceAsync(name: p.name, number: p.number, color: color, size: 36, photoId: p.id)
                                 VStack(alignment: .leading, spacing: 1) {
-                                    Text((p.number.isEmpty ? "" : p.number + " ") + Self.short(p.name)).font(.rounded(14, .bold)).lineLimit(1).minimumScaleFactor(0.85)
+                                    HStack(spacing: 4) {
+                                        Text((p.number.isEmpty ? "" : p.number + " ") + Self.short(p.name)).font(.rounded(14, .bold)).lineLimit(1).minimumScaleFactor(0.85)
+                                        NewBadge(name: p.name, team: side.name, size: 8)
+                                    }
                                     if let pos = p.pos { Text(SlotPicker.position(pos)).font(.rounded(11, .semibold)).foregroundStyle(Theme.tertiary) }
                                 }
                                 Spacer(minLength: 0)
@@ -296,6 +300,8 @@ struct BadgePitch: View {
         VStack(spacing: 2) {
             PlayerFaceAsync(name: p.name, number: p.number, color: color, size: 40, photoId: p.id)
                 .overlay(alignment: .topTrailing) { badge(p).offset(x: 14, y: -6) }
+                // Build 18: joined in the last 30 days.
+                .overlay(alignment: .bottomTrailing) { NewBadge(name: p.name, team: side.name, size: 7).offset(x: 16, y: 2) }
                 .overlay(alignment: .bottomLeading) {
                     let icons = p.events.compactMap(EventIcon.from).prefix(3)
                     if !icons.isEmpty || p.subOut != nil {

@@ -613,7 +613,7 @@ struct SquadTeamDrawer: View {
                     Button { onPick(t.id, t.name); close() } label: {
                         HStack(spacing: 12) {
                             if t.id.isEmpty { Glyph(name: "star_on", size: 18).foregroundStyle(DS.champagne).frame(width: 30) }
-                            else { TeamLogo(url: TransferMove.crest(t.id), size: 30, fallbackText: String(t.name.prefix(3))) }
+                            else { TeamLogo(url: FMCrest.url(t.id), size: 30, fallbackText: String(t.name.prefix(3))) }
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(t.name).font(.system(size: 16, weight: .semibold)).lineLimit(1)
                                 if let l = t.league { Text(l).font(.system(size: 12, weight: .medium)).foregroundStyle(DS.slate) }
@@ -758,7 +758,7 @@ struct SlotPicker: View {
                     if let f = r.flag { Text(f).font(.system(size: 14)) }
                 }
                 HStack(spacing: 5) {
-                    if let t = r.teamId { TeamLogo(url: TransferMove.crest(t), size: 16, fallbackText: "") }
+                    if let t = r.teamId { TeamLogo(url: FMCrest.url(t), size: 16, fallbackText: "") }
                     Text([r.team, r.pos.map(SlotPicker.position)].compactMap { $0 }.joined(separator: " · "))
                         .font(.rounded(12, .semibold)).foregroundStyle(Theme.secondary).lineLimit(1)
                 }
@@ -842,7 +842,7 @@ struct TeamSquadPicker: View {
                     ForEach(teams) { t in
                         Button { Task { await open(id: t.id) } } label: {
                             HStack(spacing: 12) {
-                                TeamLogo(url: TransferMove.crest(t.id), size: 30, fallbackText: String(t.name.prefix(3)))
+                                TeamLogo(url: FMCrest.url(t.id), size: 30, fallbackText: String(t.name.prefix(3)))
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(t.name).font(.rounded(16, .bold)).lineLimit(1)
                                     if let l = t.league { Text(l).font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary) }

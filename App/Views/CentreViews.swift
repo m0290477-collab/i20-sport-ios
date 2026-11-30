@@ -40,7 +40,7 @@ private struct LeadersList: View {
                     HStack(spacing: 14) {
                         ZStack(alignment: .bottomTrailing) {
                             PPFace(urls: CentrePhoto.url(first.id).map { [$0] } ?? [], name: first.name, size: 96, ring: Theme.gold)
-                            TeamLogo(url: first.teamId.flatMap { TransferMove.crest($0) }, size: 24, fallbackText: "")
+                            TeamLogo(url: first.teamId.flatMap { FMCrest.url($0) }, size: 24, fallbackText: "")
                                 .padding(4).background(Circle().fill(Color.black.opacity(0.75)))
                         }
                         VStack(alignment: .leading, spacing: 3) {
@@ -67,7 +67,7 @@ private struct LeadersList: View {
                         VStack(alignment: .leading, spacing: 1) {
                             Text(p.name).font(.rounded(16, .bold)).lineLimit(1)
                             HStack(spacing: 5) {
-                                TeamLogo(url: p.teamId.flatMap { TransferMove.crest($0) }, size: 16, fallbackText: "")
+                                TeamLogo(url: p.teamId.flatMap { FMCrest.url($0) }, size: 16, fallbackText: "")
                                 Text(p.team ?? "").font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary).lineLimit(1)
                             }
                         }

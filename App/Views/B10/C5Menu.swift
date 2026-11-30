@@ -143,7 +143,7 @@ struct C5Menu: View {
 
     // MARK: quick circles (52 on a 58 step; swipe by 4, the next one peeks)
 
-    /// Build 12 (owner): the four circles on ONE row (Moments · Legends · Play · Transfers), no paging, no dots.
+    /// Build 12 (owner): the circles on ONE row, no paging, no dots. Build 18: Moments · Legends · Play (Transfers left).
     private var quickRow: some View {
         HStack(spacing: 0) {
             ForEach(MainSection.quick, id: \.self) { s in quick(s).frame(maxWidth: .infinity) }

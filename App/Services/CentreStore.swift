@@ -78,6 +78,8 @@ struct TeamTransfer: Codable, Hashable, Identifiable {
     var fee: Double?
     var free: Bool
     var loan: Bool
+    /// Build 18: contract (or loan) end, "yyyy-mm-dd", when the feed has it.
+    var until: String? = nil
     var photo: URL? { playerId.isEmpty ? nil : URL(string: "https://images.fotmob.com/image_resources/playerimages/\(playerId).png") }
     var crest: URL? { clubId.isEmpty ? nil : URL(string: "https://images.fotmob.com/image_resources/logo/teamlogo/\(clubId).png") }
     var feeText: String {
@@ -184,7 +186,8 @@ final class CentreStore {
             guard let n = t["name"].string, !n.isEmpty else { return nil }
             return TeamTransfer(incoming: t["dir"].string == "in", playerId: t["playerId"].string ?? "", name: n, position: t["pos"].string,
                                 date: t["date"].string.flatMap { MCDate.parse($0) }, clubId: t["clubId"].string ?? "", club: t["club"].string ?? "",
-                                fee: t["fee"].double, free: t["free"].bool ?? false, loan: t["loan"].bool ?? false)
+                                fee: t["fee"].double, free: t["free"].bool ?? false, loan: t["loan"].bool ?? false,
+                                until: t["until"].string)
         }
         fetchedAt[k] = Date()
         if teams[id] != c { teams[id] = c }

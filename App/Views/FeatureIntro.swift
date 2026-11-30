@@ -7,7 +7,7 @@ import SwiftUI
 // it is opened, re-opened from the small "?" in that feature's header, and Settings → "Show tips again" resets all.
 
 enum FeatureTip: String, CaseIterable, Identifiable {
-    case legends, moments, play, predict, quiz, builder, transfers, customize, livePin, matchDay, widgets, notifications, replay, compare, favourites
+    case legends, moments, play, predict, quiz, builder, customize, matchDay, widgets, notifications, favourites
     var id: String { rawValue }
 
     /// Bump a feature's version when its intro changes; it then shows once more.
@@ -26,11 +26,11 @@ enum FeatureTip: String, CaseIterable, Identifiable {
             .init(glyph: "heart", accents: ["wow", "flame"], tint: DS.coral, title: L.s("2 · React with one tap"), body: L.s("Pick a reaction and see how hot each moment is.")),
             .init(glyph: "trophy", accents: ["star_on", "share"], tint: DS.coral, title: L.s("3 · Vote the moment of the match"), body: L.s("At full time, pick the best moment and share it.")) ]
         case .play: return [
-            .init(glyph: "predict", accents: ["soccer", "star"], tint: DS.mint, title: L.s("1 · Predict scores with friends"), body: L.s("Exact score 3 points, right result 1. Just for fun, no money.")),
-            .init(glyph: "quiz", accents: ["builder", "transfer"], tint: DS.mint, title: L.s("2 · More games"), body: L.s("Legends Quiz, My XI and the Transfer Center are here too.")) ]
+            .init(glyph: "predict", accents: ["soccer", "star"], tint: DS.mint, title: L.s("1 · Predict the scores"), body: L.s("Exact score 3 points, right result 1. Just for fun, no money.")),
+            .init(glyph: "quiz", accents: ["builder", "transfer"], tint: DS.mint, title: L.s("2 · More games"), body: L.s("Legends Quiz and My XI are here too.")) ]
         case .predict: return [
             .init(glyph: "predict", accents: ["calendar", "soccer"], tint: DS.mint, title: L.s("1 · Pick a score before kick-off"), body: L.s("Predictions lock when the game starts.")),
-            .init(glyph: "trophy", accents: ["star_on", "share"], tint: DS.mint, title: L.s("2 · Play in a private league"), body: L.s("Create a league, share the code, climb the table.")) ]
+            .init(glyph: "trophy", accents: ["star_on", "check"], tint: DS.mint, title: L.s("2 · Score points"), body: L.s("Exact score 3 points, right result 1. Just for fun, no money.")) ]
         case .quiz: return [
             .init(glyph: "quiz", accents: ["legends", "clock"], tint: DS.champagne, title: L.s("1 · Choose a mode"), body: L.s("Who am I, Higher or lower, True or false, Career path.")),
             .init(glyph: "bolt", accents: ["star_on", "trophy"], tint: DS.champagne, title: L.s("2 · Beat the clock"), body: L.s("Fast answers score more. Keep your streak alive.")) ]
@@ -38,15 +38,9 @@ enum FeatureTip: String, CaseIterable, Identifiable {
             .init(glyph: "builder", accents: ["shirt", "lineup"], tint: DS.mint, title: L.s("1 · Pick a formation"), body: L.s("Tap a shape, then tap any spot on the pitch.")),
             .init(glyph: "search", accents: ["shirt", "soccer"], tint: DS.mint, title: L.s("2 · Choose any player"), body: L.s("Search by name or pick from a team's squad, with photos.")),
             .init(glyph: "share", accents: ["star_on", "builder"], tint: DS.mint, title: L.s("3 · Share your XI"), body: L.s("Save it as a picture and send it to friends.")) ]
-        case .transfers: return [
-            .init(glyph: "transfer", accents: ["shirt", "check"], tint: DS.sky, title: L.s("1 · Done deals only"), body: L.s("Completed moves only. No rumours.")),
-            .init(glyph: "filter", accents: ["transfer", "globe"], tint: DS.sky, title: L.s("2 · Filter by league"), body: L.s("See who joined and who left your league's clubs.")) ]
         case .customize: return [
             .init(glyph: "star_on", accents: ["leagues", "check"], tint: DS.champagne, title: L.s("1 · Star a league to follow it"), body: L.s("Followed leagues make up your Home.")),
             .init(glyph: "drag", accents: ["leagues", "home"], tint: DS.champagne, title: L.s("2 · Drag to reorder"), body: L.s("Hold the handle and move a league up or down.")) ]
-        case .livePin: return [
-            .init(glyph: "pin", accents: ["clock", "soccer"], tint: DS.coral, title: L.s("1 · Pin the score"), body: L.s("Keep this game's live score on your Lock Screen.")),
-            .init(glyph: "bell", accents: ["pin", "check"], tint: DS.coral, title: L.s("2 · It updates by itself"), body: L.s("Goals and the final score arrive while your phone is locked.")) ]
         case .matchDay: return [
             .init(glyph: "calendar", accents: ["pin", "star_on"], tint: DS.mint, title: L.s("1 · Match Day"), body: L.s("About an hour before your team plays, the score pins itself.")),
             .init(glyph: "check", accents: ["bell", "pin"], tint: DS.mint, title: L.s("2 · Nothing to remember"), body: L.s("Turn it off any time in Settings.")) ]
@@ -56,12 +50,6 @@ enum FeatureTip: String, CaseIterable, Identifiable {
         case .notifications: return [
             .init(glyph: "bell", accents: ["soccer", "sound"], tint: DS.coral, title: L.s("1 · Choose what alerts you"), body: L.s("Goals, red cards, kick-off, full time: each one on or off.")),
             .init(glyph: "sound", accents: ["play", "mute"], tint: DS.coral, title: L.s("2 · Each alert has its own sound"), body: L.s("Tap ▶︎ to hear it. Quiet by design.")) ]
-        case .replay: return [
-            .init(glyph: "replay", accents: ["soccer", "stadium"], tint: DS.mint, title: L.s("1 · Goals, drawn for you"), body: L.s("Each goal as a 2D replay from the shot data.")),
-            .init(glyph: "play", accents: ["replay", "timeline"], tint: DS.mint, title: L.s("2 · Tap to replay"), body: L.s("Pick a goal to watch it again.")) ]
-        case .compare: return [
-            .init(glyph: "stats", accents: ["soccer", "trophy"], tint: DS.sky, title: L.s("1 · Team comparison"), body: L.s("Form, goals and key numbers side by side.")),
-            .init(glyph: "timeline", accents: ["stats", "check"], tint: DS.sky, title: L.s("2 · Last ten games"), body: L.s("Wins, draws and losses at a glance.")) ]
         case .favourites: return [
             .init(glyph: "star_on", accents: ["shirt", "soccer"], tint: DS.champagne, title: L.s("1 · Follow teams and players"), body: L.s("They get a ★ on Home and their own alerts.")),
             .init(glyph: "settings", accents: ["star_on", "check"], tint: DS.champagne, title: L.s("2 · Change them any time"), body: L.s("Settings → My favourites.")) ]

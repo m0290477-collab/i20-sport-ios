@@ -335,7 +335,7 @@ extension Array {
 }
 
 enum DetailTab: String, Hashable {
-    case preview, facts, stats, plays, lineup, box, table, series, results, h2h, winprob, highlights, tracker, moments
+    case preview, facts, stats, plays, lineup, box, table, series, results, h2h, tracker
     var title: String {
         switch self {
         case .preview: L.s("Preview")
@@ -348,10 +348,7 @@ enum DetailTab: String, Hashable {
         case .table: L.s("Table")
         case .series: L.s("Series")
         case .results: L.s("Results")
-        case .winprob: L.s("Win %")
-        case .highlights: L.s("Replay")
         case .tracker: L.s("Pitch")
-        case .moments: L.s("Moments")
         }
     }
 }
@@ -432,7 +429,6 @@ struct GameDetailView: View {
         return min(max(pad, 4), top + 6)
     }
 
-    @State private var showTimeMachine = false
     @State private var fx: GameFX?
     @State private var lastLeft = 0
     @State private var lastRight = 0
@@ -455,20 +451,14 @@ struct GameDetailView: View {
         }
         return board ?? game
     }
-    /// What is shown: delayed by the user's stream delay so nothing gets ahead of their TV.
-    private var g: Game { StreamDelay.shared.delayed(rawG, rawDetail).0 }
-    private var detail: GameDetail? { StreamDelay.shared.delay(game.id) > 0 ? StreamDelay.shared.delayed(rawG, rawDetail).1 : rawDetail }
+    private var g: Game { rawG }
+    private var detail: GameDetail? { rawDetail }
     private var awayColor: Color { Color(hex: TeamColor.usable(g.away?.colorHex, g.away?.altColorHex)) }
     private var homeColor: Color { Color(hex: TeamColor.usable(g.home?.colorHex, g.home?.altColorHex)) }
     private var hidden: Bool { store.scoreHidden(g) }
 
     private var leftColor: Color { g.homeFirst ? homeColor : awayColor }
     private var rightColor: Color { g.homeFirst ? awayColor : homeColor }
-
-    /// Any goal in the match, from the score itself (known before any detail loads).
-    private var hasGoals: Bool {
-        g.competitors.contains { Int($0.score ?? "0") ?? 0 > 0 } || !(detail?.goals?.isEmpty ?? true)
-    }
 
     /// Summary first: the Summary tab when the game has one, else the tab list's first.
     private func setSummary(_ ts: [DetailTab]) {
@@ -485,20 +475,15 @@ struct GameDetailView: View {
         // Head-to-head lives at the bottom of Stats once the game has started (keeps the row to five pills).
         case .soccer:
             if g.state == .pre { return [.preview, .h2h, .lineup, .table] }   // build 12: Preview first   // v3 order: Summary · Stats · Lineups · Replay · H2H · Table, extras after
-            if g.state == .post {
-                // No goals = nothing to replay: the Highlights tab is left out (never an empty tab).
-                return hasGoals ? [.facts, .stats, .lineup, .highlights, .h2h, .table, .moments, .plays] : [.facts, .stats, .lineup, .h2h, .table, .moments, .plays]
-            }
+            // Build 18 (owner): no Replay tab (the goal replay sits in Summary), no Moments tab (Plays covers it).
+            if g.state == .post { return [.facts, .stats, .lineup, .h2h, .table, .plays] }
             // The live pitch needs momentum data: the tab appears once it has arrived, never as a stuck skeleton.
-            if mc?.momentum.isEmpty ?? true { return [.facts, .stats, .lineup, .h2h, .table, .moments, .plays] }
-            return [.facts, .stats, .lineup, .h2h, .table, .tracker, .moments, .plays]
+            if mc?.momentum.isEmpty ?? true { return [.facts, .stats, .lineup, .h2h, .table, .plays] }
+            return [.facts, .stats, .lineup, .h2h, .table, .tracker, .plays]
         default:
-            let wp = (detail?.winProbability?.count ?? 0) > 2
             // Build 10: head-to-head + form going in on every pre-match card, every team sport (opens on it).
-            var t: [DetailTab] = g.state == .pre ? [.preview, .h2h, .stats, .box, .plays] : [.stats, .moments, .box, .plays, .h2h]
-            if wp { t.append(.winprob) }
-            t.append(.table)
-            return t
+            // Build 18: win probability is a compact line inside Stats (no Win % tab), no Moments tab.
+            return g.state == .pre ? [.preview, .h2h, .stats, .box, .plays, .table] : [.stats, .box, .plays, .h2h, .table]
         }
     }
 
@@ -616,8 +601,6 @@ struct GameDetailView: View {
         #if DEBUG
         .navigationDestination(item: $debugInfo) { InfoPage(ref: $0) }
         #endif
-        .sheet(isPresented: $showTimeMachine) { Group { if let d = rawDetail { TimeMachineView(game: rawG, detail: d) } }.appDirection() }
-        .onChange(of: rawG) { _, new in StreamDelay.shared.record(new, rawDetail) }
         .task(id: isCurrent) {
             guard isCurrent else { return }
             // Opening a game or swiping to a neighbour lands on Summary (the strip reveals its first pill).
@@ -834,7 +817,6 @@ struct GameDetailView: View {
                 .environment(\.layoutDirection, .leftToRight)
                 .heroEntrance()   // build 9: crests + score settle in from the row's scale
                 scorersLine
-                headerMomentum
             } else {
                 Text(g.eventName ?? g.name).font(.rounded(24, .heavy)).multilineTextAlignment(.center)
                 Text(g.state == .pre ? GameText.dayTime(g.date) : GameText.status(g)).font(.rounded(17, .bold)).foregroundStyle(.white.opacity(0.8))
@@ -929,38 +911,6 @@ struct GameDetailView: View {
     /// Build 11: fixed width of each team column in the big header (78-pt crest + a little air), so the score
     /// column between them is known and a 3-digit score can never reach a crest.
     static let sideWidth: CGFloat = 108
-
-    /// Build 13 (owner addition 3): a slim momentum bar on the game card (home pressure up, away down),
-    /// from the match's own per-minute momentum; only when that data exists.
-    @ViewBuilder private var headerMomentum: some View {
-        if g.sport == .soccer, g.state != .pre, let m = mc, m.momentum.count >= 4 {
-            let pts = Self.downsample(m.momentum, to: 48)
-            VStack(spacing: 3) {
-                PressureStrip(points: pts, homeColor: homeColor, awayColor: awayColor)
-                    .frame(height: 26)
-                HStack {
-                    Text(L.s("Momentum")).font(.system(size: 11, weight: .semibold)).foregroundStyle(DS.slate)
-                    Spacer()
-                    if let last = pts.last?.0 { Text("\(last)'").font(.num(11, .semibold)).foregroundStyle(DS.slate) }
-                }
-            }
-            .padding(.horizontal, 18).padding(.top, 6)
-            .environment(\.layoutDirection, .leftToRight)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(L.s("Momentum"))
-        }
-    }
-
-    /// Averages momentum into at most `n` bars (keeps the minute of each bar's last point).
-    static func downsample(_ p: [(Int, Double)], to n: Int) -> [(Int, Double)] {
-        guard p.count > n else { return p }
-        let step = Double(p.count) / Double(n)
-        return (0..<n).map { i in
-            let a = Int(Double(i) * step), b = max(a + 1, Int(Double(i + 1) * step))
-            let slice = p[a..<min(b, p.count)]
-            return (slice.last!.0, slice.map(\.1).reduce(0, +) / Double(slice.count))
-        }
-    }
 
     @ViewBuilder
     private var scorersLine: some View {
@@ -1057,15 +1007,15 @@ struct GameDetailView: View {
                 else if gaveUp { FirstMeetingCard(game: g) }
                 else { SkeletonCard(lines: 4) }
                 if g.sport == .soccer { TeamCompareCard(game: g, homeColor: homeColor, awayColor: awayColor) }
-                if g.state == .pre { WinVoteCard(game: g, homeColor: homeColor, awayColor: awayColor) }
             }
-        case .winprob:
-            if let wp = detail?.winProbability, wp.count > 2, !hidden { WinProbCanvasCard(game: g, values: wp, awayColor: awayColor, homeColor: homeColor) }
-            else { EmptyCard(title: L.s("No data yet")).card() }
         case .stats:
             LazyVStack(spacing: 14) {   // build 17: cards build as they scroll in (tab switch)
                 // Build 14: US sports open on Stats (no Summary tab): the result facts sit on top.
                 if g.sport != .soccer, g.state == .post, !hidden, g.sport.isTeamSport, g.competitors.count == 2 { ResultFactsCard(game: g, detail: detail, mc: mc) }
+                // Build 18 (owner): win probability as one compact line inside Stats (was its own Win % tab).
+                if g.sport != .soccer, let wp = detail?.winProbability, wp.count > 2, !hidden {
+                    WinProbLine(game: g, values: wp, awayColor: awayColor, homeColor: homeColor)
+                }
                 if let m = mc, !hidden, !m.topStats.isEmpty {
                     MatchStatsCard(game: g, mc: m, homeColor: DS.pearl.opacity(0.85), awayColor: DS.sky)   // v3: pearl vs sky, team colour stays in the header halo
                     if !m.momentum.isEmpty { MomentumCanvasCard(points: m.momentum, homeColor: homeColor, awayColor: awayColor) }
@@ -1094,12 +1044,6 @@ struct GameDetailView: View {
                              teamColors: [g.home?.id ?? "-": homeColor, g.away?.id ?? "--": awayColor])
         case .series: SeriesTab(game: g, detail: detail)
         case .results: ResultsTab(game: g, hidden: hidden)
-        case .highlights:
-            if hidden { EmptyCard(title: L.s("Scores are hidden"), subtitle: L.s("Tap the score to reveal it first.")).card() }
-            else { HighlightsTab(game: g, mc: mc, detail: detail, gaveUp: gaveUp, homeColor: homeColor, awayColor: awayColor) }
-        case .moments:
-            if hidden { EmptyCard(title: L.s("Scores are hidden"), subtitle: L.s("Tap the score to reveal it first.")).card() }
-            else { MomentsTab(game: g, mc: mc, detail: detail, homeColor: homeColor, awayColor: awayColor) }
         case .tracker:
             if hidden { EmptyCard(title: L.s("Scores are hidden"), subtitle: L.s("Tap the score to reveal it first.")).card() }
             else { PitchTrackerCard(game: g, mc: mc, homeColor: homeColor, awayColor: awayColor) }
@@ -1112,33 +1056,26 @@ extension GameDetailView {
     var factsTab: some View {
         LazyVStack(spacing: 14) {   // build 17: cards build as they scroll in (tab switch)
             let hiddenNow = store.scoreHidden(g)
-            if FeatureFlags.moments, !hiddenNow, let m = MomentFactory.latest(game: g, detail: detail) { MomentPlayer(game: g, moment: m).id(m.id) }
-            if g.state == .post, let d = detail, !hiddenNow { CatchUpCard(game: g, detail: d) }
+            // Build 18 (owner): the on-device story when this phone writes one, otherwise the 30-second catch-up — never both.
+            if g.state == .post, !hiddenNow { MatchStoryCard(game: g, detail: detail, mc: mc) }
             // Build 14 (owner item 3): "First win vs X since 2019", the winner's run.
             if g.state == .post, !hiddenNow, g.sport.isTeamSport, g.competitors.count == 2 { ResultFactsCard(game: g, detail: detail, mc: mc) }
-            // Build 12: three lines written on the phone (on-device model only; hidden where there is none).
-            if g.state == .post, !hiddenNow { MatchStoryCard(game: g, detail: detail, mc: mc) }
             if g.state == .post, !hiddenNow, let m = mc { PlayerOfMatchCard(game: g, mc: m) }
+            // Build 18 (owner): the goal replay lives here (the Replay tab is gone).
+            if !hiddenNow, g.state != .pre, let m = mc, let hid = m.home?.id {
+                let goals = m.shots.filter { $0.isGoal }.sorted { ($0.minute, $0.added ?? 0) < ($1.minute, $1.added ?? 0) }
+                if !goals.isEmpty { GoalReplayCard(game: g, goals: goals, homeId: hid, events: m.events, homeColor: homeColor, awayColor: awayColor) }
+            }
+            // Build 18 (owner): one events list (the separate match-flow strip is gone).
             if let m = mc, !hiddenNow, !m.events.isEmpty {
-                MatchFlowCard(game: g, events: m.events, homeColor: homeColor, awayColor: awayColor,
-                              currentMinute: g.isLive ? g.clockSeconds.map { Int($0 / 60) } : (g.state == .post ? 90 : nil))
                 EventsListCard(game: g, events: m.events, homeColor: homeColor, awayColor: awayColor)
             } else if !hiddenNow, let d = detail { KeyMomentsCard(game: g, plays: d.plays, homeColor: homeColor, awayColor: awayColor) }
             // Build 15: never placeholders when the list already knows the game (goals, minute, venue).
             else if detail == nil { BoardFactsCard(game: g, hidden: hiddenNow) }
             if let m = mc, !hiddenNow { FanRatingsCard(game: g, mc: m, homeColor: homeColor, awayColor: awayColor) }
-            if g.sport.isTeamSport { WinVoteCard(game: g, homeColor: homeColor, awayColor: awayColor) }
             if let m = mc {
                 UnavailableGrid(title: (m.home?.name ?? "") + " · " + L.s("Injured and suspended"), players: m.home?.unavailable ?? [], color: homeColor)
                 UnavailableGrid(title: (m.away?.name ?? "") + " · " + L.s("Injured and suspended"), players: m.away?.unavailable ?? [], color: awayColor)
-            }
-            if FeatureFlags.watchParty, g.state != .post { WatchPartyBar() }
-            if FeatureFlags.streamDelay, g.isLive { StreamDelayControl(game: g) }
-            if FeatureFlags.timeMachine, g.state == .post, rawDetail != nil {
-                Button { showTimeMachine = true } label: {
-                    Label(L.s("Time Machine"), systemImage: "clock.arrow.circlepath").frame(maxWidth: .infinity).card(padding: 12)
-                }
-                .buttonStyle(.plain).font(.rounded(18, .heavy))
             }
         }
     }
@@ -1167,65 +1104,6 @@ private struct GameCompactFade: ViewModifier {
             .animation(nil, value: c)
             .allowsHitTesting(c > 0.6)
             .accessibilityHidden(c < 0.6)
-    }
-}
-
-struct RatedLineupTab: View {
-    let game: Game
-    let home: MCSide
-    let away: MCSide
-    let potm: String?
-    let homeColor: Color
-    let awayColor: Color
-    var mc: MatchCenterData? = nil
-    var espnLineups: [Lineup] = []
-    @State private var showHome = true
-    @State private var openPlayer: PlayerRef?
-    var body: some View {
-        let side = showHome ? home : away
-        let color = showHome ? homeColor : awayColor
-        let teamId = showHome ? game.home?.id : game.away?.id
-        VStack(spacing: 12) {
-            Segmented(items: game.homeFirst ? [true, false] : [false, true], selection: $showHome) { isHome in
-                isHome ? "\(game.home?.abbreviation ?? "") \(home.formation ?? "")" : "\(game.away?.abbreviation ?? "") \(away.formation ?? "")"
-            }
-            if let mc { LineupHeaderCard(game: game, mc: mc, isHome: showHome, color: color) }
-            if side.lineupType == "predicted" {
-                Label(L.s("Predicted lineup"), systemImage: "sparkles").font(.rounded(13, .heavy)).foregroundStyle(Theme.gold)
-            }
-            RatedPitch(side: side, color: color, potm: potm) { p in open(p, teamId: teamId) }.card(padding: 8)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(L.s("Bench")).font(.rounded(18, .heavy)).padding(.bottom, 4)
-                ForEach(side.subs) { p in
-                    Button { open(p, teamId: teamId) } label: {
-                        HStack(spacing: 10) {
-                            PlayerFaceAsync(name: p.name, number: p.number, color: color, size: 32, photoId: p.id)
-                            Text(p.number).font(.num(14, .heavy)).foregroundStyle(Theme.tertiary).monospacedDigit().frame(width: 24, alignment: .leading)
-                            Text(p.name).font(.rounded(15, .semibold)).lineLimit(1)
-                            Spacer(minLength: 4)
-                            if let m = p.subIn {
-                                HStack(spacing: 2) { Image(systemName: "arrow.up"); Text("\(m)'") }
-                                    .font(.rounded(13, .heavy)).foregroundStyle(Theme.brand)
-                            }
-                            if let r = p.rating { RatingBadge(rating: r) }
-                        }
-                        .frame(minHeight: 44).contentShape(Rectangle())
-                    }
-                    .buttonStyle(PressableRowStyle())
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .card()
-            UnavailableGrid(title: L.s("Injured and suspended"), players: side.unavailable, color: color)
-            EventLegend()
-        }
-        .navigationDestination(item: $openPlayer) { PlayerPageView(ref: $0) }
-    }
-
-    private func open(_ p: MCPlayer, teamId: String?) {
-        guard let e = PlayerMatch.espn(p, in: espnLineups, teamId: teamId) else { return }
-        Haptics.select()
-        openPlayer = PlayerRef(leagueKey: game.leagueKey, athleteId: e.id, name: e.name)
     }
 }
 

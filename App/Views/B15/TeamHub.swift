@@ -254,6 +254,8 @@ struct TeamTransfersSection: View {
                 }
                 .buttonStyle(PressableRowStyle())
                 HStack(spacing: 6) {
+                    // Build 18: contract length when the feed has it.
+                    if t.incoming, let y = t.until.flatMap({ Int($0.prefix(4)) }) { Text(L.f("Until %@", String(y))).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(DS.mist) }
                     if let d = t.date { Text(GameText.shortDate(d)).font(.system(size: 11.5, weight: .medium)).foregroundStyle(DS.slate) }
                     Text(t.feeText).font(.num(15, .heavy)).monospacedDigit()
                         .foregroundStyle(t.loan ? Color(red: 0.55, green: 0.7, blue: 1) : t.free ? Theme.secondary : Theme.gold)

@@ -2,8 +2,9 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-// MARK: - Moments (build 8): key plays as cards, one-tap preset reactions, heat meter, preset chants,
-// "Moment of the match" vote at full time, shareable card. No free text anywhere.
+// MARK: - Moments (build 8): key plays as cards, one-tap preset reactions, shareable card. No free text anywhere.
+// Build 18: shown only in the main Moments section (the game page's Moments tab, heat meter, chants and
+// moment-of-the-match vote are gone; Plays covers the game page).
 
 struct KeyMoment: Identifiable, Hashable {
     enum Kind: String, Hashable { case goal, ownGoal, penalty, red, missedPenalty, video, score }
@@ -219,12 +220,8 @@ final class MomentsStore {
     struct State: Equatable {
         var reactions: [String: [String: Int]] = [:]
         var mine: [String: String] = [:]
-        var heat: Int = 0
-        var chants: [String: Int] = [:]
         var hottestId: String?
         var hottestLabel: String?
-        var motm: [String: Int] = [:]
-        var myMotm: String?
     }
     private(set) var states: [String: State] = [:]
     @ObservationIgnored private var loadedAt: [String: Date] = [:]
@@ -250,12 +247,8 @@ final class MomentsStore {
         var s = State()
         for (id, v) in j["reactions"].dict { s.reactions[id] = v.dict.mapValues { $0.int ?? 0 } }
         for (id, v) in j["mine"].dict { s.mine[id] = v.string }
-        s.heat = j["heat"].int ?? 0
-        s.chants = j["chants"].dict.mapValues { $0.int ?? 0 }
         s.hottestId = j["hottest"]["id"].string
         s.hottestLabel = j["hottest"]["label"].string
-        s.motm = j["motm"]["counts"].dict.mapValues { $0.int ?? 0 }
-        s.myMotm = j["motm"]["mine"].string
         if states[k] != s { states[k] = s }
     }
 
@@ -272,20 +265,6 @@ final class MomentsStore {
         var body: [String: Any] = ["game": k, "moment": m.id, "label": m.label, "device": RelayClient.shared.deviceId]
         if let next { body["r"] = next } else { body["r"] = NSNull() }
         if let j = await RelayClient.shared.post("m/react", body) { apply(j, k) }
-    }
-
-    func chant(_ g: Game, _ c: String) async {
-        let k = Self.key(g)
-        var s = state(g); s.chants[c, default: 0] += 1; states[k] = s
-        if let j = await RelayClient.shared.post("m/chant", ["game": k, "chant": c, "device": RelayClient.shared.deviceId]) { apply(j, k) }
-    }
-
-    func voteMotm(_ g: Game, _ m: KeyMoment) async {
-        let k = Self.key(g)
-        var s = state(g)
-        guard s.myMotm == nil else { return }
-        s.myMotm = m.id; s.motm[m.id, default: 0] += 1; states[k] = s
-        if let j = await RelayClient.shared.post("m/motm", ["game": k, "moment": m.id, "device": RelayClient.shared.deviceId]) { apply(j, k) }
     }
 }
 
@@ -314,158 +293,7 @@ enum MomentReaction: String, CaseIterable, Identifiable {
     }
 }
 
-/// Preset chants. Each has its own English and Arabic text; the app language picks which one shows.
-enum Chant: String, CaseIterable, Identifiable {
-    case yalla, vamos, come_on, defence, one_more, what_a_goal, referee, champions
-    var id: String { rawValue }
-    var text: String {
-        let ar = L.isArabic
-        switch self {
-        case .yalla: return ar ? "يلا يلا!" : "Yalla!"
-        case .vamos: return ar ? "هيا بنا!" : "Vamos!"
-        case .come_on: return ar ? "شدّوا حيلكم!" : "Come on!"
-        case .defence: return ar ? "دفاع دفاع!" : "De-fence!"
-        case .one_more: return ar ? "واحد ثاني!" : "One more!"
-        case .what_a_goal: return ar ? "يا سلام!" : "What a goal!"
-        case .referee: return ar ? "يا حكم!" : "Ref!"
-        case .champions: return ar ? "أبطال!" : "Champions!"
-        }
-    }
-    var emoji: String {
-        switch self {
-        case .yalla: return "📣"
-        case .vamos: return "💪"
-        case .come_on: return "🙌"
-        case .defence: return "🧱"
-        case .one_more: return "☝️"
-        case .what_a_goal: return "🤩"
-        case .referee: return "🟨"
-        case .champions: return "🏆"
-        }
-    }
-}
-
-// MARK: - Tab
-
-struct MomentsTab: View {
-    let game: Game
-    let mc: MatchCenterData?
-    let detail: GameDetail?
-    let homeColor: Color
-    let awayColor: Color
-    @State private var moments = MomentsStore.shared
-
-    var body: some View {
-        let list = KeyMoments.build(game: game, mc: mc, detail: detail)
-        let st = moments.state(game)
-        VStack(spacing: 14) {
-            if game.state != .pre { HeatChantCard(game: game, state: st, homeColor: homeColor, awayColor: awayColor) }
-            if game.state == .post, list.count > 1 { MotmCard(game: game, moments: Array(list.prefix(8)), state: st, homeColor: homeColor, awayColor: awayColor) }
-            if list.isEmpty {
-                EmptyCard(title: game.state == .pre ? L.s("Moments start at kick-off") : L.s("No key moments yet"),
-                          subtitle: L.s("Goals, red cards and big plays appear here as cards you can react to.")).card()
-            }
-            ForEach(list) { m in
-                MomentCard(game: game, moment: m, state: st, homeColor: homeColor, awayColor: awayColor)
-            }
-        }
-        .task(id: game.state.rawValue) {
-            await moments.load(game, force: true)
-            // Live: the counts refresh every 12 s while this tab is open (one small request, nothing else polls).
-            while game.isLive, !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(12 * Heat.factor))
-                guard !Task.isCancelled else { break }
-                await DataStore.shared.waitForForeground()
-                await moments.load(game)
-            }
-        }
-    }
-}
-
-/// Live heat meter (how much fans are reacting right now) + preset chants.
-struct HeatChantCard: View {
-    let game: Game
-    let state: MomentsStore.State
-    let homeColor: Color
-    let awayColor: Color
-    @State private var burst: [ChantBurst] = []
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    struct ChantBurst: Identifiable { let id = UUID(); let text: String; let x: CGFloat }
-
-    private var heatWord: String {
-        switch state.heat {
-        case ..<15: L.s("Calm")
-        case ..<40: L.s("Warming up")
-        case ..<70: L.s("Hot")
-        default: L.s("On fire")
-        }
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 10) {
-                V2CardHeader(symbol: "flame.fill", tint: Color(red: 1, green: 0.5, blue: 0.15), title: L.s("Fan heat"), trailing: heatWord)
-            }
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Color.white.opacity(0.08))
-                    Capsule()
-                        .fill(LinearGradient(colors: [Color(red: 1, green: 0.8, blue: 0.2), Color(red: 1, green: 0.45, blue: 0.1), Theme.live],
-                                             startPoint: .leading, endPoint: .trailing))
-                        .frame(width: max(14, geo.size.width * CGFloat(state.heat) / 100))
-                        .animation(reduceMotion ? nil : .easeInOut(duration: 0.5), value: state.heat)
-                }
-            }
-            .frame(height: 12)
-            .environment(\.layoutDirection, .leftToRight)
-            .accessibilityElement().accessibilityLabel(L.s("Fan heat")).accessibilityValue("\(state.heat)%, \(heatWord)")
-            Text(L.s("Quick chants")).font(.rounded(13, .heavy)).foregroundStyle(Theme.tertiary).textCase(.uppercase)
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-                ForEach(Chant.allCases) { c in
-                    Button { send(c) } label: {
-                        HStack(spacing: 6) {
-                            Text(c.emoji)
-                            Text(c.text).font(.rounded(15, .heavy)).lineLimit(1).minimumScaleFactor(0.8)
-                            Spacer(minLength: 2)
-                            if let n = state.chants[c.rawValue], n > 0 {
-                                Text(Self.compact(n)).font(.num(12, .heavy)).foregroundStyle(Theme.secondary).monospacedDigit()
-                            }
-                        }
-                        .padding(.horizontal, 12).frame(height: 42)
-                        .background(Capsule().fill(Color.white.opacity(0.07)))
-                        .overlay(Capsule().strokeBorder(Color.white.opacity(0.08)))
-                        .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-        }
-        .card()
-        .overlay(alignment: .bottom) {
-            ZStack {
-                ForEach(burst) { b in
-                    Text(b.text).font(.rounded(17, .black)).foregroundStyle(.white)
-                        .padding(.horizontal, 12).padding(.vertical, 6)
-                        .background(Capsule().fill(Theme.brand.opacity(0.85)))
-                        .offset(x: b.x)
-                        .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity), removal: .opacity))
-                }
-            }
-            .padding(.bottom, 60)
-            .allowsHitTesting(false)
-        }
-    }
-
-    private func send(_ c: Chant) {
-        Haptics.tap()
-        Task { await MomentsStore.shared.chant(game, c.rawValue) }
-        guard !reduceMotion else { return }
-        let b = ChantBurst(text: c.emoji + " " + c.text, x: CGFloat.random(in: -60...60))
-        withAnimation(.easeOut(duration: 0.25)) { burst.append(b) }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.1) { withAnimation(.easeIn(duration: 0.25)) { burst.removeAll { $0.id == b.id } } }
-    }
-
+enum MomentCount {
     static func compact(_ n: Int) -> String { n >= 1000 ? String(format: "%.1fk", Double(n) / 1000) : "\(n)" }
 }
 
@@ -562,7 +390,7 @@ struct MomentCard: View {
                     } label: {
                         VStack(spacing: 1) {
                             Text(r.emoji).font(.system(size: 20)).scaleEffect(mine && !reduceMotion ? 1.12 : 1).emojiPop(mine ? 1 : 0)
-                            Text(n > 0 ? HeatChantCard.compact(n) : " ").font(.num(11, .heavy)).monospacedDigit()
+                            Text(n > 0 ? MomentCount.compact(n) : " ").font(.num(11, .heavy)).monospacedDigit()
                                 .foregroundStyle(mine ? Color.white : Theme.tertiary)
                         }
                         .frame(maxWidth: .infinity).frame(height: 50)
@@ -652,55 +480,5 @@ struct MomentShareCard: View {
     private var scoreText: String {
         guard let h = moment.homeScore, let a = moment.awayScore else { return "\(game.leftSide?.score ?? "") – \(game.rightSide?.score ?? "")" }
         return game.homeFirst ? "\(h) – \(a)" : "\(a) – \(h)"
-    }
-}
-
-/// Full time: fans pick the moment of the match (one vote per phone), then everyone sees the split.
-struct MotmCard: View {
-    let game: Game
-    let moments: [KeyMoment]
-    let state: MomentsStore.State
-    let homeColor: Color
-    let awayColor: Color
-
-    var body: some View {
-        let total = max(1, state.motm.values.reduce(0, +))
-        let voted = state.myMotm != nil
-        VStack(alignment: .leading, spacing: 12) {
-            V2CardHeader(symbol: "trophy.fill", tint: Theme.gold, title: L.s("Moment of the match"),
-                         trailing: voted ? L.f("%d votes", state.motm.values.reduce(0, +)) : L.s("Vote"))
-            ForEach(moments) { m in
-                let n = state.motm[m.id] ?? 0
-                let pct = Double(n) / Double(total)
-                let mine = state.myMotm == m.id
-                Button {
-                    guard !voted else { return }
-                    Haptics.select()
-                    Task { await MomentsStore.shared.voteMotm(game, m) }
-                } label: {
-                    HStack(spacing: 10) {
-                        Image(systemName: mine ? "checkmark.circle.fill" : (voted ? "circle" : "circle.dashed"))
-                            .font(.system(size: 18, weight: .bold)).foregroundStyle(mine ? Theme.gold : Theme.tertiary)
-                        Text(m.clock).font(.num(14, .heavy)).monospacedDigit().foregroundStyle(Theme.secondary).frame(width: 46, alignment: .leading)
-                        Text(m.title + " · " + (m.kind == .score ? m.player : m.surname)).font(.rounded(16, .bold)).lineLimit(1)
-                        Spacer(minLength: 4)
-                        if voted { Text("\(Int((pct * 100).rounded()))%").font(.num(15, .heavy)).monospacedDigit() }
-                    }
-                    .padding(.horizontal, 12).frame(height: 46)
-                    .background(alignment: .leading) {
-                        GeometryReader { geo in
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .fill((m.isHome == true ? homeColor : awayColor).opacity(voted ? 0.35 : 0))
-                                .frame(width: voted ? geo.size.width * pct : 0)
-                        }
-                    }
-                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(0.05)))
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(mine ? .isSelected : [])
-            }
-        }
-        .card(tint: Theme.gold.opacity(0.7))
     }
 }

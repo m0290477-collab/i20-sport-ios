@@ -122,95 +122,7 @@ struct StatGroupsCard: View {
     }
 }
 
-// MARK: - Match flow (timeline bar) + event list
-
-struct MatchFlowCard: View {
-    let game: Game
-    let events: [MCEvent]
-    let homeColor: Color
-    let awayColor: Color
-    let currentMinute: Int?
-
-    var body: some View {
-        let shown = events.filter { ["Goal", "Card", "VAR"].contains($0.type) }
-        VStack(alignment: .leading, spacing: 10) {
-            V2CardHeader(symbol: "waveform.path.ecg", tint: Theme.brand, title: L.s("Match flow"),
-                         trailing: [game.home?.abbreviation, game.away?.abbreviation].compactMap { $0 }.joined(separator: " ▲ · ▼ "))
-            GeometryReader { geo in
-                let w = geo.size.width, mid = geo.size.height / 2
-                let end = Double(max(90, (events.map(\.minute).max() ?? 90)))
-                ZStack(alignment: .topLeading) {
-                    Capsule().fill(Color.white.opacity(0.12)).frame(width: w, height: 4).position(x: w / 2, y: mid)
-                    if let m = currentMinute {
-                        Capsule().fill(Theme.brand).frame(width: w * min(1, Double(m) / end), height: 4)
-                            .position(x: w * min(1, Double(m) / end) / 2, y: mid)
-                    }
-                    Rectangle().fill(Color.white.opacity(0.3)).frame(width: 1, height: 14).position(x: w * 45 / end, y: mid)
-                    let lanes = Self.lanes(shown, width: w, end: end)
-                    let labelled = Self.labelled(shown, width: w, end: end, lanes: lanes)
-                    ForEach(shown) { e in
-                        let x = w * min(1, Double(e.minute) / end)
-                        let lane = CGFloat(lanes[e.id] ?? 0)
-                        let showLabel = labelled.contains(e.id)
-                        VStack(spacing: 2) {
-                            if !e.isHome && showLabel { Text(e.clock).font(.rounded(10, .bold)).foregroundStyle(Theme.secondary).fixedSize() }
-                            icon(e).frame(width: 22, height: 22)
-                            if e.isHome && showLabel { Text(e.clock).font(.rounded(10, .bold)).foregroundStyle(Theme.secondary).fixedSize() }
-                        }
-                        .position(x: min(max(x, 12), w - 12), y: e.isHome ? mid - 22 : mid + 22)
-                        .offset(x: lane * 13)
-                    }
-                }
-            }
-            .frame(height: 84)
-            HStack { Text("0'"); Spacer(); Text(L.s("HT")); Spacer(); Text("90'") }
-                .font(.rounded(11, .semibold)).foregroundStyle(Theme.tertiary)
-        }
-        .environment(\.layoutDirection, .leftToRight)
-        .card()
-    }
-
-    /// Events closer than one icon width on the same side step sideways so nothing overlaps.
-    static func lanes(_ events: [MCEvent], width: CGFloat, end: Double) -> [String: Int] {
-        var out: [String: Int] = [:]
-        for home in [true, false] {
-            var lastX: CGFloat = -100; var lane = 0
-            for e in events.filter({ $0.isHome == home }).sorted(by: { $0.minute < $1.minute }) {
-                let x = width * min(1, Double(e.minute) / end)
-                lane = (x - lastX < 20) ? lane + 1 : 0
-                if lane == 0 { lastX = x }
-                out[e.id] = min(lane, 3)
-            }
-        }
-        return out
-    }
-
-    /// Minute labels that fit: a label is drawn only when it does not run into the previous label on the same side
-    /// (build 10: "82'" and "90+1'" were drawn on top of each other at the right edge).
-    static func labelled(_ events: [MCEvent], width: CGFloat, end: Double, lanes: [String: Int]) -> Set<String> {
-        func labelW(_ e: MCEvent) -> CGFloat { CGFloat(e.clock.count) * 6.2 + 4 }
-        var out = Set<String>()
-        for home in [true, false] {
-            var last: (x: CGFloat, w: CGFloat)?
-            for e in events.filter({ $0.isHome == home && (lanes[$0.id] ?? 0) == 0 }).sorted(by: { $0.minute < $1.minute }) {
-                let x: CGFloat = min(max(width * CGFloat(min(1, Double(e.minute) / end)), 12), width - 12)
-                let w = labelW(e)
-                if let l = last, x - l.x < (l.w + w) / 2 + 3 { continue }
-                out.insert(e.id); last = (x, w)
-            }
-        }
-        return out
-    }
-
-    @ViewBuilder private func icon(_ e: MCEvent) -> some View {
-        switch e.type {
-        case "Goal": EventGlyph(name: e.ownGoal ? "own_goal" : "goal", size: 20)
-                .frame(width: 24, height: 24).background(Circle().fill(e.isHome ? homeColor : awayColor).opacity(0.35))
-        case "Card": EventGlyph(name: e.isRed ? "red" : "yellow", size: 18)
-        default: I20Icon("display", size: 11, weight: .bold).foregroundStyle(Color(red: 1, green: 0.62, blue: 0.2))
-        }
-    }
-}
+// MARK: - Event list
 
 struct EventsListCard: View {
     let game: Game
@@ -428,46 +340,48 @@ struct ShotMapCanvasCard: View {
     }
 }
 
-/// Win probability as a Canvas area (US sports). Drawn once per update.
-struct WinProbCanvasCard: View {
+/// Build 18 (owner): win probability as one compact row inside Stats (no Win % tab): away % · mini line · home %.
+/// One Canvas pass per update.
+struct WinProbLine: View {
     let game: Game
     let values: [Double]
     let awayColor: Color
     let homeColor: Color
     var body: some View {
         let last = values.last ?? 0.5
-        VStack(alignment: .leading, spacing: 10) {
-            V2CardHeader(symbol: "percent", tint: Theme.brand, title: L.s("Win probability"),
-                         trailing: "\(game.home?.abbreviation ?? "") \(Int((last * 100).rounded()))%")
-            HStack {
-                HStack(spacing: 6) { Circle().fill(awayColor).frame(width: 10, height: 10).overlay(Circle().strokeBorder(.white.opacity(0.5)))
-                    Text("\(game.away?.abbreviation ?? "") \(Int(((1 - last) * 100).rounded()))%") }
-                Spacer()
-                HStack(spacing: 6) { Text("\(game.home?.abbreviation ?? "") \(Int((last * 100).rounded()))%")
-                    Circle().fill(homeColor).frame(width: 10, height: 10).overlay(Circle().strokeBorder(.white.opacity(0.5))) }
-            }
-            .font(.num(28, .heavy)).monospacedDigit().foregroundStyle(.white)
-            Canvas { ctx, size in
-                guard values.count > 1 else { return }
-                let mid = size.height / 2
-                var line = Path()
-                for (i, v) in values.enumerated() {
-                    let p = CGPoint(x: size.width * CGFloat(i) / CGFloat(values.count - 1), y: size.height * CGFloat(1 - min(max(v, 0), 1)))
-                    if i == 0 { line.move(to: p) } else { line.addLine(to: p) }
+        let home = Int((last * 100).rounded())
+        VStack(alignment: .leading, spacing: 8) {
+            Text(L.s("Win probability")).font(.rounded(13, .heavy)).foregroundStyle(Theme.secondary)
+            HStack(spacing: 10) {
+                Text("\(game.away?.abbreviation ?? "") \(100 - home)%").foregroundStyle(DS.pearl)
+                    .frame(minWidth: 62, alignment: .leading)
+                Canvas { ctx, size in
+                    guard values.count > 1 else { return }
+                    let mid = size.height / 2
+                    var line = Path()
+                    for (i, v) in values.enumerated() {
+                        let p = CGPoint(x: size.width * CGFloat(i) / CGFloat(values.count - 1), y: size.height * CGFloat(1 - min(max(v, 0), 1)))
+                        if i == 0 { line.move(to: p) } else { line.addLine(to: p) }
+                    }
+                    var area = line
+                    area.addLine(to: CGPoint(x: size.width, y: mid)); area.addLine(to: CGPoint(x: 0, y: mid)); area.closeSubpath()
+                    var upper = ctx; upper.clip(to: Path(CGRect(x: 0, y: 0, width: size.width, height: mid)))
+                    upper.fill(area, with: .color(homeColor.opacity(0.35)))
+                    var lower = ctx; lower.clip(to: Path(CGRect(x: 0, y: mid, width: size.width, height: mid)))
+                    lower.fill(area, with: .color(awayColor.opacity(0.35)))
+                    ctx.fill(Path(CGRect(x: 0, y: mid - 0.5, width: size.width, height: 1)), with: .color(.white.opacity(0.25)))
+                    ctx.stroke(line, with: .color(.white.opacity(0.9)), lineWidth: 1.5)
                 }
-                var area = line
-                area.addLine(to: CGPoint(x: size.width, y: mid)); area.addLine(to: CGPoint(x: 0, y: mid)); area.closeSubpath()
-                var upper = ctx; upper.clip(to: Path(CGRect(x: 0, y: 0, width: size.width, height: mid)))
-                upper.fill(area, with: .color(homeColor.opacity(0.35)))
-                var lower = ctx; lower.clip(to: Path(CGRect(x: 0, y: mid, width: size.width, height: mid)))
-                lower.fill(area, with: .color(awayColor.opacity(0.35)))
-                ctx.fill(Path(CGRect(x: 0, y: mid - 0.5, width: size.width, height: 1)), with: .color(.white.opacity(0.25)))
-                ctx.stroke(line, with: .color(.white), lineWidth: 2)
+                .frame(height: 34)
+                Text("\(home)% \(game.home?.abbreviation ?? "")").foregroundStyle(DS.pearl)
+                    .frame(minWidth: 62, alignment: .trailing)
             }
-            .frame(height: 150)
+            .font(.num(15, .heavy)).monospacedDigit()
         }
         .environment(\.layoutDirection, .leftToRight)
-        .card()
+        .card(padding: 12)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(L.s("Win probability") + ": \(game.away?.abbreviation ?? "") \(100 - home)%, \(game.home?.abbreviation ?? "") \(home)%")
     }
 }
 

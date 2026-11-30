@@ -1,0 +1,285 @@
+import SwiftUI
+
+// MARK: - Build 18 (owner): new signings, every sport
+//
+// The relay (server/b18sign.js) keeps every player who joined a club in the last 30 days — soccer from the free
+// transfer feed (fee, from club, contract end), NBA / WNBA / NFL / NHL / MLB from the league transactions (contract
+// years / value / kind only when the text says so) — polls it every 15 min and tells connected phones when it
+// changes. The phone only draws: a small "NEW" badge next to the player's name wherever he appears (roster,
+// lineups, player page, search) and the club's own list on its team page. Tapping shows the details in place.
+// A field the data does not carry is left out (never guessed).
+
+struct Signing: Codable, Hashable, Identifiable {
+    struct Club: Codable, Hashable { var id: String?; var name: String; var crest: URL? }
+    /// "soccer" or the US league key.
+    var s: String
+    var n: String
+    var pid: String?
+    var pos: String?
+    var d: String
+    var to: Club
+    var from: Club?
+    var fee: Double?
+    var free: Bool?
+    var loan: Bool?
+    var until: String?
+    var years: Int?
+    var term: String?
+    var value: String?
+
+    var id: String { s + "|" + n + "|" + (to.id ?? to.name) }
+    var date: Date? { MCDate.parse(d) }
+    var photo: URL? { pid.flatMap { $0.isEmpty ? nil : URL(string: "https://images.fotmob.com/image_resources/playerimages/\($0).png") } }
+    var untilYear: Int? { until.flatMap { Int($0.prefix(4)) } }
+
+    /// Fee line: loan / free / the fee / the contract value; nil when the data has none.
+    var feeText: String? {
+        if loan == true { return L.s("Loan") }
+        if free == true { return L.s("Free") }
+        if let f = fee, f > 0 { return Money.short(f) }
+        if let v = value, !v.isEmpty { return v }
+        return nil
+    }
+
+    /// Contract line: "Until 2029 · 3 years", "2-year contract", "Two-way contract"; nil when unknown.
+    var contractText: String? {
+        var parts: [String] = []
+        if let y = untilYear {
+            parts.append(L.f("Until %@", String(y)))
+            if let start = date {
+                let left = y - Calendar(identifier: .gregorian).component(.year, from: start)
+                if left >= 1, loan != true { parts.append(left == 1 ? L.s("1 year") : L.f("%d years", left)) }
+            }
+        } else if let n = years, n > 0 {
+            parts.append(n == 1 ? L.s("1-year contract") : L.f("%d-year contract", n))
+        }
+        if let t = term, let label = Self.termLabel(t) { parts.append(label) }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    static func termLabel(_ t: String) -> String? {
+        switch t {
+        case "two-way": return L.s("Two-way contract")
+        case "10-day", "ten-day": return L.s("10-day contract")
+        case "seven-day": return L.s("7-day contract")
+        case "rest-of-season", "rest-of-season hardship", "hardship": return L.s("Rest of season")
+        case "minor league": return L.s("Minor league contract")
+        case "practice squad": return L.s("Practice squad")
+        case "active roster": return L.s("Active roster")
+        case "waivers": return L.s("Claimed off waivers")
+        default: return nil
+        }
+    }
+}
+
+@MainActor
+@Observable
+final class Signings {
+    static let shared = Signings()
+    private(set) var byName: [String: [Signing]] = [:]
+    /// Bumped on every refresh, so an open team page reloads its own list too.
+    private(set) var version = 0
+    @ObservationIgnored private var loadedAt: Date?
+    @ObservationIgnored private var loading = false
+    @ObservationIgnored private let file = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("i20-signings.json")
+
+    private struct Answer: Decodable { let items: [Signing] }
+
+    /// Disk copy first (instant), then the relay at most every 15 min unless forced (the relay's push).
+    func load(force: Bool = false) async {
+        if byName.isEmpty, let d = try? Data(contentsOf: file), let a = try? JSONDecoder().decode(Answer.self, from: d) { apply(a.items) }
+        guard !loading, force || Date().timeIntervalSince(loadedAt ?? .distantPast) > 900 else { return }
+        loading = true; defer { loading = false }
+        var req = URLRequest(url: RelayClient.shared.base.appendingPathComponent("x/signings")); req.timeoutInterval = 15
+        guard let (d, r) = try? await URLSession.shared.data(for: req), (r as? HTTPURLResponse)?.statusCode == 200,
+              let a = try? JSONDecoder().decode(Answer.self, from: d) else { return }
+        loadedAt = Date()
+        try? d.write(to: file, options: .atomic)
+        apply(a.items)
+    }
+
+    private func apply(_ items: [Signing]) {
+        let cutoff = Date().addingTimeInterval(-30 * 86400)
+        var m: [String: [Signing]] = [:]
+        for s in items where (s.date ?? .distantPast) >= cutoff { m[SearchIndex.fold(s.n), default: []].append(s) }
+        if m != byName { byName = m }
+        version += 1
+    }
+
+    /// The player's signing when he joined a club in the last 30 days. Full-name match; a single-word name (or a
+    /// clash) also needs the club to match, when one is given.
+    func lookup(_ name: String, team: String? = nil) -> Signing? {
+        guard !byName.isEmpty, let list = byName[SearchIndex.fold(name)], !list.isEmpty else { return nil }
+        let single = !name.contains(" ")
+        if let team, !team.isEmpty {
+            if let hit = list.first(where: { Self.sameClub($0.to.name, team) }) { return hit }
+            return nil
+        }
+        return single ? nil : list.first
+    }
+
+    static func sameClub(_ a: String, _ b: String) -> Bool {
+        let x = SearchIndex.fold(a), y = SearchIndex.fold(b)
+        if x.isEmpty || y.isEmpty { return false }
+        if x == y || x.contains(y) || y.contains(x) { return true }
+        let tx = Set(x.split(separator: " ").filter { $0.count >= 4 }), ty = Set(y.split(separator: " ").filter { $0.count >= 4 })
+        return !tx.isDisjoint(with: ty)
+    }
+
+    /// One club's signings (its team page), straight from the relay.
+    func team(_ leagueKey: String, teamId: String, name: String) async -> [Signing]? {
+        var c = URLComponents(url: RelayClient.shared.base.appendingPathComponent("x/signings/team"), resolvingAgainstBaseURL: false)!
+        c.queryItems = [URLQueryItem(name: "league", value: leagueKey), URLQueryItem(name: "team", value: teamId), URLQueryItem(name: "name", value: name)]
+        guard let url = c.url else { return nil }
+        var req = URLRequest(url: url); req.timeoutInterval = 15
+        guard let (d, r) = try? await URLSession.shared.data(for: req), (r as? HTTPURLResponse)?.statusCode == 200,
+              let a = try? JSONDecoder().decode(Answer.self, from: d) else { return nil }
+        return a.items.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
+    }
+}
+
+// MARK: - Views
+
+/// The small "NEW" / "جديد" pill. Shows only for a player who joined in the last 30 days; tap = the details in a
+/// small bubble next to it (no page, no sheet).
+struct NewBadge: View {
+    let name: String
+    var team: String? = nil
+    var size: CGFloat = 10
+    @State private var show = false
+    var body: some View {
+        if let s = Signings.shared.lookup(name, team: team) {
+            Text(L.s("NEW"))
+                .font(.system(size: size, weight: .heavy)).foregroundStyle(Color.black)
+                .padding(.horizontal, size * 0.5).padding(.vertical, size * 0.18)
+                .background(Capsule().fill(DS.mint))
+                .fixedSize()
+                .padding(4).contentShape(Rectangle()).padding(-4)
+                .highPriorityGesture(TapGesture().onEnded { Haptics.select(); show = true })
+                .popover(isPresented: $show) {
+                    SigningDetail(signing: s, showTitle: true)
+                        .padding(16).frame(width: 290)
+                        .presentationCompactAdaptation(.popover)
+                        .appDirection()
+                }
+                .accessibilityLabel(L.s("New signing"))
+                .accessibilityAddTraits(.isButton)
+        }
+    }
+}
+
+/// Date, from club (crest + name), fee and contract — each line only when the data has it.
+struct SigningDetail: View {
+    let signing: Signing
+    var showTitle = false
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if showTitle {
+                HStack(spacing: 6) {
+                    Text(L.s("NEW")).font(.system(size: 11, weight: .heavy)).foregroundStyle(.black)
+                        .padding(.horizontal, 6).padding(.vertical, 2).background(Capsule().fill(DS.mint))
+                    Text(signing.n).font(.rounded(16, .heavy)).foregroundStyle(DS.pearl).lineLimit(1)
+                }
+            }
+            line(L.s("Joined"), value: [signing.to.name, signing.date.map { GameText.shortDate($0) }].compactMap { $0 }.joined(separator: " · "), crest: signing.to.crest)
+            if let f = signing.from, !f.name.isEmpty { line(L.s("From"), value: f.name, crest: f.crest) }
+            if let fee = signing.feeText { line(L.s("Fee"), value: fee, crest: nil, gold: signing.loan != true && signing.free != true) }
+            if let c = signing.contractText { line(L.s("Contract"), value: c, crest: nil) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func line(_ title: String, value: String, crest: URL?, gold: Bool = false) -> some View {
+        HStack(spacing: 8) {
+            Text(title).font(.system(size: 12, weight: .semibold)).foregroundStyle(DS.slate).frame(width: 64, alignment: .leading)
+            if let crest { TeamLogo(url: crest, size: 18, fallbackText: "") }
+            Text(value).font(.system(size: 14, weight: .semibold)).foregroundStyle(gold ? Theme.gold : DS.mist)
+                .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+    }
+}
+
+/// A club's new signings (last 30 days) on its team page, every sport. Rows expand in place.
+struct TeamSigningsCard: View {
+    let leagueKey: String
+    let teamId: String
+    let teamName: String
+    let color: Color
+    @State private var items: [Signing]?
+    @State private var open: String?
+    @Environment(Router.self) private var router
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            V2CardHeader(symbol: "arrow.left.arrow.right", tint: DS.mint, title: L.s("New signings"), trailing: L.s("Last 30 days"))
+                .padding(.bottom, 4)
+            if let items {
+                if items.isEmpty {
+                    Text(L.s("No new signings in the last 30 days")).font(.rounded(14, .medium)).foregroundStyle(Theme.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 8)
+                } else {
+                    ForEach(items) { s in
+                        row(s)
+                        if s.id != items.last?.id { Rectangle().fill(Theme.hairline).frame(height: 1) }
+                    }
+                }
+            } else {
+                SkeletonCard(lines: 3)
+            }
+        }
+        .card(padding: 14)
+        .task(id: Signings.shared.version) {
+            if let list = await Signings.shared.team(leagueKey, teamId: teamId, name: teamName) { items = list }
+            else if items == nil { items = [] }
+        }
+    }
+
+    private func row(_ s: Signing) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button { withAnimation(Theme.ease) { open = open == s.id ? nil : s.id }; Haptics.select() } label: {
+                HStack(spacing: 10) {
+                    BoxHeadshot(url: s.photo, jersey: nil, color: color).scaleEffect(36 / 28).frame(width: 36, height: 36)
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 6) {
+                            Text(s.n).font(.rounded(15, .bold)).foregroundStyle(DS.pearl).lineLimit(1)
+                            Text(L.s("NEW")).font(.system(size: 9.5, weight: .heavy)).foregroundStyle(.black)
+                                .padding(.horizontal, 5).padding(.vertical, 1.5).background(Capsule().fill(DS.mint)).fixedSize()
+                        }
+                        HStack(spacing: 5) {
+                            if let p = s.pos, !p.isEmpty { Text(p).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(DS.slate) }
+                            if let f = s.from, !f.name.isEmpty {
+                                if let c = f.crest { TeamLogo(url: c, size: 14, fallbackText: "") }
+                                Text(L.f("from %@", f.name)).font(.system(size: 11.5, weight: .medium)).foregroundStyle(DS.slate).lineLimit(1)
+                            }
+                        }
+                    }
+                    Spacer(minLength: 4)
+                    if let fee = s.feeText {
+                        Text(fee).font(.num(14, .heavy)).monospacedDigit().foregroundStyle(s.loan == true || s.free == true ? Theme.secondary : Theme.gold)
+                    }
+                    Image(systemName: open == s.id ? "chevron.up" : "chevron.down").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.tertiary)
+                }
+                .frame(minHeight: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(PressableRowStyle())
+            if open == s.id {
+                SigningDetail(signing: s)
+                    .padding(12)
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(0.05)))
+                if s.s == "soccer", let pid = s.pid, !pid.isEmpty {
+                    Button { router.push(PlayerRef(leagueKey: leagueKey, athleteId: "fm" + pid, name: s.n, fmId: pid, photo: s.photo)) } label: {
+                        Text(L.s("Player profile")).font(.rounded(13, .heavy)).foregroundStyle(DS.mint)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .padding(.vertical, 6)
+    }
+}
+
+/// Fotmob club crest by club id.
+enum FMCrest {
+    static func url(_ id: String) -> URL? { URL(string: "https://images.fotmob.com/image_resources/logo/teamlogo/\(id).png") }
+}

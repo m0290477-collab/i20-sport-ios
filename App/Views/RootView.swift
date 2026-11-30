@@ -35,7 +35,7 @@ enum Page: Hashable, Identifiable {
 /// Every main screen the pill menu can switch to.
 enum MainSection: Hashable {
     case home, myTeams, league(String), search
-    case moments, legends, play, predict, quiz, myXI, transfers
+    case moments, legends, play, predict, quiz, myXI
     case myPlayers, customize, widgets, alerts, settings
 
     /// The round quick buttons of the menu (C5 glass mockup 34, 4 per page + a peek). Build 11: Home is a glass row
@@ -43,7 +43,8 @@ enum MainSection: Hashable {
     /// calendar button; My Players is Home's card; Customize (menu Edit + Settings), Widget and Alerts (Settings
     /// rows) left the buttons.
     /// Build 12 (owner): one row, no paging: Predict, Quiz and My XI live inside Play (inline switch).
-    static let quick: [MainSection] = [.moments, .legends, .play, .transfers]
+    /// Build 18 (owner): no Transfers section (each club page carries its own signings).
+    static let quick: [MainSection] = [.moments, .legends, .play]
     /// The games inside Play, in switch order.
     static let playGames: [MainSection] = [.predict, .quiz, .myXI]
 
@@ -59,7 +60,6 @@ enum MainSection: Hashable {
         case .predict: L.s("Predict")
         case .quiz: L.s("Quiz")
         case .myXI: L.s("My XI")
-        case .transfers: L.s("Transfers")
         case .myPlayers: L.s("Add players")   // build 13 (owner, IMG_8926)
         case .customize: L.s("Customize")
         case .widgets: L.s("Widget")
@@ -81,7 +81,6 @@ enum MainSection: Hashable {
         case .predict: "predict"
         case .quiz: "quiz"
         case .myXI: "builder"
-        case .transfers: "transfer"
         case .myPlayers: "shirt"
         case .customize: "filter"
         case .widgets: "pin"
@@ -96,7 +95,7 @@ enum MainSection: Hashable {
         case .home, .myXI, .customize, .search: "4BE3A8"
         case .moments, .myPlayers, .alerts: "FF7A70"
         case .legends, .myTeams: "E9CF95"
-        case .play, .transfers: "7CC4FF"
+        case .play: "7CC4FF"
         case .predict, .widgets: "B8A9FF"
         case .quiz: "FFCF4A"
         case .league(let k): LeagueCatalog.league(k)?.colorHex ?? "4BE3A8"
@@ -111,7 +110,7 @@ enum MainSection: Hashable {
         case .search: .search
         case .moments, .myPlayers, .alerts: .moments
         case .legends: .legends
-        case .play, .transfers, .widgets: .play
+        case .play, .widgets: .play
         case .predict: .predict
         case .quiz: .quiz
         case .settings: .neutral
@@ -131,7 +130,6 @@ enum MainSection: Hashable {
         case .predict: .predict
         case .quiz: .quiz
         case .myXI: .builder
-        case .transfers: .transfers
         case .customize: .customize
         case .widgets: .widgets
         case .alerts: .notifications
@@ -318,7 +316,7 @@ final class Router {
         get { nil }
         set {
             guard let t = newValue else { return }
-            switch t { case .predict: go(.predict); case .builder: go(.myXI); case .transfers: go(.transfers) }
+            switch t { case .predict: go(.predict); case .builder: go(.myXI) }
         }
     }
     var showQuiz: Bool { get { main == .play && playGame == .quiz } set { if newValue { go(.quiz) } } }
@@ -333,7 +331,7 @@ final class Router {
 }
 
 struct LegendSheetID: Identifiable { let id: String }
-enum ToolSheet: String, Identifiable { case transfers, predict, builder; var id: String { rawValue } }
+enum ToolSheet: String, Identifiable { case predict, builder; var id: String { rawValue } }
 struct GameSheetContext: Identifiable { let id = UUID(); var games: [Game]; var index: Int }
 struct TeamRef: Identifiable, Hashable { var id: String { leagueKey + "#" + teamId }; let leagueKey: String; let teamId: String }
 
@@ -538,7 +536,6 @@ struct MainShellScreen: View {
         case .predict: PredictView().featureIntro(.predict)
         case .quiz: LegendsQuizView().featureIntro(.quiz)
         case .myXI: LineupBuilderView().featureIntro(.builder)
-        case .transfers: TransferCenterView().featureIntro(.transfers)
         case .myPlayers: MyPlayersScreen()
         case .customize: CustomizeView().featureIntro(.customize)
         case .widgets: WidgetHowToScreen().featureIntro(.widgets)

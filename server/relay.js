@@ -740,7 +740,8 @@ async function teamCentre(key, name) {
     return { dir, playerId: String(x.playerId || ''), name: x.name || '', pos: x.position?.label || null, date: fmDate(x.transferDate),
       clubId: String((inn ? x.fromClubId : x.toClubId) || ''), club: (inn ? (x.fromClubFullName || x.fromClub) : (x.toClubFullName || x.toClub)) || '',
       fee: typeof x.fee?.value === 'number' && x.fee.value > 0 ? x.fee.value : null,
-      free: /free/.test(ft), loan: !!x.onLoan || /loan/.test(ft) };
+      free: /free/.test(ft), loan: !!x.onLoan || /loan/.test(ft),
+      until: (fmDate(x.toDate) || '').slice(0, 10) || null };   // build 18: contract (or loan) end, when the feed has it
   };
   const trData = t.transfers?.data || {};
   const transfers = [
@@ -1399,6 +1400,9 @@ setInterval(() => { try { b15d.prewarmFaces(pidx.topIds(4000).map((id) => `https
 // Build 16: on-device speed telemetry (POST /perf, GET /perf/summary on the loopback).
 const b16perf = require('./b16perf').make({ dataDir: DATA, log, allow });
 Object.assign(routes, b16perf.routes);
+// Build 18: new signings (soccer transfer feed + US league transactions, polled every 15 min, pushed on change).
+const b18sign = require('./b18sign').make({ fetchJSON, UA_MC, FM, fmDate, findTeamId, sim, broadcast, log, dataDir: DATA, UA });
+Object.assign(routes, b18sign.routes);
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');

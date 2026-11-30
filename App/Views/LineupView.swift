@@ -123,6 +123,7 @@ struct PlayerOnPitch: View {
             .overlay(alignment: .bottomLeading) {
                 if player.goals > 0 { Text(String(repeating: "⚽", count: min(player.goals, 3))).font(.system(size: 9)) }
             }
+            .overlay(alignment: .topLeading) { NewBadge(name: player.name, size: 7).offset(x: -10, y: -4) }   // build 18
             Text("\(player.jersey) \(player.shortName.split(separator: " ").last.map(String.init) ?? player.shortName)")
                 .font(.system(size: 10, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
             if player.position.uppercased().hasPrefix("G") {
@@ -173,6 +174,7 @@ struct BenchList: View {
             PlayerFaceAsync(name: p.name, number: p.jersey, color: color, size: 28, espn: p.headshotURL)
             Text(p.jersey).font(.rounded(15, .bold)).frame(width: 26).foregroundStyle(Theme.secondary)
             Text(p.shortName).font(.rounded(15, .regular))
+            NewBadge(name: p.name, size: 9)   // build 18
             if let r = p.replacedName { Text("↔ \(r)").font(.rounded(12, .regular)).foregroundStyle(Theme.tertiary).lineLimit(1) }
             Spacer()
             if p.subbedIn, let m = p.subMinute {

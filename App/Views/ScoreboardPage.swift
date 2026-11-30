@@ -12,7 +12,6 @@ struct ScoreboardPage: View {
     @State private var didTop = false
     @State private var pullY: CGFloat = 0
     @State private var refreshing = false
-    @State private var showWhatIf = false
     /// Build 11: games of the day picked in the header calendar (Home only).
     @State private var dated: [(String, [Game])] = []
     @State private var datedLoading = false
@@ -95,8 +94,6 @@ struct ScoreboardPage: View {
                         }
                         Color.clear.frame(height: 14).h3Segment(.bottom)
                     }
-                    // Build 14 (owner item 4): who's hot this week, after the day's games (a lazy child: built when it scrolls in).
-                    if case .home = kind, day == .today, pickedDay == nil { HotThisWeekCard().id("hot").transaction { $0.animation = nil } }
                     if case .league(let k) = kind, let def = LeagueCatalog.league(k) {
                         // Build 13 (owner: league pages stutter): each extra is its own lazy child (built when it
                         // scrolls in), not one big block built in a single frame.
@@ -135,16 +132,6 @@ struct ScoreboardPage: View {
         .onAppear {
             if let d = UserDefaults.standard.string(forKey: "day").flatMap(DayTab.init(rawValue:)) { day = d }
         }
-        .task {
-            // Build 14 screenshots: `-homescroll hot` scrolls Home to the who's-hot card once it has data.
-            guard case .home = kind, UserDefaults.standard.string(forKey: "homescroll") == "hot" else { return }
-            for _ in 0..<40 {
-                try? await Task.sleep(for: .seconds(1))
-                if !HotStore.shared.players.isEmpty { break }
-            }
-            try? await Task.sleep(for: .seconds(1))
-            proxy.scrollTo("hot", anchor: .top)
-        }
         #endif
         .task(id: pickedDay) { await loadDated() }
         .task(id: "vis|\(leagues.sorted())|\(onScreen)") {
@@ -155,22 +142,19 @@ struct ScoreboardPage: View {
             while !Task.isCancelled { try? await Task.sleep(for: .seconds(3600)) }
             store.hideLeagues(ls)
         }
-        .task(id: "hot|\(leagues.sorted())|\(onScreen)") {
-            // Build 14: who's hot is worked out in the background once Home has settled (cached for 3 h; past days on disk).
+        .task(id: "warm|\(leagues.sorted())|\(onScreen)") {
+            // Build 14: once Home has settled, the followed leagues' cached days and tables are read from disk
+            // (a menu switch then draws its first frame from memory). Build 18: the who's-hot card is gone.
             guard case .home = kind, onScreen else { return }
             try? await Task.sleep(for: .seconds(2))
             guard !Task.isCancelled else { return }
             await store.warmFromDisk(leagues: Array(Set(store.prefs.followedLeagues + store.prefs.homeLeagues)))
-            try? await Task.sleep(for: .seconds(6))
-            guard !Task.isCancelled else { return }
-            await HotStore.shared.load(leagues: store.prefs.homeLeagues)
         }
         .onChange(of: router.homeJump) { _, _ in
             // Calendar pick of today: back to Home's own Today.
             if pickedDay == nil, day != .today { day = .today }
             withAnimation(nil) { proxy.scrollTo("top", anchor: .top) }
         }
-        .sheet(isPresented: $showWhatIf) { Group { if case .league(let k) = kind { WhatIfView(leagueKey: k) } }.appDirection() }
         .onScrollGeometryChange(for: CGFloat.self) { g in max(0, -(g.contentOffset.y + g.contentInsets.top)).rounded() } action: { _, v in pullY = v }
         .overlay(alignment: .top) {
             if pullY > 4 || refreshing { RefreshBall(pull: pullY, refreshing: refreshing).padding(.top, 2).allowsHitTesting(false) }
@@ -487,18 +471,6 @@ struct ScoreboardPage: View {
                         I20Icon("chevron.forward", size: 15, weight: .heavy).foregroundStyle(Theme.tertiary)
                     }
                     .card(padding: 18, tint: tint)
-                }
-                .buttonStyle(.plain)
-            }
-            if FeatureFlags.whatIf && def.hasStandings && def.sport.isTeamSport {
-                Button { showWhatIf = true } label: {
-                    HStack {
-                        Image(systemName: "wand.and.stars").foregroundStyle(Theme.gold)
-                        Text(L.s("What-if")).font(.rounded(18, .heavy))
-                        Spacer()
-                        Image(systemName: "chevron.forward").foregroundStyle(Theme.tertiary)
-                    }
-                    .card()
                 }
                 .buttonStyle(.plain)
             }

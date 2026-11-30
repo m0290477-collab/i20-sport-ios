@@ -276,50 +276,6 @@ struct TopStatsCard: View {
     }
 }
 
-// MARK: - Community vote
-
-struct VoteCard: View {
-    let game: Game
-    @State private var tally: VoteTally?
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(L.s("Who will win?")).font(.rounded(18, .heavy))
-            HStack(spacing: 8) {
-                option("away", game.away?.abbreviation ?? "1")
-                if game.sport == .soccer { option("draw", L.s("Draw")) }
-                option("home", game.home?.abbreviation ?? "2")
-            }
-            if let t = tally, t.total > 0 { Text(L.f("%d votes", t.total)).font(.rounded(11, .regular)).foregroundStyle(Theme.tertiary) }
-        }
-        .card()
-        .task { tally = await Votes.load(game) }
-    }
-    private func option(_ key: String, _ title: String) -> some View {
-        let n = key == "away" ? tally?.away : key == "home" ? tally?.home : tally?.draw
-        let voted = tally?.mine != nil
-        return Button {
-            guard !voted, game.state == .pre else { return }
-            Task { if let t = await Votes.cast(game, key) { withAnimation(.spring) { tally = t } }; Haptics.select() }
-        } label: {
-            VStack(spacing: 4) {
-                Text(title).font(.rounded(15, .bold))
-                if voted, let t = tally { Text("\(t.pct(n ?? 0))%").font(.num(12, .heavy)).monospacedDigit().contentTransition(.numericText()) }
-            }
-            .frame(maxWidth: .infinity).padding(.vertical, 10)
-            .background(
-                GeometryReader { g in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(Color.white.opacity(0.1))
-                        if voted, let t = tally { Capsule().fill(tally?.mine == key ? Theme.brand.opacity(0.6) : Color.white.opacity(0.2)).frame(width: g.size.width * CGFloat(t.pct(n ?? 0)) / 100) }
-                    }
-                }
-            )
-        }
-        .buttonStyle(.plain)
-        .disabled(game.state != .pre && !voted)
-    }
-}
-
 // MARK: - Facts timeline (events with icons)
 
 struct FactsTimeline: View {

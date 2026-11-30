@@ -1,7 +1,7 @@
 import SwiftUI
 
 // MARK: - Moments section (v3 tab): key plays from today's games across the user's leagues, newest first.
-// Same cards and preset reactions as the game page's Moments tab (no free text). Light on heat: at most
+// Key-moment cards with preset reactions (no free text). Light on heat: at most
 // eight games are read, and only live games refresh (every 30 s while this section is on screen).
 
 struct MomentsFeedView: View {
