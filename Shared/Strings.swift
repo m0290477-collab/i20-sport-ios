@@ -8,13 +8,10 @@ public enum L {
 
     public static var isArabic: Bool { language.resolved == .arabic }
 
-    /// Every Arabic table, oldest first (a key is looked up in that order).
-    private static let tables: [[String: String]] = [ar, ar2, ar3, ar4, ar5, ar6, ar7, ar8, ar9, ar10, ar11, ar12, ar13, ar14, ar15, ar16, ar17, ar18, ar19]
-
+    /// The Arabic table (Shared/StringsAr.swift).
     public static func s(_ key: String) -> String {
         guard isArabic else { return key }
-        for t in tables { if let v = t[key] { return v } }
-        return key
+        return ar[key] ?? key
     }
 
     /// Format with arguments: L.f("%d games", 3)
@@ -27,227 +24,26 @@ public enum L {
         return String(format: fmt, locale: language.locale, arguments: args)
     }
 
-    static let ar: [String: String] = [
-        // Build 4
-        "Couldn't load games": "تعذّر تحميل المباريات",
-        "Something went wrong. Try again in a moment.": "حدث خطأ. حاول مرة أخرى بعد قليل.",
-        "No upcoming games for your teams this week": "لا توجد مباريات قادمة لفرقك هذا الأسبوع",
-        "Next fixtures": "المباريات التالية",
-        "Share score": "مشاركة النتيجة",
-        "No account. i20 Sport never asks who you are.": "بدون حساب. لا يسألك i20 سبورت عن هويتك أبداً.",
-        "No tracking and no ads. Nothing is shared with advertisers.": "بلا تتبّع وبلا إعلانات. لا يُشارك أي شيء مع المعلنين.",
-        "Your teams, leagues and settings stay on this phone.": "فرقك ودورياتك وإعداداتك تبقى على هذا الهاتف.",
-        "Scores are fetched from public sports feeds. Requests carry no personal data.": "تُجلب النتائج من مصادر رياضية عامة، ولا تحمل الطلبات أي بيانات شخصية.",
-        "If you turn on alerts or Live Activities, an anonymous device token is used only to deliver them.": "عند تفعيل التنبيهات أو الأنشطة المباشرة يُستخدم رمز جهاز مجهول لإيصالها فقط.",
-        "Legend photos are used under their free licences. Each photo's author and licence are listed below.": "صور الأساطير مستخدمة وفق تراخيصها المجانية. مؤلف كل صورة وترخيصها مذكوران أدناه.",
-        // Navigation
-        "Home": "الرئيسية", "My Teams": "فرقي", "Search": "بحث", "Edit": "تعديل", "Settings": "الإعدادات",
-        "Legends": "الأساطير", "Done": "تم", "Close": "إغلاق", "Back": "رجوع", "Account": "الحساب",
-        "Offseason": "خارج الموسم",
-        // Day control
-        "Yesterday": "أمس", "Today": "اليوم", "Upcoming": "القادمة",
-        "No Events Today": "لا توجد مباريات اليوم", "No Events Yesterday": "لا توجد مباريات أمس",
-        "No Upcoming Events": "لا توجد مباريات قادمة",
-        "%@ Returns Next Season": "%@ يعود الموسم القادم",
-        "Follow Your Teams": "تابع فرقك",
-        "Keep up with stats, scores, and more for your favorite teams.": "تابع النتائج والإحصائيات وأكثر لفرقك المفضلة.",
-        "Choose Teams": "اختر الفرق",
-        "Edit or Add Favorites": "عدّل أو أضف المفضلة",
-        // Onboarding
-        "Welcome to i20 Sport": "أهلاً بك في i20 سبورت",
-        "Real-time scores, stats, lineups and legends for the teams you care about most.": "نتائج مباشرة وإحصائيات وتشكيلات وأساطير للفرق التي تهمك.",
-        "Continue": "متابعة", "Get Started": "ابدأ",
-        "Choose the teams and leagues you want to follow.": "اختر الفرق والدوريات التي تريد متابعتها.",
-        "Featured Games": "مباريات مميزة",
-        "Customize Your Sports": "خصّص رياضاتك",
-        "Edit this list anytime. Drag to reorder.": "عدّل هذه القائمة في أي وقت. اسحب لإعادة الترتيب.",
-        "My Leagues": "دورياتي", "More to Follow": "المزيد للمتابعة", "Teams": "الفرق", "Leagues": "الدوريات",
-        "Teams, Leagues, and More": "فرق ودوريات والمزيد",
-        // Game
-        "Final": "انتهت", "Live": "مباشر", "Half": "استراحة", "Postponed": "مؤجلة", "Starting Soon": "تبدأ قريباً",
-        "Stats": "إحصائيات", "Play-By-Play": "لحظة بلحظة", "Lineup": "التشكيلة", "Table": "الترتيب",
-        "Series": "السلسلة", "Box Score": "اللاعبون", "Results": "النتائج", "Schedule": "الجدول",
-        "Standings": "الترتيب", "Bracket": "شجرة البطولة",
-        "All Plays": "كل اللقطات", "Key Plays": "أبرز اللقطات",
-        "Team Stats": "إحصائيات الفريقين",
-        "Total": "المجموع", "Draw": "تعادل",
-        "Starting Lineup": "التشكيلة الأساسية", "Bench": "الاحتياط", "Subs": "التبديلات",
-        "Starters": "الأساسيون", "Previous Matches": "المباريات السابقة",
-        "Tap to reveal": "اضغط للإظهار", "Score hidden": "النتيجة مخفية",
-        "Follow": "متابعة", "Following": "متابَع", "Share": "مشاركة",
-        "Live Activity": "النشاط المباشر", "Stop Live Activity": "إيقاف النشاط المباشر",
-        "Watch on %@": "شاهد على %@",
-        "No lineup yet": "لم تُعلن التشكيلة بعد", "No plays yet": "لا توجد لقطات بعد",
-        "No stats yet": "لا توجد إحصائيات بعد",
-        // Team page
-        "Roster": "قائمة اللاعبين", "Position": "المركز", "Age": "العمر",
-        "Spoiler Mode": "وضع منع الحرق", "Hide scores for this team": "أخفِ نتائج هذا الفريق",
-        // Settings
+}
 
-        "Language": "اللغة", "System": "النظام", "English": "English", "Arabic": "العربية",
-        "Hide All Scores": "إخفاء كل النتائج",
-        "Scores stay hidden until you tap them. Widgets and Live Activities show “–”.": "تبقى النتائج مخفية حتى تضغط عليها. الأدوات والأنشطة المباشرة تعرض «–».",
-        "Live Activities": "الأنشطة المباشرة",
-        "Start automatically for these teams and leagues.": "تبدأ تلقائياً لهذه الفرق والدوريات.",
-        "Goal Haptics": "اهتزاز عند الهدف",
-        "A tap on your wrist… well, your phone, when someone scores while you watch.": "اهتزاز خفيف عندما يُسجَّل هدف أثناء مشاهدتك.",
-        "Support": "الدعم", "Privacy Policy": "سياسة الخصوصية", "Data Sources": "مصادر البيانات",
-        "Scores and stats: ESPN public data. Legends: Wikipedia, Wikidata, Wikimedia Commons, NHL and MLB public APIs.": "النتائج والإحصائيات: بيانات ESPN العامة. الأساطير: ويكيبيديا وويكي بيانات وويكيميديا كومنز وواجهات NHL وMLB العامة.",
-        "Version": "الإصدار",
-        // Search
-        "Browse Sports": "تصفح الرياضات", "Games": "المباريات", "No results": "لا نتائج",
-        // Legends
-        "Head to Head": "وجهاً لوجه", "All Legends": "كل الأساطير", "Profile": "الملف",
-        "Career": "المسيرة", "Titles": "الألقاب", "Records": "الأرقام القياسية", "Key Numbers": "أرقام رئيسية",
-        "Born": "الميلاد", "Died": "الوفاة", "age %d": "العمر %d", "as of %@": "حتى %@",
-        "Live pair": "ثنائي مباشر", "Sources": "المصادر", "Photo": "الصورة",
-        "Disputed": "مختلف عليه",
-        "Updated live from %@": "يُحدَّث مباشرة من %@",
-        "Edge": "الأفضلية",
-        // Extras
-        "30-second catch-up": "ملخص في 30 ثانية", "%d lead changes": "تغيّر المتصدر %d مرات",
-        "Possession": "الاستحواذ", "Simulate results": "حاكِ النتائج",
-        "Win": "فوز", "Loss": "خسارة",
-        "Is %@ playing today?": "هل يلعب %@ اليوم؟", "%@ plays today at %@ vs %@.": "%@ يلعب اليوم الساعة %@ ضد %@.",
-        "%@ doesn't play today. Next: %@ vs %@, %@.": "%@ لا يلعب اليوم. المباراة القادمة: %@ ضد %@، %@.",
-        "No upcoming game found for %@.": "لم يتم العثور على مباراة قادمة لـ %@.",
-        "%@: %@ %@ – %@ %@ (%@).": "%@: %@ %@ – %@ %@ (%@).",
-        "Goal!": "هدف!",
-        "Add fixtures to Calendar": "أضف المباريات إلى التقويم", "Added %d games to Calendar": "أُضيفت %d مباريات إلى التقويم",
-        "Next match": "المباراة القادمة", "Kick-off": "الانطلاق",
-        "Legends Quiz": "اختبار الأساطير", "Timeline": "الخط الزمني",
-        "Who has more: %@?": "من لديه أكثر: %@؟", "Who has fewer: %@?": "من لديه أقل: %@؟", "Play again": "العب مجدداً",
-        "%@ is born": "ولادة %@", "%@ dies": "وفاة %@", "Credits & Licenses": "الحقوق والتراخيص",
-        "Legend photos are used under their free licences. Tap a credit to view the licence.": "تُستخدم صور الأساطير وفق تراخيصها الحرة. اضغط على أي حق لعرض الترخيص.",
-        "Facts": "الأحداث", "H2H": "المواجهات", "Commentary": "التعليق", "Shot map": "خريطة التسديدات",
-        "Clips": "مقاطع", "Injured and suspended": "المصابون والموقوفون",
-        "Injured": "مصاب", "Suspended": "موقوف", "Predicted lineup": "التشكيلة المتوقعة", "Goal": "هدف", "Own goal": "هدف عكسي",
-        "Missed penalty": "ركلة جزاء ضائعة", "Saved penalty": "ركلة جزاء متصدى لها", "Assist": "تمريرة حاسمة", "Substitution": "تبديل",
-        "Yellow card": "بطاقة صفراء", "Red card": "بطاقة حمراء", "Second yellow": "إنذار ثانٍ", "GOAL": "هدف", "TOUCHDOWN": "تاتش داون",
-        "FIELD GOAL": "هدف ميداني", "RUN": "نقطة", "MOMENT": "لحظة", "Replay": "إعادة",
-        "Play": "تشغيل",
-        "Return": "العودة", "Season": "الموسم", "Last games": "آخر المباريات", "Splits": "التقسيمات", "Awards": "الجوائز",
-        "Birthplace": "مكان الميلاد", "Nationality": "الجنسية", "Height": "الطول", "Weight": "الوزن",
-        "Foot / hand": "القدم / اليد", "Experience": "الخبرة", "Draft": "الاختيار", "Debut": "الظهور الأول", "Search players": "ابحث عن لاعبين",
-        "Wake-up time": "وقت الاستيقاظ",
-        "LIVE": "مباشر",
-        // Widgets
-        "Scores": "النتائج", "No games": "لا توجد مباريات", "Next": "التالي",
-        // Redesign 2026-11-28
-        "Plays": "اللقطات",
-        "Reorder": "ترتيب",
-        "No teams found": "لا توجد فرق",
-        "Star the leagues and teams you follow. Drag to set the order on Home. Tap any row to see its teams.": "ضع نجمة على الدوريات والفرق التي تتابعها. اسحب لترتيبها في الرئيسية. اضغط أي صف لرؤية فرقه.",
-        "Welcome to": "أهلاً بك في",
-        "Fast, simple scores for the teams and leagues you love. No news. No noise.": "نتائج سريعة وبسيطة للفرق والدوريات التي تحبها. بلا أخبار. بلا ضجيج.",
-        "Real-time scores": "نتائج لحظية",
-        "Live clock, scorers and stats in seconds.": "الوقت المباشر والهدافون والإحصائيات خلال ثوانٍ.",
-        "Your games on the Lock Screen and Dynamic Island.": "مبارياتك على شاشة القفل والجزيرة التفاعلية.",
-        "Spoiler mode": "وضع إخفاء النتائج",
-        "Hide scores until you choose to see them.": "أخفِ النتائج حتى تختار رؤيتها.",
-        "All-time greats, head-to-head, exact numbers.": "عظماء كل العصور، مواجهات مباشرة، أرقام دقيقة.",
-        "No account needed. Your teams and settings stay on this phone.": "لا حاجة لحساب. فرقك وإعداداتك تبقى على هذا الهاتف.",
-        "A firm tap when someone scores in the game you are watching.": "اهتزاز واضح عند تسجيل هدف في المباراة التي تشاهدها.",
-        "Basketball": "كرة السلة",
-        "Football": "كرة القدم الأمريكية",
-        "Hockey": "الهوكي",
-        "Baseball": "البيسبول",
-        "Racing": "السباقات",
-        "Tennis": "التنس",
-        "injury": "إصابة",
-        "Golf": "الغولف",
-        "MMA": "الفنون القتالية",
-        // Team stat labels
-        "Fouls": "الأخطاء",
-        "Yellow Cards": "البطاقات الصفراء",
-        "Red Cards": "البطاقات الحمراء",
-        "Offsides": "التسلل",
-        "Corner Kicks": "الركنيات",
-        "Saves": "التصديات",
-        "Shots": "التسديدات",
-        "Shots on Goal": "تسديدات على المرمى",
-        "On Goal": "على المرمى",
-        "Shots on Target": "تسديدات على المرمى",
-        "Passes": "التمريرات",
-        "Accurate Passes": "تمريرات صحيحة",
-        "Pass Completion %": "دقة التمرير %",
-        "Tackles": "الافتكاك",
-        "Crosses": "العرضيات",
-        "Clearances": "الإبعادات",
-        "Interceptions": "الاعتراضات",
-        "Blocked Shots": "تسديدات مصدودة",
-        "Field Goal %": "نسبة التسديد %",
-        "Three Point %": "نسبة الثلاثيات %",
-        "Free Throw %": "نسبة الرميات الحرة %",
-        "Rebounds": "المتابعات",
-        "Assists": "التمريرات الحاسمة",
-        "Steals": "الاستخلاص",
-        "Blocks": "الصد",
-        "Turnovers": "الكرات المفقودة",
-        "Points in Paint": "نقاط داخل المنطقة",
-        "Fast Break Points": "نقاط الهجمات المرتدة",
-        "Largest Lead": "أكبر فارق",
-        // Round 4 (polish pass)
-        "You're offline": "أنت غير متصل",
-        "Scores will appear as soon as you're back online.": "ستظهر النتائج فور عودة الاتصال.",
-        "Try Again": "حاول مجدداً",
-        "Stats appear once the game starts.": "تظهر الإحصائيات عند بدء المباراة.",
-        "1st Half": "الشوط الأول",
-        "2nd Half": "الشوط الثاني",
-        "Extra Time": "الأشواط الإضافية",
-        "Penalties Taken": "ركلات الجزاء المنفذة",
-        "Penalty Goals": "أهداف من ركلات جزاء",
-        "Field Goal": "نسبة التسديد",
-        "Three Point": "نسبة الثلاثيات",
-        "Free Throw": "نسبة الرميات الحرة",
-        "Pass Completion": "دقة التمرير",
-        "On Target": "على المرمى",
-        "No results yet": "لا توجد نتائج بعد",
-        "%@ pts": "%@ نقطة",
-        "Foul": "خطأ",
-        "Corner Kick": "ركنية",
-        "Yellow Card": "بطاقة صفراء",
-        "Red Card": "بطاقة حمراء",
-        "Offside": "تسلل",
-        "Shot Off Target": "تسديدة خارج المرمى",
-        "Shot On Target": "تسديدة على المرمى",
-        "Free Kick": "ركلة حرة",
-        "Kickoff": "ضربة البداية",
-        "Halftime": "نهاية الشوط الأول",
-        "Save": "تصدٍّ",
-        "Blocked Shot": "تسديدة مصدودة",
-        "Penalty": "ركلة جزاء",
-        "Key moments": "أبرز اللحظات",
-        "Nothing yet": "لا شيء بعد",
-        "%@ Table": "ترتيب %@",
-        "Shot Accuracy": "دقة التسديد",
-        "Out": "غائب",
-        "Day-To-Day": "يوماً بيوم",
-        "Questionable": "مشكوك في مشاركته",
-        "Doubtful": "مشاركته مستبعدة",
-        "Suspension": "موقوف",
-        "Offensive Rebounds": "متابعات هجومية",
-        "Defensive Rebounds": "متابعات دفاعية",
-        "Technical Fouls": "أخطاء فنية",
-        "Flagrant Fouls": "أخطاء عنيفة",
-        "Points Off Turnovers": "نقاط من الكرات المفقودة",
-        "Team Turnovers": "كرات مفقودة للفريق",
-        "Total Turnovers": "إجمالي الكرات المفقودة",
-        "Lead Changes": "تبادل التقدم",
-        "Times Tied": "مرات التعادل",
-        "Ball possession": "الاستحواذ",
-        "Expected goals (xG)": "الأهداف المتوقعة (xG)",
-        "Total shots": "إجمالي التسديدات",
-        "Shots on target": "تسديدات على المرمى",
-        "Touches in opposition box": "لمسات في منطقة الخصم",
-        "Big chances": "فرص محققة",
-        "Big chances missed": "فرص محققة ضائعة",
-        "Accurate passes": "تمريرات دقيقة",
-        "Yellow cards": "بطاقات صفراء",
-        "Red cards": "بطاقات حمراء",
-        "Corners": "ركنيات",
-        "Fouls committed": "أخطاء مرتكبة",
-        "Shots off target": "تسديدات خارج المرمى",
-        "Blocked shots": "تسديدات مصدودة",
-    ]
+extension L {
+    /// Injury return text from the match data ("Back in training", "Late December 2026") in the app language.
+    public static func returnText(_ raw: String) -> String {
+        guard isArabic else { return raw }
+        let fixed: [String: String] = [
+            "Back in training": "عاد إلى التدريبات", "Doubtful": "مشاركته مستبعدة", "Out for season": "غائب حتى نهاية الموسم",
+            "Unknown": "غير معروف", "Out for the season": "غائب حتى نهاية الموسم", "Few weeks": "بضعة أسابيع",
+            "Coming soon": "قريباً", "Late fitness test": "اختبار لياقة أخير", "Uncertain": "غير مؤكد",
+        ]
+        if let f = fixed[raw] { return f }
+        let parts = raw.split(separator: " ").map(String.init)
+        let when = ["Early": "أوائل", "Mid": "منتصف", "Late": "أواخر"]
+        let months = ["January": "يناير", "February": "فبراير", "March": "مارس", "April": "أبريل", "May": "مايو", "June": "يونيو",
+                      "July": "يوليو", "August": "أغسطس", "September": "سبتمبر", "October": "أكتوبر", "November": "نوفمبر", "December": "ديسمبر"]
+        if parts.count >= 2, let w = when[parts[0]], let m = months[parts[1]] {
+            return ([w, m] + parts.dropFirst(2)).joined(separator: " ")
+        }
+        if let m = months[parts.first ?? ""] { return ([m] + parts.dropFirst()).joined(separator: " ") }
+        return s(raw)
+    }
 }
