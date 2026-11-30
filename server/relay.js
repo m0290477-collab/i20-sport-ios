@@ -1455,6 +1455,8 @@ Object.assign(routes, b16perf.routes);
 // Build 18: new signings (soccer transfer feed + US league transactions, polled every 15 min, pushed on change).
 const b18sign = require('./b18sign').make({ fetchJSON, UA_MC, FM, fmDate, findTeamId, sim, broadcast, log, dataDir: DATA, UA });
 Object.assign(routes, b18sign.routes);
+const b19media = require('./b19media').make({ log });   // build 19: official highlight videos + headlines
+Object.assign(routes, b19media.routes);
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
