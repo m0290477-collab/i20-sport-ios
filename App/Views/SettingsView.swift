@@ -120,18 +120,14 @@ struct SettingsView: View {
 
                     GroupLabel(text: L.s("About"))
                     GroupCard {
-                        navRow("hand.raised.fill", Theme.brand, L.s("Privacy Policy"), nil) { PolicyView(kind: .privacy) }
+                        // Build 20 (owner IMG_8997): the full pages on our site, in the in-app browser (Arabic with ?lang=ar).
+                        siteRow("hand.raised.fill", Theme.brand, L.s("Privacy Policy"), "privacy")
                         RowDivider()
-                        navRow("doc.text.fill", DS.sky, L.s("Terms of Use"), nil) { PolicyView(kind: .terms) }
+                        siteRow("doc.text.fill", DS.sky, L.s("Terms of Use"), "terms")
                         RowDivider()
-                        navRow("camera.fill", Theme.gold, L.s("Photo credits"), nil) { CreditsView() }
-                        // Build 20 (owner): our site's support and privacy pages, in the in-app browser.
+                        siteRow("camera.fill", Theme.gold, L.s("Photo credits"), "credits")
                         RowDivider()
-                        Button { InAppBrowser.open(URL(string: "https://i24i.com/support")!) } label: { row("questionmark.circle.fill", DS.mint, L.s("Support"), "i24i.com", chevron: true) }
-                            .buttonStyle(.plain)
-                        RowDivider()
-                        Button { InAppBrowser.open(URL(string: "https://i24i.com/privacy")!) } label: { row("lock.shield.fill", Theme.brand, L.s("Privacy policy online"), "i24i.com", chevron: true) }
-                            .buttonStyle(.plain)
+                        siteRow("questionmark.circle.fill", DS.mint, L.s("Support"), "support")
                     }
                     if PerfGate.enabled {
                         GroupCard {
@@ -151,8 +147,8 @@ struct SettingsView: View {
                         }
                     }
                     VStack(spacing: 3) {
-                        Image("BrandMark").resizable().frame(width: 35, height: 35).clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                        Text("i24 Sport \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""))")
+                        Wordmark(size: 17)
+                        Text("\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""))")
                             .font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary)
                     }
                     .padding(.top, 11)
@@ -252,6 +248,14 @@ struct SettingsView: View {
             Toggle("", isOn: b).labelsHidden()
         }
         .padding(11)
+    }
+
+    private func siteRow(_ icon: String, _ tint: Color, _ title: String, _ page: String) -> some View {
+        Button {
+            Haptics.select()
+            if let u = URL(string: "https://i24i.com/" + page + (L.isArabic ? "?lang=ar" : "")) { InAppBrowser.open(u) }
+        } label: { row(icon, tint, title, nil, chevron: true) }
+        .buttonStyle(PressableRowStyle())
     }
 
     private func footer(_ t: String) -> some View {
