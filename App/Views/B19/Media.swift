@@ -49,10 +49,31 @@ final class MediaStore {
 
     func blockVideo(_ id: String) { blocked.insert(id) }
 
+    /// Build 20 (owner 11:49): news and videos come from our own site first (https://i24i.com/srv/x/…), then the old
+    /// relay host on the same path, silently. ETag per URL: an unchanged list answers 304 and nothing redraws.
+    @ObservationIgnored private var etags: [String: String] = [:]
+    private enum Fetch { case fresh(J), same, failed }
+    private func fetch(_ path: String, _ query: [String: String]) async -> Fetch {
+        let qs = query.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) }
+        for base in [RelayHost.primary, RelayHost.fallback] {
+            var c = URLComponents(string: base + path); c?.queryItems = qs
+            guard let url = c?.url else { continue }
+            var req = URLRequest(url: url); req.timeoutInterval = base == RelayHost.primary ? 3 : 6
+            let key = path + "?" + (c?.percentEncodedQuery ?? "")
+            if let e = etags[key] { req.setValue(e, forHTTPHeaderField: "If-None-Match") }
+            guard let (d, r) = try? await URLSession.shared.data(for: req), let h = r as? HTTPURLResponse else { continue }
+            if h.statusCode == 304 { return .same }
+            guard h.statusCode == 200, let j = await RelayClient.parseOffMain(d) else { continue }
+            if let e = h.value(forHTTPHeaderField: "ETag") { etags[key] = e }
+            return .fresh(j)
+        }
+        return .failed
+    }
+
     func loadVideos(key: String, query: [String: String], ttl: TimeInterval = 900) async {
         guard Date().timeIntervalSince(fetched["v" + key] ?? .distantPast) > ttl, !inFlight.contains("v" + key) else { return }
         inFlight.insert("v" + key); defer { inFlight.remove("v" + key) }
-        guard let j = await RelayClient.shared.get("x/videos", query, timeout: 6) else { return }
+        guard case .fresh(let j) = await fetch("x/videos", query) else { fetched["v" + key] = Date(); return }
         fetched["v" + key] = Date()
         let v = j["videos"].array.compactMap { (x: J) -> MediaVideo? in
             guard let id = x["videoId"].string, let t = x["title"].string else { return nil }
@@ -61,10 +82,10 @@ final class MediaStore {
         if videos[key] != v { videos[key] = v }
     }
 
-    func loadNews(key: String, query: [String: String]) async {
-        guard Date().timeIntervalSince(fetched["n" + key] ?? .distantPast) > 900, !inFlight.contains("n" + key) else { return }
+    func loadNews(key: String, query: [String: String], ttl: TimeInterval = 900) async {
+        guard Date().timeIntervalSince(fetched["n" + key] ?? .distantPast) > ttl, !inFlight.contains("n" + key) else { return }
         inFlight.insert("n" + key); defer { inFlight.remove("n" + key) }
-        guard let j = await RelayClient.shared.get("x/news", query, timeout: 6) else { return }
+        guard case .fresh(let j) = await fetch("x/news", query) else { fetched["n" + key] = Date(); return }
         fetched["n" + key] = Date()
         let n = j["news"].array.compactMap { (x: J) -> MediaNews? in
             guard let t = x["title"].string, let l = x["link"].url, l.scheme == "https" else { return nil }
@@ -86,10 +107,16 @@ struct GameHighlightsCard: View {
         Group {
             if !list.isEmpty { VideoListCard(title: L.s("Highlights"), videos: list) }
         }
+        .animation(.spring(response: 0.4, dampingFraction: 0.85), value: list.map(\.id))
         .task(id: key) {
             guard game.state == .post || game.isLive else { return }
-            await media.loadVideos(key: key, query: ["league": game.leagueKey, "home": game.home?.name ?? "", "away": game.away?.name ?? "",
-                                                     "kickoff": ISO8601DateFormatter().string(from: game.date)], ttl: game.isLive ? 300 : 900)
+            // Build 20: live while on screen — every ~5 s (304 when nothing changed).
+            let q = ["league": game.leagueKey, "home": game.home?.name ?? "", "away": game.away?.name ?? "",
+                     "kickoff": ISO8601DateFormatter().string(from: game.date)]
+            while !Task.isCancelled {
+                await media.loadVideos(key: key, query: q, ttl: 4.5)
+                try? await Task.sleep(for: .seconds(5))
+            }
         }
     }
 }
@@ -105,7 +132,13 @@ struct TeamVideosCard: View {
         Group {
             if !list.isEmpty { VideoListCard(title: L.s("Videos"), videos: list) }
         }
-        .task(id: key) { await media.loadVideos(key: key, query: ["league": leagueKey, "team": teamName]) }
+        .animation(.spring(response: 0.4, dampingFraction: 0.85), value: list.map(\.id))
+        .task(id: key) {
+            while !Task.isCancelled {
+                await media.loadVideos(key: key, query: ["league": leagueKey, "team": teamName], ttl: 4.5)
+                try? await Task.sleep(for: .seconds(5))
+            }
+        }
     }
 }
 
@@ -232,6 +265,7 @@ struct NewsCard: View {
                     ForEach(list.prefix(limit)) { n in
                         Button { Haptics.select(); InAppBrowser.open(n.link) } label: { row(n) }
                             .buttonStyle(PressableRowStyle())
+                            .transition(.move(edge: .top).combined(with: .opacity))
                         if n.id != list.prefix(limit).last?.id { Rectangle().fill(Theme.hairline).frame(height: 1) }
                     }
                 }
@@ -242,8 +276,12 @@ struct NewsCard: View {
         .task(id: key) {
             var q = ["league": leagueKey]
             for (i, n) in names.prefix(3).enumerated() { q[i == 0 ? "team" : i == 1 ? "team2" : "player"] = n }
-            await media.loadNews(key: key, query: q)
+            while !Task.isCancelled {
+                await media.loadNews(key: key, query: q, ttl: 4.5)
+                try? await Task.sleep(for: .seconds(5))
+            }
         }
+        .animation(.spring(response: 0.4, dampingFraction: 0.85), value: list.map(\.id))
     }
     private func row(_ n: MediaNews) -> some View {
         HStack(alignment: .top, spacing: 9.5) {

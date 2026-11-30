@@ -98,6 +98,8 @@ public struct Game: Codable, Hashable, Sendable, Identifiable {
     public var goals: [RowGoal]? = nil
     /// Build 20: the competition's own name when a club schedule mixes competitions ("Champions League", "Carabao Cup").
     public var competition: String? = nil
+    /// Build 20: red cards per team id (soccer scoreboard details).
+    public var redCards: [String: Int]? = nil
 
     public var home: Competitor? { competitors.first { $0.homeAway == "home" } ?? competitors.last }
     public var away: Competitor? { competitors.first { $0.homeAway == "away" } ?? competitors.first }

@@ -241,9 +241,11 @@ struct H3GameRow: View, Equatable {
                 HStack(spacing: 5.5) {
                     SpoilerScore(text: game.leftSide?.score ?? "0", hidden: hidden, size: size,
                                  tone: GameText.tone(game.leftSide, in: game), animated: true) { store.revealed.insert(game.id) }
+                        .overlay(alignment: .top) { if !hidden { RedCardMark(count: game.reds(game.leftSide)).offset(y: -9) } }
                     Text("–").font(.num(20, .medium)).foregroundStyle(DS.slate)
                     SpoilerScore(text: game.rightSide?.score ?? "0", hidden: hidden, size: size,
                                  tone: GameText.tone(game.rightSide, in: game), animated: true) { store.revealed.insert(game.id) }
+                        .overlay(alignment: .top) { if !hidden { RedCardMark(count: game.reds(game.rightSide)).offset(y: -9) } }
                 }
                 .fixedSize()
                 if game.isLive {
@@ -367,4 +369,24 @@ private struct RowGoalFlash: ViewModifier {
         if game.state == .pre { content }
         else { content.goalFlash(game, left: GameRow.color(game.leftSide), right: GameRow.color(game.rightSide)) }
     }
+}
+
+
+/// Build 20 (owner 11:32): a tiny red card above a team's side of the score; the count inside when more than one.
+struct RedCardMark: View {
+    let count: Int
+    var scale: CGFloat = 1
+    var body: some View {
+        if count > 0 {
+            RoundedRectangle(cornerRadius: 1, style: .continuous).fill(Color(hex: "E5322D"))
+                .frame(width: (count > 1 ? 7 : 5) * scale, height: 7 * scale)
+                .overlay { if count > 1 { Text("\(count)").font(.system(size: 5.5 * scale, weight: .heavy)).foregroundStyle(.white) } }
+                .accessibilityLabel(L.f("%d red cards", count))
+        }
+    }
+}
+
+extension Game {
+    /// Red cards shown for this side (from the scoreboard details).
+    func reds(_ c: Competitor?) -> Int { c.flatMap { redCards?[$0.id] } ?? 0 }
 }

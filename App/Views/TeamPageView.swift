@@ -515,6 +515,7 @@ struct TeamResultRow: View {
             if !leading, let c { TeamLogo(url: c.logoURL, size: 20, fallbackText: c.abbreviation) }
             Text(c?.displayShort ?? "").font(.rounded(14, c?.id == teamId ? .bold : .medium)).foregroundStyle(DS.pearl)
                 .lineLimit(1).minimumScaleFactor(0.75)
+            if !store.scoreHidden(game) { RedCardMark(count: game.reds(c)) }
             if leading, let c { TeamLogo(url: c.logoURL, size: 20, fallbackText: c.abbreviation) }
             if !leading { Spacer(minLength: 0) }
         }

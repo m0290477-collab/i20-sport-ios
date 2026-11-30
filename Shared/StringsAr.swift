@@ -1487,6 +1487,7 @@ extension L {
         "No trophies listed": "لا توجد ألقاب مسجّلة",
         "All competitions": "كل المسابقات",
         "Privacy policy online": "سياسة الخصوصية على الموقع",
+        "%d red cards": "%d بطاقات حمراء",
         // b19-end
     ]
 }

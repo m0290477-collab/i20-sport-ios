@@ -850,9 +850,11 @@ struct GameDetailView: View {
                             HStack(spacing: 5) {
                                 SpoilerScore(text: g.leftSide?.score ?? "0", hidden: hidden, size: scoreSize,
                                              tone: GameText.tone(g.leftSide, in: g), animated: true) { store.revealed.insert(g.id) }
+                                    .overlay(alignment: .top) { if !hidden { RedCardMark(count: g.reds(g.leftSide), scale: 1.6).offset(y: -12) } }
                                 Text("–").font(.num(30, .medium)).foregroundStyle(DS.slate)
                                 SpoilerScore(text: g.rightSide?.score ?? "0", hidden: hidden, size: scoreSize,
                                              tone: GameText.tone(g.rightSide, in: g), animated: true) { store.revealed.insert(g.id) }
+                                    .overlay(alignment: .top) { if !hidden { RedCardMark(count: g.reds(g.rightSide), scale: 1.6).offset(y: -12) } }
                             }
                             .lineLimit(1)
                             .frame(maxWidth: .infinity)

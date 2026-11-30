@@ -320,6 +320,10 @@ public struct ESPNClient: Sendable {
                                ownGoal: d["ownGoal"].bool ?? false, penalty: d["penaltyKick"].bool ?? false)
             }
             if !goals.isEmpty { game.goals = goals }
+            // Build 20 (owner 11:32): red cards per team for the small red-card mark by the score.
+            var reds: [String: Int] = [:]
+            for d in c["details"].array where d["redCard"].bool == true { if let t = d["team"]["id"].string { reds[t, default: 0] += 1 } }
+            if !reds.isEmpty { game.redCards = reds }
         }
         return game
     }
