@@ -21,22 +21,39 @@ struct SearchView: View {
 
     private var q: String { query.trimmingCharacters(in: .whitespaces).lowercased() }
 
-    private var teamResults: [TeamInfo] {
-        guard q.count >= 2 else { return [] }
-        return store.teams.values.flatMap { $0 }.filter {
-            $0.name.lowercased().contains(q) || $0.abbreviation.lowercased() == q || $0.shortName.lowercased().contains(q)
-        }.prefix(30).map { $0 }
-    }
-    private var leagueResults: [LeagueDef] {
-        guard !q.isEmpty else { return [] }
-        return LeagueCatalog.all.filter { $0.nameEn.lowercased().contains(q) || $0.nameAr.contains(query) || $0.shortEn.lowercased().contains(q) }
-    }
-    private var gameResults: [Game] {
-        guard q.count >= 2 else { return [] }
-        let all = store.scoreboards.values.flatMap(\.games)
-        var seen = Set<String>()
-        return all.filter { g in g.competitors.contains { $0.name.lowercased().contains(q) } && seen.insert(g.id).inserted }
-            .sorted { $0.date < $1.date }.prefix(20).map { $0 }
+    /// Build 29 (owner: app hangs; hang hunt #2 item 8): results are worked out once per query (debounced 250 ms,
+    /// off the main actor) into state, instead of computed properties that scanned every board and team list several
+    /// times per render and again on every live poll. While a query stays, they refresh every 15 s (live scores).
+    @State private var results = Results()
+    struct Results { var key = ""; var teams: [TeamInfo] = []; var leagues: [LeagueDef] = []; var games: [Game] = [] }
+    private var teamResults: [TeamInfo] { results.key == q ? results.teams : [] }
+    private var leagueResults: [LeagueDef] { results.key == q ? results.leagues : [] }
+    private var gameResults: [Game] { results.key == q ? results.games : [] }
+
+    private func runSearch(_ q: String, raw: String) async {
+        guard !q.isEmpty else { results = Results(); return }
+        try? await Task.sleep(for: .milliseconds(results.key.isEmpty ? 120 : 250))
+        while !Task.isCancelled {
+            let teams = q.count >= 2 ? store.teams : [:]
+            let boards = q.count >= 2 ? store.scoreboards.values : []
+            let leagues = LeagueCatalog.all
+            let r = await Task.detached(priority: .userInitiated) { () -> Results in
+                var out = Results(key: q)
+                if q.count >= 2 {
+                    out.teams = Array(teams.values.lazy.flatMap { $0 }.filter {
+                        $0.name.lowercased().contains(q) || $0.abbreviation.lowercased() == q || $0.shortName.lowercased().contains(q)
+                    }.prefix(30))
+                    var seen = Set<String>()
+                    out.games = boards.flatMap(\.games).filter { g in g.competitors.contains { $0.name.lowercased().contains(q) } && seen.insert(g.id).inserted }
+                        .sorted { $0.date < $1.date }.prefix(20).map { $0 }
+                }
+                out.leagues = leagues.filter { $0.nameEn.lowercased().contains(q) || $0.nameAr.contains(raw) || $0.shortEn.lowercased().contains(q) }
+                return out
+            }.value
+            guard !Task.isCancelled else { return }
+            results = r
+            try? await Task.sleep(for: .seconds(15))
+        }
     }
 
     var body: some View {
@@ -205,6 +222,7 @@ struct SearchView: View {
         }
         .scrollDismissesKeyboard(.immediately)
         .task(id: q) { await players.run(q, timeout: 3) }
+        .task(id: q) { await runSearch(q, raw: query) }
         .onDisappear { if q.count >= 3 { remember(query) } }
         #if DEBUG
         .onAppear {
