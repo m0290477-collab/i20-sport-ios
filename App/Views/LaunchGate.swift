@@ -145,8 +145,9 @@ struct LaunchGateView: View {
             .onAppear { print("SPLASHGEO frame=\(f) screen=\(screen)") }
             #endif
         }
+        // Build 28 (owner IMG_9087): no clip — clipping trimmed the picture to the safe area (dark bands top and
+        // bottom). The picture is drawn at full screen size and anything past the screen edge is simply off-screen.
         .ignoresSafeArea()
-        .clipped()
         .accessibilityHidden(true)
     }
 }

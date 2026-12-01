@@ -419,7 +419,7 @@ struct RootView: View {
         .drawerHost(level: 0)
         .overlay {
             // Launch gate G3 "Ball drop" (3 s; skipped on a warm resume within 10 min).
-            if LaunchGate.shared.visible { LaunchGateView().transition(.opacity).zIndex(10) }
+            if LaunchGate.shared.visible { LaunchGateView().ignoresSafeArea().transition(.opacity).zIndex(10) }
         }
         .featureIntroHost()
         .onAppear {
