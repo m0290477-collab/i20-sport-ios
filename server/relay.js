@@ -1451,6 +1451,8 @@ const b10 = require('./b10').make({ fetchJSON, UA: UA_MC, FM, cached, send: (res
   clean, allow, store, log, dataDir: DATA, fmLeague, FM_LEAGUE, findTeamId, flagOf });
 b10.setCacheDel((k) => cache.delete(k));
 Object.assign(routes, b10.routes);
+// Build 29 (item 9): a club page for any free-data team id (career / transfer / table clubs outside the scanned leagues).
+Object.assign(routes, require('./b29ids').make({ fetchJSON, UA: UA_MC, FM, cached, send: (res, code, obj, hdr) => { if (code === 200) b12.scan(obj); return send(res, code, obj, hdr); }, clean }).routes);
 
 // Build 15: compact scoreboard / summary for the phone (pruned, resized crests, gzip + ETag) and live diffs.
 const b15 = require('./b15').make({ SITE, UA, log, dataDir: DATA });
