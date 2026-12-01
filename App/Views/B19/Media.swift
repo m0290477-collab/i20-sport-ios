@@ -248,6 +248,9 @@ struct HighlightsComingSoon: View {
             guard !reduceMotion else { return }
             withAnimation(.linear(duration: 1.6).repeatForever(autoreverses: false)) { sweep = true }
         }
+        // Perf-rocket4: the repeatForever sweep had no stop — a card kept alive off-screen (kept-alive pages)
+        // kept animating. Resetting the state on disappear ends the sweep; onAppear restarts it as before.
+        .onDisappear { sweep = false }
         .accessibilityElement(children: .combine)
     }
 }
