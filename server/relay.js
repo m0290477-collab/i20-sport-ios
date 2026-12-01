@@ -900,7 +900,7 @@ const routes = {
     if (!allow('test:' + tok, 5, 60000)) return send(res, 429, { error: 'slow down' });
     const sound = SOUNDS.includes(b.sound) || LEGACY_SOUNDS.includes(b.sound) || b.sound === 'default' ? b.sound : b.sound === 'none' ? undefined : 'i20_goal.caf';
     const ar = b.lang === 'ar';
-    const r = await apnsPush(tok, { aps: { alert: { title: ar ? 'تنبيه تجريبي · i20 سبورت' : 'Test alert · i20 Sport', body: ar ? 'التنبيهات تعمل على هذا الهاتف.' : 'Alerts work on this phone.' },
+    const r = await apnsPush(tok, { aps: { alert: { title: ar ? 'تنبيه تجريبي · i24 Sports' : 'Test alert · i24 Sports', body: ar ? 'التنبيهات تعمل على هذا الهاتف.' : 'Alerts work on this phone.' },
       ...(sound ? { sound } : {}), 'interruption-level': 'active' }, kind: 'test' }, { 'apns-topic': APNS.topic, 'apns-push-type': 'alert', 'apns-priority': '10' }, 'test');
     send(res, r.status === 200 ? 200 : 502, { ok: r.status === 200, status: r.status, reason: r.reason || null });
   },

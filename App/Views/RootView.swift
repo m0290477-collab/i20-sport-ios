@@ -710,13 +710,13 @@ struct Wordmark: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: size * 0.2) {
             I20Logotype(size: size)
-            Text("Sport").font(.system(size: size * 0.92, weight: .medium)).foregroundStyle(DS.mist)
+            Text("Sports").font(.system(size: size * 0.92, weight: .medium)).foregroundStyle(DS.mist)
         }
         .lineLimit(1)
         .fixedSize()
         .environment(\.layoutDirection, .leftToRight)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("i24 Sport")
+        .accessibilityLabel("i24 Sports")
     }
 }
 

@@ -121,7 +121,7 @@ enum AppUpdate {
     }
 }
 
-/// Build 19 (owner pick, splash D): the static launch screen (emerald → night, ring + ball, "i24 Sport") stays on
+/// Build 19 (owner pick, splash D): the static launch screen (emerald → night, ring + ball, "i24 Sports") stays on
 /// screen, pixel for pixel the same image, until Home's first data is in (disk snapshot first), then crossfades into
 /// Home. Drawn at the image's own point size, centred — exactly how the system draws the launch screen.
 struct LaunchGateView: View {

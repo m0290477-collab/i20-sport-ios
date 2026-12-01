@@ -105,8 +105,9 @@ struct HugCapLayout: Layout {
         guard let v = subviews.first else { return .zero }
         let ideal = v.sizeThatFits(.unspecified)
         let w = min(ideal.width, cap, proposal.width ?? .infinity)
+        // The child may answer narrower than offered (the short name won): hug that, never the cap.
         let s = v.sizeThatFits(ProposedViewSize(width: w, height: proposal.height))
-        return CGSize(width: w, height: max(s.height, ideal.height))
+        return CGSize(width: min(w, s.width), height: max(s.height, ideal.height))
     }
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: bounds.height))

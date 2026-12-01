@@ -136,7 +136,7 @@ struct WidgetHowToScreen: View {
                 MainTitle(title: L.s("Widget"), glyph: "pin", tint: DS.lilac,
                           subtitle: L.s("Scores on your Home Screen and Lock Screen."), tip: .widgets)
                 step(1, L.s("Touch and hold an empty spot on your Home Screen until the apps jiggle."))
-                step(2, L.s("Tap Edit, then Add Widget, and search for i24 Sport."))
+                step(2, L.s("Tap Edit, then Add Widget, and search for i24 Sports."))
                 step(3, L.s("Pick My Team, Today or League table, choose a size, and tap Add Widget."))
                 step(4, L.s("For the Lock Screen: touch and hold the Lock Screen, tap Customize, then tap the widget area."))
                 VStack(alignment: .leading, spacing: 7.5) {

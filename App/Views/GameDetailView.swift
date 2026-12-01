@@ -1064,8 +1064,8 @@ struct GameDetailView: View {
 
     private var shareText: String {
         let a = g.leftSide?.shortName ?? "", h = g.rightSide?.shortName ?? ""
-        if g.state == .pre || hidden { return "\(a) vs \(h) · \(GameText.dayTime(g.date)) — i24 Sport" }
-        return "\(a) \(g.leftSide?.score ?? "") – \(g.rightSide?.score ?? "") \(h) · \(GameText.status(g)) — i24 Sport"
+        if g.state == .pre || hidden { return "\(a) vs \(h) · \(GameText.dayTime(g.date)) — i24 Sports" }
+        return "\(a) \(g.leftSide?.score ?? "") – \(g.rightSide?.score ?? "") \(h) · \(GameText.status(g)) — i24 Sports"
     }
 
     // MARK: tabs

@@ -50,7 +50,7 @@ struct MatchAlertsMasterCard: View {
             Image("BrandMark").resizable().frame(width: 36, height: 36).clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.rounded(17, .bold))
-                Text(denied ? L.s("Notifications are off for i24 Sport in the phone's Settings.") : subtitle)
+                Text(denied ? L.s("Notifications are off for i24 Sports in the phone's Settings.") : subtitle)
                     .font(.rounded(13, .medium)).foregroundStyle(denied ? Theme.live : Theme.secondary)
             }
             Spacer(minLength: 8)
@@ -348,7 +348,7 @@ struct TestPushRow: View {
 
     @MainActor static func send(sound: String) async -> (String, String) {
         let ns = await UNUserNotificationCenter.current().notificationSettings()
-        if ns.authorizationStatus == .denied { return (L.s("Notifications are off for i24 Sport in the phone's Settings."), "bell.slash.fill") }
+        if ns.authorizationStatus == .denied { return (L.s("Notifications are off for i24 Sports in the phone's Settings."), "bell.slash.fill") }
         if ns.authorizationStatus == .notDetermined {
             _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
         }

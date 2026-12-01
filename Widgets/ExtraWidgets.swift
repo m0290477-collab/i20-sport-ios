@@ -160,10 +160,10 @@ struct ScoreControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "i20.control.myteams") {
             ControlWidgetButton(action: OpenMyTeamsIntent()) {
-                Label("i24 Sport", systemImage: "sportscourt.fill")
+                Label("i24 Sports", systemImage: "sportscourt.fill")
             }
         }
-        .displayName("i24 Sport")
+        .displayName("i24 Sports")
         .description("Jump straight to your teams' live scores.")
     }
 }

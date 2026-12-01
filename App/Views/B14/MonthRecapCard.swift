@@ -123,7 +123,7 @@ struct MonthRecapView<Controls: View>: View {
             if forShare {
                 HStack {
                     Spacer()
-                    Text("i24 Sport").font(.system(size: 12.0, weight: .heavy, design: .rounded)).foregroundStyle(DS.mist)
+                    Text("i24 Sports").font(.system(size: 12.0, weight: .heavy, design: .rounded)).foregroundStyle(DS.mist)
                 }
             } else {
                 controls()

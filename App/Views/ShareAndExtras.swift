@@ -71,7 +71,7 @@ struct ShareCardView: View {
             Spacer(minLength: 18)
             HStack(spacing: 4.5) {
                 I20Logotype(size: 19.5)
-                Text("Sport").font(.system(size: 19.5, weight: .heavy, design: .rounded))
+                Text("Sports").font(.system(size: 19.5, weight: .heavy, design: .rounded))
             }
             .padding(.bottom, 27)
         }
@@ -244,7 +244,7 @@ enum FixtureCalendar {
             e.endDate = g.date.addingTimeInterval(g.sport == .soccer ? 2 * 3600 : 3 * 3600)
             e.timeZone = .current
             e.location = g.venue
-            e.notes = [LeagueCatalog.league(g.leagueKey)?.nameEn, "i24 Sport"].compactMap { $0 }.joined(separator: "\n")
+            e.notes = [LeagueCatalog.league(g.leagueKey)?.nameEn, "i24 Sports"].compactMap { $0 }.joined(separator: "\n")
             e.calendar = store.defaultCalendarForNewEvents
             e.url = URL(string: "i20sport://game?league=\(g.leagueKey)&event=\(g.eventId)")
             if (try? store.save(e, span: .thisEvent, commit: false)) != nil { n += 1 }
