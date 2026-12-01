@@ -31,11 +31,20 @@ for (const k of ["tiePercentage", "playId", "start", "end", "down", "distance", 
 // Scoreboard answers only need what the scoreboard mapping reads (lines 145-306 of ESPNClient.swift).
 const KEEP_SB = new Set(["abbreviation", "altGameNote", "alternateColor", "athlete", "athletes", "athletesInvolved", "balls", "broadcast", "broadcasts", "clock", "color", "competitions", "competitors", "curatedRank", "current", "date", "description", "detail", "details", "displayClock", "displayName", "displayValue", "downDistanceText", "endDate", "events", "flag", "fullName", "geoBroadcasts", "groupings", "headline", "headshot", "homeAway", "href", "id", "lastPlay", "leagues", "linescores", "location", "logo", "logos", "media", "name", "names", "notes", "onFirst", "onSecond", "onThird", "order", "outs", "ownGoal", "penaltyKick", "period", "possession", "record", "records", "roster", "score", "scoringPlay", "season", "seed", "shortDetail", "shortDisplayName", "shortDownDistanceText", "shortName", "situation", "startDate", "state", "status", "strikes", "summary", "team", "text", "tiebreak", "type", "value", "venue", "winner", "timeoutsRemaining", "homeTimeouts", "awayTimeouts", "wickets", "runs", "overs", "isBatting", "fours", "sixes", "target"]);
 
+// rest-gaps (2026-12-01): remaining-sports gap round — hockey coordinates / strength / penalty /
+// on-ice / shot info, baseball pitch + at-bat + R/H/E fields, tennis round + court, golf score
+// types, MMA accolades, probable pitchers and batting order.
+for (const k of ["accolades", "alternativeText", "atBatId", "atBatPitchNumber", "athleteid", "batOrder", "court", "errors",
+  "fantasyStatus", "hitCoordinate", "hits", "onIce", "penaltyMinutes", "penaltyType", "pitchCoordinate", "pitchType",
+  "pitchVelocity", "probables", "resultCount", "round", "scoreType", "shotInfo", "strength", "summaryType", "trajectory",
+  "whereabouts"]) KEEP.add(k);
+for (const k of ["accolades", "court", "errors", "hits", "probables", "round"]) KEEP_SB.add(k);
+
 // Build 15 (owner: "the app talks only to the server"): every other upstream the app reads goes through
 // /x/u?url=… — fetched once here, cached (JSON in memory, pictures on disk), gzip + ETag. Hosts are whitelisted.
 const HOSTS = new Set(['a.espncdn.com', 'site.api.espn.com', 'site.web.api.espn.com', 'sports.core.api.espn.com', 'images.fotmob.com',
   'apigw.fotmob.com', 'thumb.wikimedia.org', 'upload.wikimedia.org', 'commons.wikimedia.org', 'en.wikipedia.org', 'ar.wikipedia.org',
-  'www.wikidata.org', 'statsapi.mlb.com', 'api-web.nhle.com', 'api.open-meteo.com', 'geocoding-api.open-meteo.com']);
+  'www.wikidata.org', 'statsapi.mlb.com', 'api-web.nhle.com', 'api.nhle.com', 'api.open-meteo.com', 'geocoding-api.open-meteo.com']);
 const fs = require('fs');
 const path = require('path');
 

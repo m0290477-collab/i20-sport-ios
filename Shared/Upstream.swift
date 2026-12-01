@@ -12,7 +12,7 @@ public enum Upstream {
     static let hosts: Set<String> = ["a.espncdn.com", "site.api.espn.com", "site.web.api.espn.com", "sports.core.api.espn.com",
                                      "images.fotmob.com", "apigw.fotmob.com", "thumb.wikimedia.org", "upload.wikimedia.org",
                                      "commons.wikimedia.org", "en.wikipedia.org", "ar.wikipedia.org", "www.wikidata.org",
-                                     "statsapi.mlb.com", "api-web.nhle.com", "api.open-meteo.com", "geocoding-api.open-meteo.com"]
+                                     "statsapi.mlb.com", "api-web.nhle.com", "api.nhle.com", "api.open-meteo.com", "geocoding-api.open-meteo.com"]
     /// Debug / perf A/B: `-norelayfast YES` goes to the original hosts.
     static let enabled: Bool = !UserDefaults.standard.bool(forKey: "norelayfast")
 
