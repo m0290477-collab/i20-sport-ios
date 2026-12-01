@@ -229,6 +229,8 @@ public struct BoxScoreRow: Codable, Hashable, Sendable, Identifiable {
     public var values: [String]
     public var headshotURL: URL? = nil
     public var jersey: String? = nil
+    /// Build 25 (owner IMG_9050): on the court right now (live basketball only; nil = unknown / not shown).
+    public var onCourt: Bool? = nil
 }
 
 public struct GameDetail: Codable, Hashable, Sendable {

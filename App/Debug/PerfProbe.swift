@@ -372,3 +372,23 @@ final class FrameMonitor: NSObject {
     func stop() -> (Int, Int) { link?.invalidate(); link = nil; return (frames, hitches) }
 }
 #endif
+
+/// Build 25: `-legacy25 YES` (debug only) keeps build 24's image paths (exact-size memory lookup only, news thumbnails
+/// fetched full size from the publisher, decoded after the first layout) for before/after first-paint numbers.
+enum B25Legacy {
+    nonisolated static var on: Bool {
+        #if DEBUG
+        UserDefaults.standard.bool(forKey: "legacy25")
+        #else
+        false
+        #endif
+    }
+    /// `-imgperf YES`: print `PERF img_<kind>_ms=` from a picture's first appearance to its first drawn frame.
+    nonisolated static var perf: Bool {
+        #if DEBUG
+        UserDefaults.standard.bool(forKey: "imgperf")
+        #else
+        false
+        #endif
+    }
+}

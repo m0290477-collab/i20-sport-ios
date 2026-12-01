@@ -6,6 +6,40 @@ import SwiftUI
 // and the team's run, the lineup once it is out. During the game the same card is the live card (score, ticking
 // clock, scorers); after the final whistle it shows the result for three hours. Tap = the game card.
 
+/// Build 25 (owner IMG_9060): Home's "Featured" game when no followed team plays today — the first live game of the
+/// user's leagues in their own order (a live game with a followed team first), else the next kick-off today.
+enum FeaturedPick {
+    @MainActor static func pick(store: DataStore) -> Game? {
+        let leagues = store.prefs.homeLeagues
+        let games = leagues.flatMap { store.games($0, .today) }.filter { $0.sport.isTeamSport && $0.competitors.count == 2 }
+        let followed = Set(store.prefs.followedTeams.map { $0.leagueKey + "#" + $0.teamId })
+        let mine: (Game) -> Bool = { g in g.competitors.contains { followed.contains(g.leagueKey + "#" + $0.id) } }
+        let rank: (Game) -> Int = { leagues.firstIndex(of: $0.leagueKey) ?? 99 }
+        let live = games.filter(\.isLive).sorted { (mine($0) ? 0 : 1, rank($0)) < (mine($1) ? 0 : 1, rank($1)) }
+        if let g = live.first { return g }
+        return games.filter { $0.state == .pre && $0.date > Date() && Calendar.current.isDateInToday($0.date) }
+            .sorted { ($0.date, rank($0)) < ($1.date, rank($1)) }.first
+    }
+}
+
+/// Build 25: a live card's edge — the two team colours, gently breathing (static with Reduce Motion).
+struct LiveGlowBorder: View {
+    let left: Color
+    let right: Color
+    var radius: CGFloat = 16
+    var width: CGFloat = 1.5
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var on = false
+    var body: some View {
+        RoundedRectangle(cornerRadius: radius, style: .continuous)
+            .strokeBorder(LinearGradient(colors: [left, DS.coral, right], startPoint: .leading, endPoint: .trailing), lineWidth: width)
+            .opacity(reduceMotion ? 0.7 : (on ? 0.95 : 0.35))
+            .shadow(color: DS.coral.opacity(reduceMotion ? 0 : (on ? 0.35 : 0)), radius: 8)
+            .allowsHitTesting(false)
+            .onAppear { guard !reduceMotion else { return }; withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true)) { on = true } }
+    }
+}
+
 enum MatchDayPick {
     /// The followed team's game to feature today: live first, then the next kick-off today, then a result from
     /// the last three hours.
@@ -46,6 +80,8 @@ struct MatchDayCard: View {
     @Environment(Router.self) private var router
     let game: Game
     let teamId: String
+    /// Build 25 (owner IMG_9060): the same big card as Home's "Featured" game when no followed team plays today.
+    var featured: Bool = false
     @State private var weather: MatchWeather?
 
     private var g: Game { store.freshest(game) }
@@ -69,7 +105,7 @@ struct MatchDayCard: View {
                     }
                 }
                 if g.state != .post, let lu = lineup(g) { lineupBlock(lu) }
-                TeamStreakChips(leagueKey: g.leagueKey, teamId: teamId, sport: g.sport, max: 3)
+                if !featured { TeamStreakChips(leagueKey: g.leagueKey, teamId: teamId, sport: g.sport, max: 3) }
             }
             .padding(16.5)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -82,8 +118,8 @@ struct MatchDayCard: View {
                 }
             }
             .overlay {
-                RoundedRectangle(cornerRadius: 25.5, style: .continuous)
-                    .strokeBorder(g.isLive ? DS.coral.opacity(0.75) : Color.white.opacity(0.14), lineWidth: g.isLive ? 1.5 : 1)
+                if g.isLive { LiveGlowBorder(left: left, right: right, radius: 25.5) }
+                else { RoundedRectangle(cornerRadius: 25.5, style: .continuous).strokeBorder(Color.white.opacity(0.14), lineWidth: 1) }
             }
             .contentShape(RoundedRectangle(cornerRadius: 25.5, style: .continuous))
         }
@@ -99,7 +135,7 @@ struct MatchDayCard: View {
             if g.isLive {
                 LiveCapsule(text: L.s("Live"), size: 10.5)
             } else {
-                Text(g.state == .post ? L.s("Full time") : L.s("Match day")).overlineStyle(g.state == .post ? DS.mist : DS.champagne)
+                Text(g.state == .post ? L.s("Full time") : (featured ? L.s("Featured") : L.s("Match day"))).overlineStyle(g.state == .post ? DS.mist : DS.champagne)
             }
             Text(LeagueCatalog.league(g.leagueKey)?.name(L.language) ?? "").font(.system(size: 12.0, weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1)
             Spacer(minLength: 6)

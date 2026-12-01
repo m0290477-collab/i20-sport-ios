@@ -1471,7 +1471,11 @@ Object.assign(routes, b18sign.routes);
 // Build 22: news + video push alerts for what each device follows (b22push.js); every new b19media item passes by.
 const b22push = require('./b22push').make({ apnsPush, apnsEnabled, APNS, tokens, inQuiet, aliases: require('./teamalias'), send, readBody, log, dataDir: DATA });
 Object.assign(routes, b22push.routes);
-const b19media = require('./b19media').make({ log, broadcast: (m, f) => { broadcast(m, f); try { b22push.onMedia(m); } catch (e) { log('b22push', e.message); } }, dataDir: DATA });   // build 19: official highlight videos + headlines (fast poll + WebSub + /events push since 2026-11-30)
+// Build 25: small news thumbnails from our server (/x/thumb), made ahead for every headline we publish.
+let b19media = null;
+const b25thumb = require('./b25thumb').make({ dataDir: DATA, log, isKnown: (u) => !!(b19media && b19media.thumbKnown(u)) });
+Object.assign(routes, b25thumb.routes);
+b19media = require('./b19media').make({ log, broadcast: (m, f) => { broadcast(m, f); try { b22push.onMedia(m); } catch (e) { log('b22push', e.message); } }, dataDir: DATA, onThumb: (u) => b25thumb.prewarm(u) });   // build 19: official highlight videos + headlines (fast poll + WebSub + /events push since 2026-11-30)
 Object.assign(routes, b19media.routes);
 // Build 24: live-row extras (down & distance, timeouts, bonus, count/bases, red cards, power play, last play).
 const b24live = require('./b24live').make({ log });
@@ -1486,7 +1490,7 @@ const server = http.createServer(async (req, res) => {
   const h = routes[`${req.method} ${p}`];
   const ip = req.headers['x-real-ip'] || req.socket.remoteAddress;
   // Photos come in bursts (a legends grid): their own, larger budget.
-  if (p === '/img' || p === '/x/u' ? !allow('img:' + ip, 900, 10000) : !allow('ip:' + ip, 120, 10000)) return send(res, 429, { error: 'rate limited' });
+  if (p === '/img' || p === '/x/u' || p === '/x/thumb' ? !allow('img:' + ip, 900, 10000) : !allow('ip:' + ip, 120, 10000)) return send(res, 429, { error: 'rate limited' });
   if (!h && (req.method === 'GET' || req.method === 'HEAD') && p.startsWith('/x/cal/')) { if (await b24cal.handle(p, url, req, res)) return; }
   if (!h && req.method === 'GET' && p.startsWith('/x/')) { if (await b15.handle(p, url, req, res)) return; }
   if (!h && req.method === 'GET' && p.startsWith('/sb/')) { if (await fmsb.handle(p, url, send, res)) return; }

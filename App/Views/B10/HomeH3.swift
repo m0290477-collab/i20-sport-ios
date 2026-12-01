@@ -35,7 +35,9 @@ struct H3CardSegment: ViewModifier {
                         shape.fill(LinearGradient(colors: [Color.white.opacity(0.08), .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.35)))
                     }
                     if segment == .head { shape.fill(Color.white.opacity(0.045)) }
-                    if let tint { shape.fill(tint.opacity(segment == .head ? 0.12 : 0.10)) }
+                    // Build 25 (owner IMG_9060): a league header fades in from its league colour (leading edge).
+                    if let tint, segment == .head { shape.fill(LinearGradient(colors: [tint.opacity(0.30), tint.opacity(0.06)], startPoint: .leading, endPoint: .trailing)) }
+                    else if let tint { shape.fill(tint.opacity(0.10)) }
                 }
             }
             .overlay {

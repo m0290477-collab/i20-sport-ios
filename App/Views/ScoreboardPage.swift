@@ -89,6 +89,8 @@ struct ScoreboardPage: View {
                         // segment's animation (an animated removal re-laid the whole list out over several frames).
                         Group {
                             if let md = MatchDayPick.pick(store: store) { MatchDayCard(game: md.0, teamId: md.1).id("matchday-" + md.0.id).padding(.bottom, 10.5) }
+                            // Build 25 (owner IMG_9060): otherwise the biggest live / next game of the user's leagues.
+                            else if let f = FeaturedPick.pick(store: store) { MatchDayCard(game: f, teamId: "", featured: true).id("featured-" + f.id).padding(.bottom, 10.5) }
                             // Build 18 (owner): no Your Players / My Teams cards on Home (both are in the ☰ menu).
                         }
                         .transaction { $0.animation = nil }
@@ -416,6 +418,7 @@ struct ScoreboardPage: View {
                     } else if i > 0 { H3Divider() }
                     Button { Haptics.select(); router.open(games, at: g) } label: { row(g, showLeague: showLeague, dated: !grouped) }
                         .buttonStyle(PressableRowStyle())
+                        .modifier(StaggerIn(index: i, key: "\(day)|" + g.id))
                         .gameTransitionSource(g.id, ns: gameNS)
                         .rowMenu(enabled: !RowExp.noRowMenu) {
                             if g.sport.isTeamSport {
@@ -743,4 +746,26 @@ private struct LaunchStagger: ViewModifier {
 
 extension View {
     func launchStagger(_ i: Int) -> some View { modifier(LaunchStagger(index: i)) }
+}
+
+
+/// Build 25 (owner IMG_9060): rows fade + rise in once, staggered, on first load and on a day switch (each row once
+/// per day list, so scrolling back never replays it). Nothing with Reduce Motion.
+struct StaggerIn: ViewModifier {
+    let index: Int
+    let key: String
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shown = false
+    @MainActor static var done = Set<String>()
+    func body(content: Content) -> some View {
+        let animate = !reduceMotion && index < 12 && !Self.done.contains(key)
+        content
+            .opacity(animate && !shown ? 0 : 1)
+            .offset(y: animate && !shown ? 9 : 0)
+            .onAppear {
+                guard animate else { return }
+                Self.done.insert(key)
+                withAnimation(.easeOut(duration: 0.28).delay(Double(index) * 0.035)) { shown = true }
+            }
+    }
 }

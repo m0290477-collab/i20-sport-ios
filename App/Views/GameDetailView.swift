@@ -493,6 +493,17 @@ struct GameDetailView: View {
         // Build 15: O(1) through the store's board index (was a scan of three day lists on every read of `g`).
         let board = store.boardGame(game)
         if var d = rawDetail?.game {
+            // Build 25 (owner IMG_9056, NOP–SAC 30-22 behind): ESPN's summary feed runs ~10–15 s behind its scoreboard
+            // (measured 12.2 s on 2026-11-30), so while the game is live the header takes score, period, clock and
+            // status from the scoreboard (relay stream / list poll) whenever that copy is further along.
+            if let b = board, b.isLive || b.state == .post, d.isLive, Self.ahead(b, of: d) {
+                for i in d.competitors.indices {
+                    if let bc = b.competitors.first(where: { $0.id == d.competitors[i].id }) { d.competitors[i].score = bc.score }
+                }
+                d.period = b.period; d.clock = b.clock; d.clockSeconds = b.clockSeconds; d.fetchedAt = b.fetchedAt
+                d.statusDetail = b.statusDetail; d.shortDetail = b.shortDetail; d.state = b.state
+                return d
+            }
             // Build 10: the summary header only has the minute text; the scoreboard's raw clock (seconds) is the
             // sharper anchor for the ticking mm:ss, so it is used whenever it describes the same period.
             if let b = board, b.isLive, d.isLive, let bc = b.clockSeconds, b.period == d.period,
@@ -504,6 +515,18 @@ struct GameDetailView: View {
         return board ?? game
     }
     private var g: Game { rawG }
+    /// Build 25: is the scoreboard copy `b` further along than the summary copy `d` (finished, later period, more
+    /// points, or the same score with the clock further on)?
+    static func ahead(_ b: Game, of d: Game) -> Bool {
+        if b.state == .post && d.state != .post { return true }
+        let tot: (Game) -> Int = { $0.competitors.reduce(0) { $0 + (Int($1.score ?? "") ?? 0) } }
+        if (b.period ?? 0) != (d.period ?? 0) { return (b.period ?? 0) > (d.period ?? 0) }
+        if tot(b) != tot(d) { return tot(b) > tot(d) }
+        if let bc = b.clockSeconds, let dc = d.clockSeconds {
+            return b.sport == .soccer ? bc > dc : bc < dc   // soccer counts up, the US sports count down
+        }
+        return false
+    }
     private var detail: GameDetail? { rawDetail }
     private var awayColor: Color { Color(hex: TeamColor.usable(g.away?.colorHex, g.away?.altColorHex)) }
     private var homeColor: Color { Color(hex: TeamColor.usable(g.home?.colorHex, g.home?.altColorHex)) }
@@ -1123,6 +1146,7 @@ struct GameDetailView: View {
                 if let m = mc { MatchPeopleCard(game: g, mc: m) }
                 if g.sport != .soccer { NewsCard(leagueKey: g.leagueKey, names: [g.home?.name, g.away?.name].compactMap { $0 }) }
             }
+            .highlightsPoll(g)   // b25: videos asked for even while no card shows
         case .plays: PlaysTab(game: g, plays: detail?.plays ?? [], awayColor: awayColor, homeColor: homeColor, hidden: hidden)
         case .lineup:
             if let m = mc, let h = m.home, let a = m.away, h.starters.contains(where: { $0.x != nil }) {
@@ -1186,6 +1210,7 @@ extension GameDetailView {
             // Build 19: headlines naming either club (after the videos and the match data).
             NewsCard(leagueKey: g.leagueKey, names: [g.home?.name, g.away?.name].compactMap { $0 })
         }
+        .highlightsPoll(g)   // b25: videos asked for even while no card shows
     }
 }
 
@@ -1565,7 +1590,14 @@ struct BoxScoreTab: View {
             let layout = BoxLayout(mine)
             ForEach(mine) { t in
                 VStack(alignment: .leading, spacing: 7.5) {
-                    Text(t.title == "Starters" ? L.s("Starters") : t.title == "Bench" ? L.s("Bench") : t.title).font(.rounded(18, .heavy))
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(t.title == "Starters" ? L.s("Starters") : t.title == "Bench" ? L.s("Bench") : t.title).font(.rounded(18, .heavy))
+                        Spacer(minLength: 6)
+                        // Build 25: the key for the red on-court dots (first table that has one).
+                        if t.id == mine.first(where: { $0.rows.contains { $0.onCourt == true } })?.id {
+                            HStack(spacing: 5) { OnCourtDot(size: 7.5); Text(L.s("On court")).font(.rounded(12.5, .semibold)).foregroundStyle(Theme.secondary) }
+                        }
+                    }
                     BoxScoreGrid(game: game, table: t, layout: layout.cols(for: t))
                 }
                 .card()
@@ -1630,6 +1662,8 @@ struct BoxScoreGrid: View {
                     NavigationLink(value: PlayerRef(leagueKey: game.leagueKey, athleteId: r.id, name: r.name, photo: r.headshotURL)) {
                         HStack(spacing: 7.5) {
                             BoxHeadshot(url: r.headshotURL, jersey: r.jersey, color: teamColor)
+                                .overlay(alignment: .bottomTrailing) { if r.onCourt == true { OnCourtDot().offset(x: 2, y: 1) } }
+                                .animation(.easeOut(duration: 0.2), value: r.onCourt)
                             if layout != nil { Text(r.name).font(.rounded(15, .medium)).lineLimit(1).minimumScaleFactor(0.75) }
                             else { Text(r.name).font(.rounded(15, .medium)).lineLimit(1).fixedSize() }
                         }
@@ -1898,5 +1932,17 @@ struct PullToClose: UIGestureRecognizerRepresentable {
             return v.y > 0 && v.y > abs(v.x) * 1.3 && parent.atTop()
         }
         func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith o: UIGestureRecognizer) -> Bool { true }
+    }
+}
+
+
+/// Build 25 (owner IMG_9050): the red "on the court / on the pitch now" dot, live games only.
+struct OnCourtDot: View {
+    var size: CGFloat = 9
+    var body: some View {
+        Circle().fill(Color(red: 1.0, green: 0.23, blue: 0.19))
+            .frame(width: size, height: size)
+            .overlay(Circle().strokeBorder(Color.black.opacity(0.55), lineWidth: size > 8 ? 1.5 : 1))
+            .accessibilityLabel(L.s("On court"))
     }
 }

@@ -6,6 +6,11 @@ import Foundation
 
 extension L {
     static let trT: [String: String] = [
+        "The video didn't load": "Video yüklenmedi",
+        "This channel lets its video play only on YouTube": "Bu kanal videosunun yalnızca YouTube'da oynatılmasına izin veriyor",
+        "That clip only plays on YouTube, so another clip is playing here": "Bu klip yalnızca YouTube'da oynuyor, bu yüzden burada başka bir klip oynatılıyor",
+        "On court": "Sahada",
+        "On the pitch": "Sahada",
         "#%d": "#%d",
         "%@ %@ equaliser vs %@": "%@ %@ - %@ karşısında beraberlik golü",
         "%@ %@ vs %@": "%@ %@ - %@",
@@ -1489,6 +1494,11 @@ extension L {
         "Day after tomorrow": "Öbür gün",
     ]
     static let frT: [String: String] = [
+        "The video didn't load": "La vidéo ne s'est pas chargée",
+        "This channel lets its video play only on YouTube": "Cette chaîne autorise la lecture de sa vidéo uniquement sur YouTube",
+        "That clip only plays on YouTube, so another clip is playing here": "Ce clip ne se lit que sur YouTube, un autre clip est donc lu ici",
+        "On court": "Sur le terrain",
+        "On the pitch": "Sur le terrain",
         "#%d": "#%d",
         "%@ %@ equaliser vs %@": "%@ %@ égalisation contre %@",
         "%@ %@ vs %@": "%@ %@ contre %@",
@@ -2972,6 +2982,11 @@ extension L {
         "Day after tomorrow": "Après-demain",
     ]
     static let esT: [String: String] = [
+        "The video didn't load": "El vídeo no se cargó",
+        "This channel lets its video play only on YouTube": "Este canal solo permite reproducir su vídeo en YouTube",
+        "That clip only plays on YouTube, so another clip is playing here": "Ese clip solo se reproduce en YouTube, así que aquí se reproduce otro",
+        "On court": "En pista",
+        "On the pitch": "En el campo",
         "#%d": "#%d",
         "%@ %@ equaliser vs %@": "%@ %@ gol del empate ante %@",
         "%@ %@ vs %@": "%@ %@ ante %@",

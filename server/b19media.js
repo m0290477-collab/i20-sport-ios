@@ -49,6 +49,11 @@ const LEAGUE_CH = {
   'soccer/usa.1': [CH.MLS], 'soccer/uefa.champions': [CH.UEFA], 'soccer/uefa.europa': [CH.UEFA], 'soccer/uefa.europa.conf': [CH.UEFA],
   'soccer/fifa.world': [CH.FIFA], 'basketball/nba': [CH.NBA], 'football/nfl': [CH.NFL], 'hockey/nhl': [CH.NHL], 'baseball/mlb': [CH.MLB],
 };
+// Build 25 (owner: "every team must have videos"): verified rights-holder / broadcaster channels whose uploads count as
+// official highlights for any league (matched by the channel's exact name AND YouTube's verified badge).
+const BROADCAST = /^(espn fc|espn|espn deportes|espn brasil|cbs sports golazo|cbs sports|cbs sports hq|paramount\+|nbc sports|peacock|tnt sports|tnt sports br|sky sports|sky sports football|sky sports premier league|sky sport|bt sport|dazn|dazn football|dazn españa|dazn espana|dazn italia|dazn deutschland|dazn france|dazn uefa women's champions league|uefa women's champions league|uefa|fox soccer|fox sports|fox sports mx|tudn|tudn usa|univision deportes|telemundo deportes|bein sports|bein sports usa|bein sports france|movistar plus\+|canal\+ sport|canal+ sport|optus sport|apple tv|mls|nwsl|wnba|ncaa|big ten network|acc digital network|sec network|nba|nfl|nhl|mlb|liga mx|liga bbva mx|ligue 1 mcdonald's|bundesliga|eredivisie|liga portugal|liga portugal betclic|roshn saudi league|ssc|shahid|ssc sports|thmanyah sports|ثمانية|espn nl|ziggo sport|eredivisie|sport tv|canal 11|liga portugal betclic|barclays wsl|wsl|the fa wsl|adobe women's fa cup|fifa)$/i;
+const WOMEN_LG = /(wchampions|women|womens|nwsl|wnba|fem|\.w\.|^soccer\/eng\.w|wsl|liga\.f|ncaaw|wbb|\bw$)/i;
+const WOMEN_TXT = /\b(women|womens|women's|ladies|femenino|femenil|femení|feminine|féminine|feminin|féminin|frauen|femminile|vrouwen|feminino|uwcl|wsl|nwsl|wnba|liga f|d1 arkema|w\.?s\.?l)\b/i;
 // Words that help YouTube search land on the official uploads.
 const LEAGUE_WORD = {
   'soccer/eng.1': 'Premier League', 'soccer/esp.1': 'LALIGA', 'soccer/ita.1': 'Serie A', 'soccer/fra.1': 'Ligue 1', 'soccer/ger.1': 'Bundesliga', 'soccer/usa.1': 'MLS',
@@ -193,7 +198,7 @@ function pageImage(html, base) {
   return null;
 }
 
-function make({ log = () => {}, broadcast = () => {}, dataDir = null } = {}) {
+function make({ log = () => {}, broadcast = () => {}, dataDir = null, onThumb = () => {} } = {}) {
   const cache = new Map(); const inflight = new Map();
   /// Cached with in-flight sharing; a failure is remembered for `negTtl` (no hammering a 403) and an old value is served instead.
   /// `gen` (optional): the entry is stale as soon as the source generation moves (a polled feed got a new item).
@@ -632,13 +637,13 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null } = {}) {
   });
   const SHORTISH = /#shorts?\b/i;
   const NOT_HL = /\blive\b|pre-?match|press conference|preview|previa|🔴|podcast|countdown|fantasy|fpl|watchalong|reaction|predictions?|picks|betting|odds/i;
-  const highlightWord = /highlight|resumen|résumé|resume|sintesi|goals|all goals|extended|full game|game highlights|(?<!\d)\d{1,2}\s*[-–]\s*\d{1,2}(?!\d)/i;
+  const highlightWord = /highlight|resumen|résumé|resume|resumo|melhores momentos|samenvatting|ملخص|أهداف|özet|faits saillants|zusammenfassung|sintesi|goals|all goals|extended|full game|game highlights|(?<!\d)\d{1,2}\s*[-–]\s*\d{1,2}(?!\d)/i;
   /// "… 2017/18 | Resumen", "Arsenal v Man City 2025/26": a classic re-upload, not this season's game.
   const retro = (t) => { const now = new Date(); const cur = now.getUTCMonth() >= 6 ? now.getUTCFullYear() : now.getUTCFullYear() - 1;
     return [...String(t).matchAll(/(?<!\d)((?:19|20)\d\d)\s*[\/-]\s*(\d\d)(?!\d)/g)].some((m) => +m[1] < cur) || /\b(classic|throwback|on this day|years ago|minimatch)\b/i.test(t); };
   const out = (v) => ({ videoId: v.videoId, title: v.title, published: v.published, channel: v.channel, thumb: v.thumb || `https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg` });
 
-  async function candidates(league, teams, queries, sp) {
+  async function candidates(league, teams, queries, sp, lname = '') {
     const official = new Set(LEAGUE_CH[league] || []);
     const known = (await Promise.all(teams.map((t) => clubChannel(t, league)))).filter(Boolean);
     const [feeds, results] = await Promise.all([
@@ -650,9 +655,15 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null } = {}) {
     const clubIds = new Set([...clubCh.values()].filter((k) => teams.some((t) => clubCh.get(fold(t)) === k)).map((k) => k.id));
     for (const k of known) clubIds.add(k.id);
     const seen = new Set(); const all = [];
+    const women = WOMEN_LG.test(league) || WOMEN_TXT.test(lname || '');
     for (const v of [...feeds.flat(), ...res]) {
       if (seen.has(v.videoId)) continue;
-      if (!(official.has(v.channelId) || clubIds.has(v.channelId) || v.club)) continue;
+      const bc = v.verified && BROADCAST.test(String(v.channel || '').trim());
+      if (!(official.has(v.channelId) || clubIds.has(v.channelId) || v.club || bc)) continue;
+      // Build 25: a women's league only gets women's videos, a men's league never gets them (same club names).
+      const wTxt = WOMEN_TXT.test(v.title + ' ' + (v.channel || ''));
+      if (women ? !wTxt : (wTxt && !WOMEN_LG.test(league))) continue;
+      v.broadcast = bc && !official.has(v.channelId) && !clubIds.has(v.channelId) && !v.club;
       if (v.len && v.len < 70) continue;          // Shorts / clips under ~a minute
       if (v.live || SHORTISH.test(v.title + ' ' + v.desc) || NOT_HL.test(v.title) || retro(v.title)) continue;
       seen.add(v.videoId); v.league = official.has(v.channelId); all.push(v);
@@ -674,9 +685,10 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null } = {}) {
     }
     return [...out];
   }
-  async function videosFor(league, home, away, kickoff, team) {
-    if (!LEAGUE_CH[league]) return [];
-    const W = LEAGUE_WORD[league] || '';
+  async function videosFor(league, home, away, kickoff, team, teamId = '', lname = '') {
+    // Build 25: every league (was: only the 14 with an official channel). Leagues without one use club channels and
+    // verified broadcasters, found by search with the league's own name.
+    const W = LEAGUE_WORD[league] || lname || '';
     let pick;
     if (home && away) {
       const ko = Date.parse(kickoff || '');
@@ -684,7 +696,7 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null } = {}) {
       const recent = !Number.isFinite(ko) || Date.now() - ko < 25 * 864e5;
       const sp = recent ? 'EgIIBA%253D%253D' : '';
       const sn = (x) => TA.searchNames(x, league).slice(-1)[0];
-      const all = await candidates(league, [home, away], [`${sn(home)} vs ${sn(away)} highlights`, `${W} ${sn(away)} ${sn(home)} highlights`.trim()], sp);
+      const all = await candidates(league, [home, away], [`${sn(home)} vs ${sn(away)} highlights`, `${W} ${sn(away)} ${sn(home)} highlights`.trim()], sp, lname);
       pick = all.filter((v) => {
         const t = Date.parse(v.published); const slack = v.approx ? 1.2 * 864e5 : 0;
         if (Number.isFinite(ko) && (t < ko - 2 * 3600000 - slack || t > ko + 5 * 864e5 + slack)) return false;
@@ -708,18 +720,49 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null } = {}) {
       pick = pick.slice(0, 4);
     } else if (team) {
       const nm = TA.searchNames(team, league).slice(-1)[0];
-      const all = await candidates(league, [team], [`${nm} highlights`, `${W} ${nm} highlights`.trim()], 'EgIIBA%253D%253D');
-      pick = all.filter((v) => Date.now() - Date.parse(v.published) < 21 * 864e5 && (mentions(v.title, team, league) || (v.club === team || clubCh.get(fold(team))?.id === v.channelId)));
+      const women = WOMEN_LG.test(league) || WOMEN_TXT.test(lname);
+      const qs = [`${nm} highlights`, `${nm} ${W} highlights`.trim()];
+      if (women && !WOMEN_TXT.test(nm + ' ' + W)) qs.unshift(`${nm} women highlights`);
+      let all = await candidates(league, [team], qs, 'EgIIBA%253D%253D', lname);
+      if (!all.some((v) => mentions(v.title, team, league) || v.club === team)) all = all.concat(await candidates(league, [team], qs.slice(0, 2), '', lname));
+      const ok = (v) => (mentions(v.title, team, league) || (v.club === team || clubCh.get(fold(team))?.id === v.channelId));
+      // Build 25: off-season clubs (WNBA, NWSL in winter) keep their latest uploads (up to ~5 months back)
+      const fresh = all.filter((v) => Date.now() - Date.parse(v.published) < 21 * 864e5 && ok(v));
+      pick = (fresh.length ? fresh : all.filter((v) => Date.now() - Date.parse(v.published) < 150 * 864e5 && ok(v)))
+        // a broadcaster's upload must name the club AND read as a highlight (no unrelated studio shows)
+        .filter((v) => !v.broadcast || (mentions(v.title, team, league) && highlightWord.test(v.title)));
       pick.sort((a, b) => (highlightWord.test(b.title) - highlightWord.test(a.title)) || (Date.parse(b.published) - Date.parse(a.published)));
       pick = pick.slice(0, 10);
     } else return [];
     const ok = await Promise.all(pick.map((v) => embeddable(v.videoId)));
     return pick.filter((_, i) => ok[i] !== false).slice(0, team && !home ? 6 : 3).map(out);
   }
-  const videosCached = (league, home, away, kickoff, team) => {
+  /// Build 25: a team's last finished games (ESPN team schedule, every competition it plays in this league's sport).
+  const recentGames = (league, teamId) => cached('rg:' + league + ':' + teamId, 30 * 60000, async () => {
+    if (!/^\d{1,8}$/.test(String(teamId || ''))) return [];
+    const r = await fetch(`https://site.api.espn.com/apis/site/v2/sports/${league}/teams/${teamId}/schedule`, { signal: AbortSignal.timeout(6000), headers: { 'user-agent': 'Mozilla/5.0 i24-relay' } });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json();
+    return (j.events || []).filter((e) => e.competitions?.[0]?.status?.type?.state === 'post' && Date.now() - Date.parse(e.date) < 21 * 864e5)
+      .sort((a, b) => Date.parse(b.date) - Date.parse(a.date)).slice(0, 3)
+      .map((e) => { const c = e.competitions[0].competitors || []; const h = c.find((x) => x.homeAway === 'home'), a = c.find((x) => x.homeAway === 'away');
+        return { home: h?.team?.displayName || '', away: a?.team?.displayName || '', date: e.date }; })
+      .filter((g) => g.home && g.away);
+  }, 10 * 60000).catch(() => []);
+  /// Build 25: team Videos = (1) highlights of its recent finished games, (2) the club / broadcaster uploads naming it.
+  /// (ESPN's own clips are not used: ESPN-hosted mp4s, not an official embed, and geo-locked away from the US.)
+  async function teamVideos(league, team, teamId, lname) {
+    const games = await recentGames(league, teamId);
+    const per = await Promise.all(games.map((g) => videosCached(league, g.home, g.away, g.date, '', lname).catch(() => [])));
+    const rest = await videosCached(league, '', '', '', team, lname).catch(() => []);
+    const seen = new Set(); const out = [];
+    for (const v of [...per.flat(), ...rest]) if (!seen.has(v.videoId)) { seen.add(v.videoId); out.push(v); }
+    return out.slice(0, 8);
+  }
+  const videosCached = (league, home, away, kickoff, team, lname = '') => {
     const ko = Date.parse(kickoff || ''); const done = Number.isFinite(ko) && Date.now() - ko > 6 * 3600000;
     return cached(`vf:${league}|${fold(home)}|${fold(away)}|${kickoff}|${fold(team)}`, done ? 60 * 60000 : 20 * 60000,
-      () => videosFor(league, home, away, kickoff, team), 5 * 60000, gen.yt).then((v) => {
+      () => videosFor(league, home, away, kickoff, team, '', lname), 5 * 60000, gen.yt).then((v) => {
       // an empty answer is retried sooner (uploads land an hour or two after the final whistle)
       const e = cache.get(`vf:${league}|${fold(home)}|${fold(away)}|${kickoff}|${fold(team)}`); if (!v.length && e && !e.empty) { e.at -= (done ? 50 : 10) * 60000; e.empty = true; } return v;
     });
@@ -848,11 +891,17 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null } = {}) {
     return items.filter((_, i) => !ok || ok[i] !== false).slice(0, limit).map(pubVid);
   }
 
+  // Build 25: every thumbnail a news answer hands out is noted (b25thumb serves only these, and makes them ahead).
+  const thumbSeen = new Map();
+  const noteThumbs = (obj) => { if (obj && Array.isArray(obj.news)) for (const n of obj.news) if (n && n.thumb && !thumbSeen.has(n.thumb)) {
+    thumbSeen.set(n.thumb, Date.now()); if (thumbSeen.size > 30000) thumbSeen.delete(thumbSeen.keys().next().value); try { onThumb(n.thumb); } catch {} } };
   const json = (res, code, obj, cache = 'public, max-age=600') => {
+    noteThumbs(obj);
     res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': cache }); res.end(JSON.stringify(obj));
   };
   const lastUpdate = (kind) => { const t = Math.max(0, ...[...polled.values()].filter((f) => f.kind === kind).map((f) => f.at)); return t ? isoZ(t) : null; };
   function etagJson(req, res, obj) {
+    noteThumbs(obj);
     const body = JSON.stringify(obj); const tag = '"' + sha(body).slice(0, 22) + '"';
     const h = { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=5, must-revalidate', ETag: tag, 'Access-Control-Allow-Origin': '*', 'Access-Control-Expose-Headers': 'ETag' };
     const inm = String(req.headers['if-none-match'] || '');
@@ -914,7 +963,9 @@ setTimeout(function(){if(!window.YT||!YT.Player)post('error:load')},8000);
         // any spelling ("Inter", "Inter Milan", "INT") → the league's own name, so they share one answer
         const home = canon(q(url, 'home'), lg), away = canon(q(url, 'away'), lg), team = canon(q(url, 'team'), lg);
         // no game / team: the league's latest official uploads (same as /x/videos/latest?league=)
-        const v = (home && away) || team ? await videosCached(lg, home, away, q(url, 'kickoff', 30), team)
+        const lname = q(url, 'lname', 60), teamId = q(url, 'teamId', 10);
+        const v = home && away ? await videosCached(lg, home, away, q(url, 'kickoff', 30), '', lname)
+          : team ? await teamVideos(lg, team, teamId, lname)
           : (await cached('vl:' + lg, 60000, () => latestVideos(lg, 20), 30000, gen.yt)).map(({ videoId, title, published, channel, thumb }) => ({ videoId, title, published, channel, thumb }));
         json(res, 200, { videos: decorate(v, !!((home && away) || team)) }, 'public, max-age=15');
       } catch (e) { log('b20m videos', e.message); json(res, 200, { videos: [] }, 'no-store'); }
@@ -1011,7 +1062,7 @@ setTimeout(function(){if(!window.YT||!YT.Player)post('error:load')},8000);
     setTimeout(() => subscribeAll().catch((e) => log('b21 websub', e.message)), 8000).unref?.();
     setInterval(() => subscribeAll().catch(() => {}), 12 * 3600000).unref?.();
   }
-  return { routes, videosFor, newsFor, candidates, clubChannel, start, latestNews, latestVideos, stats };
+  return { routes, videosFor, newsFor, candidates, clubChannel, start, latestNews, latestVideos, stats, thumbKnown: (u) => thumbSeen.has(u) };
 }
 
 module.exports = { make, aliases, mentions, feedThumb, pageImage, upgradeImg, isoZ };

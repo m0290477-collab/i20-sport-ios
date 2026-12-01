@@ -90,7 +90,7 @@ struct LineupTabV3: View, Equatable {
                     }
                 }
                 teamStrip(side, mode: mode, color: color)
-                BadgePitch(side: side, color: color, potm: potm, mode: mode) { p in ref(p, teamId: teamId) }
+                BadgePitch(side: side, color: color, potm: potm, mode: mode, onPitch: OnPitch.ids(side, live: game.isLive)) { p in ref(p, teamId: teamId) }
             }
             .card(padding: 10)
 
@@ -190,6 +190,7 @@ struct LineupTabV3: View, Equatable {
     @ViewBuilder private func bench(_ side: MCSide, color: Color, teamId: String?) -> some View {
         let came = side.subs.filter { $0.subIn != nil }.sorted { ($0.subIn ?? 0) < ($1.subIn ?? 0) }
         let all = came + side.subs.filter { $0.subIn == nil }
+        let onNow = OnPitch.ids(side, live: game.isLive)
         if !all.isEmpty {
             VStack(alignment: .leading, spacing: 9) {
                 Text(L.s("Bench")).font(.rounded(18, .heavy))
@@ -203,6 +204,7 @@ struct LineupTabV3: View, Equatable {
                                     }
                                 VStack(alignment: .leading, spacing: 1) {
                                     HStack(spacing: 3.5) {
+                                        if onNow?.contains(p.id) == true { OnCourtDot(size: 7.5) }
                                         Text((p.number.isEmpty ? "" : p.number + " ") + Self.short(p.name)).font(.rounded(14, .bold)).lineLimit(1).minimumScaleFactor(0.8)
                                         NewBadge(name: p.name, team: side.name, size: 7.5)
                                     }
@@ -266,6 +268,8 @@ struct BadgePitch: View {
     let color: Color
     let potm: String?
     let mode: LineupBadge?
+    /// Build 25: ids on the pitch right now (live only; nil = no dots).
+    var onPitch: Set<String>? = nil
     var playerRef: (MCPlayer) -> PlayerRef? = { _ in nil }
 
     var body: some View {
@@ -329,6 +333,7 @@ struct BadgePitch: View {
                     }
                 }
             HStack(spacing: 2) {
+                if onPitch?.contains(p.id) == true { OnCourtDot(size: 6.5) }
                 if p.captain {
                     Text("C").font(.system(size: 7.5, weight: .black)).foregroundStyle(Color.black)
                         .frame(width: 10, height: 10).background(Circle().fill(DS.champagne))
@@ -354,5 +359,21 @@ struct BadgePitch: View {
         Text(t).font(.system(size: 8, weight: .heavy)).monospacedDigit().foregroundStyle(.white)
             .padding(.horizontal, 3.5).padding(.vertical, 1).background(Capsule().fill(c))
             .fixedSize()
+    }
+}
+
+
+/// Build 25 (owner): who is on the pitch now, live games only — the starting XI, minus players subbed off, plus
+/// players subbed on, then sent-off players removed. Before the red cards are taken out the count must be exactly 11,
+/// otherwise the data doesn't add up and nil is returned (no dots).
+enum OnPitch {
+    static func ids(_ side: MCSide, live: Bool) -> Set<String>? {
+        guard live, side.starters.count == 11 else { return nil }
+        let on = side.starters.filter { $0.subOut == nil } + side.subs.filter { $0.subIn != nil && $0.subOut == nil }
+        guard on.count == 11 else { return nil }
+        let sentOff: (MCPlayer) -> Bool = { p in
+            let ev = p.events.compactMap(EventIcon.from); return ev.contains(.red) || ev.contains(.secondYellow)
+        }
+        return Set(on.filter { !sentOff($0) }.map(\.id))
     }
 }

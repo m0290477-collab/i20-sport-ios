@@ -508,8 +508,15 @@ public struct ESPNClient: Sendable {
 
         // Box score (US sports)
         var box: [BoxScoreTable] = []
+        let liveNow = j["header"]["competitions"][0]["status"]["type"]["state"].string == "in"
         for team in j["boxscore"]["players"].array {
             let tid = team["team"]["id"].string ?? ""
+            // Build 25 (owner IMG_9050): who is on the court now — only for a live basketball game, only when it
+            // adds up to exactly 5, never guessed (see OnCourt).
+            let court: Set<String>? = (liveNow && leagueKey.hasPrefix("basketball"))
+                ? OnCourt.basketball(teamId: tid, athletes: team["statistics"][0]["athletes"].array, plays: j["plays"].array,
+                                     relay: j["i24"]["onCourt"][tid].array.compactMap(\.string))
+                : nil
             for group in team["statistics"].array {
                 let labels = group["labels"].array.compactMap(\.string)
                 let athletes = group["athletes"].array
@@ -519,7 +526,8 @@ public struct ESPNClient: Sendable {
                                     name: a["athlete"]["shortName"].string ?? a["athlete"]["displayName"].string ?? "",
                                     values: a["stats"].array.compactMap(\.string),
                                     headshotURL: a["athlete"]["headshot"]["href"].url,
-                                    jersey: a["athlete"]["jersey"].string ?? a["jersey"].string)
+                                    jersey: a["athlete"]["jersey"].string ?? a["jersey"].string,
+                                    onCourt: court.map { $0.contains(a["athlete"]["id"].string ?? "-") })
                     }.filter { !$0.values.isEmpty }
                 }
                 let title = group["name"].string?.capitalized ?? ""
@@ -806,5 +814,30 @@ public struct ESPNClient: Sendable {
             }
         }
         return TeamPage(team: info, schedule: sched.sorted { $0.date < $1.date }, roster: roster)
+    }
+}
+
+
+/// Build 25 (owner IMG_9050): the players on the court right now, from free ESPN data only. Order of trust:
+/// the relay's answer (worked out once on our server), ESPN's own per-athlete `active` flag, then the starters walked
+/// through the substitution plays ("X enters the game for Y"). Each source counts only when it gives exactly 5 —
+/// anything else means the data doesn't add up and no dots are drawn (never faked).
+public enum OnCourt {
+    public static let size = 5
+    public static func basketball(teamId: String, athletes: [J], plays: [J], relay: [String] = []) -> Set<String>? {
+        if relay.count == size { return Set(relay) }
+        let ids = athletes.compactMap { $0["athlete"]["id"].string }
+        let active = Set(athletes.filter { $0["active"].bool == true }.compactMap { $0["athlete"]["id"].string })
+        if active.count == size { return active }
+        let starters = athletes.filter { $0["starter"].bool == true }.compactMap { $0["athlete"]["id"].string }
+        guard starters.count == size else { return nil }
+        var on = Set(starters)
+        for p in plays where p["team"]["id"].string == teamId && (p["type"]["text"].string ?? "").lowercased() == "substitution" {
+            let parts = p["participants"].array.compactMap { $0["athlete"]["id"].string }
+            guard parts.count == 2 else { return nil }
+            on.insert(parts[0]); on.remove(parts[1])
+        }
+        guard on.count == size, on.isSubset(of: Set(ids)) else { return nil }
+        return on
     }
 }

@@ -52,6 +52,9 @@ final class MediaStore {
     static func teamKey(_ league: String, _ team: String) -> String { "t|" + league + "|" + team }
 
     func blockVideo(_ id: String) { blocked.insert(id) }
+    /// Build 25: videos whose embed refused on this phone (kept in lists, sorted last, labelled when tapped).
+    private(set) var noEmbed = Set<String>()
+    func markNoEmbed(_ id: String) { noEmbed.insert(id) }
     /// Build 24: tell the relay this video's embed failed on a real phone (error code + region), once per video, so
     /// other phones get the embeddable copy first.
     @ObservationIgnored private var reported = Set<String>()
@@ -160,7 +163,6 @@ struct GameHighlightsCard: View {
     var body: some View {
         let key = MediaStore.gameKey(game)
         let list = (media.videos[key] ?? []).filter { !media.blocked.contains($0.id) }
-        let active = game.state == .post || game.isLive
         Group {
             if !list.isEmpty { VideoListCard(title: L.s("Highlights"), videos: list) }
             // Build 24 (owner IMG_9044): no big empty "coming soon" card while the game is live — highlights show
@@ -173,16 +175,30 @@ struct GameHighlightsCard: View {
             }
         }
         .animation(.spring(response: 0.4, dampingFraction: 0.85), value: list.map(\.id))
-        .task(id: key + "|" + String(describing: game.state)) {
-            guard active else { return }
-            // Build 20: live while on screen — every ~5 s (304 when nothing changed).
-            let q = ["league": game.leagueKey, "home": game.home?.name ?? "", "away": game.away?.name ?? "",
-                     "kickoff": ISO8601DateFormatter().string(from: game.date)]
-            while !Task.isCancelled {
-                await media.loadVideos(key: key, query: q, ttl: 4.5)
-                try? await Task.sleep(for: .seconds(5))
-            }
+        // Build 25 (owner: "the videos were all removed"): the lookup no longer lives on this card. A `.task` on a
+        // Group whose branches are all empty never runs (a Group hands its modifiers to its children, and there are
+        // none), so once b24 dropped the "coming soon" slot the videos were never asked for. The page's stack polls
+        // instead (`.highlightsPoll(game)`), and this card only draws what the store has.
+    }
+
+    /// One lookup loop per open game (every ~5 s while on screen; 304 when nothing changed).
+    @MainActor static func poll(_ game: Game) async {
+        guard game.state == .post || game.isLive else { return }
+        let key = MediaStore.gameKey(game)
+        let q = ["league": game.leagueKey, "home": game.home?.name ?? "", "away": game.away?.name ?? "",
+                 "kickoff": ISO8601DateFormatter().string(from: game.date), "lname": LeagueCatalog.league(game.leagueKey)?.nameEn ?? ""]
+        while !Task.isCancelled {
+            await MediaStore.shared.loadVideos(key: key, query: q, ttl: 4.5)
+            try? await Task.sleep(for: .seconds(5))
         }
+    }
+}
+
+extension View {
+    /// Build 25: polls a game's highlight videos from a view that is always there (the tab's stack), so the
+    /// highlights card can be absent until a video exists. Restarts when the game's state changes.
+    func highlightsPoll(_ game: Game) -> some View {
+        task(id: MediaStore.gameKey(game) + "|" + String(describing: game.state)) { await GameHighlightsCard.poll(game) }
     }
 }
 
@@ -226,13 +242,15 @@ struct HighlightsComingSoon: View {
 struct TeamVideosCard: View {
     let leagueKey: String
     let teamName: String
+    /// Build 25: the team's id (its recent finished games' highlights come first on the server).
+    var teamId: String = ""
     /// Build 21: skeleton until the first answer, then this line when there is nothing (nil = hide when empty).
     var emptyText: String? = nil
     @State private var media = MediaStore.shared
     var body: some View {
         let key = MediaStore.teamKey(leagueKey, teamName)
         let list = (media.videos[key] ?? []).filter { !media.blocked.contains($0.id) }
-        Group {
+        VStack(spacing: 0) {   // b25: a real view, so .task runs even while empty (an empty Group never runs it)
             if !list.isEmpty { VideoListCard(title: L.s("Videos"), videos: list) }
             else if let emptyText {
                 if media.hasAnswered(videos: key) {
@@ -244,7 +262,9 @@ struct TeamVideosCard: View {
         .animation(.spring(response: 0.4, dampingFraction: 0.85), value: list.map(\.id))
         .task(id: key) {
             while !Task.isCancelled {
-                await media.loadVideos(key: key, query: ["league": leagueKey, "team": teamName], ttl: 4.5)
+                await media.loadVideos(key: key, query: ["league": leagueKey, "team": teamName, "teamId": teamId,
+                                                      "lname": LeagueCatalog.league(leagueKey)?.nameEn ?? "",
+                                                      "cc": Locale.current.region?.identifier ?? ""], ttl: 4.5)
                 try? await Task.sleep(for: .seconds(5))
             }
         }
@@ -273,7 +293,7 @@ struct NewsCard: View {
     var body: some View {
         let key = Self.key(leagueKey, names, path: path)
         let list = media.news[key] ?? []
-        Group {
+        VStack(spacing: 0) {   // b25: a real view, so .task runs even while empty
             if list.isEmpty, let emptyText {
                 if media.hasAnswered(news: key) {
                     VStack(alignment: .leading, spacing: 6) {
@@ -306,6 +326,7 @@ struct NewsCard: View {
             }
         }
         .animation(.spring(response: 0.4, dampingFraction: 0.85), value: list.map(\.id))
+        .onChange(of: list.prefix(limit).map(\.id), initial: true) { _, _ in NewsThumbs.warm(list.prefix(limit + 4).compactMap(\.thumb)) }
     }
     private func row(_ n: MediaNews) -> some View {
         HStack(alignment: .top, spacing: 10.5) {
@@ -322,7 +343,10 @@ struct NewsCard: View {
             }
             Spacer(minLength: 0)
             if let t = n.thumb {
-                CachedImage(urls: [t], contentMode: .fill) { Rectangle().fill(Color.white.opacity(0.06)) }
+                // Build 25 (owner IMG_9052): a 240 px JPEG from our server (~5–13 KB instead of the publisher's
+                // 90–510 KB original), asked for at once at a fixed size (no wait for the first layout), the original
+                // only as a fallback. Every list warms its thumbnails as soon as it arrives (NewsThumbs.warm).
+                CachedImage(urls: NewsThumbs.urls(t), contentMode: .fill, maxPixel: NewsThumbs.px) { Rectangle().fill(Color.white.opacity(0.06)) }
                     .frame(width: 75.5, height: 50.5).clipShape(RoundedRectangle(cornerRadius: 7.5, style: .continuous))
             }
         }
@@ -364,5 +388,31 @@ enum NewsAge {
         let unit: Double = s < 60 ? 1 : s < 3600 ? 60 : s < 86400 ? 3600 : s < 7 * 86400 ? 86400 : 7 * 86400
         if s < 60 { return f.localizedString(fromTimeInterval: 0) }
         return f.localizedString(fromTimeInterval: -(s / unit).rounded(.down) * unit)
+    }
+}
+
+
+/// Build 25: news thumbnails from our server at thumbnail size, warmed ahead.
+enum NewsThumbs {
+    static let px = 240
+    nonisolated static func urls(_ t: URL) -> [URL] {
+        if B25Legacy.on { return [t] }
+        var allowed = CharacterSet.alphanumerics; allowed.insert(charactersIn: "-._~")
+        guard let q = t.absoluteString.addingPercentEncoding(withAllowedCharacters: allowed),
+              let u = URL(string: RelayHost.primary + "x/thumb?w=240&u=" + q) else { return [t] }
+        return [u, t]
+    }
+    /// Decode-ahead (memory + disk) of a list's thumbnails, 4 at a time, utility priority.
+    nonisolated static func warm(_ thumbs: [URL]) {
+        guard !B25Legacy.on, !thumbs.isEmpty else { return }
+        let lists = thumbs.prefix(20).map(urls).filter { l in !l.contains { ImageCache.shared.cached($0, maxPixel: px) != nil } }
+        guard !lists.isEmpty else { return }
+        Task.detached(priority: .utility) {
+            await withTaskGroup(of: Void.self) { g in
+                for w in 0..<4 {
+                    g.addTask { var i = w; while i < lists.count { for u in lists[i] { if await ImageCache.shared.image(u, maxPixel: px) != nil { break } }; i += 4 } }
+                }
+            }
+        }
     }
 }

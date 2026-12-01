@@ -48,6 +48,9 @@ final class YTPlayerModel {
         armWatchdog()
     }
 
+    /// Build 25: show the "plays only on YouTube" state for a video known not to embed (no player started).
+    func markNoEmbed(_ id: String) { videoId = id; watchdog?.cancel(); phase = .failed("150") }
+
     /// Thumbnail only (no player yet) — e.g. the first video of a list before any tap.
     func show(_ id: String) { if !started { videoId = id } }
 
@@ -63,6 +66,9 @@ final class YTPlayerModel {
             web?.evaluateJavaScript("window.__i24play && window.__i24play()") { _, _ in }
             return
         }
+        #if DEBUG
+        if m.hasPrefix("error") || m == "state:1" { print("VIDEO \(videoId ?? "-") \(m == "state:1" ? "playing" : m)"); fflush(stdout) }
+        #endif
         if m.hasPrefix("error") {
             watchdog?.cancel()
             phase = .failed(String(m.dropFirst(6)))
@@ -142,6 +148,7 @@ struct YTWebView: UIViewRepresentable {
         cfg.allowsInlineMediaPlayback = true
         cfg.allowsPictureInPictureMediaPlayback = true
         cfg.mediaTypesRequiringUserActionForPlayback = []
+        cfg.preferences.isElementFullscreenEnabled = true   // b25: the player's own fullscreen button works
         cfg.websiteDataStore = .nonPersistent()
         cfg.userContentController.add(context.coordinator, name: "i20")
         cfg.userContentController.addUserScript(WKUserScript(source: Self.script, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
@@ -203,6 +210,8 @@ struct VideoSlot: View {
     let video: MediaVideo
     let model: YTPlayerModel
     let onPlay: () -> Void
+    /// Build 25: an embed refused to play (code) — the card swaps in another playable video when it has one.
+    var onFail: (String) -> Void = { _ in }
 
     var body: some View {
         let covered: Bool = {
@@ -220,19 +229,23 @@ struct VideoSlot: View {
                     case .loading:
                         Color.black.opacity(0.25)
                         ProgressView().controlSize(.large).tint(.white).accessibilityLabel(L.s("Loading video"))
-                    case .failed:
-                        // Build 24 (owner IMG_9036): no "can't play here" — the channel only blocks its embed, so the
-                        // same video plays on YouTube's own watch page inside the app (full-screen sheet).
-                        Button { Haptics.select(); YouTubeWatch.open(video.id) } label: {
-                            Circle().fill(Color.black.opacity(0.55)).frame(width: 54, height: 54)
-                                .overlay(Image(systemName: "play.fill").font(.system(size: 21.5, weight: .bold)).foregroundStyle(.white).offset(x: 2))
-                                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                .contentShape(Rectangle())
+                    case .failed(let code):
+                        // Build 25 (owner recording 19:10): never a black sheet or a YouTube page out of the blue —
+                        // only when no version of this video can play here, a labelled choice to watch it on YouTube.
+                        Color.black.opacity(0.6)
+                        VStack(spacing: 8) {
+                            Text(code == "net" ? L.s("The video didn't load") : L.s("This channel lets its video play only on YouTube"))
+                                .font(.rounded(13.5, .semibold)).foregroundStyle(.white).multilineTextAlignment(.center)
+                            Button { Haptics.select(); if code == "net" { onPlay() } else { YouTubeWatch.open(video.id) } } label: {
+                                Text(code == "net" ? L.s("Try again") : L.s("Watch on YouTube"))
+                                    .font(.rounded(13.5, .bold)).foregroundStyle(.black)
+                                    .padding(.horizontal, 14).frame(height: 34).background(Capsule().fill(Color.white))
+                            }
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(L.f("Play %@", video.title))
+                        .padding(.horizontal, 18)
                     default:
-                        Button { Haptics.select(); if video.embed { onPlay() } else { YouTubeWatch.open(video.id) } } label: {
+                        Button { Haptics.select(); if video.embed && !MediaStore.shared.noEmbed.contains(video.id) { onPlay() } else { onFail("150") } } label: {
                             Circle().fill(Color.black.opacity(0.55)).frame(width: 54, height: 54)
                                 .overlay(Image(systemName: "play.fill").font(.system(size: 21.5, weight: .bold)).foregroundStyle(.white).offset(x: 2))
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -253,9 +266,10 @@ struct VideoSlot: View {
         .animation(.easeInOut(duration: 0.22), value: video.id)
         .onChange(of: model.phase) { _, ph in
             // The tap that started it gets the video: an embed error opens the in-app watch page right away.
-            if case .failed(let code) = ph {
+            if case .failed(let code) = ph, code != "net" {
                 MediaStore.shared.reportUnplayable(video.id, code: code)
-                if code != "net" { YouTubeWatch.open(video.id) }
+                MediaStore.shared.markNoEmbed(video.id)
+                onFail(code)
             }
         }
     }
@@ -269,17 +283,39 @@ struct VideoSlot: View {
 /// a fixed order with the current one marked — tapping a row plays it in the same player; nothing moves.
 struct VideoListCard: View {
     let title: String
-    let videos: [MediaVideo]
     /// QA `-playseq`: Home's highlights card never takes part (it sits behind game / team pages).
     var qaSeq: Bool = true
     @State private var model = YTPlayerModel()
     @State private var current: MediaVideo?
 
+    @State private var swapped = false
+    @State private var media = MediaStore.shared
+    /// Build 25: videos that can play here first (a channel that blocks embedding goes last), order kept otherwise.
+    private var videos: [MediaVideo] {
+        let ok = { (v: MediaVideo) in v.embed && !media.noEmbed.contains(v.id) }
+        return input.filter(ok) + input.filter { !ok($0) }
+    }
+    private let input: [MediaVideo]
+    init(title: String, videos: [MediaVideo], qaSeq: Bool = true) { self.title = title; self.input = videos; self.qaSeq = qaSeq }
+
+    /// Build 25: the embed of `failed` refused — play the next video of this card that can play here, in the same
+    /// tile; when there is none the tile keeps the labelled "Watch on YouTube" choice.
+    private func swap(from failed: MediaVideo) {
+        guard let next = videos.first(where: { $0.id != failed.id && $0.embed && !media.noEmbed.contains($0.id) }) else { model.markNoEmbed(failed.id); return }
+        current = next; swapped = true
+        model.play(next.id)
+    }
+
     var body: some View {
         let cur = current ?? videos[0]
         VStack(alignment: .leading, spacing: 10.5) {
             V2CardHeader(symbol: "play.rectangle.fill", tint: DS.coral, title: title)
-            VideoSlot(video: cur, model: model) { model.play(cur.id) }
+            VideoSlot(video: cur, model: model, onPlay: { model.play(cur.id) }, onFail: { _ in swap(from: cur) })
+            if swapped {
+                Text(L.s("That clip only plays on YouTube, so another clip is playing here"))
+                    .font(.rounded(12, .medium)).foregroundStyle(Theme.secondary).lineLimit(2)
+                    .transition(.opacity)
+            }
             Text(cur.title).font(.rounded(15, .semibold)).foregroundStyle(DS.pearl)
                 .lineLimit(2, reservesSpace: true)
                 .animation(nil, value: cur.id)
@@ -289,8 +325,8 @@ struct VideoListCard: View {
                     Button {
                         guard !on else { return }
                         Haptics.select()
-                        current = v
-                        if v.embed { model.play(v.id) } else { model.stop(); model.show(v.id); YouTubeWatch.open(v.id) }
+                        current = v; swapped = false
+                        if v.embed && !media.noEmbed.contains(v.id) { model.play(v.id) } else { model.stop(); model.markNoEmbed(v.id) }
                     } label: {
                         HStack(spacing: 9) {
                             CachedImage(urls: v.thumb.map { [$0] } ?? [], contentMode: .fill) { Rectangle().fill(Color.white.opacity(0.06)) }

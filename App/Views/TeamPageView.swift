@@ -104,7 +104,7 @@ struct TeamPageView: View {
                                 // Build 20 (owner, team-profile reference): next match first, then videos, form,
                                 // fixture difficulty, top scorer, honours, headlines and the ground.
                                 nextMatchCard
-                                TeamVideosCard(leagueKey: ref.leagueKey, teamName: n)
+                                TeamVideosCard(leagueKey: ref.leagueKey, teamName: n, teamId: ref.teamId)
                                 TeamOverviewCards(leagueKey: ref.leagueKey, teamName: n, color: color)
                                 NewsCard(leagueKey: ref.leagueKey, names: [n])
                                 stadiumCard
@@ -112,7 +112,7 @@ struct TeamPageView: View {
                         } else { Color.clear.frame(height: 198) }
                     case .stats:
                         VStack(spacing: 12.5) {
-                            if let n = page?.team.name ?? seed?.name { TeamVideosCard(leagueKey: ref.leagueKey, teamName: n) }
+                            if let n = page?.team.name ?? seed?.name { TeamVideosCard(leagueKey: ref.leagueKey, teamName: n, teamId: ref.teamId) }
                             TeamHubSection(leagueKey: ref.leagueKey, teamId: ref.teamId, color: color)
                             if let n = page?.team.name ?? seed?.name { NewsCard(leagueKey: ref.leagueKey, names: [n]) }
                         }
@@ -140,7 +140,7 @@ struct TeamPageView: View {
                         } else { SkeletonCard(lines: 4) }
                     case .videos:
                         if let n = page?.team.name ?? seed?.name {
-                            MediaTab(kind: .videos, leagueKey: ref.leagueKey, teamName: n)
+                            MediaTab(kind: .videos, leagueKey: ref.leagueKey, teamName: n, teamId: ref.teamId)
                         } else { SkeletonCard(lines: 4) }
                     case .trophies:
                         if let n = page?.team.name ?? seed?.name { TeamTrophiesTab(leagueKey: ref.leagueKey, teamName: n, color: color) }
@@ -578,10 +578,11 @@ struct MediaTab: View {
     let kind: Kind
     let leagueKey: String
     let teamName: String
+    var teamId: String = ""
     var body: some View {
         VStack(spacing: 11) {
             switch kind {
-            case .videos: TeamVideosCard(leagueKey: leagueKey, teamName: teamName, emptyText: L.s("No videos yet"))
+            case .videos: TeamVideosCard(leagueKey: leagueKey, teamName: teamName, teamId: teamId, emptyText: L.s("No videos yet"))
             case .news: NewsCard(leagueKey: leagueKey, names: [teamName], limit: 15, emptyText: L.s("No news right now"))
             }
         }

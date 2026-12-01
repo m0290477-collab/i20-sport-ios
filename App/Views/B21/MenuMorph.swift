@@ -238,7 +238,7 @@ struct HomeHighlightsCard: View {
     var body: some View {
         let ls = Array(leagues.prefix(6))
         let list = Self.merged(ls, media)
-        Group {
+        VStack(spacing: 0) {   // b25: a real view, so .task runs even while empty (an empty Group never runs it)
             if !list.isEmpty { VideoListCard(title: L.s("Highlights"), videos: Array(list.prefix(5)), qaSeq: false).padding(.top, 10.5) }
         }
         .task(id: ls.joined(separator: ",")) {

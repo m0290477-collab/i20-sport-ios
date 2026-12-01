@@ -248,6 +248,62 @@ workflows:
               shoot w_widgets 34 -screen widgets
               shoot w_widgets_ar 34 -screen widgets -lang ar
             fi
+            if [ "$SHOTS" = "30" ]; then
+              # Build 25 QA: videos back on match pages (NBA / EPL / LaLiga / NFL finished games, Summary + Stats),
+              # team Videos (Real Madrid, Real Madrid Women UWCL, an NBA team) playing inline with -playseq, Home +
+              # league highlight rows, live NBA box score on-court dots, Lock Screen 3-digit scores, compact DI, Home
+              # featured card + live glow in 5 languages, news thumbnails + logo first-paint (cold / warm / legacy).
+              shoot 00_warmup 22 -screen home -menuleagues 15 -menuteams 10
+              for LK in basketball/nba soccer/eng.1 soccer/esp.1 football/nfl; do
+                N=$(echo $LK | tr '/.' '__')
+                shoot v_${N}_post_facts 30 -screen game -league $LK -prefer post -tab facts
+                shoot v_${N}_post_stats 30 -screen game -league $LK -prefer post -tab stats
+              done
+              shoot v_home 26 -screen home -menuleagues 15 -menuteams 10 -scrolly 2400
+              shoot v_league_nba 26 -screen leaguepage -league basketball/nba -menuleagues 15 -menuteams 10 -scrolly 2400
+              shoot v_team_rm 28 -screen team -teamleague soccer/esp.1 -teamid 86 -teamtab videos
+              shoot v_team_rmw 28 -screen team -teamleague soccer/uefa.wchampions -teamid 21128 -teamtab videos
+              shoot v_team_bos 28 -screen team -teamleague basketball/nba -teamid 2 -teamtab videos
+              shootseq30() {
+                local NAME="$1"; shift 1
+                xcrun simctl terminate "$UDID" com.i20i.sport || true
+                xcrun simctl launch --stdout="$OUT/${P}stdout_$NAME.log" --stderr="$OUT/${P}stderr_$NAME.log" "$UDID" com.i20i.sport -playseq YES "$@" || echo "LAUNCH FAILED $P$NAME" >> "$OUT/errors.txt"
+                sleep 20; xcrun simctl io "$UDID" screenshot "$OUT/$P${NAME}_1.png" || true
+                sleep 10; xcrun simctl io "$UDID" screenshot "$OUT/$P${NAME}_2.png" || true
+                sleep 10; xcrun simctl io "$UDID" screenshot "$OUT/$P${NAME}_3.png" || true
+              }
+              shootseq30 p_team_rm -screen team -teamleague soccer/esp.1 -teamid 86 -teamtab videos
+              shootseq30 p_team_rmw -screen team -teamleague soccer/uefa.wchampions -teamid 21128 -teamtab videos
+              shootseq30 p_nba_game -screen game -league basketball/nba -prefer post -tab stats
+              shootseq30 p_epl_game -screen game -league soccer/eng.1 -prefer post -tab facts
+              shoot d_nba_live_box 30 -screen game -league basketball/nba -tab box
+              shoot d_nba_live_box_ar 30 -screen game -league basketball/nba -tab box -lang ar
+              shoot d_epl_live_lineup 30 -screen game -league soccer/eng.1 -tab lineup
+              shoot a_nba_lock 30 -screen liveactivity -league basketball/nba -laclock YES
+              shoot a_nba_lock_ar 30 -screen liveactivity -league basketball/nba -laclock YES -lang ar
+              for LG in en ar tr fr es; do
+                shoot h_${LG}_home 26 -screen home -menuleagues 15 -menuteams 10 -lang $LG
+              done
+              shoot h_home_upcoming 26 -screen home -day upcoming -menuleagues 15 -menuteams 10
+              shoot h_home_yesterday 26 -screen home -day yesterday -menuleagues 15 -menuteams 10
+              # image first paint: cold (fresh install = empty cache) then warm, then the build-24 paths for comparison
+              xcrun simctl uninstall "$UDID" com.i20i.sport || true; xcrun simctl install "$UDID" "$APP"
+              shoot i_cold_news 26 -screen game -league soccer/esp.1 -prefer post -tab news -imgperf YES
+              shoot i_warm_news 22 -screen game -league soccer/esp.1 -prefer post -tab news -imgperf YES
+              shoot i_cold_logo 22 -screen game -league basketball/nba -imgperf YES
+              shoot i_warm_logo 20 -screen game -league basketball/nba -imgperf YES
+              xcrun simctl uninstall "$UDID" com.i20i.sport || true; xcrun simctl install "$UDID" "$APP"
+              shoot j_cold_news_legacy 26 -screen game -league soccer/esp.1 -prefer post -tab news -imgperf YES -legacy25 YES
+              shoot j_warm_news_legacy 22 -screen game -league soccer/esp.1 -prefer post -tab news -imgperf YES -legacy25 YES
+              shoot j_cold_logo_legacy 22 -screen game -league basketball/nba -imgperf YES -legacy25 YES
+              shoot j_warm_logo_legacy 20 -screen game -league basketball/nba -imgperf YES -legacy25 YES
+            fi
+            if [ "$SHOTS" = "30s" ]; then
+              shoot 00_warmup 22 -screen home
+              shoot h_en_small 24 -screen home -menuleagues 15 -menuteams 10
+              shoot h_ar_small 24 -screen home -menuleagues 15 -menuteams 10 -lang ar
+              shoot d_nba_live_box_small 28 -screen game -league basketball/nba -tab box
+            fi
             if [ "$SHOTS" = "29d" ]; then
               # Build 24 final QA (after the status-bar strip + Highlights-tab removal + news age): scrolled pages under
               # the clock, 5 languages, Live Activity per sport EN + AR, day sections, live pages without empty highlights.
@@ -1052,7 +1108,7 @@ workflows:
               shoot g_07_builder_share 30 -screen builder -builderdemo "Real Madrid" -buildershare YES
               shoot g_08_lineup_bench 32 -screen game -league soccer/ita.1 -event 401875081 -tab lineup -scrolly 1350
               shoot g_09_lineup_rating 30 -screen game -league soccer/ita.1 -event 401875081 -tab lineup
-            elif [ -n "$SHOTS" ] && [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ] && [ "$SHOTS" != "10" ] && [ "$SHOTS" != "11" ] && [ "$SHOTS" != "12" ] && [ "$SHOTS" != "13" ] && [ "$SHOTS" != "13s" ] && [ "$SHOTS" != "14" ] && [ "$SHOTS" != "14r" ] && [ "$SHOTS" != "15" ] && [ "$SHOTS" != "15p" ] && [ "$SHOTS" != "16" ] && [ "$SHOTS" != "17" ] && [ "$SHOTS" != "18" ] && [ "$SHOTS" != "19" ] && [ "$SHOTS" != "20" ] && [ "$SHOTS" != "22" ] && [ "$SHOTS" != "23" ] && [ "$SHOTS" != "24" ] && [ "$SHOTS" != "25" ] && [ "$SHOTS" != "26" ] && [ "$SHOTS" != "27" ] && [ "$SHOTS" != "28" ] && [ "$SHOTS" != "29" ] && [ "$SHOTS" != "29b" ] && [ "$SHOTS" != "29c" ] && [ "$SHOTS" != "29d" ]; then
+            elif [ -n "$SHOTS" ] && [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ] && [ "$SHOTS" != "10" ] && [ "$SHOTS" != "11" ] && [ "$SHOTS" != "12" ] && [ "$SHOTS" != "13" ] && [ "$SHOTS" != "13s" ] && [ "$SHOTS" != "14" ] && [ "$SHOTS" != "14r" ] && [ "$SHOTS" != "15" ] && [ "$SHOTS" != "15p" ] && [ "$SHOTS" != "16" ] && [ "$SHOTS" != "17" ] && [ "$SHOTS" != "18" ] && [ "$SHOTS" != "19" ] && [ "$SHOTS" != "20" ] && [ "$SHOTS" != "22" ] && [ "$SHOTS" != "23" ] && [ "$SHOTS" != "24" ] && [ "$SHOTS" != "25" ] && [ "$SHOTS" != "26" ] && [ "$SHOTS" != "27" ] && [ "$SHOTS" != "28" ] && [ "$SHOTS" != "29" ] && [ "$SHOTS" != "29b" ] && [ "$SHOTS" != "29c" ] && [ "$SHOTS" != "29d" ] && [ "$SHOTS" != "30" ] && [ "$SHOTS" != "30s" ]; then
               # Build-7 verification: the full build-7 list (restored) + round-2 owner fixes (f_).
               shoot 00_warmup 20 -screen home
               shoot f_01_lineup_rating 30 -screen game -league soccer/ita.1 -event 401875081 -tab lineup
@@ -1110,7 +1166,7 @@ workflows:
               shoot d_26_live_home 18 -screen home -liveonly YES
               shoot d_27_nba_game 26 -screen game -league basketball/nba
               shoot d_28_league_table 18 -screen league -tab table
-            elif [ "$P" = "pm_" ] && [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ] && [ "$SHOTS" != "10" ] && [ "$SHOTS" != "11" ] && [ "$SHOTS" != "12" ] && [ "$SHOTS" != "13" ] && [ "$SHOTS" != "13s" ] && [ "$SHOTS" != "14" ] && [ "$SHOTS" != "14r" ] && [ "$SHOTS" != "15" ] && [ "$SHOTS" != "15p" ] && [ "$SHOTS" != "16" ] && [ "$SHOTS" != "17" ] && [ "$SHOTS" != "18" ] && [ "$SHOTS" != "19" ] && [ "$SHOTS" != "20" ] && [ "$SHOTS" != "22" ] && [ "$SHOTS" != "23" ] && [ "$SHOTS" != "24" ] && [ "$SHOTS" != "25" ] && [ "$SHOTS" != "26" ] && [ "$SHOTS" != "27" ] && [ "$SHOTS" != "28" ] && [ "$SHOTS" != "29" ] && [ "$SHOTS" != "29b" ] && [ "$SHOTS" != "29c" ] && [ "$SHOTS" != "29d" ]; then
+            elif [ "$P" = "pm_" ] && [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ] && [ "$SHOTS" != "10" ] && [ "$SHOTS" != "11" ] && [ "$SHOTS" != "12" ] && [ "$SHOTS" != "13" ] && [ "$SHOTS" != "13s" ] && [ "$SHOTS" != "14" ] && [ "$SHOTS" != "14r" ] && [ "$SHOTS" != "15" ] && [ "$SHOTS" != "15p" ] && [ "$SHOTS" != "16" ] && [ "$SHOTS" != "17" ] && [ "$SHOTS" != "18" ] && [ "$SHOTS" != "19" ] && [ "$SHOTS" != "20" ] && [ "$SHOTS" != "22" ] && [ "$SHOTS" != "23" ] && [ "$SHOTS" != "24" ] && [ "$SHOTS" != "25" ] && [ "$SHOTS" != "26" ] && [ "$SHOTS" != "27" ] && [ "$SHOTS" != "28" ] && [ "$SHOTS" != "29" ] && [ "$SHOTS" != "29b" ] && [ "$SHOTS" != "29c" ] && [ "$SHOTS" != "29d" ] && [ "$SHOTS" != "30" ] && [ "$SHOTS" != "30s" ]; then
               shoot 00_offline_firstlaunch 10 -screen home -offline YES
               shoot 01_onboarding 8 -screen onboarding
               shoot 02_customize 10 -screen customize
@@ -1167,7 +1223,7 @@ workflows:
               cpu_sample home_idle -screen home
               cpu_sample game_live -screen game -tab facts
               cpu_sample game_stats -screen game -tab stats -league soccer/esp.1
-            elif [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ] && [ "$SHOTS" != "10" ] && [ "$SHOTS" != "11" ] && [ "$SHOTS" != "12" ] && [ "$SHOTS" != "13" ] && [ "$SHOTS" != "13s" ] && [ "$SHOTS" != "14" ] && [ "$SHOTS" != "14r" ] && [ "$SHOTS" != "15" ] && [ "$SHOTS" != "15p" ] && [ "$SHOTS" != "16" ] && [ "$SHOTS" != "17" ] && [ "$SHOTS" != "18" ] && [ "$SHOTS" != "19" ] && [ "$SHOTS" != "20" ] && [ "$SHOTS" != "22" ] && [ "$SHOTS" != "23" ] && [ "$SHOTS" != "24" ] && [ "$SHOTS" != "25" ] && [ "$SHOTS" != "26" ] && [ "$SHOTS" != "27" ] && [ "$SHOTS" != "28" ] && [ "$SHOTS" != "29" ] && [ "$SHOTS" != "29b" ] && [ "$SHOTS" != "29c" ] && [ "$SHOTS" != "29d" ]; then
+            elif [ "$SHOTS" != "8" ] && [ "$SHOTS" != "9" ] && [ "$SHOTS" != "10" ] && [ "$SHOTS" != "11" ] && [ "$SHOTS" != "12" ] && [ "$SHOTS" != "13" ] && [ "$SHOTS" != "13s" ] && [ "$SHOTS" != "14" ] && [ "$SHOTS" != "14r" ] && [ "$SHOTS" != "15" ] && [ "$SHOTS" != "15p" ] && [ "$SHOTS" != "16" ] && [ "$SHOTS" != "17" ] && [ "$SHOTS" != "18" ] && [ "$SHOTS" != "19" ] && [ "$SHOTS" != "20" ] && [ "$SHOTS" != "22" ] && [ "$SHOTS" != "23" ] && [ "$SHOTS" != "24" ] && [ "$SHOTS" != "25" ] && [ "$SHOTS" != "26" ] && [ "$SHOTS" != "27" ] && [ "$SHOTS" != "28" ] && [ "$SHOTS" != "29" ] && [ "$SHOTS" != "29b" ] && [ "$SHOTS" != "29c" ] && [ "$SHOTS" != "29d" ] && [ "$SHOTS" != "30" ] && [ "$SHOTS" != "30s" ]; then
               # A freshly booted second simulator takes ~10 s per TLS trust check at first; warm it up.
               shoot 00_warmup 25 -screen home
               shoot 03_home 16 -screen home
@@ -1180,6 +1236,10 @@ workflows:
           }
           PM=$(udid_for "iPhone 17 Pro Max" "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro-Max")
           run_device "$PM" pm_
+          if [ "$SHOTS" = "30" ]; then
+            SM=$(udid_for "iPhone 16e" "com.apple.CoreSimulator.SimDeviceType.iPhone-16e")
+            SHOTS=30s run_device "$SM" se_
+          fi
           if [ "$SHOTS" = "13" ]; then
             PRO=$(udid_for "iPhone 17 Pro" "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro")
             SHOTS=13s run_device "$PRO" pro_

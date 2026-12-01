@@ -7,7 +7,7 @@
 // goes to the original source itself.
 const zlib = require('zlib');
 const crypto = require('crypto');
-const KEEP = new Set(["CLINCH", "D", "HD", "OTL", "P", "PTS", "R", "T", "abbreviation", "age", "alt", "altGameNote", "alternateColor", "athlete", "athletes", "athletesInvolved", "awayScore", "balls", "boxscore", "broadcast", "broadcasts", "children", "citizenship", "clock", "color", "commentary", "competitions", "competitors", "curatedRank", "current", "date", "description", "detail", "details", "displayClock", "displayName", "displayValue", "downDistanceText", "drives", "duration", "endDate", "entries", "events", "flag", "formation", "formationPlace", "fullName", "gameResult", "geoBroadcasts", "groupings", "groups", "header", "headline", "headshot", "homeAway", "homeScore", "homeWinPercentage", "href", "id", "items", "jersey", "keyEvents", "label", "labels", "lastFiveGames", "lastPlay", "leaders", "leagues", "linescores", "links", "location", "logo", "logos", "media", "mobile", "name", "names", "note", "notes", "number", "onFirst", "onSecond", "onThird", "order", "outs", "ownGoal", "participants", "penaltyKick", "period", "play", "players", "plays", "position", "possession", "previous", "priority", "rank", "record", "records", "redCard", "roster", "rosters", "score", "scoringPlay", "scoringPlays", "season", "seasonseries", "seed", "sequence", "shortDetail", "shortDisplayName", "shortDownDistanceText", "shortName", "shortText", "situation", "source", "sports", "standingSummary", "standings", "startDate", "starter", "state", "statistics", "stats", "status", "statusType", "strikes", "subbedIn", "subbedInFor", "subbedOut", "substitution", "summary", "team", "teams", "text", "thumbnail", "tiebreak", "time", "type", "value", "venue", "videos", "web", "winner", "winprobability", "yellowCard"]);
+const KEEP = new Set(["active", "ejected", "didNotPlay", "CLINCH", "D", "HD", "OTL", "P", "PTS", "R", "T", "abbreviation", "age", "alt", "altGameNote", "alternateColor", "athlete", "athletes", "athletesInvolved", "awayScore", "balls", "boxscore", "broadcast", "broadcasts", "children", "citizenship", "clock", "color", "commentary", "competitions", "competitors", "curatedRank", "current", "date", "description", "detail", "details", "displayClock", "displayName", "displayValue", "downDistanceText", "drives", "duration", "endDate", "entries", "events", "flag", "formation", "formationPlace", "fullName", "gameResult", "geoBroadcasts", "groupings", "groups", "header", "headline", "headshot", "homeAway", "homeScore", "homeWinPercentage", "href", "id", "items", "jersey", "keyEvents", "label", "labels", "lastFiveGames", "lastPlay", "leaders", "leagues", "linescores", "links", "location", "logo", "logos", "media", "mobile", "name", "names", "note", "notes", "number", "onFirst", "onSecond", "onThird", "order", "outs", "ownGoal", "participants", "penaltyKick", "period", "play", "players", "plays", "position", "possession", "previous", "priority", "rank", "record", "records", "redCard", "roster", "rosters", "score", "scoringPlay", "scoringPlays", "season", "seasonseries", "seed", "sequence", "shortDetail", "shortDisplayName", "shortDownDistanceText", "shortName", "shortText", "situation", "source", "sports", "standingSummary", "standings", "startDate", "starter", "state", "statistics", "stats", "status", "statusType", "strikes", "subbedIn", "subbedInFor", "subbedOut", "substitution", "summary", "team", "teams", "text", "thumbnail", "tiebreak", "time", "type", "value", "venue", "videos", "web", "winner", "winprobability", "yellowCard"]);
 
 // Scoreboard answers only need what the scoreboard mapping reads (lines 145-306 of ESPNClient.swift).
 const KEEP_SB = new Set(["abbreviation", "altGameNote", "alternateColor", "athlete", "athletes", "athletesInvolved", "balls", "broadcast", "broadcasts", "clock", "color", "competitions", "competitors", "curatedRank", "current", "date", "description", "detail", "details", "displayClock", "displayName", "displayValue", "downDistanceText", "endDate", "events", "flag", "fullName", "geoBroadcasts", "groupings", "headline", "headshot", "homeAway", "href", "id", "lastPlay", "leagues", "linescores", "location", "logo", "logos", "media", "name", "names", "notes", "onFirst", "onSecond", "onThird", "order", "outs", "ownGoal", "penaltyKick", "period", "possession", "record", "records", "roster", "score", "scoringPlay", "season", "seed", "shortDetail", "shortDisplayName", "shortDownDistanceText", "shortName", "situation", "startDate", "state", "status", "strikes", "summary", "team", "text", "tiebreak", "type", "value", "venue", "winner"]);
@@ -76,10 +76,37 @@ function make({ SITE, UA, log, dataDir = '/data' }) {
   }
   // Day lists leave here already in kick-off order (the phone only checks).
   const byDate = (j) => (Array.isArray(j?.events) && j.events.length > 1 ? { ...j, events: [...j.events].sort((a, b) => (Date.parse(a.date) || 0) - (Date.parse(b.date) || 0)) } : j);
+  // Build 25 (owner IMG_9050): who is on the court now in a live basketball game, worked out once here. ESPN's
+  // per-athlete `active` flag first, then the starters walked through the substitution plays; a team is only
+  // included when it comes to exactly 5 (otherwise the phone draws no dots).
+  function onCourt(j) {
+    const comp = j.header?.competitions?.[0];
+    if (comp?.status?.type?.state !== 'in' || !/basketball/i.test(String(j.header?.league?.slug || '') + String(comp?.competitors?.[0]?.team?.uid || '') + (Array.isArray(j.boxscore?.players) && j.boxscore.players[0]?.statistics?.[0]?.keys?.includes('fieldGoalsMade-fieldGoalsAttempted') ? 'basketball' : ''))) return null;
+    const out = {};
+    for (const t of j.boxscore?.players || []) {
+      const tid = String(t.team?.id || ''); const ath = t.statistics?.[0]?.athletes || [];
+      const ids = new Set(ath.map((a) => String(a.athlete?.id || '')));
+      const act = ath.filter((a) => a.active === true).map((a) => String(a.athlete?.id));
+      if (act.length === 5) { out[tid] = act; continue; }
+      const on = new Set(ath.filter((a) => a.starter === true).map((a) => String(a.athlete?.id)));
+      if (on.size !== 5) continue;
+      let bad = false;
+      for (const p of j.plays || []) {
+        if (String(p.team?.id || '') !== tid || String(p.type?.text || '').toLowerCase() !== 'substitution') continue;
+        const pa = (p.participants || []).map((x) => String(x.athlete?.id || ''));
+        if (pa.length !== 2) { bad = true; break; }
+        on.add(pa[0]); on.delete(pa[1]);
+      }
+      if (!bad && on.size === 5 && [...on].every((x) => ids.has(x))) out[tid] = [...on];
+    }
+    return Object.keys(out).length ? out : null;
+  }
   function pack(j, rawBytes, keep) {
     const t0 = Date.now();
     if (keep === KEEP_SB) j = byDate(j);
-    const body = Buffer.from(JSON.stringify(prune(j, keep)));
+    const pr = prune(j, keep);
+    if (keep === KEEP) { const oc = onCourt(j); if (oc) pr.i24 = { onCourt: oc }; }
+    const body = Buffer.from(JSON.stringify(pr));
     const gz = zlib.gzipSync(body, { level: 6 });
     const etag = '"' + crypto.createHash('sha1').update(body).digest('hex').slice(0, 20) + '"';
     stats.buildMs += Date.now() - t0; stats.rawBytes += rawBytes; stats.outBytes += body.length; stats.gzBytes += gz.length;

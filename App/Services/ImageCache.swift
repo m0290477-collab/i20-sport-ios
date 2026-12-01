@@ -190,6 +190,18 @@ actor ImageCache {
         return maxPixel < 480 ? memory.object(forKey: url as NSURL) : nil
     }
 
+    /// Build 25 (owner IMG_9057: crests drew late on every new screen): the same picture decoded at ANY size is good
+    /// for the first frame — the closest size at or above the request first, else the largest below it. The exact
+    /// size then replaces it if it is sharper (no placeholder frame, no fade).
+    nonisolated func cachedAny(_ url: URL, maxPixel: Int) -> UIImage? {
+        if B25Legacy.on { return nil }
+        let want = maxPixel == 0 ? 160 : maxPixel
+        let buckets = [96, 160, 240, 320, 480, 640, 960, 1280]
+        for b in buckets where b >= want { if let m = memory.object(forKey: ImageCache.key(url, b) as NSURL) { return m } }
+        for b in buckets.reversed() where b < want { if let m = memory.object(forKey: ImageCache.key(url, b) as NSURL) { return m } }
+        return nil
+    }
+
     func image(_ url: URL) async -> UIImage? { await image(url, maxPixel: 480) }
 
     /// `maxPixel` = the largest side it will be drawn at, in pixels (points × screen scale): decoded once at that size.
@@ -284,17 +296,26 @@ struct CachedImage<Placeholder: View>: View {
     /// Big portraits (hero pictures, decoded larger than 480 px) keep their own framing.
     private var faceMode: Bool { contentMode == .fill && fillAlignment == .top && maxPixel <= 480 }
 
-    private var ready: UIImage? {
+    /// The picture at the requested size (or the one this view already loaded for this request).
+    private var exact: UIImage? {
         if let image, imageKey == requestKey { return image }
         let p = px == 0 ? 480 : px
         if faceMode { return urls.lazy.compactMap { FaceCrop.cached($0, maxPixel: p) }.first }
         return urls.lazy.compactMap { ImageCache.shared.cached($0, maxPixel: p) }.first
     }
+    /// Build 25: what to draw now — the exact size, else the same picture at another size already in memory (first
+    /// frame, no placeholder). Faces keep their framed crop only.
+    private var ready: UIImage? {
+        if let e = exact { return e }
+        if faceMode { return nil }
+        return urls.lazy.compactMap { ImageCache.shared.cachedAny($0, maxPixel: px) }.first
+    }
 
     var body: some View {
         // Build 14 (list scroll): a picture already in memory draws as is — no load task is created for it (a week
         // of fixtures is two crests a row, every row that scrolls in used to start and finish two tasks).
-        Group { if !faceMode, let image = ready { picture(image) } else { loading } }
+        Group { if !faceMode, let image = ready { picture(image).task(id: requestKey) { if exact == nil { await load() } } } else { loading } }
+            .onAppear { if B25Legacy.perf { appearedAt = CACurrentMediaTime(); if ready != nil { PerfImg.mark(urls.first, 0) } } }
             .onGeometryChange(for: Int.self) { ImageCache.pixels(forSide: max($0.size.width, $0.size.height)) } action: { v in
                 if autoPx, v != ImageCache.pixels(forSide: side) { side = CGFloat(v) / 3 }
             }
@@ -334,16 +355,23 @@ struct CachedImage<Placeholder: View>: View {
                 placeholder()
             }
         }
-        .task(id: requestKey) {
+        .task(id: requestKey) { await load() }
+    }
+
+    @State private var appearedAt: CFTimeInterval = 0
+    private func load() async {
             let k = requestKey
             let maxPixel = px
-            if ready != nil || maxPixel == 0 { return }   // auto size: waits for the first layout
+            if exact != nil || maxPixel == 0 { return }   // auto size: waits for the first layout
             for u in urls {
                 if let img = await ImageCache.shared.image(u, maxPixel: maxPixel) {
                     guard !Task.isCancelled else { return }
                     imageKey = k
                     guard faceMode else {
-                        withAnimation(.easeInOut(duration: 0.2)) { image = img }
+                        let had = ready != nil
+                        // Build 25: no fade when a picture of it is already showing (it only gets sharper).
+                        if had { image = img } else { withAnimation(.easeInOut(duration: 0.2)) { image = img } }
+                        if B25Legacy.perf, appearedAt > 0 { PerfImg.mark(u, CACurrentMediaTime() - appearedAt) }
                         return
                     }
                     // Build 10: the photo shows at once (plain top-centre framing); the face-aware crop replaces it
@@ -358,12 +386,24 @@ struct CachedImage<Placeholder: View>: View {
                     return
                 }
             }
-        }
     }
 }
 
 extension CachedImage where Placeholder == Color {
     init(_ url: URL?, contentMode: ContentMode = .fit) {
         self.init(url, contentMode: contentMode) { Color.clear }
+    }
+}
+
+
+/// Build 25 QA: first-paint time per picture kind (debug `-imgperf YES`), printed once per URL.
+enum PerfImg {
+    nonisolated(unsafe) private static var seen = Set<String>()
+    nonisolated static func mark(_ url: URL?, _ secs: CFTimeInterval) {
+        guard let url, !seen.contains(url.absoluteString) else { return }
+        seen.insert(url.absoluteString)
+        let s = url.absoluteString
+        let kind = s.contains("/x/thumb") || s.contains("news") ? "news" : (s.contains("/logos/") || s.contains("teamlogos") || s.contains("combiner") ? "logo" : "other")
+        print("PERF img_\(kind)_ms=\(Int((secs * 1000).rounded())) \(url.lastPathComponent.prefix(40))"); fflush(stdout)
     }
 }

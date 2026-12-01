@@ -45,8 +45,37 @@ def box(data):
     y = eyes - side * 0.44
     return [round(x / W, 4), round(y / H, 4), round(side / W, 4), round(side / H, 4)]
 
+def resize(data, w, h):
+    """Build 25: news thumbnail — cover-crop to w x h (centre), INTER_AREA, JPEG q80."""
+    a = np.frombuffer(data, np.uint8)
+    img = cv2.imdecode(a, cv2.IMREAD_COLOR)
+    if img is None: return None
+    H0, W0 = img.shape[:2]
+    s = max(w / W0, h / H0)
+    nw, nh = max(w, int(round(W0 * s))), max(h, int(round(H0 * s)))
+    img = cv2.resize(img, (nw, nh), interpolation=cv2.INTER_AREA if s < 1 else cv2.INTER_LINEAR)
+    x, y = (nw - w) // 2, (nh - h) // 2
+    img = img[y:y + h, x:x + w]
+    ok, enc = cv2.imencode(".jpg", img, [int(cv2.IMWRITE_JPEG_QUALITY), 80, int(cv2.IMWRITE_JPEG_PROGRESSIVE), 1])
+    return enc.tobytes() if ok else None
+
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
+    def do_POST(self):
+        p = urllib.parse.urlparse(self.path)
+        if p.path != "/resize":
+            self.send_response(404); self.end_headers(); return
+        q = urllib.parse.parse_qs(p.query)
+        try:
+            w = max(16, min(640, int((q.get("w") or ["240"])[0]))); h = max(16, min(640, int((q.get("h") or ["160"])[0])))
+            n = int(self.headers.get("Content-Length") or 0)
+            if n <= 0 or n > 8_000_000: raise ValueError("size")
+            out = resize(self.rfile.read(n), w, h)
+            if not out: raise ValueError("decode")
+            self.send_response(200); self.send_header("Content-Type", "image/jpeg"); self.send_header("Content-Length", str(len(out))); self.end_headers()
+            self.wfile.write(out)
+        except Exception as e:
+            b = str(e)[:100].encode(); self.send_response(422); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
     def do_GET(self):
         p = urllib.parse.urlparse(self.path)
         if p.path == "/health":

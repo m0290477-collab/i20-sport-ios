@@ -77,7 +77,7 @@ final class LaunchGate {
         let reduce = UIAccessibility.isReduceMotionEnabled
         withAnimation(reduce ? .easeOut(duration: 0.25) : .easeInOut(duration: 0.38)) { visible = false }
         if fresh {
-            Task { try? await Task.sleep(for: .milliseconds(450)); ToastCenter.shared.show(L.s("Updated just now"), symbol: "checkmark.circle.fill", anchor: .center) }
+            // Build 25 (owner IMG_9058): no "Updated just now" toast after launch — it sat on the day picker and hid "Today". Fresh data shows by itself; pull-to-refresh stays.
         }
         // Non-critical work waits until the gate is gone (defer launch work off the first frame).
         Task(priority: .utility) { @MainActor in
