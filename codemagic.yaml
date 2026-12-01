@@ -1446,7 +1446,7 @@ workflows:
           }
           PM=$(udid_for "iPhone 17 Pro Max" "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro-Max")
           run_device "$PM" pm_
-          if [ "$SHOTS" = "32d" -o "$SHOTS" = "34" ]; then
+          if [ "$SHOTS" = "32d" -o "$SHOTS" = "34" -o "$SHOTS" = "35" ]; then
             SM=$(udid_for "iPhone 16e" "com.apple.CoreSimulator.SimDeviceType.iPhone-16e")
             run_device "$SM" se_
           fi
