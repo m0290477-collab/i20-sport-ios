@@ -142,15 +142,13 @@ struct H3LeagueHeader: View {
 /// (the row still updates itself from what it observes: spoiler setting, follows).
 struct H3GameRow: View, Equatable {
     nonisolated static func == (a: H3GameRow, b: H3GameRow) -> Bool {
-        MainActor.assumeIsolated { a.game == b.game && a.showDay == b.showDay && a.showLeague == b.showLeague && a.hideDate == b.hideDate }
+        MainActor.assumeIsolated { a.game == b.game && a.showDay == b.showDay && a.showLeague == b.showLeague }
     }
     @Environment(DataStore.self) private var store
     let game: Game
     /// Upcoming tab: the day goes under the time.
     var showDay: Bool = false
     var showLeague: Bool = false
-    /// Build 25 (owner IMG_9065): inside a day section the day banner carries the date; the row shows the time only.
-    var hideDate: Bool = false
 
     private var hidden: Bool { store.scoreHidden(game) }
 
@@ -162,7 +160,7 @@ struct H3GameRow: View, Equatable {
             }
             HStack(alignment: .center, spacing: 5.5) {
                 side(game.leftSide, leading: true)
-                center.fixedSize(horizontal: false, vertical: true).frame(width: 106.5)
+                center.frame(width: 106.5)
                 side(game.rightSide, leading: false)
             }
             if !hidden, game.state != .pre, let goals = game.goals, !goals.isEmpty { scorers(goals) }
@@ -212,15 +210,12 @@ struct H3GameRow: View, Equatable {
             VStack(alignment: leading ? .leading : .trailing, spacing: 5.5) {
                 HStack(spacing: 9) {
                     if !leading, let record, game.state != .post { recordText(record) }
-                    if !leading, game.state == .post { ResultChip(tone: tone) }
                     crest
                     if leading, let record, game.state != .post { recordText(record) }
-                    // Build 25 (owner IMG_9066): W / L / D chip beside the crest, on the score side.
-                    if leading, game.state == .post { ResultChip(tone: tone) }
                 }
                 Text(displayName(c))
                     .font(.system(size: 14.5, weight: tone.weight(.semibold)))
-                    .resultTint(tone)
+                    .foregroundStyle(DS.pearl).opacity(tone.opacity)
                     .lineLimit(1).minimumScaleFactor(0.72)
             }
             .frame(maxWidth: .infinity, alignment: leading ? .leading : .trailing)
@@ -239,13 +234,20 @@ struct H3GameRow: View, Equatable {
             switch game.state {
             case .pre:
                 Text(GameText.time(game.date)).font(.num(22, .bold)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.6)
-                if let sub = preSub { Text(sub).font(.system(size: 11.0, weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1).minimumScaleFactor(0.7) }
+                // Build 27 (owner): the game's date stands out under the kick-off time — bigger, semibold, red (#FF453A),
+                // so days never run together in one list. "in 12 min" / "Starting" keep the small grey line.
+                if let sub = preSub {
+                    if preSubIsDate {
+                        Text(sub).font(.system(size: 17.5, weight: .semibold)).foregroundStyle(Color(hex: "FF453A")).lineLimit(1).minimumScaleFactor(0.6)
+                    } else {
+                        Text(sub).font(.system(size: 11.0, weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1).minimumScaleFactor(0.7)
+                    }
+                }
             case .postponed, .unknown:
                 Text(GameText.status(game)).font(.num(16, .bold)).foregroundStyle(DS.mist).lineLimit(1).minimumScaleFactor(0.6)
             case .live, .post:
                 let len = (game.leftSide?.score ?? "0").count + (game.rightSide?.score ?? "0").count
-                // Build 25 (owner IMG_9066): "Final" sits fully under the score — 3-digit scores are a size smaller.
-                let size: CGFloat = len >= 6 ? 23 : (len == 5 ? 24 : (len == 4 ? 28 : 32))
+                let size: CGFloat = len >= 5 ? 24 : (len == 4 ? 28 : 32)
                 HStack(spacing: 6.0) {
                     SpoilerScore(text: game.leftSide?.score ?? "0", hidden: hidden, size: size,
                                  tone: GameText.tone(game.leftSide, in: game), animated: true) { store.revealed.insert(game.id) }
@@ -259,11 +261,8 @@ struct H3GameRow: View, Equatable {
                 if game.isLive {
                     LiveClockPill(game: game, size: 12.5).pulseOnChange(game.competitors.map { $0.score ?? "" })
                 } else {
-                    Text(GameText.subStatus(game) ?? GameText.status(game)).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(DS.mist)
+                    Text(GameText.subStatus(game) ?? GameText.status(game)).font(.system(size: 11.0, weight: .semibold)).foregroundStyle(DS.slate)
                         .lineLimit(1).minimumScaleFactor(0.6)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.top, 1.5)
-                        .zIndex(1)
                 }
             }
             if game.isLive, game.sport == .baseball, let s = game.situation { BasesView(s: s) }
@@ -274,10 +273,13 @@ struct H3GameRow: View, Equatable {
     }
 
     /// "in 12 min" in the last hour; the day on the Upcoming tab.
+    private var preSubIsDate: Bool {
+        let mins = Int(game.date.timeIntervalSinceNow / 60)
+        return !(mins >= 0 && mins < 60)
+    }
     private var preSub: String? {
         let mins = Int(game.date.timeIntervalSinceNow / 60)
         if mins >= 0, mins < 60 { return mins <= 1 ? L.s("Starting") : L.f("in %d min", mins) }
-        if hideDate { return nil }
         if showDay || !Calendar.current.isDateInToday(game.date) { return GameText.shortDate(game.date) }
         return nil
     }

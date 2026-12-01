@@ -435,6 +435,9 @@ struct LegendCoverRail: View {
                         LegendCoverCard(legend: m.0, rank: list.ranked ? m.1.rank : nil, tied: list.ranked && store.isTied(list, m.1.rank), tint: tint)
                     }
                     .buttonStyle(EditorialPress())
+                    // Build 27 (owner IMG_9077: covers drew late while swiping): the next three covers are fetched and
+                    // decoded at the rail's size while this one is on screen.
+                    .onAppear { if !B27Legacy.on { LegendCoverRail.ahead(ms.dropFirst(i + 1).prefix(3).map { $0.0 }) } }
                 }
             }
             .scrollTargetLayout()
@@ -443,6 +446,14 @@ struct LegendCoverRail: View {
         .contentMargins(.horizontal, bleed, for: .scrollContent)
         .padding(.horizontal, -bleed)
         .frame(height: 212)
+    }
+}
+
+extension LegendCoverRail {
+    @MainActor static func ahead(_ ls: [Legend]) {
+        let us = ls.compactMap { $0.photo.url(forPixel: 500) }.filter { ImageCache.shared.cached($0, maxPixel: 500) == nil }
+        guard !us.isEmpty else { return }
+        Task.detached(priority: .utility) { for u in us { _ = await ImageCache.shared.image(u, maxPixel: 500) } }
     }
 }
 

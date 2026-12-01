@@ -4,7 +4,7 @@ import UserNotifications
 // MARK: - Build 22 onboarding step "Notifications" (owner, LiveScore / ESPN reference)
 //
 // After leagues and teams: Match Alerts / News / Videos, one row per followed team and league (crest + switch),
-// defaults as in Settings (teams: all on; leagues: Match Alerts + Videos on, News off). Next asks iOS for permission
+// defaults as in Settings (teams: all on; leagues: Match Alerts + Videos on; Build 27: News on for the leagues picked here). Next asks iOS for permission
 // (alert, badge, sound) — the only place onboarding asks, never at launch. Denied: each row shows "Turn on in
 // Settings" (the app's page in the phone's Settings), and Next moves on. Skip keeps the defaults without asking.
 
@@ -65,6 +65,11 @@ struct NotifPickStep: View {
             }
         }
         .task {
+            // Build 27 (owner IMG_9073): the leagues picked a step ago start ON for News like teams do (Match Alerts
+            // and Videos already default on); a choice the user already made for a league is kept.
+            for k in store.prefs.followedLeagues where store.prefs.mediaAlerts["\(MediaAlertType.news.rawValue)|\(k)"] == nil {
+                store.prefs.setMedia(.news, id: k, true)
+            }
             let s = await UNUserNotificationCenter.current().notificationSettings()
             denied = s.authorizationStatus == .denied
             #if DEBUG

@@ -216,6 +216,9 @@ function mentions(text, name, league) {
   const t = resolve(name, league);
   const al = t ? aliases(name, league) : fallbackAliases(name, sportOf(league));
   if (!al.length) return false;
+  return named(text, t, al);
+}
+function named(text, t, al) {
   const raw = String(text || ''); const ft = ' ' + fold(raw) + ' ';
   const folded = raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   for (const a of al) {
@@ -233,6 +236,18 @@ function mentions(text, name, league) {
   }
   return false;
 }
+/// Build 27 (news relevance): does `text` name a team of `league`, by a name no club outside that league also goes
+/// by ("Inter" is Inter Milan's as much as Inter Miami's, so it never puts a Serie A story under MLS)?
+const exclMemo = new Map();
+function exclusive(league) {
+  const c = exclMemo.get(league); if (c && c.at === builtAt) return c.list;
+  const sport = sportOf(league);
+  const inL = teams.filter((t) => t.leagues && t.leagues.has(league));
+  const outside = new Set(); for (const u of teams) if (u.sport === sport && !(u.leagues && u.leagues.has(league))) for (const a of u.text) outside.add(a);
+  const list = inL.map((t) => ({ t, al: [...t.text].filter((a) => !outside.has(a) && ![...outside].some((o) => (' ' + o + ' ').includes(' ' + a + ' ') || (' ' + a + ' ').includes(' ' + o + ' '))) })).filter((x) => x.al.length);
+  exclMemo.set(league, { at: builtAt, list }); return list;
+}
+function namesLeagueTeam(text, league) { return exclusive(league).some(({ t, al }) => named(text, t, al)); }
 /// Best search name ("Internazionale" → also "Inter Milan") for YouTube / Google News queries.
 function searchNames(name, league) {
   const t = resolve(name, league); if (!t) return [name];
@@ -275,4 +290,6 @@ async function load({ dataDir, log = () => {} } = {}) {
 function start(opts) { load(opts).catch(() => {}); const t = setInterval(() => load(opts).catch(() => {}), 864e5); t.unref && t.unref(); }
 install({});
 
-module.exports = { fold, resolve, aliases, mentions, searchNames, load, install, start, stats: () => ({ teams: teams.length, builtAt }) };
+/// Build 27: the display names of every team the index lists for a league (news relevance).
+function teamsOf(league) { return teams.filter((t) => t.leagues && t.leagues.has(league)).map((t) => t.display); }
+module.exports = { fold, resolve, aliases, mentions, namesLeagueTeam, searchNames, teamsOf, load, install, start, stats: () => ({ teams: teams.length, builtAt }) };

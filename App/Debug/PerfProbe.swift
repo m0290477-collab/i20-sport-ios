@@ -392,3 +392,15 @@ enum B25Legacy {
         #endif
     }
 }
+
+/// Build 27: `-legacy27 YES` (debug only) keeps build 26's photo sizes (relay s 500 / l 1280 copies, no server resize,
+/// no rail look-ahead) for before/after image numbers.
+enum B27Legacy {
+    nonisolated static var on: Bool {
+        #if DEBUG
+        UserDefaults.standard.bool(forKey: "legacy27")
+        #else
+        false
+        #endif
+    }
+}

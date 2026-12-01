@@ -105,7 +105,7 @@ struct CoachPage: View {
                         if i > 0 { Rectangle().fill(Theme.hairline).frame(height: 1) }
                         let gf = g["gf"].int ?? 0, ga = g["ga"].int ?? 0
                         PPGameRow(date: PP.iso(g["date"].string), crest: g["opponentCrest"].url, opponent: g["opponent"].string ?? "", home: g["home"].bool, extra: g["league"].string.map(L.s),
-                                  score: "\(gf)–\(ga)", pill: (gf > ga ? L.s("W") : gf == ga ? L.s("D") : L.s("L"), gf > ga ? ResultTone.winColor : gf == ga ? ResultTone.drawColor : ResultTone.lossColor)) {
+                                  score: "\(gf)–\(ga)", pill: (gf > ga ? L.s("W") : gf == ga ? L.s("D") : L.s("L"), gf > ga ? Color(red: 0.3, green: 0.85, blue: 0.5) : gf == ga ? Color.white.opacity(0.6) : Color(red: 1, green: 0.42, blue: 0.35))) {
                             Links.game(date: PP.iso(g["date"].string), team: t, opponent: g["opponent"].string, leagueKey: PP.leagueKey(named: g["league"].string), store: store, router: router)
                         }
                     }

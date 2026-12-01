@@ -136,14 +136,22 @@ actor ImageCache {
         guard s.hasPrefix("https://upload.wikimedia.org/") || s.hasPrefix("https://thumb.wikimedia.org/") else { return nil }
         var allowed = CharacterSet.alphanumerics; allowed.insert(charactersIn: "-._~")
         guard let q = s.addingPercentEncoding(withAllowedCharacters: allowed) else { return nil }
+        // Build 27 (owner: Legends / photos slow): a copy resized on the server to the bucket the view draws
+        // (w = 120…960 px, JPEG ~q78: Puskás cover 395 KB → 39 KB at 500 px); the relay falls back to its s / l copy.
+        if let w = mirrorBucket(maxPixel) { return URL(string: RelayHost.base + "img?s=\(w > 500 ? "l" : "s")&w=\(w)&u=" + q) }
         return URL(string: RelayHost.base + "img?s=\(maxPixel > 600 ? "l" : "s")&u=" + q)
+    }
+    /// The relay's size buckets (server/b12.js WB). Nil above 960 px (hero originals keep the 1280 px copy).
+    nonisolated static func mirrorBucket(_ px: Int) -> Int? {
+        guard !B25Legacy.on, !B27Legacy.on, px <= 960 else { return nil }
+        return [120, 160, 250, 330, 500, 640, 960].first { $0 >= max(px, 1) }
     }
 
     /// Mirrored photos are stored per size class (a small face file must never stand in for a hero portrait).
     private func diskPath(_ url: URL, _ maxPixel: Int) -> URL {
         if ImageCache.sizedURL(url, maxPixel: maxPixel) != url { return file(URL(string: url.absoluteString + "#w\(ImageCache.sizeBucket(maxPixel))") ?? url) }
         return ImageCache.mirrorURL(url, maxPixel: maxPixel) == nil ? file(url)
-            : file(URL(string: url.absoluteString + (maxPixel > 600 ? "#mirror-l" : "#mirror-s")) ?? url)
+            : file(URL(string: url.absoluteString + (ImageCache.mirrorBucket(maxPixel).map { "#mirror-w\($0)" } ?? (maxPixel > 600 ? "#mirror-l" : "#mirror-s"))) ?? url)
     }
 
     /// Build 17 (device: 99 NFL headshots, 26 MB, max decode 120 ms): pictures are asked for at the size they are

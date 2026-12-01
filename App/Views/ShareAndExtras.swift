@@ -203,7 +203,7 @@ struct HeadToHeadCard: View {
                         Text(GameText.shortDate(m.date)).font(.rounded(13, .semibold)).foregroundStyle(Theme.tertiary)
                             .lineLimit(1).minimumScaleFactor(0.8)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                        Text(m.leftSide?.abbreviation ?? "").font(.rounded(14, lt.weight(.semibold))).resultTint(lt)
+                        Text(m.leftSide?.abbreviation ?? "").font(.rounded(14, lt.weight(.semibold))).opacity(lt.opacity)
                             .lineLimit(1).minimumScaleFactor(0.7).frame(width: 39.5, alignment: .trailing)
                         TeamLogo(url: m.leftSide?.logoURL, size: 18, fallbackText: m.leftSide?.abbreviation ?? "").frame(width: 19.5)
                         Group {
@@ -216,7 +216,7 @@ struct HeadToHeadCard: View {
                         .monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
                         .frame(width: 77.5)
                         TeamLogo(url: m.rightSide?.logoURL, size: 18, fallbackText: m.rightSide?.abbreviation ?? "").frame(width: 19.5)
-                        Text(m.rightSide?.abbreviation ?? "").font(.rounded(14, rt.weight(.semibold))).resultTint(rt)
+                        Text(m.rightSide?.abbreviation ?? "").font(.rounded(14, rt.weight(.semibold))).opacity(rt.opacity)
                             .lineLimit(1).minimumScaleFactor(0.7).frame(width: 39.5, alignment: .leading)
                     }
                 }

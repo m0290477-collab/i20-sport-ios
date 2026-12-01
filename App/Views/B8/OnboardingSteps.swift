@@ -18,25 +18,24 @@ struct OnboardStepChrome<Content: View>: View {
     var showsSearch: Bool = true
     var footer: String? = nil
     var total: Int = 4
+    /// Build 27 (owner IMG_9072: the league list sat at the bottom under a big empty gradient): short lists (leagues,
+    /// ~120 rows) are a plain VStack — a LazyVStack left rows above the scroll position unbuilt after the keyboard
+    /// went away — and every step opens at its top, title under the progress bar.
+    var lazy: Bool = true
     @ViewBuilder var content: () -> Content
     @FocusState private var searching: Bool
 
     var body: some View {
         ScrollView(showsIndicators: false) {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                // The title scrolls away with the list; only back · progress · Skip stay pinned (on a solid bar).
-                VStack(spacing: 3.5) {
-                    Text(title).font(.rounded(30, .heavy)).multilineTextAlignment(.center)
-                    Text(subtitle).font(.rounded(15, .medium)).foregroundStyle(Theme.secondary).multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.top, 5.5).padding(.bottom, 7.5)
-                content()
+            Group {
+                if lazy { LazyVStack(alignment: .leading, spacing: 0) { stack } }
+                else { VStack(alignment: .leading, spacing: 0) { stack } }
             }
+                .frame(maxWidth: .infinity, alignment: .top)
                 .padding(.horizontal, 14.5)
                 .padding(.bottom, 21.5)
         }
+        .defaultScrollAnchor(.top)
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(spacing: 9) {
@@ -96,6 +95,20 @@ struct OnboardStepChrome<Content: View>: View {
     }
 }
 
+extension OnboardStepChrome {
+    @ViewBuilder fileprivate var stack: some View {
+        // The title scrolls away with the list; only back · progress · Skip stay pinned (on a solid bar).
+        VStack(spacing: 3.5) {
+            Text(title).font(.rounded(30, .heavy)).multilineTextAlignment(.center)
+            Text(subtitle).font(.rounded(15, .medium)).foregroundStyle(Theme.secondary).multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 5.5).padding(.bottom, 7.5)
+        content()
+    }
+}
+
 /// Section label inside a step list.
 struct OnboardSection: View {
     let title: String
@@ -130,7 +143,7 @@ struct LeaguePickStep: View {
         let list = leagues
         OnboardStepChrome(step: 1, title: L.s("Pick your leagues"), subtitle: L.s("Star every league you want on Home. You can change it any time."),
                           count: store.prefs.followedLeagues.count, nextTitle: L.s("Next"), query: $query, prompt: L.s("Search leagues"),
-                          onBack: onBack, onSkip: onSkip, onNext: onNext) {
+                          onBack: onBack, onSkip: onSkip, onNext: onNext, lazy: false) {
             if list.isEmpty {
                 Text(L.s("No leagues found")).font(.rounded(17, .semibold)).foregroundStyle(Theme.secondary)
                     .frame(maxWidth: .infinity).padding(.vertical, 36)

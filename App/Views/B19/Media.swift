@@ -257,7 +257,11 @@ struct TeamVideosCard: View {
     var teamId: String = ""
     /// Build 21: skeleton until the first answer, then this line when there is nothing (nil = hide when empty).
     var emptyText: String? = nil
+    /// Build 27 (owner IMG_9078 / IMG_9080, News screen): a section with nothing to show disappears — no "nothing"
+    /// line, and its skeleton only for the first ~4 s (a league whose answer never comes is dropped, not left loading).
+    var collapse = false
     @State private var media = MediaStore.shared
+    @State private var gaveUp = false
     var body: some View {
         let key = MediaStore.teamKey(leagueKey, teamName)
         let list = (media.videos[key] ?? []).filter { !media.blocked.contains($0.id) }
@@ -297,7 +301,11 @@ struct NewsCard: View {
     /// Build 21: draw a skeleton until the first real answer, then this line when the answer was empty
     /// (nil = draw nothing when empty, as before).
     var emptyText: String? = nil
+    /// Build 27 (owner IMG_9078 / IMG_9080, News screen): a section with nothing to show disappears — no "nothing"
+    /// line, and its skeleton only for the first ~4 s (a league whose answer never comes is dropped, not left loading).
+    var collapse = false
     @State private var media = MediaStore.shared
+    @State private var gaveUp = false
     static func key(_ leagueKey: String, _ names: [String], path: String = "x/news") -> String {
         "n|" + leagueKey + "|" + names.joined(separator: ",") + (path == "x/news" ? "" : "|" + path)
     }
@@ -305,7 +313,12 @@ struct NewsCard: View {
         let key = Self.key(leagueKey, names, path: path)
         let list = media.news[key] ?? []
         VStack(spacing: 0) {   // b25: a real view, so .task runs even while empty
-            if list.isEmpty, let emptyText {
+            if list.isEmpty, collapse {
+                if !media.hasAnswered(news: key) && !gaveUp {
+                    SkeletonCard(lines: 3)
+                        .task(id: key) { try? await Task.sleep(for: .seconds(4)); if !Task.isCancelled { withAnimation(.easeOut(duration: 0.2)) { gaveUp = true } } }
+                }
+            } else if list.isEmpty, let emptyText {
                 if media.hasAnswered(news: key) {
                     VStack(alignment: .leading, spacing: 6) {
                         V2CardHeader(symbol: "newspaper.fill", tint: DS.mint, title: title)
@@ -359,12 +372,44 @@ struct NewsCard: View {
                 // Build 25 (owner IMG_9052): a 240 px JPEG from our server (~5–13 KB instead of the publisher's
                 // 90–510 KB original), asked for at once at a fixed size (no wait for the first layout), the original
                 // only as a fallback. Every list warms its thumbnails as soon as it arrives (NewsThumbs.warm).
-                CachedImage(urls: NewsThumbs.urls(t), contentMode: .fill, maxPixel: NewsThumbs.px) { Rectangle().fill(Color.white.opacity(0.06)) }
-                    .frame(width: 75.5, height: 50.5).clipShape(RoundedRectangle(cornerRadius: 7.5, style: .continuous))
+                NewsThumbView(thumb: t)
             }
         }
         .padding(.vertical, 9)
         .contentShape(Rectangle())
+    }
+}
+
+/// Build 27 (owner IMG_9079: Ligue 1 rows showed empty grey boxes): a 240 px server copy, the original only as a
+/// fallback; while it loads the slot is empty (no grey box), and a picture that can't load takes no room at all
+/// (the headline then runs the full width).
+struct NewsThumbView: View {
+    let thumb: URL
+    @State private var img: UIImage?
+    @State private var failed = false
+    var body: some View {
+        let urls = NewsThumbs.urls(thumb)
+        let ready = img ?? urls.lazy.compactMap { ImageCache.shared.cached($0, maxPixel: NewsThumbs.px) }.first
+        Group {
+            if let ready {
+                Color.clear.overlay { Image(uiImage: ready).resizable().interpolation(.high).scaledToFill() }.clipped()
+                    .frame(width: 75.5, height: 50.5).clipShape(RoundedRectangle(cornerRadius: 7.5, style: .continuous))
+                    .transition(.opacity)
+            } else if !failed {
+                Color.clear.frame(width: 75.5, height: 50.5)
+            }
+        }
+        .task(id: thumb) {
+            guard ready == nil else { return }
+            for u in urls {
+                if let x = await ImageCache.shared.image(u, maxPixel: NewsThumbs.px) {
+                    if !Task.isCancelled { withAnimation(.easeOut(duration: 0.2)) { img = x } }
+                    return
+                }
+                if Task.isCancelled { return }
+            }
+            if !Task.isCancelled { withAnimation(.easeOut(duration: 0.2)) { failed = true } }
+        }
     }
 }
 

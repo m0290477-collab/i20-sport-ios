@@ -90,15 +90,14 @@ struct MyTeamsSummaryCard: View {
     private func formChip(_ r: Result) -> some View {
         let (txt, col): (String, Color) = {
             switch r {
-            case .w: return (L.s("W"), ResultTone.winColor)
-            case .d: return (L.s("D"), ResultTone.drawColor)
-            case .l: return (L.s("L"), ResultTone.lossColor)
+            case .w: return (L.s("W"), DS.mint)
+            case .d: return (L.s("D"), DS.mist)
+            case .l: return (L.s("L"), DS.coralText)
             }
         }()
-        // Build 25 (owner IMG_9066): solid result chips in the app-wide W / L / D colours.
-        return Text(txt).font(.system(size: 10, weight: .heavy)).foregroundStyle(DS.night)
-            .frame(minWidth: 17, minHeight: 17)
-            .background(RoundedRectangle(cornerRadius: 4.5, style: .continuous).fill(col))
+        return Text(txt).font(.system(size: 9.5, weight: .heavy)).foregroundStyle(col)
+            .frame(width: 16.5, height: 16.5)
+            .background(RoundedRectangle(cornerRadius: 4.5, style: .continuous).fill(col.opacity(0.16)))
     }
 
     private func lastLine(_ t: FollowedTeam, _ g: Game) -> String {

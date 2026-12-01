@@ -426,8 +426,7 @@ struct SpoilerScore: View {
     private var label: some View {
         Text(text)
             .font(.system(size: size, weight: t.scoreWeight(.bold), design: .rounded)).monospacedDigit()
-            // Build 25 (owner IMG_9066): winner green, loser muted red, draw amber; `dim` alone keeps the old 45 %.
-            .foregroundStyle(tone.color ?? DS.pearl).opacity(tone.color == nil ? t.opacity : 1)
+            .foregroundStyle(DS.pearl).opacity(t.opacity)
             .lineLimit(1).minimumScaleFactor(0.6)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -535,9 +534,9 @@ struct ToneScore: View {
         if let parts {
             let t = tones ?? ResultTone.pair(text: text)
             HStack(spacing: 0) {
-                Text(parts.0).font(.num(size / DS.k, t.0.scoreWeight(.heavy))).resultTint(t.0)
+                Text(parts.0).font(.num(size / DS.k, t.0.scoreWeight(.heavy))).foregroundStyle(DS.pearl).opacity(t.0.opacity)
                 Text("–").font(.num(size / DS.k, .medium)).foregroundStyle(DS.slate).padding(.horizontal, 2)
-                Text(parts.1).font(.num(size / DS.k, t.1.scoreWeight(.heavy))).resultTint(t.1)
+                Text(parts.1).font(.num(size / DS.k, t.1.scoreWeight(.heavy))).foregroundStyle(DS.pearl).opacity(t.1.opacity)
                 if let extra = parts.2 { Text(" " + extra).font(.num(size / DS.k * 0.7, .semibold)).foregroundStyle(DS.mist) }
             }
             .monospacedDigit().lineLimit(1).fixedSize()

@@ -7,8 +7,6 @@ struct GameRow: View {
     var showLeagueLabel: Bool = false
     /// The section header already shows this note (round/stage shared by every game in the league).
     var hideNote: Bool = false
-    /// Build 25 (owner IMG_9065): inside a day section the banner carries the day; event rows show the time only.
-    var timeOnly: Bool = false
 
     var body: some View { PerfHooks.body("row") { bodyCore } }
 
@@ -16,7 +14,7 @@ struct GameRow: View {
         if game.sport.isTeamSport, game.competitors.count == 2 {
             teamRow
         } else if game.sport == .tennis, game.competitors.count == 2 {
-            TennisRow(game: game, timeOnly: timeOnly)
+            TennisRow(game: game)
         } else {
             eventRow
         }
@@ -79,7 +77,7 @@ struct GameRow: View {
             let tone = hidden ? ResultTone.plain : GameText.tone(c, in: game)
             let name = Text((c.seed.map { $0 + " " } ?? "") + c.shortName)
                 .font(.system(size: 14.0, weight: tone.weight(.medium)))
-                .resultTint(tone)
+                .foregroundStyle(DS.pearl).opacity(tone.opacity)
                 .lineLimit(1).minimumScaleFactor(0.72)
             let record = (game.state == .pre || game.state == .postponed) ? c.record : nil
             // Build 9: a followed team gets a small mint ★ on its crest's corner (never touches the name).
@@ -97,8 +95,6 @@ struct GameRow: View {
             HStack(spacing: 8) {
                 if leading { Spacer(minLength: 0) }
                 if !leading { crest }
-                // Build 25 (owner IMG_9066): W / L / D chip beside the crest in a finished game.
-                if !leading, game.state == .post { ResultChip(tone: tone, size: 10.5) }
                 VStack(alignment: leading ? .trailing : .leading, spacing: 1) {
                     name
                     // Build 24: live extras (possession, timeouts, bonus, red cards, PP) in the room under the name.
@@ -109,7 +105,6 @@ struct GameRow: View {
                         Text(record).font(.num(11.5, .medium)).foregroundStyle(DS.slate).monospacedDigit().lineLimit(1)
                     }
                 }
-                if leading, game.state == .post { ResultChip(tone: tone, size: 10.5) }
                 if leading { crest }
                 if !leading { Spacer(minLength: 0) }
             }
@@ -160,7 +155,7 @@ struct GameRow: View {
                 Spacer()
                 HStack(spacing: 3.5) {
                     if game.isLive { Circle().fill(Theme.live).frame(width: 5.5, height: 5.5) }
-                    Text(game.state == .pre ? (timeOnly ? GameText.time(game.date) : GameText.dayTime(game.date)) : GameText.status(game))
+                    Text(game.state == .pre ? GameText.dayTime(game.date) : GameText.status(game))
                         .font(.rounded(12, .semibold)).foregroundStyle(Theme.secondary)
                 }
             }
@@ -170,12 +165,12 @@ struct GameRow: View {
                 HStack(spacing: 7.5) {
                     if game.competitors.count > 2 { Text("\(idx + 1)").font(.rounded(12, .bold)).foregroundStyle(Theme.tertiary).frame(width: 14.5) }
                     TeamLogo(url: c.headshotURL ?? c.logoURL, size: 23.5, fallbackText: c.abbreviation)
-                    Text(c.displayShort).font(.rounded(16, tone.weight(.medium))).lineLimit(1).resultTint(tone)
+                    Text(c.displayShort).font(.rounded(16, tone.weight(.medium))).lineLimit(1).opacity(tone.opacity)
                     if let r = c.record { Text(r).font(.rounded(12, .medium)).foregroundStyle(Theme.tertiary) }
                     Spacer()
                     if !hidden, game.state != .pre {
                         Text(c.linescores.isEmpty ? (c.score ?? "") : c.linescores.joined(separator: " "))
-                            .font(.num(16, tone.scoreWeight(.bold))).monospacedDigit().resultTint(tone)
+                            .font(.num(16, tone.scoreWeight(.bold))).monospacedDigit().opacity(tone.opacity)
                     } else if hidden, game.state != .pre {
                         I20Icon("eye.slash", size: 10.5, weight: .regular).foregroundStyle(Theme.tertiary)
                     }

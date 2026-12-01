@@ -203,7 +203,7 @@ struct NewsScreen: View {
                 }
                 ForEach(keys, id: \.self) { k in
                     NewsCard(leagueKey: k, names: [], title: LeagueCatalog.league(k)?.name(L.language) ?? L.s("News"),
-                             limit: 6, path: "x/news/latest", emptyText: L.s("No news right now"))
+                             limit: 6, path: "x/news/latest", collapse: true)
                 }
                 Spacer(minLength: DS.S.tabBarClearance)
             }

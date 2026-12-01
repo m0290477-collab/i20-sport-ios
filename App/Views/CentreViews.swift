@@ -40,8 +40,16 @@ private struct LeadersList: View {
                     HStack(spacing: 12.5) {
                         ZStack(alignment: .bottomTrailing) {
                             PPFace(urls: CentrePhoto.url(first.id).map { [$0] } ?? [], name: first.name, size: 86.5, ring: Theme.gold)
-                            TeamLogo(url: first.teamId.flatMap { FMCrest.url($0) }, size: 21.5, fallbackText: "")
-                                .padding(3.5).background(Circle().fill(Color.black.opacity(0.75)))
+                            // Build 27 (owner IMG_9076): the fixtures' own crest (ESPN) first, FotMob's second, nothing at all
+                            // when neither loads (no empty dark dot).
+                            let fc = crestURLs(first)
+                            if !fc.isEmpty {
+                                CachedImage(urls: fc, maxPixel: 96) { Color.clear }
+                                    .frame(width: 21.5, height: 21.5)
+                                    .padding(3.5)
+                                    // the dark disc only behind a crest we know exists (the league's own crest list)
+                                    .background(Circle().fill(Color.black.opacity(hasESPN(first) ? 0.75 : 0)))
+                            }
                         }
                         VStack(alignment: .leading, spacing: 3.0) {
                             Text("#1").font(.rounded(14, .heavy)).foregroundStyle(Theme.gold)
@@ -67,7 +75,8 @@ private struct LeadersList: View {
                         VStack(alignment: .leading, spacing: 1) {
                             Text(p.name).font(.rounded(16, .bold)).lineLimit(1)
                             HStack(spacing: 4.5) {
-                                TeamLogo(url: p.teamId.flatMap { FMCrest.url($0) }, size: 14.5, fallbackText: "")
+                                let pc = crestURLs(p)
+                                if !pc.isEmpty { CachedImage(urls: pc, maxPixel: 96) { Color.clear }.frame(width: 14.5, height: 14.5) }
                                 Text(p.team ?? "").font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary).lineLimit(1)
                             }
                         }
@@ -83,6 +92,29 @@ private struct LeadersList: View {
             }
         }
         .card()
+        .task { if store.teams[leagueKey] == nil { await store.loadTeams(leagueKey) } }
+    }
+
+    /// Build 27: the club's crest from the league's team list (the same ESPN crests the fixtures draw), matched by name,
+    /// then FotMob's crest for the club id the leaders feed gives.
+    private func crestURLs(_ p: CentrePlayer) -> [URL] {
+        var out: [URL] = []
+        if let name = p.team, let t = Self.match(name, store.teams[leagueKey] ?? []), let u = t.logoURL { out += TeamLogo.candidates(u) }
+        if let id = p.teamId, let u = FMCrest.url(id) { out.append(u) }
+        return out
+    }
+    private func hasESPN(_ p: CentrePlayer) -> Bool {
+        guard let name = p.team, let t = Self.match(name, store.teams[leagueKey] ?? []) else { return false }
+        return t.logoURL != nil
+    }
+    static func fold(_ s: String) -> String {
+        let f = s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en")).replacingOccurrences(of: "&", with: "and")
+        return f.split { !$0.isLetter && !$0.isNumber }.filter { !["fc", "afc", "cf", "sc", "the"].contains($0) }.joined(separator: " ")
+    }
+    static func match(_ name: String, _ teams: [TeamInfo]) -> TeamInfo? {
+        let n = fold(name); guard !n.isEmpty else { return nil }
+        if let t = teams.first(where: { fold($0.name) == n || fold($0.shortName) == n }) { return t }
+        return teams.first { let a = fold($0.name), b = fold($0.shortName); return a.hasPrefix(n + " ") || n.hasPrefix(a + " ") || b.hasPrefix(n + " ") || n.hasPrefix(b + " ") }
     }
 
     /// Ties share a rank (6, 6, 6 → 3, 3, 3).

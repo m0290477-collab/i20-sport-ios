@@ -73,18 +73,24 @@ const NEWS = {
     // 2026-11-30 (aliases pass): Bundesliga / Ligue 1 clubs had no publisher naming them; FourFourTwo for wider club coverage
     ['Bulinews', 'https://bulinews.com/rss.xml', ['soccer/ger.1']], ['Get French Football News', 'https://www.getfootballnewsfrance.com/feed/', ['soccer/fra.1']],
     ['FourFourTwo', 'https://www.fourfourtwo.com/feeds.xml']],
-  basketball: [['CBS Sports', 'https://www.cbssports.com/rss/headlines/nba/'], ['Yahoo Sports', 'https://sports.yahoo.com/nba/rss/'],
-    ['RealGM', 'https://www.realgm.com/rss/wiretap/0/0.xml'], ['ClutchPoints', 'https://clutchpoints.com/nba/feed']],
-  football: [['CBS Sports', 'https://www.cbssports.com/rss/headlines/nfl/'], ['Yahoo Sports', 'https://sports.yahoo.com/nfl/rss/'],
-    ['ProFootballTalk', 'https://profootballtalk.nbcsports.com/feed/'], ['ClutchPoints', 'https://clutchpoints.com/nfl/feed']],
-  hockey: [['CBS Sports', 'https://www.cbssports.com/rss/headlines/nhl/'], ['Yahoo Sports', 'https://sports.yahoo.com/nhl/rss/']],
-  baseball: [['CBS Sports', 'https://www.cbssports.com/rss/headlines/mlb/'], ['Yahoo Sports', 'https://sports.yahoo.com/mlb/rss/']],
+  // Build 27 (owner IMG_9080: NBA stories under NCAA Men's Basketball): these feeds are one league each.
+  basketball: [['CBS Sports', 'https://www.cbssports.com/rss/headlines/nba/', ['basketball/nba']], ['Yahoo Sports', 'https://sports.yahoo.com/nba/rss/', ['basketball/nba']],
+    ['RealGM', 'https://www.realgm.com/rss/wiretap/0/0.xml', ['basketball/nba']], ['ClutchPoints', 'https://clutchpoints.com/nba/feed', ['basketball/nba']]],
+  football: [['CBS Sports', 'https://www.cbssports.com/rss/headlines/nfl/', ['football/nfl']], ['Yahoo Sports', 'https://sports.yahoo.com/nfl/rss/', ['football/nfl']],
+    ['ProFootballTalk', 'https://profootballtalk.nbcsports.com/feed/', ['football/nfl']], ['ClutchPoints', 'https://clutchpoints.com/nfl/feed', ['football/nfl']]],
+  hockey: [['CBS Sports', 'https://www.cbssports.com/rss/headlines/nhl/', ['hockey/nhl']], ['Yahoo Sports', 'https://sports.yahoo.com/nhl/rss/', ['hockey/nhl']]],
+  baseball: [['CBS Sports', 'https://www.cbssports.com/rss/headlines/mlb/', ['baseball/mlb']], ['Yahoo Sports', 'https://sports.yahoo.com/mlb/rss/', ['baseball/mlb']]],
 };
 // League words for ranking soccer headlines on a league's general News screen.
 const LEAGUE_KW = {
   'soccer/eng.1': ['premier league'], 'soccer/esp.1': ['la liga', 'laliga'], 'soccer/ita.1': ['serie a'], 'soccer/fra.1': ['ligue 1'], 'soccer/ger.1': ['bundesliga'],
   'soccer/usa.1': ['mls', 'mls cup'], 'soccer/uefa.champions': ['champions league'], 'soccer/uefa.europa': ['europa league'],
   'soccer/uefa.europa.conf': ['conference league'], 'soccer/fifa.world': ['world cup'],
+  // Build 27: US college + pro words (a story must name the league, a team of it, or come from its own feed)
+  'basketball/mens-college-basketball': ['college basketball', 'ncaa tournament', 'march madness', 'final four', 'ncaa men s basketball', 'ncaab'],
+  'basketball/womens-college-basketball': ['women s college basketball', 'ncaaw', 'women s final four'],
+  'football/college-football': ['college football', 'cfp', 'college football playoff', 'heisman', 'ncaaf'],
+  'basketball/nba': ['nba'], 'basketball/wnba': ['wnba'], 'football/nfl': ['nfl'], 'hockey/nhl': ['nhl'], 'baseball/mlb': ['mlb'],
 };
 // Google News search as a last resort when publisher feeds name a team fewer than 3 times. Its feed terms say
 // "personal, non-commercial use"; flip to false to drop it.
@@ -936,12 +942,12 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null, onThumb = 
         const g = await within(newsFeed('Google News', `https://news.google.com/rss/search?q=${encodeURIComponent(q.trim() + ' when:10d')}&hl=en-US&gl=US&ceid=US:en`), 2000);
         items = items.concat(g.filter(fresh).filter((n) => GNEWS_OK.test(n.source) && match({ title: n.title, desc: '' })));
       }
-    } else if (LEAGUE_KW[league]) {
-      const kw = LEAGUE_KW[league]; const own = (NEWS[sport] || []).filter((x) => x[2] && x[2].includes(league)).map((x) => x[0]);
-      const hit = (n) => (n.espnLeague === league || own.includes(n.source) || kw.some((k) => (' ' + fold(n.title + ' ' + n.desc) + ' ').includes(' ' + k + ' ')))
-        && !(isDomestic(league) && n.espnLeague !== league && otherComp(league, n)) && !(n.espnLeague && n.espnLeague !== league);
-      items = items.filter(hit).concat(league === 'soccer/eng.1' ? items.filter((n) => !hit(n) && !['CBS Sports', 'FourFourTwo', ...(NEWS.soccer.filter((x) => x[2]).map((x) => x[0]))].includes(n.source)) : []);
-      if (GNEWS_FALLBACK && items.length < 5) {
+    } else if (league) {
+      // Build 27: the same relevance rule as the newest-first lists (own feed, league words or one of its teams).
+      const own = (NEWS[sport] || []).filter((x) => x[2] && x[2].includes(league)).map((x) => x[0]);
+      const hit = (n) => relevant(league, n, { leagues: own.includes(n.source) ? [league] : null }) && !(n.espnLeague && n.espnLeague !== league);
+      items = items.filter(hit);
+      if (GNEWS_FALLBACK && items.length < 5 && LEAGUE_WORD[league]) {
         const g = await within(newsFeed('Google News', `https://news.google.com/rss/search?q=${encodeURIComponent('"' + LEAGUE_WORD[league] + '" when:3d')}&hl=en-US&gl=US&ceid=US:en`), 2000);
         items = items.concat(g.filter(fresh).filter((n) => GNEWS_OK.test(n.source) && hit(n)));
       }
@@ -960,14 +966,43 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null, onThumb = 
   }
 
   // ── newest-first lists (no team needed) ────────────────────────────────────────────────────────────────────
-  function latestNews(league, limit, since) {
+  /// Build 27 (owner IMG_9078 / IMG_9080: Eintracht / Rangers / Man City under MLS, BBC soccer under NCAA basketball):
+  /// a league's list holds only stories about that league — from a feed that covers only it, naming the league, or
+  /// naming one of its teams — and never a story that names another league's words instead. With nothing relevant
+  /// the list is empty (the app hides that section); there is no fallback to the whole sport any more.
+  const relMemo = new Map();   // league|link → bool
+  function relevant(league, n, f) {
+    const k = league + '|' + n.link; if (relMemo.has(k)) return relMemo.get(k);
+    const t = ' ' + fold(n.title + ' ' + (n.desc || '')) + ' ';
+    const own = LEAGUE_KW[league] || [];
+    const ownWord = own.some((w) => t.includes(' ' + w + ' '));
+    // a league's own feed counts only for the feed's own stories (Yahoo's NBA feed also syndicates BBC items)
+    // Yahoo's league feeds carry general items too (/general/…): only its /nba/ (/nfl/ …) articles are that league's.
+    const YSEG = { 'basketball/nba': 'nba', 'football/nfl': 'nfl', 'hockey/nhl': 'nhl', 'baseball/mlb': 'mlb' };
+    const ySeg = /^https:\/\/sports\.yahoo\.com\//.test(n.link) && YSEG[league];
+    const dedicated = (!!(f && f.leagues && f.leagues.includes(league)) && (!f.src || n.source === f.src) && (!ySeg || n.link.includes('/' + ySeg + '/'))) || n.espnLeague === league;
+    let ok = dedicated || ownWord;
+    // cups (Champions League, World Cup …): only stories that name the competition. Leagues: also a story whose
+    // HEADLINE names one of its teams — not one from another league's own publisher (a Bundesliga site's "Red Bulls").
+    const otherFeed = !!(f && f.leagues && !f.leagues.includes(league));
+    const offPath = ySeg && !n.link.includes('/' + ySeg + '/');   // Yahoo /general/…: only if it names the league
+    if (!ok && !otherFeed && !offPath && !/^soccer\/(uefa|fifa|conmebol|concacaf|afc)\./.test(league)) ok = TA.namesLeagueTeam(n.title, league);
+    // another league named, this one not (a Premier League story that mentions an MLS loanee)
+    if (ok && !ownWord && !dedicated) {
+      const other = Object.entries(LEAGUE_KW).some(([lg, ws]) => lg !== league && lg.split('/')[0] === league.split('/')[0] && !/^soccer\/(uefa|fifa)/.test(lg) && ws.some((w) => t.includes(' ' + w + ' ')));
+      if (other) ok = false;
+    }
+    if (ok && isDomestic(league) && n.espnLeague !== league && otherComp(league, n)) ok = false;
+    relMemo.set(k, ok); if (relMemo.size > 40000) relMemo.clear();
+    return ok;
+  }
+  function latestNews(league, limit, since, extra = []) {
     const sport = league ? String(league).split('/')[0] : '';
     const fs_ = [...polled.values()].filter((f) => f.kind === 'news' && (!sport || f.sport === sport));
     let items = fs_.flatMap((f) => f.items.map((n) => ({ n, f })));
-    if (LEAGUE_KW[league]) {
-      const kw = LEAGUE_KW[league]; const hit = items.filter(({ n, f }) => ((f.leagues && f.leagues.includes(league)) || kw.some((k) => (' ' + fold(n.title + ' ' + n.desc) + ' ').includes(' ' + k + ' ')))
-        && !(isDomestic(league) && otherComp(league, n)));
-      if (hit.length >= 3) items = hit;
+    if (league) {
+      items = items.concat(extra.map((n) => ({ n, f: { sport, leagues: [league] } })));
+      items = items.filter(({ n, f }) => relevant(league, n, f));
     }
     const t = (x) => Date.parse(x.n.published || '') || x.n.seen || 0;
     items.sort((a, b) => t(b) - t(a));
@@ -1129,9 +1164,12 @@ setTimeout(function(){if(!window.YT||!YT.Player)post('error:load')},8000);
         json(res, 200, { news: n }, 'public, max-age=15');
       } catch (e) { log('b20m news', e.message); json(res, 200, { news: [] }, 'no-store'); }
     },
-    'GET /x/news/latest': (req, res, url) => {
+    'GET /x/news/latest': async (req, res, url) => {
       const lim = Math.max(1, Math.min(50, parseInt(url.searchParams.get('limit'), 10) || 20));
-      const n = latestNews(q(url, 'league', 40), lim, q(url, 'since', 40));
+      // Build 27: ESPN's own stories for the competition join the publisher feeds (college / MLS lists had none).
+      const lg = q(url, 'league', 40);
+      const es = lg ? await within(espnNews(lg), 2000) : [];
+      const n = latestNews(lg, lim, q(url, 'since', 40), es);
       etagJson(req, res, { news: n, updated: lastUpdate('news') });
     },
     'GET /x/videos/latest': async (req, res, url) => {

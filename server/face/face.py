@@ -59,6 +59,22 @@ def resize(data, w, h):
     ok, enc = cv2.imencode(".jpg", img, [int(cv2.IMWRITE_JPEG_QUALITY), 80, int(cv2.IMWRITE_JPEG_PROGRESSIVE), 1])
     return enc.tobytes() if ok else None
 
+def fit(data, m, q=78):
+    """Build 27 (owner: Legends photos load slowly): a photo scaled down so its longer side is at most m px (never
+    up), no crop, JPEG progressive. Transparent cut-outs go on the app's card colour."""
+    a = np.frombuffer(data, np.uint8)
+    img = cv2.imdecode(a, cv2.IMREAD_UNCHANGED)
+    if img is None: return None
+    if img.ndim == 2: img = cv2.cvtColor(img, cv2.COLOR_GRAY2BGR)
+    if img.shape[2] == 4:
+        al = img[:, :, 3:4].astype(np.float32) / 255.0
+        img = (img[:, :, :3].astype(np.float32) * al + 18 * (1 - al)).astype(np.uint8)
+    H0, W0 = img.shape[:2]
+    s = min(1.0, m / float(max(W0, H0)))
+    if s < 1: img = cv2.resize(img, (max(1, int(round(W0 * s))), max(1, int(round(H0 * s)))), interpolation=cv2.INTER_AREA)
+    ok, enc = cv2.imencode(".jpg", img, [int(cv2.IMWRITE_JPEG_QUALITY), q, int(cv2.IMWRITE_JPEG_PROGRESSIVE), 1])
+    return enc.tobytes() if ok else None
+
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def do_POST(self):
@@ -67,6 +83,14 @@ class H(BaseHTTPRequestHandler):
             self.send_response(404); self.end_headers(); return
         q = urllib.parse.parse_qs(p.query)
         try:
+            if q.get("fit"):
+                m = max(32, min(1600, int(q["fit"][0])))
+                n = int(self.headers.get("Content-Length") or 0)
+                if n <= 0 or n > 12_000_000: raise ValueError("size")
+                out = fit(self.rfile.read(n), m)
+                if not out: raise ValueError("decode")
+                self.send_response(200); self.send_header("Content-Type", "image/jpeg"); self.send_header("Content-Length", str(len(out))); self.end_headers()
+                self.wfile.write(out); return
             w = max(16, min(640, int((q.get("w") or ["240"])[0]))); h = max(16, min(640, int((q.get("h") or ["160"])[0])))
             n = int(self.headers.get("Content-Length") or 0)
             if n <= 0 or n > 8_000_000: raise ValueError("size")

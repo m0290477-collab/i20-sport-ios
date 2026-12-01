@@ -413,16 +413,12 @@ struct ScoreboardPage: View {
             .padding(.horizontal, 14.5)
             .h3Segment(.middle)
         } else {
-            // Build 24 (owner IMG_9045): a list that spans several days gets a header per day. Build 25 (owner IMG_9065):
-            // a large two-line banner per day, each day its own colour across the section; rows show the time only.
-            let days = DayGroups.indices(games)
-            let grouped = (day == .upcoming || day == .yesterday) && !games.isEmpty   // b24 QA: one-day lists (UCL Tue) get their header too
+            // Build 27 (owner, after trying day sections): one continuous list again, no day headers or tints; every
+            // upcoming row carries its own date under the kick-off time, bigger and in red (H3GameRow.preSub).
             ForEach(Array(games.enumerated()), id: \.element.id) { i, g in
                 VStack(spacing: 0) {
-                    if grouped, i == 0 || days[i] != days[i - 1] {
-                        DayGroupHeader(date: g.date, first: i == 0)
-                    } else if i > 0 { H3Divider() }
-                    Button { Haptics.select(); router.open(games, at: g) } label: { row(g, showLeague: showLeague, dated: !grouped) }
+                    if i > 0 { H3Divider() }
+                    Button { Haptics.select(); router.open(games, at: g) } label: { row(g, showLeague: showLeague) }
                         .buttonStyle(PressableRowStyle())
                         .modifier(RowStaggerIn(index: i, key: "\(day)|" + g.id))
                         .gameTransitionSource(g.id, ns: gameNS)
@@ -446,8 +442,6 @@ struct ScoreboardPage: View {
                         }
                         .goalHaptic(g, tick: g.state == .pre ? 0 : (store.scoreTick[g.id] ?? 0), on: store.prefs.goalHaptics)
                 }
-                // Build 25 (owner IMG_9065): each day section in its own strong colour (tint + leading strip).
-                .modifier(DaySectionTint(date: grouped ? g.date : nil))
                 // Build 14 (owner: rows ghosted / day switch fades): rows draw at full opacity at once, no rise-and-fade.
                 // Build 20 (owner: more life): only the very first list after launch rises in, staggered, once.
                 .launchStagger(i)
@@ -464,8 +458,6 @@ struct ScoreboardPage: View {
             rowCore(g, showLeague: showLeague, dated: dated)
                 .padding(.top, 10).padding(.bottom, 2)
                 .rivalryGold(r, radius: 16)
-                // Build 25: the classico card keeps its own gold surface over the day-section tint.
-                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(DS.s1))
                 .overlay(alignment: .top) { RivalryChip(rivalry: r).offset(y: -4.5) }
                 .padding(.horizontal, 5.5).padding(.vertical, 7)
         } else {
@@ -476,12 +468,12 @@ struct ScoreboardPage: View {
     @ViewBuilder
     private func rowCore(_ g: Game, showLeague: Bool, dated: Bool = true) -> some View {
         if g.sport.isTeamSport, g.competitors.count == 2 {
-            if B13Legacy.on { H3GameRow(game: g, showDay: day == .upcoming && dated, showLeague: showLeague, hideDate: !dated) }
-            else { H3GameRow(game: g, showDay: day == .upcoming && dated, showLeague: showLeague, hideDate: !dated).equatable() }
+            if B13Legacy.on { H3GameRow(game: g, showDay: day == .upcoming && dated, showLeague: showLeague) }
+            else { H3GameRow(game: g, showDay: day == .upcoming && dated, showLeague: showLeague).equatable() }
         } else if g.sport == .racing, g.competitors.count > 2 {
             H3GridBlock(game: g)
         } else {
-            GameRow(game: g, showLeagueLabel: showLeague, timeOnly: !dated).padding(.horizontal, 16.5)
+            GameRow(game: g, showLeagueLabel: showLeague).padding(.horizontal, 16.5)
         }
     }
 
