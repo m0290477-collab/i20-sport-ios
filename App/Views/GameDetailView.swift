@@ -1139,6 +1139,16 @@ struct GameDetailView: View {
                                 .padding(.horizontal, 9.5).padding(.vertical, 4.0)
                                 .background(Capsule().fill((paused ? GameText.breakAmber : DS.coral).opacity(0.16)))
                                 BreakInfoLines(game: g)
+                                // Soccer gaps #17: a VAR review is running — say so while it runs, not after it lands.
+                                if mc?.pendingVAR == true {
+                                    HStack(spacing: 4.5) {
+                                        EventGlyph(name: "var", size: 13.5)
+                                        Text(L.s("VAR check")).font(.rounded(12, .heavy))
+                                    }
+                                    .foregroundStyle(Theme.gold)
+                                    .padding(.horizontal, 8).padding(.vertical, 3.5)
+                                    .background(Capsule().fill(Theme.gold.opacity(0.16)))
+                                }
                             } else {
                                 Text(GameText.status(g)).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(DS.mist)
                                     .lineLimit(1).minimumScaleFactor(0.6)
@@ -1462,6 +1472,7 @@ extension GameDetailView {
             // Build 18 (owner): one events list (the separate match-flow strip is gone).
             if let m = mc, !hiddenNow, !m.events.isEmpty {
                 EventsListCard(game: g, events: m.events, homeColor: homeColor, awayColor: awayColor)
+                if !m.shootout.isEmpty { ShootoutCard(game: g, kicks: m.shootout) }
             } else if !hiddenNow, let d = detail { KeyMomentsCard(game: g, plays: d.plays, homeColor: homeColor, awayColor: awayColor) }
             // Build 15: never placeholders when the list already knows the game (goals, minute, venue).
             else if detail == nil { BoardFactsCard(game: g, hidden: hiddenNow) }

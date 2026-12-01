@@ -46,6 +46,8 @@ struct MCTopPlayer: Hashable, Identifiable { let id: String; let name: String; l
 struct MCTopScorer: Hashable { let id: String?; let name: String; let goals: Int; let assists: Int; let apps: Int }
 /// Soccer gaps #11: one ready-made stat fact; `home` says which side it belongs to (nil = neutral).
 struct MCInsight: Hashable { let text: String; let home: Bool?; let playerId: String? }
+/// Soccer gaps #13: one penalty-shootout kick (running shootout score when the feed carries it).
+struct MCShootoutKick: Hashable, Identifiable { let id: Int; let player: String?; let isHome: Bool; let scored: Bool; let penHome: Int?; let penAway: Int? }
 struct MCMeeting: Hashable, Identifiable { var id: String { (date?.description ?? "") + home + away }; let date: Date?; let home: String; let away: String; let score: String; let league: String? }
 /// Soccer gaps #14: one match behind a form letter (opponent, score, date, home or away).
 struct MCFormEntry: Hashable { let result: String; let opp: String; let score: String; let date: Date?; let home: Bool }
@@ -87,8 +89,10 @@ struct MatchCenterData: Hashable {
     var topPlayersAway: [MCTopPlayer] = []
     var topScorerHome: MCTopScorer? = nil
     var topScorerAway: MCTopScorer? = nil
+    var pendingVAR = false
+    var shootout: [MCShootoutKick] = []
     var matchId: String? = nil
-    static func == (a: Self, b: Self) -> Bool { a.potmName == b.potmName && a.shots == b.shots && a.topStats == b.topStats && a.events == b.events && a.statGroups == b.statGroups && a.momentum.count == b.momentum.count && a.playerStats == b.playerStats && a.periodStats == b.periodStats && a.attackZones == b.attackZones }
+    static func == (a: Self, b: Self) -> Bool { a.potmName == b.potmName && a.shots == b.shots && a.topStats == b.topStats && a.events == b.events && a.statGroups == b.statGroups && a.momentum.count == b.momentum.count && a.playerStats == b.playerStats && a.periodStats == b.periodStats && a.attackZones == b.attackZones && a.pendingVAR == b.pendingVAR && a.shootout == b.shootout }
     func hash(into h: inout Hasher) { h.combine(potmName); h.combine(shots.count); h.combine(events.count) }
 
     func xg(isHome: Bool) -> Double {
@@ -275,7 +279,13 @@ final class MatchCenterStore {
                 return MCInsight(text: t, home: x["home"].bool, playerId: x["playerId"].string)
             },
             topPlayersHome: topPlayers(j["topPlayers"]["home"]), topPlayersAway: topPlayers(j["topPlayers"]["away"]),
-            topScorerHome: topScorer(j["topScorers"]["home"]), topScorerAway: topScorer(j["topScorers"]["away"]))
+            topScorerHome: topScorer(j["topScorers"]["home"]), topScorerAway: topScorer(j["topScorers"]["away"]),
+            pendingVAR: j["pendingVAR"].bool ?? false,
+            shootout: j["shootout"].array.enumerated().map { (pair: (offset: Int, element: J)) -> MCShootoutKick in
+                let e = pair.element
+                return MCShootoutKick(id: pair.offset, player: e["player"].string, isHome: e["isHome"].bool ?? false,
+                                      scored: e["scored"].bool ?? false, penHome: e["penScore"][0].int, penAway: e["penScore"][1].int)
+            })
     }
 }
 

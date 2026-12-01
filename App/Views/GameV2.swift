@@ -297,6 +297,30 @@ struct TopPlayersCard: View {
     }
 }
 
+/// Soccer gaps #13: the shootout, kick by kick, for cup matches that went to penalties.
+struct ShootoutCard: View {
+    let game: Game
+    let kicks: [MCShootoutKick]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            V2CardHeader(symbol: "target", tint: Theme.brand, title: L.s("Penalty shootout")).padding(.bottom, 7.5)
+            ForEach(kicks) { k in
+                HStack(spacing: 9) {
+                    EventGlyph(name: k.scored ? "pen_goal" : "pen_miss", size: 19.5).frame(width: 19.5)
+                    Text(k.player ?? "").font(.rounded(15, .bold)).lineLimit(1)
+                    Spacer(minLength: 4)
+                    if let h = k.penHome, let a = k.penAway { Text("\(h)–\(a)").font(.num(15, .heavy)).monospacedDigit() }
+                    if let team = k.isHome ? game.home : game.away { TeamLogo(url: team.logoURL, size: 19.5, fallbackText: team.abbreviation) }
+                }
+                .padding(.vertical, 9).padding(.horizontal, 7.5)
+                Rectangle().fill(Theme.hairline).frame(height: 1)
+            }
+        }
+        .environment(\.layoutDirection, .leftToRight)
+        .card()
+    }
+}
+
 // MARK: - Event list
 
 struct EventsListCard: View {

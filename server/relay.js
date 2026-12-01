@@ -941,6 +941,12 @@ function trimMatch(j) {
     // Soccer gaps #20: top-3 rated per side + each club's season top scorer.
     topPlayers: { home: (mf.topPlayers?.homeTopPlayers || []).slice(0, 3).map(topPlayerOf), away: (mf.topPlayers?.awayTopPlayers || []).slice(0, 3).map(topPlayerOf) },
     topScorers: { home: topScorerOf(mf.topScorers?.homePlayer), away: topScorerOf(mf.topScorers?.awayPlayer) },
+    // Soccer gaps #17: a VAR review is running right now (the settled decisions already ride the events list).
+    pendingVAR: !!j.hasPendingVAR,
+    // Soccer gaps #13: penalty-shootout kicks for cup matches (null in league payloads — nil-tolerant both sides).
+    shootout: (mf.events?.penaltyShootoutEvents || []).map((e) => ({ player: e.nameStr || e.player?.name || null, isHome: !!e.isHome,
+      scored: e.type === 'Goal' || e.scored === true || /goal/i.test(e.shotResult || ''),
+      penScore: Array.isArray(e.penShootoutScore) ? e.penShootoutScore : null })),
     zones: c.attackingZones ? { home: zoneLine(c.attackingZones.home), away: zoneLine(c.attackingZones.away) } : null,
   };
 }
