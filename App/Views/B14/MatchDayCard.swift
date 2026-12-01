@@ -41,7 +41,9 @@ struct LiveGlowBorder: View {
             .opacity(reduceMotion || paused ? 0.6 : (on ? 0.95 : 0.35))
             .shadow(color: DS.coral.opacity(reduceMotion || paused ? 0 : (on ? 0.35 : 0)), radius: 8)
             .allowsHitTesting(false)
-            .onAppear { guard !reduceMotion, !paused else { return }; withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true)) { on = true } }
+            // Perf-rocket5: same heat gate as LiveDot — no endless animation while the device is hot or in
+            // Low Power (build 14 policy); the edge just holds its dim state, like a break does.
+            .onAppear { guard !reduceMotion, !paused, !Heat.constrained else { return }; withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true)) { on = true } }
     }
 }
 
