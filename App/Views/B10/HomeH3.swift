@@ -98,6 +98,8 @@ struct H3LeagueHeader: View {
     var glyph: String? = nil
     var live: Int = 0
     var subtitle: String? = nil
+    /// Build 29 (item 10): the pinned golden-games section (crown in champagne; opens the first game's league).
+    var featured: Bool = false
     var body: some View {
         let def = LeagueCatalog.league(leagueKey)
         Button {
@@ -105,7 +107,9 @@ struct H3LeagueHeader: View {
             if glyph != nil { router.go(.myTeams) } else { router.go(.league(leagueKey)) }
         } label: {
             HStack(spacing: 9) {
-                if let glyph {
+                if featured {
+                    Image(systemName: "crown.fill").font(.system(size: 15.5, weight: .bold)).foregroundStyle(Rivalry.gold).frame(width: 27, height: 27)
+                } else if let glyph {
                     Glyph(name: glyph, size: 19.5).foregroundStyle(DS.champagne).frame(width: 27, height: 27)
                 } else {
                     LeagueLogo(league: def, size: 23.5).frame(width: 27, height: 27)

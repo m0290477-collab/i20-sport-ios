@@ -310,7 +310,7 @@ struct ScoreboardPage: View {
 
     /// League sections in the user's order; games appear once (a followed team's game sits under its league;
     /// only followed teams in leagues not on Home get a "My Teams" section).
-    private struct Section: Identifiable { let id: String; let games: [Game]; let mine: Bool }
+    private struct Section: Identifiable { let id: String; let games: [Game]; let mine: Bool; var featured = false }
 
     private var perfName: String {
         switch kind {
@@ -335,13 +335,38 @@ struct ScoreboardPage: View {
         let shown = Set(store.prefs.homeLeagues)
         let extra = store.myTeamsGames(day).filter { !shown.contains($0.leagueKey) }
         if !extra.isEmpty { out.insert(Section(id: "myteams", games: sorted(extra), mine: true), at: 0) }
+        // Build 29 (item 10, owner rule): the day's golden games (great rivalries — El Clásico, derbies …) are pinned
+        // first on Home, above My Teams and every league, in kick-off order, with their gold look. Each game still
+        // appears once. Upcoming spans several days, so there they lead their own day inside each list instead.
+        if day != .upcoming {
+            var seen = Set<String>()
+            let gold = out.flatMap(\.games).filter { Rivalry.of($0) != nil && seen.insert($0.id).inserted }.sorted { $0.date < $1.date }
+            if !gold.isEmpty {
+                let ids = Set(gold.map(\.id))
+                out = out.compactMap { s in
+                    let rest = s.games.filter { !ids.contains($0.id) }
+                    return rest.isEmpty ? nil : Section(id: s.id, games: rest, mine: s.mine)
+                }
+                out.insert(Section(id: "featured", games: gold, mine: false, featured: true), at: 0)
+            }
+        }
         return out
     }
 
     /// Live first, then by time (finished games keep their order at the end of a live day).
     private func sorted(_ g: [Game]) -> [Game] { PerfHooks.span("list.sort") { sortedCore(g) } }
     private func sortedCore(_ g: [Game]) -> [Game] {
+        // Build 29 (item 10): golden games lead their own day (kick-off order among them); days keep their order.
+        let gold = Set(g.lazy.filter { Rivalry.of($0) != nil }.map(\.id))
+        let cal = Calendar.current
         func before(_ a: Game, _ b: Game) -> Bool {
+            if !gold.isEmpty {
+                let da = cal.startOfDay(for: a.date), db = cal.startOfDay(for: b.date)
+                if da != db { return da < db }
+                let ga = gold.contains(a.id), gb = gold.contains(b.id)
+                if ga != gb { return ga }
+                if ga { return a.date < b.date }
+            }
             if a.isLive != b.isLive { return a.isLive }
             return a.date < b.date
         }
@@ -363,14 +388,17 @@ struct ScoreboardPage: View {
                 // clear gap, its header on a lighter band. The last card is closed by the shared bottom piece.
                 ForEach(Array(sections.enumerated()), id: \.element.id) { i, sec in
                     if i > 0 { H3CardBreak() }
-                    if sec.mine {
+                    if sec.featured {
+                        H3LeagueHeader(leagueKey: sec.games.first?.leagueKey ?? "", title: L.s("Featured"), live: sec.games.filter(\.isLive).count,
+                                       featured: true).h3LeagueHead("")
+                    } else if sec.mine {
                         H3LeagueHeader(leagueKey: sec.games.first?.leagueKey ?? "", title: L.s("My Teams"), glyph: "star_on",
                                        live: sec.games.filter(\.isLive).count).h3LeagueHead("")
                     } else {
                         H3LeagueHeader(leagueKey: sec.id, live: sec.games.filter(\.isLive).count,
                                        subtitle: Self.commonNote(sec.games)).h3LeagueHead(sec.id)
                     }
-                    rows(sec.games, showLeague: sec.mine)
+                    rows(sec.games, showLeague: sec.mine || sec.featured)
                 }
             }
         case .myTeams:
