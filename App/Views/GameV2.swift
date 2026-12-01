@@ -743,7 +743,19 @@ struct H2HV2: View {
             }
             if let ms = mc?.h2hMatches, !ms.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
-                    V2CardHeader(symbol: "clock.arrow.circlepath", tint: Theme.brand, title: L.s("Last 5 meetings")).padding(.bottom, 7.5)
+                    V2CardHeader(symbol: "clock.arrow.circlepath", tint: Theme.brand, title: L.s("Previous meetings")).padding(.bottom, 7.5)
+                    if let n = mc?.nextMeeting {
+                        HStack(spacing: 7.5) {
+                            Text(n.date.map { $0.formatted(.dateTime.month(.abbreviated).day().year().locale(L.language.locale)) } ?? "").font(.rounded(13, .semibold))
+                                .foregroundStyle(Theme.tertiary).frame(width: 86.5, alignment: .leading)
+                            Text(ClubName.short(n.home, game: game)).font(.rounded(15, .semibold)).lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity, alignment: .trailing)
+                            Text(L.s("Next")).font(.rounded(11, .heavy)).foregroundStyle(.black)
+                                .padding(.horizontal, 7).frame(height: 20).background(Capsule().fill(Theme.gold)).frame(width: 50.5)
+                            Text(ClubName.short(n.away, game: game)).font(.rounded(15, .semibold)).lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .padding(.vertical, 10)
+                        Rectangle().fill(Theme.hairline).frame(height: 1)
+                    }
                     ForEach(ms) { m in
                         let t = ResultTone.pair(text: m.score)
                         HStack(spacing: 7.5) {
@@ -765,8 +777,8 @@ struct H2HV2: View {
             if let f = mc?.form, f.count == 2, !f[0].isEmpty {
                 VStack(alignment: .leading, spacing: 10.5) {
                     V2CardHeader(symbol: "flame.fill", tint: Color(red: 1, green: 0.62, blue: 0.2), title: L.s("Form going in"), trailing: L.s("Last 5, newest first"))
-                    formRow(game.home, f[0])
-                    formRow(game.away, f[1])
+                    formBlock(game.home, f[0])
+                    formBlock(game.away, f[1])
                 }
                 .environment(\.layoutDirection, .leftToRight)
                 .card()
@@ -779,6 +791,24 @@ struct H2HV2: View {
             Text(t).font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary).lineLimit(1)
         }
         .frame(maxWidth: .infinity)
+    }
+    /// Soccer gaps #14: the form chips, then the matches behind them (opponent, score, date).
+    private func formBlock(_ c: Competitor?, _ entries: [MCFormEntry]) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            formRow(c, entries.map(\.result))
+            ForEach(Array(entries.enumerated()), id: \.offset) { _, e in
+                HStack(spacing: 7.5) {
+                    Text(L.s(e.result)).font(.rounded(11, .heavy)).foregroundStyle(.white).frame(width: 21, height: 21)
+                        .background(RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .fill(e.result == "W" ? Color(red: 0.13, green: 0.62, blue: 0.36) : e.result == "L" ? Color(red: 0.86, green: 0.24, blue: 0.22) : Color.white.opacity(0.25)))
+                    Text(ClubName.short(e.opp, game: game)).font(.rounded(14, .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(e.home ? L.s("home") : L.s("away")).font(.rounded(11.5, .medium)).foregroundStyle(Theme.tertiary).lineLimit(1)
+                    Spacer(minLength: 4)
+                    Text(e.score.replacingOccurrences(of: " - ", with: "–")).font(.num(14, .bold)).monospacedDigit()
+                    Text(e.date.map { $0.formatted(.dateTime.month(.abbreviated).day().locale(L.language.locale)) } ?? "").font(.rounded(12, .medium)).foregroundStyle(Theme.tertiary).frame(width: 52, alignment: .trailing)
+                }
+            }
+        }
     }
     private func formRow(_ c: Competitor?, _ f: [String]) -> some View {
         Group {

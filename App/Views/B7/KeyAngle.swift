@@ -17,8 +17,8 @@ enum KeyAngle {
         var lines: [String] = []
         var scored: [(Double, String)] = []
         if let f = mc?.form, f.count == 2 {
-            let hw = f[0].prefix(5).filter { $0 == "W" }.count, aw = f[1].prefix(5).filter { $0 == "W" }.count
-            let hl = f[0].prefix(5).filter { $0 == "L" }.count, al = f[1].prefix(5).filter { $0 == "L" }.count
+            let hw = f[0].prefix(5).filter { $0.result == "W" }.count, aw = f[1].prefix(5).filter { $0.result == "W" }.count
+            let hl = f[0].prefix(5).filter { $0.result == "L" }.count, al = f[1].prefix(5).filter { $0.result == "L" }.count
             lines.append(L.f("%@ won %d of their last 5, %@ won %d.", h.shortName, hw, a.shortName, aw))
             let gap = Double(abs(hw - aw))
             if gap >= 2 {

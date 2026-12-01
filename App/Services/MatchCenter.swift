@@ -47,6 +47,8 @@ struct MCTopScorer: Hashable { let id: String?; let name: String; let goals: Int
 /// Soccer gaps #11: one ready-made stat fact; `home` says which side it belongs to (nil = neutral).
 struct MCInsight: Hashable { let text: String; let home: Bool?; let playerId: String? }
 struct MCMeeting: Hashable, Identifiable { var id: String { (date?.description ?? "") + home + away }; let date: Date?; let home: String; let away: String; let score: String; let league: String? }
+/// Soccer gaps #14: one match behind a form letter (opponent, score, date, home or away).
+struct MCFormEntry: Hashable { let result: String; let opp: String; let score: String; let date: Date?; let home: Bool }
 struct MCReferee: Hashable { let name: String; let country: String?; let matches: Int?; let yellows: Double?; let yellowsAvg: Double?; let yellowsFill: Double?
     let fouls: Double?; let foulsAvg: Double?; let foulsFill: Double?; let reds: Int?; let penalties: Int? }
 struct MCInfo: Hashable { let venue: String?; let city: String?; let capacity: Int?; let attendance: Int?; let kickoff: Date?; let referee: MCReferee?
@@ -67,7 +69,8 @@ struct MatchCenterData: Hashable {
     var h2h: [Int]?
     var statGroups: [MCStatGroup] = []
     var h2hMatches: [MCMeeting] = []
-    var form: [[String]] = []          // [home last 5, away last 5]
+    var form: [[MCFormEntry]] = []     // [home last 5, away last 5]
+    var nextMeeting: MCMeeting? = nil
     var info: MCInfo? = nil
     var weather: MCWeather? = nil
     var homeCoach: String? = nil
@@ -175,7 +178,15 @@ final class MatchCenterStore {
             let d: Date? = m["utc"].string.flatMap { MCDate.parse($0) }
             return MCMeeting(date: d, home: m["home"].string ?? "", away: m["away"].string ?? "", score: m["score"].string ?? "", league: m["league"].string)
         }
-        let form: [[String]] = j["form"].array.map { (f: J) -> [String] in f.array.compactMap { $0.string } }
+        let form: [[MCFormEntry]] = j["form"].array.map { (f: J) -> [MCFormEntry] in
+            f.array.map { (e: J) -> MCFormEntry in
+                MCFormEntry(result: e["r"].string ?? "", opp: e["opp"].string ?? "", score: e["score"].string ?? "",
+                            date: e["date"].string.flatMap { MCDate.parse($0) }, home: e["home"].bool ?? false)
+            }
+        }
+        let nextMeeting: MCMeeting? = j["nextMeeting"].exists ? MCMeeting(date: j["nextMeeting"]["utc"].string.flatMap { MCDate.parse($0) },
+                                                                          home: j["nextMeeting"]["home"].string ?? "", away: j["nextMeeting"]["away"].string ?? "",
+                                                                          score: "", league: j["nextMeeting"]["league"].string) : nil
         func period(_ p: J) -> MCPeriodStats {
             MCPeriodStats(topStats: p["topStats"].array.map { MCStat(key: $0["key"].string ?? "", title: $0["title"].string ?? "", home: $0["home"].string ?? "", away: $0["away"].string ?? "") },
                           statGroups: p["statGroups"].array.map { (g: J) -> MCStatGroup in
@@ -254,7 +265,7 @@ final class MatchCenterStore {
             topStats: j["topStats"].array.map { MCStat(key: $0["key"].string ?? "", title: $0["title"].string ?? "", home: $0["home"].string ?? "", away: $0["away"].string ?? "") },
             events: events,
             home: side(j["home"]), away: side(j["away"]), h2h: j["h2h"].array.compactMap(\.int),
-            statGroups: statGroups, h2hMatches: meetings, form: form, info: info, weather: weather,
+            statGroups: statGroups, h2hMatches: meetings, form: form, nextMeeting: nextMeeting, info: info, weather: weather,
             homeCoach: j["coaches"]["home"].string, awayCoach: j["coaches"]["away"].string,
             homeCoachInfo: coach(j["coachInfo"]["home"]), awayCoachInfo: coach(j["coachInfo"]["away"]),
             homeSquad: squad(j["squadInfo"]["home"]), awaySquad: squad(j["squadInfo"]["away"]),

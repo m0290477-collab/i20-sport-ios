@@ -859,7 +859,12 @@ function trimMatch(j) {
   const ref = ib.Referee || null;
   const rstat = (t) => (ref?.stats || []).find((x) => x.type === t) || null;
   const statRows = (g) => (g.stats || []).filter((x) => x.type !== 'title' && Array.isArray(x.stats)).map((x) => ({ key: x.key, title: x.title, home: String(x.stats?.[0] ?? ''), away: String(x.stats?.[1] ?? '') }));
-  const form = (mf.teamForm || []).map((arr) => (arr || []).slice(0, 5).map((f) => f.resultString));
+  // Soccer gaps #14: form entries carry the match behind each letter (opponent, score, date, venue).
+  const form = (mf.teamForm || []).map((arr) => (arr || []).slice(0, 5).map((f) => {
+    const ourHome = f.home?.isOurTeam === true;
+    return { r: f.resultString || '', opp: (ourHome ? f.away?.name : f.home?.name) || '', score: f.score || '',
+      date: fmDate(f.date?.utcTime || f.tooltipText?.utcTime), home: ourHome };
+  }));
   // Soccer gaps #20: one side's season top scorer line (name + goals / assists / appearances).
   const topScorerOf = (p) => p ? { id: p.playerId ?? null, name: p.fullName || '', goals: p.stats?.goals ?? 0, assists: p.stats?.goalAssist ?? 0, apps: p.stats?.gamesPlayed ?? 0 } : null;
   const topPlayerOf = (p) => ({ id: p.playerId ?? null, name: p.name?.fullName || '', rating: typeof p.playerRating === 'number' ? p.playerRating : null, pos: p.positionLabel?.label || null });
@@ -912,7 +917,10 @@ function trimMatch(j) {
     squadInfo: { home: squadOf(lu.homeTeam), away: squadOf(lu.awayTeam) },
     hasVideo: !!(mf.highlights && /youtube\.com\/watch\?v=/.test(mf.highlights.url || '')),
     h2h: c.h2h?.summary || null,
-    h2hMatches: (c.h2h?.matches || []).filter((m) => m.status?.finished).slice(0, 5).map((m) => ({ utc: fmDate(m.status?.utcTime || m.time?.utcTime), home: m.home?.name, away: m.away?.name, score: m.status?.scoreStr || '', league: m.league?.name })),
+    h2hMatches: (c.h2h?.matches || []).filter((m) => m.status?.finished).slice(0, 10).map((m) => ({ utc: fmDate(m.status?.utcTime || m.time?.utcTime), home: m.home?.name, away: m.away?.name, score: m.status?.scoreStr || '', league: m.league?.name })),
+    // Soccer gaps #21: the next meeting between the two, when the payload lists one.
+    nextMeeting: (() => { const m = (c.h2h?.matches || []).find((x) => !x.status?.finished && !x.status?.cancelled && !x.status?.started);
+      return m ? { utc: fmDate(m.status?.utcTime || m.time?.utcTime), home: m.home?.name, away: m.away?.name, score: '', league: m.league?.name } : null; })(),
     form,
     info: {
       venue: ib.Stadium?.name || null, city: ib.Stadium?.city || null, capacity: ib.Stadium?.capacity || null, attendance: ib.Attendance || null,
