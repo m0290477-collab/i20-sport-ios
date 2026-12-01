@@ -43,18 +43,20 @@ const CH = {
   LIGUE1: 'UCQsH5XtIc9hONE1BQjucM0g', MLS: 'UCSZbXT5TLLW_i-5W8FZpFsg', UEFA: 'UCyGa1YEx9ST66rYrJTGIKOw',
   FIFA: 'UCpcTrCXblq78GZrTUTLWeBw', NBA: 'UCWJ2lWNubArHWmf3FIHbfcQ', NFL: 'UCDVYQ4Zhbm3S2dlz7P1GBDg',
   NHL: 'UCqFMzb-4AUf6WAIbl132QKA', MLB: 'UCoLrcjPV5PbUrUyXq5mjc_A',
+  RSL: 'UCqXAWrjSgLb0EPa_icPt-pw',   // 2026-12-01: Saudi Pro League (b30saudi.js)
 };
 const LEAGUE_CH = {
   'soccer/eng.1': [CH.PL], 'soccer/esp.1': [CH.LALIGA], 'soccer/ita.1': [CH.SERIEA], 'soccer/fra.1': [CH.LIGUE1], 'soccer/ger.1': [],   // ger.1: club channels only (no verified league id yet)
   'soccer/usa.1': [CH.MLS], 'soccer/uefa.champions': [CH.UEFA], 'soccer/uefa.europa': [CH.UEFA], 'soccer/uefa.europa.conf': [CH.UEFA],
   'soccer/fifa.world': [CH.FIFA], 'basketball/nba': [CH.NBA], 'football/nfl': [CH.NFL], 'hockey/nhl': [CH.NHL], 'baseball/mlb': [CH.MLB],
+  'soccer/ksa.1': [CH.RSL],
 };
 // Build 25 (owner: "every team must have videos"): verified rights-holder / broadcaster channels whose uploads count as
 // official highlights for any league (matched by the channel's exact name AND YouTube's verified badge).
 // Build 25d: the US rights-holder whose highlight uploads usually allow embedding (a search word, not a filter).
 const BCAST_HINT = { 'soccer/eng.1': 'NBC Sports', 'soccer/ita.1': 'CBS Sports Golazo', 'soccer/uefa.champions': 'CBS Sports Golazo', 'soccer/uefa.europa': 'CBS Sports Golazo',
   'soccer/esp.1': 'ESPN FC', 'soccer/ger.1': 'ESPN FC', 'soccer/fra.1': 'beIN SPORTS USA', 'soccer/usa.1': 'MLS', 'basketball/nba': 'NBA', 'hockey/nhl': 'NHL', 'football/nfl': 'NFL', 'baseball/mlb': 'MLB' };
-const BROADCAST = /^(espn fc|espn|espn deportes|espn brasil|cbs sports golazo|cbs sports|cbs sports hq|paramount\+|nbc sports|peacock|tnt sports|tnt sports br|sky sports|sky sports football|sky sports premier league|sky sport|bt sport|dazn|dazn football|dazn españa|dazn espana|dazn italia|dazn deutschland|dazn france|dazn uefa women's champions league|uefa women's champions league|uefa|fox soccer|fox sports|fox sports mx|tudn|tudn usa|univision deportes|telemundo deportes|bein sports|bein sports usa|bein sports france|movistar plus\+|canal\+ sport|canal+ sport|optus sport|apple tv|mls|nwsl|wnba|ncaa|big ten network|acc digital network|sec network|nba|nfl|nhl|mlb|liga mx|liga bbva mx|ligue 1 mcdonald's|bundesliga|eredivisie|liga portugal|liga portugal betclic|roshn saudi league|ssc|shahid|ssc sports|thmanyah sports|ثمانية|espn nl|ziggo sport|eredivisie|sport tv|canal 11|liga portugal betclic|barclays wsl|wsl|the fa wsl|adobe women's fa cup|fifa)$/i;
+const BROADCAST = /^(espn fc|espn|espn deportes|espn brasil|cbs sports golazo|cbs sports|cbs sports hq|paramount\+|nbc sports|peacock|tnt sports|tnt sports br|sky sports|sky sports football|sky sports premier league|sky sport|bt sport|dazn|dazn football|dazn españa|dazn espana|dazn italia|dazn deutschland|dazn france|dazn uefa women's champions league|uefa women's champions league|uefa|fox soccer|fox sports|fox sports mx|tudn|tudn usa|univision deportes|telemundo deportes|bein sports|bein sports usa|bein sports france|movistar plus\+|canal\+ sport|canal+ sport|optus sport|apple tv|mls|nwsl|wnba|ncaa|big ten network|acc digital network|sec network|nba|nfl|nhl|mlb|liga mx|liga bbva mx|ligue 1 mcdonald's|bundesliga|eredivisie|liga portugal|liga portugal betclic|roshn saudi league|ssc|shahid|ssc sports|thmanyah sports|thmanyah|ثمانية|رياضة ثمانية|espn nl|ziggo sport|eredivisie|sport tv|canal 11|liga portugal betclic|barclays wsl|wsl|the fa wsl|adobe women's fa cup|fifa)$/i;
 const WOMEN_LG = /(wchampions|women|womens|nwsl|wnba|fem|\.w\.|^soccer\/eng\.w|wsl|liga\.f|ncaaw|wbb|\bw$)/i;
 const WOMEN_TXT = /\b(women|womens|women's|ladies|femenino|femenil|femení|feminine|féminine|feminin|féminin|frauen|femminile|vrouwen|feminino|uwcl|wsl|nwsl|wnba|liga f|d1 arkema|w\.?s\.?l)\b/i;
 // Words that help YouTube search land on the official uploads.
@@ -62,6 +64,7 @@ const LEAGUE_WORD = {
   'soccer/eng.1': 'Premier League', 'soccer/esp.1': 'LALIGA', 'soccer/ita.1': 'Serie A', 'soccer/fra.1': 'Ligue 1', 'soccer/ger.1': 'Bundesliga', 'soccer/usa.1': 'MLS',
   'soccer/uefa.champions': 'Champions League', 'soccer/uefa.europa': 'Europa League', 'soccer/uefa.europa.conf': 'Conference League',
   'soccer/fifa.world': 'FIFA', 'basketball/nba': 'NBA', 'football/nfl': 'NFL', 'hockey/nhl': 'NHL', 'baseball/mlb': 'MLB',
+  'soccer/ksa.1': 'Saudi Pro League',
 };
 // Publisher feeds per sport (free syndication; headline + link + feed thumbnail only). All answer 200 from the VPS
 // (checked 2026-11-30); ESPN (403), NBA.com/NHL.com/MLB.com/Guardian (403/404) do not.
@@ -102,8 +105,10 @@ const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g,
   .replace(/&amp;/g, '&').replace(/[^a-z0-9& ]/g, ' ').replace(/\s+/g, ' ').trim();
 // Team names: one index for every team the app covers (ESPN names + common names, accent-insensitive) — teamalias.js.
 const TA = require('./teamalias');
+// 2026-12-01: Saudi Pro League clubs are also named in Arabic ("ملخص مباراة الاتحاد 1 × 0 نيوم") — b30saudi.js.
+const SA = require('./b30saudi');
 const aliases = (name, league) => TA.aliases(name, league);
-const mentions = (text, name, league) => TA.mentions(text, name, league);
+const mentions = (text, name, league) => TA.mentions(text, name, league) || SA.mentionsAr(text, (TA.resolve(name, league) || {}).display || name);
 /// A player: full name, or the surname when the item also names the player's team.
 function mentionsPlayer(text, name, teams, league) {
   const t = ' ' + fold(text) + ' '; const f = fold(name); if (!f) return false;
@@ -638,6 +643,8 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null, onThumb = 
     }
     return clubCh.get(fold(team)) || null;
   }, 864e5).catch(() => null);
+  // 2026-12-01: verified SPL club channels (search can't match Arabic channel names to the ESPN name)
+  for (const k of SA.clubChannels()) clubCh.set(fold(k.team), { id: k.id, name: k.name, at: Date.now() });
   function rememberClub(v, team) { const k = fold(team); if (!clubCh.has(k) || clubCh.get(k).id !== v.channelId) { clubCh.set(k, { id: v.channelId, name: v.channel, at: Date.now() }); log('b20m club channel', team, '→', v.channel, v.channelId); } }
 
   // ── Build 25d (owner IMG_9064, Everton 1-1 Liverpool "plays only on YouTube"): embeddability is checked here, ──
@@ -711,7 +718,7 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null, onThumb = 
     const official = new Set(LEAGUE_CH[league] || []);
     const known = (await Promise.all(teams.map((t) => clubChannel(t, league)))).filter(Boolean);
     const [feeds, results] = await Promise.all([
-      Promise.all([...official, ...known.map((k) => k.id)].map((c) => feed(c).catch(() => []))),
+      Promise.all([...official, ...known.map((k) => k.id), ...SA.broadcastFeeds(league)].map((c) => feed(c).catch(() => []))),
       Promise.all(queries.map((qq) => search(qq, sp).catch((e) => { log('b20m search', qq, e.message); return []; }))),
     ]);
     const res = results.flat().filter((v) => v.kind !== 'channel');
@@ -722,14 +729,14 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null, onThumb = 
     const women = WOMEN_LG.test(league) || WOMEN_TXT.test(lname || '');
     for (const v of [...feeds.flat(), ...res]) {
       if (seen.has(v.videoId)) continue;
-      const bc = v.verified && BROADCAST.test(String(v.channel || '').trim());
+      const bc = (v.verified && BROADCAST.test(String(v.channel || '').trim())) || SA.isBroadcastCh(v.channelId);
       if (!(official.has(v.channelId) || clubIds.has(v.channelId) || v.club || bc)) continue;
       // Build 25: a women's league only gets women's videos, a men's league never gets them (same club names).
       const wTxt = WOMEN_TXT.test(v.title + ' ' + (v.channel || ''));
       if (women ? !wTxt : (wTxt && !WOMEN_LG.test(league))) continue;
       v.broadcast = bc && !official.has(v.channelId) && !clubIds.has(v.channelId) && !v.club;
       if (v.len && v.len < 70) continue;          // Shorts / clips under ~a minute
-      if (v.live || SHORTISH.test(v.title + ' ' + v.desc) || NOT_HL.test(v.title) || retro(v.title)) continue;
+      if (v.live || SHORTISH.test(v.title + ' ' + v.desc) || NOT_HL.test(v.title) || retro(v.title) || SA.notHighlightAr(v.title)) continue;
       seen.add(v.videoId); v.league = official.has(v.channelId); all.push(v);
     }
     return all;
@@ -760,7 +767,9 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null, onThumb = 
       const recent = !Number.isFinite(ko) || Date.now() - ko < 25 * 864e5;
       const sp = recent ? 'EgIIBA%253D%253D' : '';
       const sn = (x) => TA.searchNames(x, league).slice(-1)[0];
-      const all = await candidates(league, [home, away], [`${sn(home)} vs ${sn(away)} highlights`, `${W} ${sn(away)} ${sn(home)} highlights`.trim()], sp, lname);
+      const arH = SA.arName(home), arA = SA.arName(away);
+      const all = await candidates(league, [home, away], [`${sn(home)} vs ${sn(away)} highlights`, `${W} ${sn(away)} ${sn(home)} highlights`.trim()]
+        .concat(arH && arA ? [`ملخص مباراة ${arH} ${arA}`] : []), sp, lname);
       pick = all.filter((v) => {
         const t = Date.parse(v.published); const slack = v.approx ? 1.2 * 864e5 : 0;
         if (Number.isFinite(ko) && (t < ko - 2 * 3600000 - slack || t > ko + 5 * 864e5 + slack)) return false;
@@ -777,6 +786,12 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null, onThumb = 
         const t = Date.parse(v.published); if (t < ko - 2 * 3600000 || t > ko + 2 * 864e5) return false;
         const tl = String(v.title).toLowerCase();
         return (mentions(v.title, home, league) || mentions(v.title, away, league)) && days.some((d) => tl.includes(d));
+      })).concat(all.filter((v) => {
+        // 2026-12-01: the Saudi Pro League channel's per-game recaps name one club and no date ("Samu Costa's strike
+        // wins it for Al Nassr"): a recap word, one of the two clubs, published within 3 days of kick-off
+        if (!v.league || league !== SA.LEAGUE || !Number.isFinite(ko) || !SA.isRecap(v.title)) return false;
+        const t = Date.parse(v.published); if (t < ko - 2 * 3600000 || t > ko + 3 * 864e5) return false;
+        return mentions(v.title, home, league) || mentions(v.title, away, league);
       }));
       pick = [...new Map(pick.map((v) => [v.videoId, v])).values()];
       const both = (v) => +(mentions(v.title, home, league) && mentions(v.title, away, league));
@@ -810,6 +825,7 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null, onThumb = 
       const women = WOMEN_LG.test(league) || WOMEN_TXT.test(lname);
       const qs = [`${nm} highlights`, `${nm} ${W} highlights`.trim()];
       if (women && !WOMEN_TXT.test(nm + ' ' + W)) qs.unshift(`${nm} women highlights`);
+      if (SA.arName(team)) qs.push(`ملخص مباراة ${SA.arName(team)}`);
       let all = await candidates(league, [team], qs, 'EgIIBA%253D%253D', lname);
       if (!all.some((v) => mentions(v.title, team, league) || v.club === team)) all = all.concat(await candidates(league, [team], qs.slice(0, 2), '', lname));
       const ok = (v) => (mentions(v.title, team, league) || (v.club === team || clubCh.get(fold(team))?.id === v.channelId));
@@ -1073,7 +1089,7 @@ events:{onReady:function(){post('ready')},onError:function(e){post('error:'+e.da
 setTimeout(function(){if(!window.YT||!YT.Player)post('error:load')},8000);
 </script></body></html>`;
 
-  const canon = (name, league) => { if (!name) return name; const t = TA.resolve(name, league); return t ? t.display : name; };
+  const canon = (name, league) => { if (!name) return name; const t = TA.resolve(name, league); return t ? t.display : (SA.display(name) || name); };
   // Build 24 (owner IMG_9036): phones report embeds that refuse to play (101/150/152/153 …). Server-side playability
   // checks are refused from the VPS (YouTube answers "unavailable" to datacenter IPs), so real phones are the truth.
   // Reported videos go out with embed:false (the app opens YouTube's watch page in-app) and a match / team list puts

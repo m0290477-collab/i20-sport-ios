@@ -83,6 +83,8 @@ const GROUPS = {
     ['los angeles chargers', 'la chargers', 'chargers'], ['new york giants', 'ny giants', 'giants'], ['new york jets', 'ny jets', 'jets'],
   ],
 };
+// Saudi Pro League spellings ("AlHilal", "Diriyah Club", "Al Qadisiyah"), b30saudi.js, 2026-12-01.
+for (const g of require('./b30saudi').groups()) GROUPS.soccer.push(g);
 // Single words that are also everyday English (or a publisher): only count when written with a capital.
 const COMMON = new Set(['nice', 'lens', 'forest', 'villa', 'palace', 'heat', 'magic', 'jazz', 'thunder', 'kings', 'suns', 'nets', 'bulls', 'bucks', 'spurs',
   'wolves', 'giants', 'jets', 'eagles', 'bears', 'lions', 'saints', 'chiefs', 'rams', 'bills', 'colts', 'titans', 'browns', 'packers', 'cardinals',
