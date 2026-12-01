@@ -170,13 +170,28 @@ final class DataStore {
     }
     /// The game as the given board has it (observes only that board).
     func boardGame(_ g: Game, _ day: DayTab) -> Game? {
-        let key = sbKey(g.leagueKey, day)
+        boardGame(g, key: sbKey(g.leagueKey, day))
+    }
+    private func boardGame(_ g: Game, key: String) -> Game? {
         guard let sb = scoreboards[key], let i = boardIndex[key]?[g.id], i < sb.games.count, sb.games[i].id == g.id else { return nil }
         return sb.games[i]
     }
     /// The game as the freshest list has it (today, then yesterday, then upcoming).
     func boardGame(_ g: Game) -> Game? {
         for d in [DayTab.today, .yesterday, .upcoming] { if let x = boardGame(g, d) { return x } }
+        // F3 fix: the tab keys are derived from "now" and roll at midnight, so a game near midnight can
+        // sit in a board no tab currently names — its own day's board before today's load lands, or the
+        // range board yesterday's .upcoming fetch stored under. Probe the keys that are functions of
+        // the game's own scheduled date (the day convention the scoreboard parser buckets games by):
+        // the single-day board for its day, and the 7-day range board that starts on its day (exactly
+        // the key an .upcoming fetch on the day before stored it under).
+        let probed = Set(DayTab.allCases.map { DayTab.cachedDates($0) })
+        let day = ESPNDate.dayKey(g.date)
+        if !probed.contains(day), let x = boardGame(g, key: sbKey(g.leagueKey, dates: day)) { return x }
+        if let end = Calendar.current.date(byAdding: .day, value: 6, to: g.date) {
+            let range = day + "-" + ESPNDate.dayKey(end)
+            if !probed.contains(range), let x = boardGame(g, key: sbKey(g.leagueKey, dates: range)) { return x }
+        }
         return nil
     }
 
