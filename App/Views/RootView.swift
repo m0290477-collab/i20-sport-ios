@@ -449,6 +449,7 @@ struct MainShellScreen: View {
     var body: some View {
         VStack(spacing: 0) {
             MainHeader(ns: pillNS)
+            if router.main == .home { SeasonalBanner() }   // Build 26: seasonal greeting (dismissible)
             if B15Keep.on {
                 // Build 15 (audit #7): Home and the last league page stay alive under a section switch (shown / hidden,
                 // never torn down and rebuilt), so a switch back is one frame. Other sections are built as before.
@@ -496,6 +497,7 @@ struct MainShellScreen: View {
             if l != keptLeagues { keptLeagues = l }
         }
         .animation(B11Legacy.on ? .easeInOut(duration: 0.22) : nil, value: contentID)
+        .overlay { SeasonalParticles(onHome: router.main == .home) }   // Build 26: once per open, a few seconds
         // Build 21: the pill and the menu are one piece of glass drawn over the shell (morph out of / back into the pill).
         .overlayPreferenceValue(PillAnchorKey.self) { a in
             GeometryReader { proxy in
@@ -568,7 +570,7 @@ struct MainHeader: View {
 
     var body: some View {
         HStack(spacing: 7.5) {
-            Button { router.go(.home) } label: { Wordmark() }
+            Button { router.go(.home) } label: { Wordmark().seasonalWordmark() }
                 .buttonStyle(.plain)
                 .accessibilityLabel(L.s("Home"))
             Spacer(minLength: 8)

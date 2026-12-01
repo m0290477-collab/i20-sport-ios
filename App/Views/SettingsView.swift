@@ -322,7 +322,7 @@ enum AppIcons {
     /// Build 21: a phone still on the removed Classic icon (or any name we no longer ship) goes back to the default.
     @MainActor static func resetRemoved() {
         let app = UIApplication.shared
-        guard app.supportsAlternateIcons, let n = app.alternateIconName, !all.contains(where: { $0.id == n }) else { return }
+        guard app.supportsAlternateIcons, let n = app.alternateIconName, !all.contains(where: { $0.id == n }), !SeasonalIcon.names.contains(n) else { return }
         app.setAlternateIconName(nil) { _ in }
     }
     @MainActor static var current: Option {
@@ -356,6 +356,7 @@ struct IconPickerSheet: View {
                 }
             }
             .padding(.horizontal, 16.5)
+            SeasonalIconToggle().padding(.horizontal, 20).padding(.top, 6)   // Build 26: opt-in, default off
             Spacer(minLength: 0)
         }
         .preferredColorScheme(.dark)

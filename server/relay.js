@@ -1482,6 +1482,9 @@ const b24live = require('./b24live').make({ log });
 Object.assign(routes, b24live.routes);
 // Build 24: subscribed calendar feed per team (webcal), auto-updates on reschedule.
 const b24cal = require('./b24cal').make({ log });
+// Build 26: seasonal / occasion theme for the app (date + language + region), ?theme= preview for QA.
+const b26theme = require('./b26theme').make({ log });
+Object.assign(routes, b26theme.routes);
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
