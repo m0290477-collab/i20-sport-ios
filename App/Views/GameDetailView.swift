@@ -758,6 +758,13 @@ struct GameDetailView: View {
         }
         // racing-gaps: F1 gets a Qualifying tab once the relay's join has delivered the Q1/Q2/Q3 table.
         if g.leagueKey == "racing/f1", detail?.boxScore.isEmpty == false, !t.contains(.box) { t.append(.box) }
+        // Rest-gaps (NCAA hockey): the feed's summary layer for college hockey is empty at the
+        // source — no plays, no box score, no team stats. Once the detail has loaded and confirms
+        // that, drop the tabs that would only show fake-empty shells; Stats keeps the honest cards.
+        if g.sport == .hockey, g.leagueKey.contains("college"), let d = detail,
+           d.plays.isEmpty, d.boxScore.isEmpty, d.teamStats.isEmpty {
+            t = t.filter { $0 != .box && $0 != .plays }
+        }
         // Build 21 (owner IMG_9009, every league and sport): live and finished games get a Highlights tab right after
         // the first tab (Summary, or Stats where there is no Summary); finished games also get the match News tab.
         // Build 24 (owner IMG_9048/9049): no Highlights tab — the highlights card lives only in Stats / Summary and
