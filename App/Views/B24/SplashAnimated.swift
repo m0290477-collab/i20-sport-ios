@@ -27,6 +27,10 @@ struct SplashAnimated: View {
             Image("SplashBG")
                 .overlay(alignment: .topLeading) { pieces(e) }
         }
+        // Build 27 (CI splash recording): the view is built while the system launch screen is still up, so a clock
+        // started at init had already rolled the ball by the time the system cross-faded to it (ghosted ball).
+        // Restart it when the view appears, plus a short static hold that covers the system's hand-off fade.
+        .onAppear { start = Date().addingTimeInterval(0.35) }
     }
 
     @ViewBuilder

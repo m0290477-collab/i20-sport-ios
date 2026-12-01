@@ -97,8 +97,9 @@ private struct WordmarkDecor: View {
                     .frame(width: size * 0.5, height: size * 0.5)
                     .shadow(color: theme.primary.opacity(0.7), radius: size * 0.12)
                     .offset(x: size * 1.4, y: -size * 0.36)
+                // Build 27: -0.5 left the lantern ~2 pt from the screen edge beside the bigger Build 25 header mark.
                 LanternHanging(theme: theme, size: size, sway: on && !reduce)
-                    .offset(x: -size * 0.5, y: -size * 0.22)
+                    .offset(x: -size * 0.4, y: -size * 0.22)
             case "fireworks":
                 ForEach(0..<3, id: \.self) { i in
                     let k = Self.bursts[i]
