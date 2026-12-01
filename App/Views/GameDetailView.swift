@@ -1403,6 +1403,10 @@ struct GameDetailView: View {
                     StatsTab(game: g, detail: detail, awayColor: awayColor, homeColor: homeColor, offline: store.isOffline)
                 }
                 if let i = mc?.info { MatchInfoCard(info: i, weather: mc?.weather, broadcast: g.broadcast) }
+                // nba-gaps: the shot chart from the plays' own coordinates (basketball, once the game starts).
+                if g.sport == .basketball, g.state != .pre, !hidden, let d = detail {
+                    BasketballShotChartCard(game: g, plays: d.plays, awayColor: awayColor, homeColor: homeColor)
+                }
                 // nba-gaps: game info from the summary (officials / attendance / venue) + the game's
                 // leaders during and after the game (the same card Preview uses before it).
                 if g.sport != .soccer, let d = detail, d.hasGameInfo { GameInfoCard(game: g, detail: d) }
@@ -1606,6 +1610,10 @@ struct StatsTab: View {
                 OfflineCard { Task { await store.loadDetail(game, force: true) } }.card()
             } else {
                 SkeletonCard(lines: 6)
+            }
+            // nba-gaps: what the running scores say — times tied + each side's biggest unanswered run.
+            if game.sport == .basketball, game.state != .pre, let d = detail, !store.scoreHidden(game) {
+                GameFlowCard(game: game, plays: d.plays, awayColor: awayColor, homeColor: homeColor)
             }
         }
     }
@@ -1862,6 +1870,10 @@ struct PlaysTab: View {
                         .fixedSize(horizontal: false, vertical: true)
                     if p.isScoring, let a = p.awayScore, let h = p.homeScore {
                         Text(game.homeFirst ? "\(h) – \(a)" : "\(a) – \(h)").font(.num(13, .bold)).monospacedDigit()
+                    }
+                    // nba-gaps: how far out a located shot was taken from.
+                    if p.shootingPlay == true, let d = p.shotDistanceFeet, d >= 1 {
+                        Text(L.f("%d ft shot", Int(d.rounded()))).font(.rounded(12, .medium)).foregroundStyle(Theme.tertiary)
                     }
                 }
             }
@@ -2451,5 +2463,144 @@ struct GameInfoCard: View {
         .frame(maxWidth: .infinity, minHeight: 66.5, alignment: .topLeading)
         .padding(10.5)
         .background(RoundedRectangle(cornerRadius: 14.5, style: .continuous).fill(Color.white.opacity(0.06)))
+    }
+}
+
+/// nba-gaps: the shot chart, from the plays' own ESPN court coordinates — the soccer ShotMapCard's
+/// language on a half court: filled = made, outline = missed, team colours, a Both / team toggle.
+/// Coordinates are normalised per attack (hoop at (25, 1.5)); non-shots carry a sentinel the parser drops.
+struct BasketballShotChartCard: View {
+    let game: Game
+    let plays: [Play]
+    let awayColor: Color
+    let homeColor: Color
+    @State private var teamSel: String = ""
+
+    private var shots: [Play] { plays.filter { $0.shootingPlay == true && $0.shotX != nil && $0.shotY != nil } }
+
+    var body: some View {
+        let all = shots
+        if all.count >= 8 {
+            let shown = teamSel.isEmpty ? all : all.filter { $0.teamId == teamSel }
+            let made = shown.filter(\.isScoring).count
+            VStack(alignment: .leading, spacing: 9) {
+                V2CardHeader(symbol: "scope", tint: Theme.brand, title: L.s("Shot chart"),
+                             trailing: L.f("%d shots · %d made", shown.count, made))
+                if game.competitors.count == 2 {
+                    Segmented(items: [""] + game.competitors.map(\.id), selection: $teamSel) { id in
+                        id.isEmpty ? L.s("Both teams") : (game.competitors.first { $0.id == id }?.abbreviation ?? "")
+                    }
+                }
+                Canvas { ctx, size in
+                    let r = CGRect(origin: .zero, size: size)
+                    ctx.fill(Path(roundedRect: r, cornerRadius: 10.5), with: .color(Color(red: 0.13, green: 0.09, blue: 0.05)))
+                    // Plot space: x 0…50 across, y −4…50 up the court (hoop at (25, 1.5)).
+                    func pt(_ x: Double, _ y: Double) -> CGPoint {
+                        CGPoint(x: size.width * CGFloat(x / 50), y: size.height * CGFloat(1 - (y + 4) / 54))
+                    }
+                    var lines = Path()
+                    lines.addRect(r.insetBy(dx: 0.5, dy: 0.5))
+                    // Paint: 16 ft wide, baseline to the free-throw line.
+                    let paint = CGRect(x: pt(17, 0).x, y: pt(0, 14).y, width: pt(33, 0).x - pt(17, 0).x, height: pt(0, -4).y - pt(0, 14).y)
+                    lines.addRect(paint)
+                    // Free-throw circle.
+                    let ft = pt(25, 14)
+                    lines.addEllipse(in: CGRect(x: ft.x - size.width * 6 / 50, y: ft.y - size.height * 6 / 54, width: size.width * 12 / 50, height: size.height * 12 / 54))
+                    // Three-point line: corner segments + a sampled arc (23.75 ft from the hoop).
+                    var arc = Path()
+                    arc.move(to: pt(3, -4)); arc.addLine(to: pt(3, 10.4))
+                    for i in 0...24 {
+                        let a = Double(i) / 24.0
+                        let ang = 2.76 + (0.38 - 2.76) * a   // corner to corner over the top, 23.75 ft out
+                        arc.addLine(to: pt(25 + 23.75 * cos(ang), 1.5 + 23.75 * sin(ang)))
+                    }
+                    arc.addLine(to: pt(47, -4))
+                    lines.addPath(arc)
+                    ctx.stroke(lines, with: .color(.white.opacity(0.22)), lineWidth: 1)
+                    // The hoop.
+                    let h = pt(25, 1.5)
+                    ctx.stroke(Path(ellipseIn: CGRect(x: h.x - 4.5, y: h.y - 4.5, width: 9, height: 9)), with: .color(.orange), lineWidth: 1.5)
+                    for s in shown {
+                        guard let x = s.shotX, let y = s.shotY else { continue }
+                        let c = pt(x, min(max(y, -4), 50))
+                        let d: CGFloat = 7
+                        let rect = CGRect(x: c.x - d / 2, y: c.y - d / 2, width: d, height: d)
+                        let color = s.teamId == game.home?.id ? homeColor : awayColor
+                        if s.isScoring { ctx.fill(Path(ellipseIn: rect), with: .color(color)) }
+                        else { ctx.stroke(Path(ellipseIn: rect), with: .color(color.opacity(0.9)), lineWidth: 1.3) }
+                    }
+                }
+                .frame(height: 216)
+                HStack(spacing: 10.5) {
+                    Label(L.s("filled = made"), systemImage: "circle.fill")
+                    Label(L.s("outline = missed"), systemImage: "circle")
+                    Spacer()
+                    Text([game.away?.abbreviation, game.home?.abbreviation].compactMap { $0 }.joined(separator: " · "))
+                }
+                .font(.rounded(12, .semibold)).foregroundStyle(Theme.secondary).lineLimit(1).minimumScaleFactor(0.7)
+            }
+            .environment(\.layoutDirection, .leftToRight)
+            .card()
+        }
+    }
+}
+
+/// nba-gaps: derived from the plays' running scores — how often the game was tied, and each side's
+/// biggest unanswered run. Nothing fetched; counted from what the feed already sent.
+struct GameFlowCard: View {
+    let game: Game
+    let plays: [Play]
+    let awayColor: Color
+    let homeColor: Color
+
+    private var flow: (tied: Int, best: [String: Int]) {
+        let chrono = plays.reversed().filter { $0.awayScore != nil && $0.homeScore != nil }
+        var tied = 0, wasTied = true   // the game starts tied at 0–0; that first tie is not counted
+        var best: [String: Int] = [:]
+        var runTeam: String? = nil, runPts = 0
+        var pa = 0, ph = 0
+        func closeRun() { if let t = runTeam, runPts > 0 { best[t] = max(best[t] ?? 0, runPts) }; runTeam = nil; runPts = 0 }
+        for p in chrono {
+            let a = p.awayScore!, h = p.homeScore!
+            let nowTied = a == h
+            if nowTied && !wasTied { tied += 1 }
+            wasTied = nowTied
+            let da = a - pa, dh = h - ph
+            pa = a; ph = h
+            let scorer = da > 0 ? game.away?.id : (dh > 0 ? game.home?.id : nil)
+            let pts = max(da, dh)
+            if let s = scorer {
+                if runTeam == s { runPts += pts } else { closeRun(); runTeam = s; runPts = pts }
+            }
+        }
+        closeRun()
+        return (tied, best)
+    }
+
+    var body: some View {
+        let f = flow
+        let runs = game.competitors.compactMap { c -> (Competitor, Int)? in f.best[c.id].map { (c, $0) } }
+        if f.tied > 0 || runs.contains(where: { $0.1 >= 6 }) {
+            VStack(alignment: .leading, spacing: 9) {
+                V2CardHeader(symbol: "arrow.left.arrow.right", tint: DS.champagne, title: L.s("Game flow"))
+                if f.tied > 0 {
+                    HStack {
+                        Text(L.s("Times tied")).font(.rounded(14, .medium)).foregroundStyle(Theme.secondary)
+                        Spacer()
+                        Text("\(f.tied)").font(.num(16, .bold)).monospacedDigit()
+                    }
+                }
+                ForEach(runs.filter { $0.1 >= 6 }, id: \.0.id) { c, pts in
+                    HStack(spacing: 7.5) {
+                        Circle().fill(c.id == game.home?.id ? homeColor : awayColor).frame(width: 8, height: 8)
+                        Text(L.f("%@ run", c.abbreviation)).font(.rounded(14, .medium)).foregroundStyle(Theme.secondary)
+                        Spacer()
+                        Text("\(pts)–0").font(.num(16, .bold)).monospacedDigit()
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .card()
+        }
     }
 }
