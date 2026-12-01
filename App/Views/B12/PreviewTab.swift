@@ -429,23 +429,7 @@ struct LeadersSheet: View {
                 VStack(alignment: .leading, spacing: 16) {
                     ForEach(game.competitors) { c in
                         if let ls = detail?.leaders?[c.id], !ls.isEmpty {
-                            VStack(alignment: .leading, spacing: 9) {
-                                HStack(spacing: 7) {
-                                    TeamLogo(url: c.logoURL, size: 21, sport: game.sport)
-                                    Text(c.displayName).font(.rounded(16.5, .heavy)).lineLimit(1)
-                                }
-                                let cats = Array(NSOrderedSet(array: ls.map(\.title))).compactMap { $0 as? String }
-                                ForEach(cats, id: \.self) { cat in
-                                    VStack(alignment: .leading, spacing: 5) {
-                                        Text(L.s(cat)).font(.rounded(12.5, .heavy)).foregroundStyle(Theme.secondary)
-                                        ForEach(ls.filter { $0.title == cat }) { l in
-                                            LeaderSheetRow(leader: l, ref: leaderRef(l))
-                                        }
-                                    }
-                                }
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .card()
+                            LeadersTeamCard(game: game, team: c, leaders: ls)
                         }
                     }
                 }
@@ -464,8 +448,30 @@ struct LeadersSheet: View {
     }
 }
 
-extension LeadersSheet {
-    /// Split out of the leaders row so the type checker does not time out on the nested builder.
+/// One team's block in the All-leaders sheet: grouped by category, its own view for the type checker.
+private struct LeadersTeamCard: View {
+    let game: Game
+    let team: Competitor
+    let leaders: [KeyLeader]
+    private var cats: [String] {
+        var seen = Set<String>(); var out: [String] = []
+        for l in leaders where !seen.contains(l.title) { seen.insert(l.title); out.append(l.title) }
+        return out
+    }
+    private func rows(_ cat: String) -> [KeyLeader] { leaders.filter { $0.title == cat } }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 7) {
+                TeamLogo(url: team.logoURL, size: 21, sport: game.sport)
+                Text(team.displayName).font(.rounded(16.5, .heavy)).lineLimit(1)
+            }
+            ForEach(cats, id: \.self) { cat in
+                LeadersCategory(title: cat, rows: rows(cat), refFor: leaderRef)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+    }
     func leaderRef(_ l: KeyLeader) -> PlayerRef? {
         guard let a = l.athleteId else { return nil }
         return PlayerRef(leagueKey: game.leagueKey, athleteId: a, name: l.name, photo: l.headshot)
@@ -494,5 +500,19 @@ private struct LeaderSheetRow: View {
             Text(leader.value).font(.num(13.5, .bold)).monospacedDigit().foregroundStyle(Theme.brand)
         }
         .contentShape(Rectangle())
+    }
+}
+
+private struct LeadersCategory: View {
+    let title: String
+    let rows: [KeyLeader]
+    let refFor: (KeyLeader) -> PlayerRef?
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(L.s(title)).font(.rounded(12.5, .heavy)).foregroundStyle(Theme.secondary)
+            ForEach(rows) { (l: KeyLeader) in
+                LeaderSheetRow(leader: l, ref: refFor(l))
+            }
+        }
     }
 }
