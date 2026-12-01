@@ -94,7 +94,14 @@ final class Signings {
 
     /// Disk copy first (instant), then the relay at most every 15 min unless forced (the relay's push).
     func load(force: Bool = false) async {
-        if byName.isEmpty, let d = try? Data(contentsOf: file), let a = try? JSONDecoder().decode(Answer.self, from: d) { apply(a.items) }
+        // Perf-rocket2: the disk read runs off the main actor — this type is @MainActor and load() is
+        // called from view tasks (SearchIndex.warm reads its disk copy the same way). The decode stays
+        // here: the file is a 30-day signings list, and Answer is not Sendable.
+        if byName.isEmpty {
+            let f = file
+            if let d = await Task.detached(priority: .utility) { try? Data(contentsOf: f) }.value,
+               let a = try? JSONDecoder().decode(Answer.self, from: d) { apply(a.items) }
+        }
         guard !loading, force || Date().timeIntervalSince(loadedAt ?? .distantPast) > 900 else { return }
         loading = true; defer { loading = false }
         var req = URLRequest(url: RelayClient.shared.base.appendingPathComponent("x/signings")); req.timeoutInterval = 15
