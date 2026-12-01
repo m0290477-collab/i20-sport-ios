@@ -48,6 +48,10 @@ struct PreviewTab: View, Equatable {
             if game.sport != .soccer, let injuries = detail?.injuries, !injuries.isEmpty {
                 InjuryListCard(game: game, injuries: injuries)
             }
+            // nba-gaps odds: the feed's pickcenter line — only when the summary carries one, never invented.
+            if game.sport != .soccer, let odds = detail?.odds {
+                OddsCard(game: game, odds: odds)
+            }
             if game.sport == .soccer, let m = mc, let h = m.home, let a = m.away, h.starters.contains(where: { $0.x != nil }) {
                 VStack(alignment: .leading, spacing: 9) {
                     V2CardHeader(symbol: "person.3.fill", tint: DS.mint,
@@ -356,5 +360,39 @@ struct InjuryListCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()
+    }
+}
+
+/// nba-gaps odds: the one pickcenter line from the summary (spread, total, money lines) with its
+/// provider named. Absent entirely when the feed carries no line for the game.
+struct OddsCard: View {
+    let game: Game
+    let odds: GameOdds
+
+    private func ml(_ v: Int?) -> String? { v.map { $0 > 0 ? "+\($0)" : "\($0)" } }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10.5) {
+            V2CardHeader(symbol: "chart.line.uptrend.xyaxis", tint: DS.champagne, title: L.s("Odds"), trailing: odds.provider)
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 7.5), GridItem(.flexible(), spacing: 7.5)], spacing: 7.5) {
+                if let d = odds.details { tile(L.s("Spread"), d) }
+                if let ou = odds.overUnder { tile(L.s("Total"), ou.truncatingRemainder(dividingBy: 1) == 0 ? "\(Int(ou))" : "\(ou)") }
+                if let a = ml(odds.awayMoneyLine), let h = ml(odds.homeMoneyLine) {
+                    tile(L.s("Moneyline"), "\(game.away?.abbreviation ?? "") \(a) · \(game.home?.abbreviation ?? "") \(h)")
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+    }
+
+    private func tile(_ t: String, _ v: String) -> some View {
+        VStack(alignment: .leading, spacing: 3.0) {
+            Text(t).font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary)
+            Text(v).font(.rounded(16, .bold)).lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .frame(maxWidth: .infinity, minHeight: 56, alignment: .topLeading)
+        .padding(10.5)
+        .background(RoundedRectangle(cornerRadius: 14.5, style: .continuous).fill(Color.white.opacity(0.06)))
     }
 }
