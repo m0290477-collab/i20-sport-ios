@@ -41,6 +41,10 @@ struct PreviewTab: View, Equatable {
             if game.sport.isTeamSport, game.competitors.count == 2 { StakesCard(game: game, detail: detail) }
             KeyPlayersCard(game: game, mc: mc, detail: detail, homeColor: homeColor, awayColor: awayColor)
             if let m = mc, !m.insights.isEmpty { InsightsCard(game: game, insights: m.insights) }
+            // nba-gaps: the summary's injury lists (US sports — soccer uses the match centre's grids).
+            if game.sport != .soccer, let injuries = detail?.injuries, !injuries.isEmpty {
+                InjuryListCard(game: game, injuries: injuries)
+            }
             if game.sport == .soccer, let m = mc, let h = m.home, let a = m.away, h.starters.contains(where: { $0.x != nil }) {
                 VStack(alignment: .leading, spacing: 9) {
                     V2CardHeader(symbol: "person.3.fill", tint: DS.mint,
@@ -304,5 +308,50 @@ struct CountdownBlocks: View {
         }
         .frame(maxWidth: .infinity).padding(.vertical, 8)
         .background(RoundedRectangle(cornerRadius: 12.5, style: .continuous).fill(Color.white.opacity(0.06)))
+    }
+}
+
+/// nba-gaps: the summary's own injury lists (US sports), per team — status, what it is, expected
+/// return — in the unavailable-grid's card language.
+struct InjuryListCard: View {
+    let game: Game
+    let injuries: [TeamInjuries]
+
+    private static let isoDay: DateFormatter = { let f = DateFormatter(); f.calendar = Calendar(identifier: .gregorian); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"; return f }()
+
+    private func returns(_ s: String?) -> String? {
+        guard let s, let d = Self.isoDay.date(from: s) else { return nil }
+        return L.f("Returns %@", d.formatted(.dateTime.month(.abbreviated).day().locale(L.language.locale)))
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10.5) {
+            V2CardHeader(symbol: "cross.case.fill", tint: Theme.live, title: L.s("Injuries"))
+            ForEach(injuries) { t in
+                let team = game.competitors.first { $0.id == t.teamId }
+                VStack(alignment: .leading, spacing: 7.5) {
+                    HStack(spacing: 7.5) {
+                        if let team { TeamLogo(url: team.logoURL, size: 16.5, fallbackText: team.abbreviation) }
+                        Text(team?.displayName ?? "").font(.rounded(14.5, .heavy)).lineLimit(1)
+                    }
+                    ForEach(t.entries) { e in
+                        HStack(spacing: 9) {
+                            BoxHeadshot(url: e.headshot, jersey: nil, color: Color(hex: TeamColor.usable(team?.colorHex, team?.altColorHex)))
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(e.name).font(.rounded(14, .semibold)).lineLimit(1)
+                                Text([e.detail, returns(e.returnDate)].compactMap { $0 }.joined(separator: " · "))
+                                    .font(.rounded(12, .regular)).foregroundStyle(Theme.secondary).lineLimit(1)
+                            }
+                            Spacer(minLength: 4)
+                            if !e.status.isEmpty {
+                                LiveTag(text: e.status, tint: e.status.lowercased() == "out" ? Theme.live : DS.champagne)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
     }
 }

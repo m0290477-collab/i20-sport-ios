@@ -1142,6 +1142,8 @@ struct GameDetailView: View {
                             } else {
                                 Text(GameText.status(g)).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(DS.mist)
                                     .lineLimit(1).minimumScaleFactor(0.6)
+                                // nba-gaps: a finished game keeps its timeouts line (only that line renders post-game).
+                                if g.state == .post { BreakInfoLines(game: g) }
                             }
                         }
                         if let x = LiveExtrasStore.shared.of(g), CentreLiveLine.has(x, g) {
@@ -1352,6 +1354,10 @@ struct GameDetailView: View {
         case .h2h:
             LazyVStack(spacing: 12.5) {   // build 17: cards build as they scroll in (tab switch)
                 if g.state == .pre { KeyAngleCard(game: g, mc: mc, detail: detail) }
+                // nba-gaps: the season-series line, on the H2H tab where it belongs (US sports).
+                if g.sport != .soccer, let s = detail?.seriesSummary {
+                    Text(s).font(.rounded(15.5, .heavy)).frame(maxWidth: .infinity).card()
+                }
                 if mc != nil || detail != nil { H2HV2(game: g, mc: mc, detail: detail, homeColor: DS.pearl.opacity(0.85), awayColor: DS.sky) }
                 else if store.isOffline { OfflineCard { Task { await store.loadDetail(game, force: true) } }.card() }
                 else if gaveUp { FirstMeetingCard(game: g) }
@@ -1387,6 +1393,12 @@ struct GameDetailView: View {
                     StatsTab(game: g, detail: detail, awayColor: awayColor, homeColor: homeColor, offline: store.isOffline)
                 }
                 if let i = mc?.info { MatchInfoCard(info: i, weather: mc?.weather, broadcast: g.broadcast) }
+                // nba-gaps: game info from the summary (officials / attendance / venue) + the game's
+                // leaders during and after the game (the same card Preview uses before it).
+                if g.sport != .soccer, let d = detail, d.hasGameInfo { GameInfoCard(game: g, detail: d) }
+                if g.sport != .soccer, g.state != .pre, !hidden, let d = detail, d.leaders?.isEmpty == false {
+                    KeyPlayersCard(game: g, mc: nil, detail: d, homeColor: homeColor, awayColor: awayColor)
+                }
                 if let m = mc { MatchPeopleCard(game: g, mc: m) }
                 if g.sport != .soccer { NewsCard(leagueKey: g.leagueKey, names: [g.home?.name, g.away?.name].compactMap { $0 }) }
             }
@@ -2340,6 +2352,32 @@ struct BreakInfoLines: View {
             }
             if let l = game.leftSide?.timeoutsLeft, let r = game.rightSide?.timeoutsLeft, game.sport != .soccer {
                 Text(L.f("Timeouts left %d – %d", l, r)).font(.rounded(11.5, .semibold)).foregroundStyle(DS.mist).lineLimit(1).minimumScaleFactor(0.7)
+                // nba-gaps: the same count as dots, the pattern the live rows use.
+                HStack(spacing: 14) {
+                    TimeoutDots(left: l, max: max(l, TimeoutDots.count(for: game.leagueKey)), leading: true)
+                    TimeoutDots(left: r, max: max(r, TimeoutDots.count(for: game.leagueKey)), leading: false)
+                }
+            }
+            // nba-gaps: possession + BONUS on the game page (live extras when polling, else the
+            // header's own possession flag the parser now keeps).
+            if game.sport == .basketball, game.isLive {
+                let x = LiveExtrasStore.shared.of(game)
+                let poss = x?.poss ?? game.situation?.possessionTeamId
+                let bonus = x?.bonus ?? []
+                if poss != nil || !bonus.isEmpty {
+                    HStack(spacing: 10) {
+                        ForEach(game.competitors) { c in
+                            HStack(spacing: 3.5) {
+                                if poss == c.id {
+                                    Image(systemName: "circle.fill").font(.system(size: 5, weight: .bold)).foregroundStyle(DS.champagne)
+                                        .accessibilityLabel(L.s("Possession"))
+                                }
+                                Text(c.abbreviation).font(.rounded(10.5, .bold)).foregroundStyle(DS.mist)
+                                if bonus.contains(c.id) { LiveTag(text: L.s("BONUS"), tint: DS.champagne) }
+                            }
+                        }
+                    }
+                }
             }
             if GameText.breakState(game) != nil, let b = game.breakLeaders,
                let l = game.leftSide.flatMap({ b[$0.id] }), let r = game.rightSide.flatMap({ b[$0.id] }) {
@@ -2348,5 +2386,59 @@ struct BreakInfoLines: View {
             }
         }
         .environment(\.layoutDirection, .leftToRight)
+    }
+}
+
+/// nba-gaps: game info from the summary's `gameInfo` — venue photo, attendance, officials — plus the
+/// timeout tally counted from the play feed. Same tile language as the soccer MatchInfoCard.
+struct GameInfoCard: View {
+    let game: Game
+    let detail: GameDetail
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10.5) {
+            V2CardHeader(symbol: "info.circle.fill", tint: Theme.secondary, title: L.s("Match info"))
+            if let img = detail.venueImage {
+                CachedImage(urls: [img], contentMode: .fill) { Color.white.opacity(0.06) }
+                    .frame(maxWidth: .infinity).frame(height: 118)
+                    .clipShape(RoundedRectangle(cornerRadius: 14.5, style: .continuous))
+            }
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 7.5), GridItem(.flexible(), spacing: 7.5)], spacing: 7.5) {
+                if let v = game.venue { tile(L.s("Venue"), v, detail.venueCity ?? "") }
+                if let a = detail.attendance { tile(L.s("Attendance"), a.formatted(), "") }
+                if let tally { tile(L.s("Timeouts called"), tally, "") }
+            }
+            if let offs = detail.officials, !offs.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(L.s("Officials")).font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary)
+                    ForEach(offs) { o in
+                        HStack(spacing: 6) {
+                            Text(o.name).font(.rounded(14, .semibold)).lineLimit(1)
+                            if let r = o.role { Text(r).font(.rounded(12, .medium)).foregroundStyle(Theme.secondary).lineLimit(1) }
+                        }
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+    }
+
+    /// Timeouts called per side, counted from the typed plays ("HOU 5 · LAL 6" in header order).
+    private var tally: String? {
+        let tos = detail.plays.filter { $0.typeId == "16" || ($0.kind ?? "").lowercased().contains("timeout") }
+        guard !tos.isEmpty, game.competitors.count == 2 else { return nil }
+        let parts = game.competitors.map { c in "\(c.abbreviation) \(tos.filter { $0.teamId == c.id }.count)" }
+        return parts.joined(separator: " · ")
+    }
+
+    private func tile(_ t: String, _ v: String, _ s: String) -> some View {
+        VStack(alignment: .leading, spacing: 3.0) {
+            Text(t).font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary)
+            Text(v).font(.rounded(17, .bold)).lineLimit(2).minimumScaleFactor(0.7)
+            if !s.isEmpty { Text(s).font(.rounded(12, .medium)).foregroundStyle(Theme.secondary).lineLimit(2) }
+        }
+        .frame(maxWidth: .infinity, minHeight: 66.5, alignment: .topLeading)
+        .padding(10.5)
+        .background(RoundedRectangle(cornerRadius: 14.5, style: .continuous).fill(Color.white.opacity(0.06)))
     }
 }
