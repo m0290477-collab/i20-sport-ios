@@ -133,7 +133,7 @@ public struct ESPNClient: Sendable {
 
     // MARK: - Scoreboard
 
-    public struct Scoreboard: Codable, Sendable {
+    public struct Scoreboard: Codable, Sendable, Equatable {
         public var games: [Game]
         public var seasonEnd: Date?
         public var seasonStart: Date?

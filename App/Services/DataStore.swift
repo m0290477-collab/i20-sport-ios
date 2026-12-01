@@ -110,6 +110,11 @@ final class DataStore {
     private(set) var isOffline = false
     private func setOffline(_ v: Bool) { if isOffline != v { isOffline = v } }
     private func setBoard(_ key: String, _ sb: ESPNClient.Scoreboard) {
+        // Narrowing step A: a value-identical board is not written at all — the box posts on every assignment,
+        // so skipping the write stops every reader (Home, the kept-alive covered pages) re-evaluating on a
+        // no-change poll. The index derives from the games alone, so it is identical too. Any held copy is
+        // dropped: the newest word is "nothing changed". fetchedAt is the caller's, outside this gate.
+        if scoreboards[key] == sb { heldBoards[key] = nil; return }
         // Stutter fix (item 4): while a game card slides open or closed, a list that is already on screen keeps its
         // board; the newest copy waits (latest per key) and lands right after the slide. First loads never wait.
         if Date() < boardHoldUntil, scoreboards[key] != nil {
