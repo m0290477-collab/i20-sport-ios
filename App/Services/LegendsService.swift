@@ -448,28 +448,40 @@ final class LegendsStore {
                     let d = ESPNDate.parse(e["date"].string) ?? .distantPast
                     return d > since.addingTimeInterval(86_400 - 1) && e["competitions"][0]["status"]["type"]["completed"].bool == true
                 }
-                for e in events.prefix(20) {
-                    guard let id = e["id"].string,
-                          let s = await fetchJSON("https://site.api.espn.com/apis/site/v2/sports/soccer/\(t.league)/summary?event=\(id)") else { continue }
-                    var played = false
-                    let rosters: [J] = s["rosters"].array
-                    for team in rosters {
-                        let players: [J] = team["roster"].array
-                        for p in players {
-                            let pid: String? = p["athlete"]["id"].string
-                            let starter: Bool = p["starter"].bool == true
-                            let subbedIn: Bool = p["subbedIn"].bool == true
-                            if pid == athlete && (starter || subbedIn) { played = true; break }
+                // Owner decision (F2): the whole qualifying window, not the first 20 events — summaries are
+                // fetched in bounded batches of 8 so a long window never stampedes ESPN.
+                let ids = events.compactMap { $0["id"].string }
+                for batch in stride(from: 0, to: ids.count, by: 8) {
+                    let slice = Array(ids[batch..<min(batch + 8, ids.count)])
+                    await withTaskGroup(of: J?.self) { group in
+                        for id in slice {
+                            group.addTask { await Self.fetchJSON("https://site.api.espn.com/apis/site/v2/sports/soccer/\(t.league)/summary?event=\(id)") }
                         }
-                        if played { break }
-                    }
-                    if played { apps += 1 }
-                    let keyEvents: [J] = s["keyEvents"].array
-                    for k in keyEvents {
-                        let scoring: Bool = k["scoringPlay"].bool == true
-                        let scorer: String? = k["participants"][0]["athlete"]["id"].string
-                        let kind: String = k["type"]["type"].string ?? ""
-                        if scoring && scorer == athlete && !kind.contains("own") { goals += 1 }
+                        for await s in group {
+                            guard let s else { continue }
+                            var played = false
+                            let rosters: [J] = s["rosters"].array
+                            for team in rosters {
+                                let players: [J] = team["roster"].array
+                                for p in players {
+                                    let pid: String? = p["athlete"]["id"].string
+                                    let starter: Bool = p["starter"].bool == true
+                                    let subbedIn: Bool = p["subbedIn"].bool == true
+                                    if pid == athlete && (starter || subbedIn) { played = true; break }
+                                }
+                                if played { break }
+                            }
+                            if played { apps += 1 }
+                            let keyEvents: [J] = s["keyEvents"].array
+                            for k in keyEvents {
+                                let scoring: Bool = k["scoringPlay"].bool == true
+                                let scorer: String? = k["participants"][0]["athlete"]["id"].string
+                                // Own goals are marked in type.text ("Own Goal") — the same field ESPNClient's
+                                // goals parser reads; type.type is a slug that never carries it.
+                                let kind: String = (k["type"]["text"].string ?? "").lowercased()
+                                if scoring && scorer == athlete && !kind.contains("own goal") { goals += 1 }
+                            }
+                        }
                     }
                 }
             }
