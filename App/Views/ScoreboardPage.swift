@@ -418,7 +418,7 @@ struct ScoreboardPage: View {
                     } else if i > 0 { H3Divider() }
                     Button { Haptics.select(); router.open(games, at: g) } label: { row(g, showLeague: showLeague, dated: !grouped) }
                         .buttonStyle(PressableRowStyle())
-                        .modifier(StaggerIn(index: i, key: "\(day)|" + g.id))
+                        .modifier(RowStaggerIn(index: i, key: "\(day)|" + g.id))
                         .gameTransitionSource(g.id, ns: gameNS)
                         .rowMenu(enabled: !RowExp.noRowMenu) {
                             if g.sport.isTeamSport {
@@ -751,7 +751,7 @@ extension View {
 
 /// Build 25 (owner IMG_9060): rows fade + rise in once, staggered, on first load and on a day switch (each row once
 /// per day list, so scrolling back never replays it). Nothing with Reduce Motion.
-struct StaggerIn: ViewModifier {
+struct RowStaggerIn: ViewModifier {
     let index: Int
     let key: String
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
