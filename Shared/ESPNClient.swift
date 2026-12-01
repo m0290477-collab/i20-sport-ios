@@ -90,7 +90,7 @@ public struct ESPNClient: Sendable {
         func usable() -> Bool { Date() >= downUntil }
         func etag(_ u: String) -> String? { etags[u] }
         func ok(_ u: String, etag: String?) { if let etag { etags[u] = etag }; if etags.count > 400 { etags.removeAll() } }
-        func fail() { downUntil = Date().addingTimeInterval(60) }
+        func fail() { downUntil = Date().addingTimeInterval(300)   // build 29: 5 min (was 1) }
     }
     static let gate = FastGate()
 
@@ -101,7 +101,7 @@ public struct ESPNClient: Sendable {
               let url = URL(string: "\(v2 ? Self.fastV2 : Self.fastSite)/\(leagueKey)/\(tail)") else { return try await get(direct, onlyIfChanged: onlyIfChanged) }
         let key = url.absoluteString
         var req = URLRequest(url: url)
-        req.timeoutInterval = 6
+        req.timeoutInterval = 3   // build 29: was 6 s (owner: everything slow); the direct source answers next
         req.setValue("application/json", forHTTPHeaderField: "Accept")
         if onlyIfChanged, let e = await Self.gate.etag(key) { req.setValue(e, forHTTPHeaderField: "If-None-Match") }
         let t0 = PerfHooks.now()

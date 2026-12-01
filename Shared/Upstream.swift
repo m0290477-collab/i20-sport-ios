@@ -19,8 +19,15 @@ public enum Upstream {
     actor Gate {
         private var downUntil = Date.distantPast
         func usable() -> Bool { Date() >= downUntil }
-        func fail() { downUntil = Date().addingTimeInterval(60) }
+        // Build 29 (owner: everything slow): a relay that failed is skipped for 5 minutes (was 1), so a slow or
+        // cold relay does not charge its timeout again on every screen.
+        func fail() { downUntil = Date().addingTimeInterval(300) }
     }
+    /// Build 29: how long a data request waits on the relay before the original host is asked (was 8 s).
+    static let relayTimeout: TimeInterval = 3
+    /// Build 29: pictures ask the original host too when the relay has not answered within this time (race; the
+    /// first good answer wins, the other request is cancelled).
+    static let hedgeAfter: Double = 1.0
     static let gate = Gate()
 
     /// The relay address for `url`, or nil when the host is not one the relay serves.
@@ -30,11 +37,16 @@ public enum Upstream {
         return URL(string: proxy + q)
     }
 
-    public static func data(for req: URLRequest, session: URLSession = .shared) async throws -> (Data, URLResponse) {
+    /// `hedge`: pictures — the relay and, after `hedgeAfter`, the original host race; the first good answer wins.
+    public static func data(for req: URLRequest, session: URLSession = .shared, hedge: Bool = false) async throws -> (Data, URLResponse) {
+        if hedge, let u = req.url, let r = relayed(u), await gate.usable() {
+            if let res = await raced(req, relay: r, session: session) { return res }
+            throw URLError(.cannotLoadFromNetwork)   // both were asked already
+        }
         if let u = req.url, let r = relayed(u), await gate.usable() {
             var rr = req
             rr.url = r
-            rr.timeoutInterval = min(req.timeoutInterval, 8)
+            rr.timeoutInterval = min(req.timeoutInterval, relayTimeout)
             let t0 = PerfHooks.now()
             let res = try? await session.data(for: rr)
             PerfHooks.net(u, via: "relay", status: (res?.1 as? HTTPURLResponse)?.statusCode ?? -1, bytes: res?.0.count ?? 0, since: t0)
@@ -47,6 +59,45 @@ public enum Upstream {
             await gate.fail()
         }
         return try await direct(req, session)
+    }
+
+    /// A relay answer that is final (2xx / 304, or the original host's own refusal passed through).
+    private static func relayAnswer(_ res: (Data, URLResponse)?) -> (Data, URLResponse)? {
+        guard let (d, resp) = res, let h = resp as? HTTPURLResponse else { return nil }
+        if (200..<300).contains(h.statusCode) || h.statusCode == 304 || h.value(forHTTPHeaderField: "X-Up") != nil { return (d, resp) }
+        return nil
+    }
+
+    /// Build 29: relay first; the original host joins after `hedgeAfter` (or at once when the relay fails sooner).
+    /// Nil when neither gave an answer (the caller then asks the original host once more, as before).
+    private static func raced(_ req: URLRequest, relay r: URL, session: URLSession) async -> (Data, URLResponse)? {
+        var rr = req
+        rr.url = r
+        rr.timeoutInterval = min(req.timeoutInterval, 6)
+        let wait = UInt64(hedgeAfter * 1_000_000_000)
+        return await withTaskGroup(of: (Bool, (Data, URLResponse)?).self, returning: (Data, URLResponse)?.self) { g in
+            g.addTask {
+                let t0 = PerfHooks.now()
+                let res = try? await session.data(for: rr)
+                PerfHooks.net(req.url, via: "relay", status: (res?.1 as? HTTPURLResponse)?.statusCode ?? -1, bytes: res?.0.count ?? 0, since: t0)
+                return (true, relayAnswer(res))
+            }
+            g.addTask {
+                try? await Task.sleep(nanoseconds: wait)
+                if Task.isCancelled { return (false, nil) }
+                guard let res = try? await direct(req, session), let h = res.1 as? HTTPURLResponse, h.statusCode < 400 else { return (false, nil) }
+                return (false, res)
+            }
+            var relayFailed = false
+            var directDone = false
+            while let (isRelay, res) = await g.next() {
+                if let res { g.cancelAll(); return res }
+                if isRelay { relayFailed = true } else { directDone = true }
+                if relayFailed && directDone { break }
+            }
+            if relayFailed { await gate.fail() }
+            return nil
+        }
     }
 
     /// The original host (relay down, or a host the relay does not serve). Build 16: timed for the perf recorder.
