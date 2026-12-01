@@ -1919,6 +1919,7 @@ struct PlaysTab: View {
                     if p.shootingPlay == true, let d = p.shotDistanceFeet, d >= 1 {
                         Text(L.f("%d ft shot", Int(d.rounded()))).font(.rounded(12, .medium)).foregroundStyle(Theme.tertiary)
                     }
+                    playMeta(p)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -1932,6 +1933,33 @@ struct PlaysTab: View {
             return AnyView(NavigationLink(value: ref) { content }.buttonStyle(.plain))
         }
         return AnyView(content)
+    }
+
+    /// nfl-gaps: under a football play — the down & distance it started with and the yards it gained, a
+    /// turnover badge, and the structured penalty line, all from fields the feed already carried.
+    @ViewBuilder private func playMeta(_ p: Play) -> some View {
+        if p.downText != nil || p.yards != nil || p.isTurnover == true {
+            HStack(spacing: 5.5) {
+                if let d = p.downText {
+                    metaChip(d + (p.spotText.map { " at \($0)" } ?? ""), tint: .white.opacity(0.62))
+                }
+                if let y = p.yards, y != 0 { metaChip(y > 0 ? "+\(y) yds" : "\(y) yds", tint: .white.opacity(0.62)) }
+                if p.isTurnover == true { metaChip(L.s("Turnover"), tint: Theme.live) }
+            }
+        }
+        if let pn = p.penaltyName {
+            HStack(spacing: 4.5) {
+                I20Icon("flag.fill", size: 9.5, weight: .bold).foregroundStyle(Theme.gold)
+                Text([pn, p.penaltyYards.map { "\($0) yds" }, p.penaltyStatus].compactMap { $0 }.joined(separator: " · "))
+                    .font(.rounded(12, .semibold)).foregroundStyle(Theme.gold).lineLimit(2)
+            }
+        }
+    }
+
+    private func metaChip(_ t: String, tint: Color) -> some View {
+        Text(t).font(.num(11.5, .bold)).monospacedDigit().foregroundStyle(tint)
+            .padding(.horizontal, 6.5).padding(.vertical, 2.5)
+            .background(Capsule().fill(Color.white.opacity(0.07)))
     }
 
     /// nba-gaps: wall-clock format for play rows ("7:49 PM", phone locale).

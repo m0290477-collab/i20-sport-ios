@@ -212,6 +212,18 @@ public struct Play: Codable, Hashable, Sendable, Identifiable {
     public var participantIds: [String]? = nil
     /// nba-gaps: the play's real-world time (feed `wallclock`).
     public var wallclock: Date? = nil
+    /// nfl-gaps: the down & distance the play started with ("1st & 10") and the ball spot ("BAL 15"),
+    /// from the play's `start` situation — nil for sports/feeds that don't carry it.
+    public var downText: String? = nil
+    public var spotText: String? = nil
+    /// nfl-gaps: yards the play gained (`statYardage`), when the feed gives it.
+    public var yards: Int? = nil
+    /// nfl-gaps: structured penalty on the play (name / yards / enforcement), when the feed flags one.
+    public var penaltyName: String? = nil
+    public var penaltyYards: Int? = nil
+    public var penaltyStatus: String? = nil
+    /// nfl-gaps: the play was a turnover (interception / lost fumble), when the feed flags it.
+    public var isTurnover: Bool? = nil
 
     /// nba-gaps: timeout / challenge / review play (proper badge in the feed, timeouts tallied per team).
     public var isBreakEvent: Bool {

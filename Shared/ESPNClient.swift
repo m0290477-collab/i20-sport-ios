@@ -388,6 +388,14 @@ public struct ESPNClient: Sendable {
         return nil
     }
 
+    /// Ball spot from yards-to-endzone and the possessing team: "BAL 15" on their side, "PIT 23" on the other, "50" midfield.
+    static func spotText(yte: Int?, teamId: String?, game: Game) -> String? {
+        guard let yte, let tid = teamId, game.competitors.count == 2 else { return nil }
+        if yte > 50 { return game.competitors.first { $0.id == tid }.map { "\($0.abbreviation) \(100 - yte)" } }
+        if yte == 50 { return "50" }
+        return game.competitors.first { $0.id != tid }.map { "\($0.abbreviation) \(yte)" }
+    }
+
     /// Build 25 (owner IMG_9061/62): timeouts and the break line, from the summary only (real data, never guessed).
     ///  • timeouts left per team: header `timeoutsRemaining`, else the summary `situation` (NFL);
     ///  • `timeoutBy`: the latest play (basketball/hockey `plays`, NFL current drive) is a timeout — its team, "" for official/TV;
@@ -493,6 +501,28 @@ public struct ESPNClient: Sendable {
             if !parts.isEmpty { x.participantIds = parts }
             if let w = p["wallclock"].string { x.wallclock = Self.isoWall.date(from: w) }
             if x.isBreakEvent { x.isKey = true }
+            // nfl-gaps: down & distance + ball spot from the play's start situation, the yards it gained,
+            // its structured penalty and turnover flag (football feeds; nil elsewhere). Period boundaries
+            // and the two-minute warning anchor Key Plays, like half/full time do for soccer.
+            if let kt = x.kind, ["Two-minute warning", "End of Half", "End Period", "End of Game"].contains(kt) { x.isKey = true }
+            let st = p["start"]
+            if let down = st["down"].int, down > 0, let dist = st["distance"].int {
+                let ord = [1: "1st", 2: "2nd", 3: "3rd", 4: "4th"][down] ?? "\(down)th"
+                let yte = st["yardsToEndzone"].int
+                x.downText = "\(ord) & \(yte.map { dist >= $0 ? "Goal" : "\(dist)" } ?? "\(dist)")"
+                x.spotText = Self.spotText(yte: yte, teamId: x.teamId, game: game)
+            }
+            x.yards = p["statYardage"].int
+            if p["penalty"].exists {
+                x.penaltyName = p["penalty"]["type"]["text"].string
+                x.penaltyYards = p["penalty"]["yards"].int
+                x.penaltyStatus = p["penalty"]["status"]["text"].string
+            } else if p["isPenalty"].bool == true {
+                // College feeds flag the penalty but carry no structured object — the flag line still
+                // renders, with the detail left in the play text where the feed puts it.
+                x.penaltyName = x.kind ?? "Penalty"
+            }
+            if p["isTurnover"].bool == true { x.isTurnover = true }
             return x
         }
         if j["plays"].exists {
@@ -500,7 +530,11 @@ public struct ESPNClient: Sendable {
         } else if j["drives"]["previous"].exists {
             for d in j["drives"]["previous"].array {
                 let teamId = d["team"]["id"].string
-                for p in d["plays"].array { var x = play(p, key: false); x.teamId = x.teamId ?? teamId; plays.append(x) }
+                for p in d["plays"].array {
+                    var x = play(p, key: false)
+                    if x.teamId == nil { x.teamId = teamId; x.spotText = x.spotText ?? Self.spotText(yte: p["start"]["yardsToEndzone"].int, teamId: teamId, game: game) }
+                    plays.append(x)
+                }
             }
         } else if j["keyEvents"].exists || j["commentary"].exists {
             // Soccer: commentary is the full feed, keyEvents the highlights.
