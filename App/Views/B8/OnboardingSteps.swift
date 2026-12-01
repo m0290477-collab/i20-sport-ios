@@ -261,7 +261,11 @@ struct TeamPickStep: View {
             if t.shortName.localizedCaseInsensitiveContains(q) { return true }
             return t.abbreviation.caseInsensitiveCompare(q) == .orderedSame
         }
-        return found.sorted { (a: TeamInfo, b: TeamInfo) -> Bool in a.name < b.name }
+        // pop-order (2026-12-01): the same results, in global club-popularity order instead of by name.
+        return found.sorted { (a: TeamInfo, b: TeamInfo) -> Bool in
+            let ka = ClubPopularity.key(leagueKey: a.leagueKey, name: a.name), kb = ClubPopularity.key(leagueKey: b.leagueKey, name: b.name)
+            return ka != kb ? ka < kb : a.name < b.name
+        }
     }
 
     private func teamGrid(_ teams: [TeamInfo], loading: Bool) -> some View {
