@@ -514,7 +514,13 @@ final class DataStore {
             guard let i = found, i < sb.games.count else { full = true; continue }
             var g = sb.games[i]
             let oldScores = g.competitors.map { $0.score ?? "" }, oldState = g.state
-            if let st = d["st"].string, let s = GameState(rawValue: st), g.state != .postponed { g.state = s }
+            // F1 (owner decision): the diff's status name (sn) carries postponed-ness — the same field the
+            // scoreboard parser keys on. A postponed name puts the game into .postponed; a diff whose name is
+            // present and no longer postponed releases a game the board holds as .postponed, so it can reach
+            // its real state without waiting for the next full parse. No sn (old relay) = the old behaviour.
+            let sn = d["sn"].string ?? ""
+            if sn.contains("POSTPONED") || sn.contains("CANCELED") { g.state = .postponed }
+            else if let st = d["st"].string, let s = GameState(rawValue: st), g.state != .postponed || !sn.isEmpty { g.state = s }
             if let x = d["d"].string { g.statusDetail = x }
             if let x = d["sd"].string { g.shortDetail = x }
             if let p = d["p"].int { g.period = p }

@@ -179,7 +179,7 @@ function make({ SITE, UA, log, dataDir = '/data' }) {
     const c = (e.competitions || [])[0]; if (!c) return null;
     const st = c.status || e.status || {};
     const s = {}; for (const x of c.competitors || []) s[String(x.id || x.team?.id || '')] = String(x.score?.displayValue ?? x.score ?? '');
-    return { e: String(e.id), c: String(c.id || e.id), st: st.type?.state || null, sd: st.type?.shortDetail || null, d: st.type?.detail || null,
+    return { e: String(e.id), c: String(c.id || e.id), st: st.type?.state || null, sn: st.type?.name || null, sd: st.type?.shortDetail || null, d: st.type?.detail || null,
       p: st.period ?? null, k: typeof st.clock === 'number' ? st.clock : null, dc: st.displayClock || null, s };
   }
 
