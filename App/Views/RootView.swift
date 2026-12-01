@@ -158,6 +158,9 @@ final class Router {
     var gameSheet: GameSheetContext? {
         didSet {
             if gameSheet == nil { sheetPath = NavigationPath() }
+            // Stutter fix (item 3): a highlight playing inside the game page (or on the page behind it) is torn down
+            // the moment the card opens or starts closing, never carried through the slide.
+            if (gameSheet == nil) != (oldValue == nil) { YTPlayerModel.releaseActive() }
             if (gameSheet == nil) != (oldValue == nil) { if gameSheet != nil { perfNav() } else { perfRouteChanged() } }
         }
     }
@@ -255,6 +258,7 @@ final class Router {
             return
         }
         let from = perfLast
+        YTPlayerModel.releaseActive()   // item 3: navigating away never carries a live player along
         if gameSheet != nil {
             perfSheetPush.append(Self.perfName(push: v)); sheetPath.append(v)
         } else {

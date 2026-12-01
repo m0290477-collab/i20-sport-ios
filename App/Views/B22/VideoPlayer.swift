@@ -37,6 +37,21 @@ final class YTPlayerModel {
     /// Build 25c (owner: light media): one player in the whole app. Starting this one tears down any other card's
     /// player (its WKWebView is removed; that card goes back to its thumbnail).
     private static weak var active: YTPlayerModel?
+
+    /// Game-page stutter fix (item 3): the one playing player in the app is torn down (its WKWebView removed, the
+    /// card back on its thumbnail) the moment a game page starts closing or the user navigates away, instead of
+    /// staying alive under the transition until `onDisappear` fires at its end.
+    static func releaseActive() {
+        guard let a = active, a.started || a.phase != .idle else { return }
+        a.release()
+        active = nil
+    }
+
+    /// Pauses the playing video (no teardown) when a pull-to-close starts; it may still spring back.
+    static func pauseActive() {
+        guard let a = active, a.phase == .playing || a.phase == .loading else { return }
+        a.web?.evaluateJavaScript("window.__i24pause && window.__i24pause()") { _, _ in }
+    }
     func release() {
         stop()
         started = false; ready = false
@@ -151,6 +166,7 @@ struct YTWebView: UIViewRepresentable {
         else if(!cmd('loadVideoById',[id])){location.replace(location.pathname+'?v='+encodeURIComponent(id));}
       };
       window.__i24stop=function(){try{if(window.__i24p&&window.__i24p.stopVideo){window.__i24p.stopVideo()}else{cmd('stopVideo')}}catch(e){}};
+      window.__i24pause=function(){try{if(window.__i24p&&window.__i24p.pauseVideo){window.__i24p.pauseVideo()}else{cmd('pauseVideo')}}catch(e){}};
     })();
     """
 
