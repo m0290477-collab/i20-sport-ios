@@ -71,6 +71,9 @@ public struct UserPrefs: Codable, Equatable, Sendable {
     public var matchAlerts: Bool = false
     /// "sport.kind" keys, e.g. "soccer.goal", "basketball.close" (see NotifCatalog).
     public var alertKinds: Set<String> = UserPrefs.defaultAlertKinds
+    /// One-time decode migration: stored sets from before the second-half whistle kind existed gain it
+    /// once (it defaults on); the flag is stored with the prefs, so turning the kind off stays off.
+    public var secondHalfKindAdded: Bool = false
     /// Legacy (build ≤ 7) per-event sound picks. No longer used or sent: every event has its own fixed sound.
     public var alertSounds: [String: String] = [:]
     /// Alert sounds: "on" = each event's own i20 sound, "default" = the standard iOS sound, "off" = silent banners.
@@ -81,7 +84,7 @@ public struct UserPrefs: Codable, Equatable, Sendable {
     /// On: alerts only for followed teams. Off: every game in followed leagues.
     public var onlyTeams: Bool = true
     public static let defaultAlertKinds: Set<String> = [
-        "soccer.goal", "soccer.red", "soccer.var", "soccer.kickoff", "soccer.fulltime",
+        "soccer.goal", "soccer.red", "soccer.var", "soccer.kickoff", "soccer.secondhalf", "soccer.fulltime",
         "basketball.start", "basketball.close", "basketball.final",
         "football.td", "football.fg", "football.turnover", "football.final",
         "hockey.goal", "hockey.final", "baseball.hr", "baseball.close", "baseball.final",
@@ -157,7 +160,7 @@ public struct UserPrefs: Codable, Equatable, Sendable {
     enum CodingKeys: String, CodingKey {
         case followedLeagues, followedTeams, language, spoilerTeams, spoilerAll,
              liveActivityTeams, liveActivityLeagues, goalHaptics, onboarded, dismissedTips, goalAlertTeams,
-             matchAlerts, alertKinds, inAppSounds, morningRecap, alertSounds, quietHours, quietStart, quietEnd, onlyTeams, alertSubs, mutedTeams,
+             matchAlerts, alertKinds, secondHalfKindAdded, inAppSounds, morningRecap, alertSounds, quietHours, quietStart, quietEnd, onlyTeams, alertSubs, mutedTeams,
              leagueOrder, menuHidden, followedPlayers, playerAlertKinds, matchDay, onboardingVersion, soundMode,
              lineupAlerts, kickoffReminder, newsAlerts, videoAlerts, mediaAlerts, mutedLeagues, mutedPlayers, notifOnboarded
     }
@@ -181,6 +184,9 @@ public struct UserPrefs: Codable, Equatable, Sendable {
         let kinds = try c.decodeIfPresent(Set<String>.self, forKey: .alertKinds) ?? d.alertKinds
         // Build-5 dev builds stored soccer kinds without a sport prefix.
         alertKinds = Set(kinds.map { $0.contains(".") ? $0 : "soccer." + $0 })
+        // The second-half whistle kind arrived later and defaults on: a stored set gains it exactly once.
+        secondHalfKindAdded = try c.decodeIfPresent(Bool.self, forKey: .secondHalfKindAdded) ?? d.secondHalfKindAdded
+        if !secondHalfKindAdded { alertKinds.insert("soccer.secondhalf"); secondHalfKindAdded = true }
         alertSounds = try c.decodeIfPresent([String: String].self, forKey: .alertSounds) ?? d.alertSounds
         quietHours = try c.decodeIfPresent(Bool.self, forKey: .quietHours) ?? d.quietHours
         quietStart = try c.decodeIfPresent(Int.self, forKey: .quietStart) ?? d.quietStart

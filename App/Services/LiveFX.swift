@@ -199,6 +199,9 @@ enum MatchAlerts {
             "leagues": p.followedLeagues, "onlyTeams": p.onlyTeams,
             // Each event's sound is fixed (relay EVENT_SOUND); only the one switch is sent.
             "events": Array(p.alertKinds), "soundMode": SoundMode.systemDefault.rawValue,
+            // This build bundles whistle.caf (App/Resources/Sounds): the relay may name it as the sound
+            // of the two whistle moments (kick-off + second-half restart) for this device.
+            "whistleSound": true,
             "device": RelayClient.shared.deviceId, "lang": L.code,
             "muted": Array(p.mutedTeams),
             // Notif-fix B1: spoiler state — the relay must never push a score this device hides in the app

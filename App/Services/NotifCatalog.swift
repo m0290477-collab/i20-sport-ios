@@ -46,6 +46,7 @@ enum NotifCatalog {
                 e("soccer.var", "VAR · offside", "Goal disallowed, offside, review", "display", orange, "i20_var.caf"),
                 e("soccer.kickoff", "Kick-off", "When the match starts", "flag.fill", grey, "i20_kickoff.caf"),
                 e("soccer.halftime", "Half-time", "Score at the break", "pause.circle.fill", grey, "i20_half.caf"),
+                e("soccer.secondhalf", "Second half", "When the second half kicks off", "play.circle.fill", grey, "whistle.caf"),
                 e("soccer.fulltime", "Full-time", "Final score", "flag.checkered", grey, "i20_full.caf"),
             ]),
             NotifSport(id: "basketball", title: L.s("Basketball"), badge: "NBA", tint: red, events: [
