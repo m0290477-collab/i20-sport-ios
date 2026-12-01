@@ -1785,7 +1785,10 @@ struct PlaysTab: View {
         case .basketball, .football: return n > 4 ? L.s("Overtime") : L.f("Quarter %d", n)
         case .hockey: return n > 3 ? L.s("Overtime") : L.f("Period %d", n)
         case .baseball: return L.f("Inning %d", n)
-        default: return L.f("Period %d", n)
+        default:
+            // Rest-gaps: the feed names the period ("Set" in volleyball/tennis-style formats) — use it.
+            if let pn = game.periodName, !pn.isEmpty { return "\(pn) \(n)" }
+            return L.f("Period %d", n)
         }
     }
 

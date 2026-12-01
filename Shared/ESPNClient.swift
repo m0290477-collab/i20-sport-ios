@@ -422,6 +422,13 @@ public struct ESPNClient: Sendable {
         if !out.isEmpty { game.breakLeaders = out }
     }
 
+    /// Rest-gaps: the summary endpoint does not exist for the individual sports (tennis answers 400,
+    /// golf / MMA / racing 404 "Summary not supported") — their pages render from the scoreboard, so
+    /// callers gate on this instead of spending the doomed request on every open and prefetch.
+    public static func summarySupported(_ leagueKey: String) -> Bool {
+        !(leagueKey.hasPrefix("tennis/") || leagueKey.hasPrefix("golf/") || leagueKey.hasPrefix("mma/") || leagueKey.hasPrefix("racing/"))
+    }
+
     public func summary(_ leagueKey: String, eventId: String, base: Game?, onlyIfChanged: Bool = false) async throws -> GameDetail {
         let j = try await getFast(leagueKey, "summary?event=\(eventId)", onlyIfChanged: onlyIfChanged)
         let header = j["header"]
@@ -433,6 +440,7 @@ public struct ESPNClient: Sendable {
             if game.situation == nil { game.situation = base.situation }
         }
         Self.applyBreakInfo(&game, j)
+        if let pn = j["format"]["regulation"]["displayName"].string, !pn.isEmpty { game.periodName = pn }
         let homeId = game.home?.id, awayId = game.away?.id
 
         // Team stats (paired bars)

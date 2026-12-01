@@ -110,6 +110,9 @@ public struct Game: Codable, Hashable, Sendable, Identifiable {
     public var timeoutBy: String? = nil
     /// Build 25: at a break, each team's top scorer so far ("Z. Williamson 19"), by team id, from the box score.
     public var breakLeaders: [String: String]? = nil
+    /// Rest-gaps: what a "period" is called in this competition ("Set", "Quarter", "Half"), from the
+    /// summary's format.regulation.displayName — period titles stop saying "Period N" where the feed names them.
+    public var periodName: String? = nil
 
     public var home: Competitor? { competitors.first { $0.homeAway == "home" } ?? competitors.last }
     public var away: Competitor? { competitors.first { $0.homeAway == "away" } ?? competitors.first }

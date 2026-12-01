@@ -419,6 +419,7 @@ final class DataStore {
             let maxAge: TimeInterval = game.isLive ? 3 : (game.state == .post ? 3600 : 300)
             if Date().timeIntervalSince(disk.savedAt) < maxAge { return }
         }
+        guard ESPNClient.summarySupported(game.leagueKey) else { return }   // rest-gaps: no summary exists for tennis/golf/MMA/racing
         guard let d = try? await api.summary(game.leagueKey, eventId: game.eventId, base: game) else { return }
         warmDetails[game.id] = (d, Date())
         if warmDetails.count > 12 {
@@ -442,6 +443,7 @@ final class DataStore {
         guard force || Date().timeIntervalSince(fetchedAt[key] ?? .distantPast) > maxAge else { return }
         let polling = details[game.id] != nil
         await coalesce(key) { [api, cache] in
+            guard ESPNClient.summarySupported(game.leagueKey) else { return }   // rest-gaps: ditto — the page renders from the board
             let d: GameDetail
             do { d = try await api.summary(game.leagueKey, eventId: game.eventId, base: game, onlyIfChanged: polling) }
             catch ESPNClient.ClientError.notModified { await MainActor.run { self.fetchedAt[key] = Date(); self.failures = 0 }; return }
