@@ -192,6 +192,9 @@ struct PlayerPageView: View {
     @State private var espn: PlayerProfile?
     @State private var fm: FMProfile?
     @State private var loaded = false
+    /// Profile split: stage 2 has landed (details + resolved photos). Seeded from the cache entry, so a
+    /// revisit of a completed profile never re-enters the staged path.
+    @State private var complete = false
     @State private var photoURLs: [URL] = []
     @State private var showSigning = false
     /// Build 18: his signing when he joined a club in the last 30 days (relay data).
@@ -200,10 +203,11 @@ struct PlayerPageView: View {
     init(ref: PlayerRef) {
         self.ref = ref
         let hit = PlayerPageCache.items[ref.id]
-        _espn = State(initialValue: hit?.0)
-        _fm = State(initialValue: hit?.1)
+        _espn = State(initialValue: hit?.espn)
+        _fm = State(initialValue: hit?.fm)
         _loaded = State(initialValue: hit != nil || PlayerLoader.empty.contains(ref.id))
-        _photoURLs = State(initialValue: hit?.2 ?? (ref.photo.map { [$0] } ?? []))
+        _complete = State(initialValue: hit?.complete ?? false)
+        _photoURLs = State(initialValue: hit?.urls ?? (ref.photo.map { [$0] } ?? []))
     }
 
     private var isSoccer: Bool { ref.leagueKey.hasPrefix("soccer") }
@@ -244,6 +248,9 @@ struct PlayerPageView: View {
                     NewsCard(leagueKey: ref.leagueKey, names: [fm.name], title: L.s("News"))
                 } else if let espn {
                     injury
+                    // Profile split: while stage 2 fetches the detail answers, the sections area keeps
+                    // the page's loading shape; the details replace it as one fade when they land.
+                    if !complete { PPSkeleton() }
                     ESPNStoryCard(p: espn)
                     if let g = espn.gamelog, !g.rows.isEmpty { ESPNGamesCard(t: g, leagueKey: ref.leagueKey, team: espn.team) }
                     if let s = espn.seasons, !s.rows.isEmpty { ESPNTableCard(title: L.s("Seasons"), symbol: "calendar", t: s) }
@@ -281,21 +288,37 @@ struct PlayerPageView: View {
         #if DEBUG
         .onAppear { PerfProbe.endAfterFrame("player_first_ms") }
         #endif
-        .task { if PlayerPageCache.items[ref.id] == nil { await load() } }
+        .task { if PlayerPageCache.items[ref.id]?.complete != true { await load() } }
     }
 
     private func load() async {
         PlayerLoader.empty.remove(ref.id)   // a retry reads again
         await PlayerLoader.get(ref)
-        // Item 32: content that lands while the page is still sliding in waits for the slide to finish, then fades in
-        // as one step (never swapped mid-push).
+        // Profile split: stage 1 (identity + core facts) paints first; stage 2 then completes the page
+        // as one fade. Each paint keeps item 32's rule — content that lands while the page is still
+        // sliding in waits for the slide to finish, never swapped mid-push.
+        await settle()
+        apply()
+        guard PlayerPageCache.items[ref.id]?.complete != true, !PlayerLoader.empty.contains(ref.id) else { return }
+        await PlayerLoader.finish(ref)
+        await settle()
+        apply()
+    }
+
+    /// Item 32: the push-settle wait before a paint.
+    private func settle() async {
         let since = Date().timeIntervalSince(appearedAt)
         if since < 0.42 { try? await Task.sleep(for: .milliseconds(Int((0.42 - since) * 1000))) }
+    }
+
+    /// Paints whatever stage the cache currently holds, as one fade.
+    private func apply() {
         let hit = PlayerPageCache.items[ref.id]
         withAnimation(.easeOut(duration: 0.2)) {
-            espn = hit?.0
-            fm = hit?.1
-            if let u = hit?.2, !u.isEmpty { photoURLs = u }
+            espn = hit?.espn
+            fm = hit?.fm
+            if let u = hit?.urls, !u.isEmpty { photoURLs = u }
+            if let c = hit?.complete { complete = c }
             loaded = true
         }
     }
