@@ -16,6 +16,11 @@ struct LegendSport: Codable, Hashable, Identifiable {
     var id: String; var en: String; var ar: String
     /// Real categories inside the sport (positions, weight classes, series, men/women). Optional: v1 files lack it.
     var categories: [LegendCategory]? = nil
+    /// Build 24 (owner): the published list each sport's legends come from (top 5 in its order, or "selected by").
+    var sourceEn: String? = nil; var sourceAr: String? = nil; var sourceUrl: String? = nil; var ranked: Bool? = nil
+    var source: String? { L.isArabic ? (sourceAr ?? sourceEn) : sourceEn }
+    /// "Ranking: FIFA Player of the Century (2000)" / "Selected by Wisden …".
+    var sourceLine: String? { source.map { ranked == false ? L.f("Selected by %@", $0) : L.f("Ranking: %@", $0) } }
     var name: String { L.isArabic ? ar : en }
 }
 
@@ -193,6 +198,7 @@ final class LegendsStore {
         (file?.matchups ?? []).sorted { ($0.pinned == true ? 0 : 1) < ($1.pinned == true ? 0 : 1) }
     }
     var all: [Legend] { (file?.legends ?? []).compactMap { legends[$0.id] } }
+    func sport(_ id: String) -> LegendSport? { file?.sports.first { $0.id == id } }
 
     /// Build 12: hero portraits (large) for the featured legends and each sport's top 3, small faces for all,
     /// fetched from our photo mirror into the disk cache (once a launch, background priority).
@@ -201,7 +207,7 @@ final class LegendsStore {
     /// `heroesOnly`: the Hall of Fame's featured carousel (launch); otherwise everything (when Legends opens).
     func prefetchPhotos(heroesOnly: Bool = false) {
         let all = self.all
-        let picks = ["messi", "ronaldo", "jordan", "gretzky", "ali"].compactMap { legends[$0] }
+        let picks = ["pele", "jordan", "gretzky", "ali", "federer"].compactMap { legends[$0] }
         let day = Calendar.current.ordinality(of: .day, in: .year, for: Date()) ?? 1
         var heroes: [Legend] = all.isEmpty ? [] : [all[day % all.count]]
         heroes += picks

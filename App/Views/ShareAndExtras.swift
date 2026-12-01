@@ -1,4 +1,3 @@
-import EventKit
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
@@ -229,28 +228,14 @@ struct HeadToHeadCard: View {
     }
 }
 
-// MARK: - Calendar (EventKit, write-only, user's local time zone)
+// MARK: - Calendar: subscribed feed (build 24, owner) — no Calendar permission
 
 enum FixtureCalendar {
-    /// Adds upcoming games to the default calendar. Returns how many were added.
-    static func add(_ games: [Game], teamName: String) async -> Int {
-        let store = EKEventStore()
-        guard (try? await store.requestWriteOnlyAccessToEvents()) == true else { return 0 }
-        var n = 0
-        for g in games where g.state == .pre && g.date > Date() {
-            let e = EKEvent(eventStore: store)
-            e.title = "\(g.leftSide?.shortName ?? "") vs \(g.rightSide?.shortName ?? "")"
-            e.startDate = g.date
-            e.endDate = g.date.addingTimeInterval(g.sport == .soccer ? 2 * 3600 : 3 * 3600)
-            e.timeZone = .current
-            e.location = g.venue
-            e.notes = [LeagueCatalog.league(g.leagueKey)?.nameEn, "i24 Sports"].compactMap { $0 }.joined(separator: "\n")
-            e.calendar = store.defaultCalendarForNewEvents
-            e.url = URL(string: "i20sport://game?league=\(g.leagueKey)&event=\(g.eventId)")
-            if (try? store.save(e, span: .thisEvent, commit: false)) != nil { n += 1 }
-        }
-        try? store.commit()
-        return n
+    /// webcal:// link to the team's fixture feed on our server; iOS Calendar subscribes and re-reads it by itself,
+    /// so reschedules and results show up without the app (stable event ids).
+    static func subscribeURL(leagueKey: String, teamId: String) -> URL? {
+        let base = RelayHost.base.replacingOccurrences(of: "https://", with: "webcal://")
+        return URL(string: base + "x/cal/" + leagueKey + "/" + teamId + ".ics?lang=" + L.code)
     }
 }
 

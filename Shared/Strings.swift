@@ -10,7 +10,7 @@ public enum L {
 
     /// Right-to-left layout (Arabic only).
     public static var isRTL: Bool { isArabic }
-    /// The app language's ISO code ("en", "ar", "tr", "fr", "es", "de", "pt").
+    /// The app language's ISO code ("en", "ar", "tr", "fr", "es").
     public static var code: String { language.code }
 
     /// One table per language (Shared/StringsAr.swift, Shared/Strings24.swift). English is the key itself; a key a
@@ -21,16 +21,14 @@ public enum L {
         case .turkish: return trT[key] ?? key
         case .french: return frT[key] ?? key
         case .spanish: return esT[key] ?? key
-        case .german: return deT[key] ?? key
-        case .portuguese: return ptT[key] ?? key
         default: return key
         }
     }
 
     /// A short string that differs by language but is not a shared table key (menu labels that need their own word).
-    public static func pick(en: String, ar: String, tr: String, fr: String, es: String, de: String, pt: String) -> String {
+    public static func pick(en: String, ar: String, tr: String, fr: String, es: String) -> String {
         switch language.resolved {
-        case .arabic: ar; case .turkish: tr; case .french: fr; case .spanish: es; case .german: de; case .portuguese: pt
+        case .arabic: ar; case .turkish: tr; case .french: fr; case .spanish: es
         default: en
         }
     }

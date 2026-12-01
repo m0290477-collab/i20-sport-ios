@@ -12,7 +12,7 @@
 	<key>CFBundleShortVersionString</key><string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key><string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>CFBundleLocalizations</key>
-	<array><string>en</string><string>ar</string><string>tr</string><string>fr</string><string>es</string><string>de</string><string>pt-BR</string></array>
+	<array><string>en</string><string>ar</string><string>tr</string><string>fr</string><string>es</string></array>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -23,7 +23,6 @@
 	<key>CADisableMinimumFrameDurationOnPhone</key><true/>
 	<key>LSRequiresIPhoneOS</key><true/>
 	<key>NSPhotoLibraryAddUsageDescription</key><string>Save score cards to your photo library.</string>
-	<key>NSCalendarsWriteOnlyAccessUsageDescription</key><string>Add your team's fixtures to your calendar.</string>
 	<key>LSApplicationQueriesSchemes</key><array><string>instagram-stories</string></array>
 	<key>ITSAppUsesNonExemptEncryption</key><false/>
 	<key>NSSupportsLiveActivities</key><true/>

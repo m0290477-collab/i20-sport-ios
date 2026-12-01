@@ -67,27 +67,28 @@ public enum ESPNDate {
 
 public enum AppLanguage: String, Codable, CaseIterable, Sendable {
     case system, english, arabic
-    // Build 24 (owner): main languages besides English and Arabic.
+    // Build 24 (owner, final): exactly 5 app languages — English, Arabic, Turkish, French, Spanish.
+    // `german` / `portuguese` stay only so a preference saved by an early build-24 QA build still decodes; they
+    // resolve to English and are never offered.
     case turkish, french, spanish, german, portuguese
 
     /// The languages the picker lists (after "System").
-    public static let choices: [AppLanguage] = [.english, .arabic, .turkish, .french, .spanish, .german, .portuguese]
+    public static let choices: [AppLanguage] = [.english, .arabic, .turkish, .french, .spanish]
 
     public var resolved: AppLanguage {
+        if self == .german || self == .portuguese { return .english }
         guard self == .system else { return self }
         let pref = (Locale.preferredLanguages.first ?? "en").lowercased()
         if pref.hasPrefix("ar") { return .arabic }
         if pref.hasPrefix("tr") { return .turkish }
         if pref.hasPrefix("fr") { return .french }
         if pref.hasPrefix("es") { return .spanish }
-        if pref.hasPrefix("de") { return .german }
-        if pref.hasPrefix("pt") { return .portuguese }
         return .english
     }
     /// ISO code sent to our server (push texts) and used for formatting.
     public var code: String {
         switch resolved {
-        case .arabic: "ar"; case .turkish: "tr"; case .french: "fr"; case .spanish: "es"; case .german: "de"; case .portuguese: "pt"
+        case .arabic: "ar"; case .turkish: "tr"; case .french: "fr"; case .spanish: "es"
         default: "en"
         }
     }
@@ -97,8 +98,6 @@ public enum AppLanguage: String, Codable, CaseIterable, Sendable {
         case .turkish: Locale(identifier: "tr_TR")
         case .french: Locale(identifier: "fr_FR")
         case .spanish: Locale(identifier: "es_ES")
-        case .german: Locale(identifier: "de_DE")
-        case .portuguese: Locale(identifier: "pt_BR")
         default: Locale(identifier: "en")
         }
     }
@@ -106,19 +105,19 @@ public enum AppLanguage: String, Codable, CaseIterable, Sendable {
     public var nativeName: String {
         switch self {
         case .system: "System"; case .english: "English"; case .arabic: "العربية"; case .turkish: "Türkçe"; case .french: "Français"
-        case .spanish: "Español"; case .german: "Deutsch"; case .portuguese: "Português (Brasil)"
+        case .spanish: "Español"; case .german, .portuguese: "English"
         }
     }
     public var flag: String {
         switch self {
         case .system: "📱"; case .english: "🇬🇧"; case .arabic: "🇮🇶"; case .turkish: "🇹🇷"; case .french: "🇫🇷"; case .spanish: "🇪🇸"
-        case .german: "🇩🇪"; case .portuguese: "🇧🇷"
+        case .german, .portuguese: "🇬🇧"
         }
     }
     /// `-lang` launch argument / stored code → language.
     public static func from(code: String?) -> AppLanguage {
         switch (code ?? "").lowercased().prefix(2) {
-        case "ar": .arabic; case "tr": .turkish; case "fr": .french; case "es": .spanish; case "de": .german; case "pt": .portuguese
+        case "ar": .arabic; case "tr": .turkish; case "fr": .french; case "es": .spanish
         default: .english
         }
     }

@@ -137,7 +137,7 @@ struct LegendsHomeView: View {
         guard !all.isEmpty else { return [] }
         let day = Calendar.current.ordinality(of: .day, in: .year, for: Date()) ?? 1
         let ofDay = all[day % all.count]
-        let picks = ["messi", "ronaldo", "jordan", "gretzky", "ali"].compactMap { store.legends[$0] }
+        let picks = ["pele", "jordan", "gretzky", "ali", "federer"].compactMap { store.legends[$0] }
         return [ofDay] + picks.filter { $0.id != ofDay.id }
     }
 
@@ -192,14 +192,18 @@ struct LegendsHomeView: View {
                 actions
                 EraTimeline(legends: store.all) { selectedLegend = $0 }
                 chips
-                // Build 19 (owner): no region / category chips — three legends per sport, ranked 1-3.
+                // Build 24 (owner): no region / category chips — each sport's published top 5 (ties share a rank).
                 ForEach(sports.filter { sport == nil || $0.id == sport }) { s in
                     let list = store.ranked(sport: s.id)
                     if !list.isEmpty {
                         Section {
                             VStack(alignment: .leading, spacing: 9) {
-                                if let b = basisLine(s.id, list) {
-                                    Text(L.f("Ranked by: %@", b)).font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary).lineLimit(2)
+                                // Build 24 (owner): exactly the published top 5, with the list it comes from.
+                                if let src = s.sourceLine {
+                                    Label { Text(src) } icon: { I20Icon("checkmark.seal.fill", size: 11, weight: .bold) }
+                                        .font(.rounded(12, .semibold)).foregroundStyle(HOF.gold.opacity(0.85)).lineLimit(2)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                        .accessibilityLabel(src)
                                 }
                                 ForEach(Array(list.enumerated()), id: \.element.id) { i, l in
                                     Button { selectedLegend = l } label: { LegendListCard(legend: l, rank: l.rank ?? (i + 1)) }.buttonStyle(PressableRowStyle())
@@ -663,6 +667,12 @@ struct LegendProfileView: View {
                     FlagView(url: l.flagURL, height: 13.5)
                     Text([l.countryName, l.positionText, l.eraText].compactMap { $0 }.joined(separator: "  ·  "))
                         .font(.rounded(15, .semibold)).foregroundStyle(.white.opacity(0.82)).lineLimit(1).minimumScaleFactor(0.8)
+                }
+                if let sp = store.sport(l.sport), let src = sp.sourceLine {
+                    // Build 24 (owner): where this legend's place comes from.
+                    Text((sp.ranked == false || l.rank == nil ? "" : "#\(l.rank!)  ·  ") + src)
+                        .font(.rounded(12.5, .bold)).foregroundStyle(HOF.gold).lineLimit(2).minimumScaleFactor(0.85)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .padding(.horizontal, 16.5).padding(.bottom, 5.5)

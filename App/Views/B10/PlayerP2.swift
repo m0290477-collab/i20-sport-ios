@@ -117,6 +117,7 @@ struct PlayerPageView: View {
         #endif
         }
         .scrollIndicators(.hidden)
+        .modifier(DebugScrollY())
         .background(ScreenBackground(tint: tint).ignoresSafeArea())
         .pageChrome()
         .onAppear { PerfNav.appeared("player"); if loaded { PerfNav.content("player") } }

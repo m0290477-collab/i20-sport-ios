@@ -64,9 +64,17 @@ struct ScoreboardPage: View {
         }
     }
 
+    /// Build 24 (owner IMG_9038): on a league page the day bar steps away while reading down, back on any scroll up.
+    @State private var barHidden = false
+    private var barHides: Bool { if case .league = kind { return true }; return false }
+
     @ViewBuilder private var bodyCore: some View {
         VStack(spacing: 0) {
         pinnedBar
+            .frame(height: barHides && barHidden ? 0 : nil, alignment: .top)
+            .clipped()
+            .opacity(barHides && barHidden ? 0 : 1)
+            .animation(.easeOut(duration: 0.2), value: barHidden)
         ScrollViewReader { proxy in
         ScrollView {
             LazyVStack(spacing: 0) {
@@ -129,6 +137,8 @@ struct ScoreboardPage: View {
             .padding(.bottom, DS.S.tabBarClearance)
         }
         .scrollIndicators(.hidden)
+        .modifier(HideOnScrollDown(hidden: $barHidden, active: barHides && showsDayBar))
+        .modifier(DebugScrollY())
         .defaultScrollAnchor(.top)
         .onChange(of: onScreen, initial: true) { _, on in
             guard on, PerfHooks.on else { return }
@@ -211,6 +221,8 @@ struct ScoreboardPage: View {
                 if day == .today { await store.loadViews(leagues: store.myTeamLeagues, day: .upcoming) }
                 await KickoffReminders.replan(store: store)
             }
+            // Build 24: reminders follow reschedules / finished games seen in these lists.
+            await MatchReminders.refresh(leagues.flatMap { store.games($0, day) })
             if day == .today, onScreen { await store.pollLive(leagues: leagues) }
         }
         #if DEBUG

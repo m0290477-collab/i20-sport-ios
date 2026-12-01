@@ -14,6 +14,7 @@ struct TeamPageView: View {
         _section = State(initialValue: Self.sections(ref.leagueKey).first ?? .schedule)
     }
     @State private var calendarNote: String?
+    @Environment(\.openURL) private var openURL
     /// Build 20: Results / Schedule competition filter (nil = all competitions).
     @State private var compFilter: String?
     /// Build 20: the tab bar has reached the top (pinned): the back button moves into it.
@@ -334,16 +335,17 @@ struct TeamPageView: View {
                 if let t = page?.team, AlertSubs.supports(t.leagueKey) {
                     NotifyBellButton(target: .team(t), size: 36)
                 }
-                Button {
-                    Task {
-                        let n = await FixtureCalendar.add(page?.schedule ?? [], teamName: page?.team.name ?? "")
-                        calendarNote = L.f("Added %d games to Calendar", n)
-                    }
+                // Build 24 (owner): a subscribed calendar (webcal) that keeps itself up to date; no permission.
+                if !ref.leagueKey.contains("/fm.") { Button {
+                    guard let u = FixtureCalendar.subscribeURL(leagueKey: ref.leagueKey, teamId: ref.teamId) else { return }
+                    Haptics.select()
+                    openURL(u)
+                    calendarNote = L.s("Calendar keeps these fixtures up to date by itself")
                 } label: {
                     I20Icon("calendar.badge.plus", size: 14.5, weight: .bold).frame(width: 36, height: 36)
                         .background(Circle().fill(Color.white.opacity(0.15)))
                 }
-                .accessibilityLabel(L.s("Add fixtures to Calendar"))
+                .accessibilityLabel(L.s("Add fixtures to Calendar")) }
             }
             .buttonStyle(.plain)
             if let n = calendarNote { Text(n).font(.rounded(12, .regular)).foregroundStyle(Theme.secondary) }

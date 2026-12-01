@@ -428,6 +428,7 @@ struct GameDetailView: View {
     /// their own observable box, read only by the small modifiers that fade the header and the compact bar, so a
     /// scroll no longer re-evaluates the whole page (header + every card of the tab) up to 40 times.
     @State private var hs = GameHeaderScroll()
+    @State private var tabsHidden = false
     private var collapse: CGFloat { hs.collapse }
     /// 1 = big header fully visible, 0 = faded (it is under the compact bar).
     private var headerFade: CGFloat { hs.headerFade }
@@ -579,6 +580,11 @@ struct GameDetailView: View {
                         // Build 21 (owner IMG_9003): no hard black strip — translucent glass tinted with the two teams'
                         // colours, flush under the compact bar (same surface), fading in as the header leaves.
                         .modifier(GameTabsBackdrop(hs: hs, left: leftColor, right: rightColor))
+                        // Build 24 (owner IMG_9038): once pinned, the tabs slide away under the compact bar while
+                        // reading down and come back on any scroll up.
+                        .offset(y: tabsHidden && collapse >= 1 ? -64 : 0)
+                        .opacity(tabsHidden && collapse >= 1 ? 0 : 1)
+                        .animation(.easeOut(duration: 0.2), value: tabsHidden)
                 }
                 #if DEBUG
                 Color.clear.frame(height: 1).id("dbg-bottom")
@@ -596,6 +602,7 @@ struct GameDetailView: View {
         }
         #endif
         .scrollIndicators(.hidden)
+        .modifier(HideOnScrollDown(hidden: $tabsHidden, active: collapse >= 1))
         .gesture(pullGesture)
         .scrollPosition($scrollPos)
         .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, v in scrollMem.y = v }
@@ -634,6 +641,7 @@ struct GameDetailView: View {
             scrollTop = max(0, v)
         }
         .onChange(of: tab) { old, t in
+            tabsHidden = false
             if t != autoSet { autoTab = false }
             GameTabMemory.tabs[game.id] = t
             // Tabs pin once the header has scrolled away; keep them pinned and restore the tab's own position.

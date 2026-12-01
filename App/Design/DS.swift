@@ -464,3 +464,22 @@ struct HideOnScrollDown: ViewModifier {
         }
     }
 }
+
+/// Build 24 QA (debug only): `-scrolly N` scrolls the page down by N points 9 s after it opens (sticky-bar shots).
+struct DebugScrollY: ViewModifier {
+    #if DEBUG
+    @State private var pos = ScrollPosition(edge: .top)
+    func body(content: Content) -> some View {
+        content
+            .scrollPosition($pos)
+            .task {
+                let y = UserDefaults.standard.integer(forKey: "scrolly")
+                guard y > 0 else { return }
+                try? await Task.sleep(for: .seconds(9))
+                withAnimation(.easeOut(duration: 0.5)) { pos.scrollTo(y: CGFloat(y)) }
+            }
+    }
+    #else
+    func body(content: Content) -> some View { content }
+    #endif
+}

@@ -84,6 +84,8 @@ struct KickoffCard: View {
             TimelineView(.periodic(from: .now, by: 1)) { ctx in
                 CountdownBlocks(target: game.date, now: ctx.date)
             }
+            // Build 24 (owner): match reminders, 15 minutes / 1 hour before.
+            if game.state == .pre { MatchReminderRow(game: game) }
             if let venue, !venue.isEmpty {
                 HStack(spacing: 9) {
                     I20Icon("mappin.and.ellipse", size: 13.5, weight: .bold).foregroundStyle(DS.mint)

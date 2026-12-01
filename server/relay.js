@@ -1476,6 +1476,8 @@ Object.assign(routes, b19media.routes);
 // Build 24: live-row extras (down & distance, timeouts, bonus, count/bases, red cards, power play, last play).
 const b24live = require('./b24live').make({ log });
 Object.assign(routes, b24live.routes);
+// Build 24: subscribed calendar feed per team (webcal), auto-updates on reschedule.
+const b24cal = require('./b24cal').make({ log });
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
@@ -1485,6 +1487,7 @@ const server = http.createServer(async (req, res) => {
   const ip = req.headers['x-real-ip'] || req.socket.remoteAddress;
   // Photos come in bursts (a legends grid): their own, larger budget.
   if (p === '/img' || p === '/x/u' ? !allow('img:' + ip, 900, 10000) : !allow('ip:' + ip, 120, 10000)) return send(res, 429, { error: 'rate limited' });
+  if (!h && (req.method === 'GET' || req.method === 'HEAD') && p.startsWith('/x/cal/')) { if (await b24cal.handle(p, url, req, res)) return; }
   if (!h && req.method === 'GET' && p.startsWith('/x/')) { if (await b15.handle(p, url, req, res)) return; }
   if (!h && req.method === 'GET' && p.startsWith('/sb/')) { if (await fmsb.handle(p, url, send, res)) return; }
   if (!h) return send(res, 404, { error: 'not found' });

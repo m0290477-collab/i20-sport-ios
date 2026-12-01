@@ -124,6 +124,22 @@ struct CreditsView: View {
                 }
                 .padding(.horizontal, 14.5).padding(.vertical, 5.5)
                 .background(CardBackground(radius: 19.5))
+                // Build 24 (owner): the published lists the Legends come from.
+                Text(L.s("Legends rankings")).font(.rounded(17, .heavy)).padding(.top, 19.5).padding(.bottom, 7.5).padding(.horizontal, 3.5)
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array((store.file?.sports ?? []).filter { $0.source != nil }.enumerated()), id: \.element.id) { i, sp in
+                        if i > 0 { Rectangle().fill(Theme.hairline).frame(height: 1) }
+                        VStack(alignment: .leading, spacing: 3.0) {
+                            Text(sp.name).font(.rounded(16, .semibold))
+                            Text(sp.sourceLine ?? "").font(.rounded(13, .medium)).foregroundStyle(Theme.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, 9)
+                    }
+                }
+                .padding(.horizontal, 14.5).padding(.vertical, 5.5)
+                .background(CardBackground(radius: 19.5))
                 // Build 11: trophy photos in the trophy cabinets (cropped, set on a dark tile).
                 Text(L.s("Trophy photos (cropped)")).font(.rounded(17, .heavy)).padding(.top, 19.5).padding(.bottom, 7.5).padding(.horizontal, 3.5)
                 VStack(alignment: .leading, spacing: 0) {
@@ -153,6 +169,7 @@ struct CreditsView: View {
             .padding(.horizontal, 14.5).padding(.bottom, 28.5)
         }
         .scrollIndicators(.hidden)
+        .modifier(DebugScrollY())
         .background(Theme.base)
         .toolbar(.hidden, for: .navigationBar)
         .safeAreaInset(edge: .top, spacing: 0) {
