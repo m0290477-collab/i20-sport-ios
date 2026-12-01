@@ -106,6 +106,7 @@ enum NotifCatalog {
                 e("golf.finish", "Finish", "Winner", "flag.checkered", grey, "i20_full.caf"),
             ]),
             NotifSport(id: "tennis", title: L.s("Tennis"), badge: "🎾︎", tint: gold, events: [
+                e("tennis.set", "Set won", "A set is decided", "square.stack.fill", gold, "i20_pop.caf"),
                 e("tennis.match", "Match won", "Winner and score", "trophy.fill", gold, "i20_pop.caf"),
             ]),
             NotifSport(id: "racing", title: L.s("Formula 1"), badge: "F1", tint: red, events: [

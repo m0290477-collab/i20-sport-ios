@@ -75,6 +75,8 @@ public struct UserPrefs: Codable, Equatable, Sendable {
     /// Rest-gaps: the seven sports that gained alert kinds later (cricket, rugby, AFL, lacrosse,
     /// volleyball, golf) join a stored alertKinds set exactly once, like secondhalf did.
     public var restSportsKindsAdded: Bool = false
+    /// Same one-time migration for the tennis set kind (rest-gaps): stored sets gain it once.
+    public var tennisSetKindAdded: Bool = false
     /// Legacy (build ≤ 7) per-event sound picks. No longer used or sent: every event has its own fixed sound.
     public var alertSounds: [String: String] = [:]
     /// Alert sounds: "on" = each event's own i20 sound, "default" = the standard iOS sound, "off" = silent banners.
@@ -89,7 +91,7 @@ public struct UserPrefs: Codable, Equatable, Sendable {
         "basketball.start", "basketball.close", "basketball.final",
         "football.td", "football.fg", "football.turnover", "football.final",
         "hockey.goal", "hockey.final", "baseball.hr", "baseball.close", "baseball.final",
-        "tennis.match", "racing.start", "racing.finish", "mma.start", "mma.result", "boxing.start", "boxing.result",
+        "tennis.set", "tennis.match", "racing.start", "racing.finish", "mma.start", "mma.result", "boxing.start", "boxing.result",
         "cricket.start", "cricket.wicket", "cricket.milestone", "cricket.final",
         "rugby.start", "rugby.try", "rugby.final", "rugby-league.start", "rugby-league.try", "rugby-league.final",
         "australian-football.start", "australian-football.goal", "australian-football.behind", "australian-football.final",
@@ -164,7 +166,7 @@ public struct UserPrefs: Codable, Equatable, Sendable {
     enum CodingKeys: String, CodingKey {
         case followedLeagues, followedTeams, language, spoilerTeams, spoilerAll,
              liveActivityTeams, liveActivityLeagues, goalHaptics, onboarded,
-             matchAlerts, alertKinds, secondHalfKindAdded, restSportsKindsAdded, quietHours, quietStart, quietEnd, onlyTeams, alertSubs, mutedTeams,
+             matchAlerts, alertKinds, secondHalfKindAdded, restSportsKindsAdded, tennisSetKindAdded, quietHours, quietStart, quietEnd, onlyTeams, alertSubs, mutedTeams,
              leagueOrder, menuHidden, followedPlayers, playerAlertKinds, matchDay, onboardingVersion, soundMode,
              lineupAlerts, kickoffReminder, newsAlerts, videoAlerts, mediaAlerts, mutedLeagues, mutedPlayers, notifOnboarded
     }
@@ -199,6 +201,8 @@ public struct UserPrefs: Codable, Equatable, Sendable {
                 "golf.start", "golf.finish"])
             restSportsKindsAdded = true
         }
+        tennisSetKindAdded = try c.decodeIfPresent(Bool.self, forKey: .tennisSetKindAdded) ?? d.tennisSetKindAdded
+        if !tennisSetKindAdded { alertKinds.insert("tennis.set"); tennisSetKindAdded = true }
         alertSounds = try c.decodeIfPresent([String: String].self, forKey: .alertSounds) ?? d.alertSounds
         quietHours = try c.decodeIfPresent(Bool.self, forKey: .quietHours) ?? d.quietHours
         quietStart = try c.decodeIfPresent(Int.self, forKey: .quietStart) ?? d.quietStart

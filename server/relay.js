@@ -165,6 +165,22 @@ function unitsOf(league, e) {
   return comps.map((c) => ({ id: e.id + ':' + c.id, e, c }));
 }
 const num = (x) => parseInt(x?.score?.displayValue ?? x?.score ?? '0', 10) || 0;
+// Rest-gaps (tennis): completed sets won, from the linescores alone. A set counts when it is
+// FINISHED — 6+ games with a two-game margin, 7-6, or a 10+ super-tiebreak with margin — and,
+// while the match is live, never the last set on the board (that one is still being played;
+// between sets the alert simply waits for the next set to start, it never fires wrong).
+function setComplete(a, b) { return a > b && (a - b >= 2 || (a === 7 && b === 6)); }
+function setsWon(x, o, state) {
+  const mine = (x?.linescores || []).map((l) => parseFloat(l?.displayValue ?? l?.value ?? '0') || 0);
+  const theirs = (o?.linescores || []).map((l) => parseFloat(l?.displayValue ?? l?.value ?? '0') || 0);
+  const total = Math.max(mine.length, theirs.length);
+  let w = 0;
+  for (let i = 0; i < total; i++) {
+    if (state === 'in' && i === total - 1) break;
+    if (setComplete(mine[i] || 0, theirs[i] || 0)) w++;
+  }
+  return w;
+}
 function snapOf(u) {
   const c = u.c || {}; const st = c.status || u.e.status || {}; const comp = c.competitors || [];
   const lp = c.situation?.lastPlay || null;
@@ -172,6 +188,7 @@ function snapOf(u) {
     state: st.type?.state, name: st.type?.name || '', period: st.period || 0, clock: typeof st.clock === 'number' ? st.clock : null,
     score: comp.map(num), ids: comp.map((x) => String(x.id || x.team?.id || '')),
     sets: comp.map((x) => (x.linescores || []).length),
+    setWins: comp.map((x, i) => setsWon(x, comp[1 - i], st.type?.state)),
     leader: (comp.find((x) => x.order === 1) || {}).id || null,
     // Rest-gaps: cricket wickets per side (the score string "153/9" first, else the innings linescores)
     // and rugby tries per side from the header details the poller already downloads.
@@ -186,7 +203,7 @@ function snapOf(u) {
 }
 // Signature of what the app shows. The running clock is NOT part of it (apps tick soccer minutes locally),
 // so a live game only triggers a refresh when something real happens: score, period, status, a new play.
-function sigOf(n) { return JSON.stringify([n.state, n.name, n.period, n.score, n.lpId, n.reds, n.vars, n.sets, n.leader, n.winner]); }
+function sigOf(n) { return JSON.stringify([n.state, n.name, n.period, n.score, n.lpId, n.reds, n.vars, n.sets, n.setWins, n.leader, n.winner]); }
 function sig(e) { const u = unitsOf('x/x', e)[0]; return u ? sigOf(snapOf(u)) : ''; }
 
 // Event catalogue. Only kinds the free scoreboard reports reliably are produced (see README).
@@ -196,7 +213,7 @@ const KINDS = {
   football: ['td', 'fg', 'turnover', 'final'],
   hockey: ['goal', 'final'],
   baseball: ['hr', 'close', 'final'],
-  tennis: ['match'],
+  tennis: ['set', 'match'],
   golf: ['start', 'finish'],
   cricket: ['start', 'wicket', 'milestone', 'final'],
   rugby: ['start', 'try', 'final'],
@@ -300,6 +317,9 @@ function unitEvents(sport, p, n, flags, c) {
       if (ended) out.push(['final']);
       break;
     case 'tennis':
+      // Rest-gaps: a set won — one event per newly completed set, meta.count = the winner's
+      // running set total, so each dedups (and banners) separately, the B3 pattern.
+      for (let i = 0; i < 2; i++) for (let k = (p.setWins?.[i] || 0) + 1; k <= (n.setWins?.[i] || 0); k++) out.push(['set', i, { count: k }]);
       if (ended && n.winner) out.push(['match']);
       break;
     case 'golf':
@@ -476,7 +496,7 @@ const EVENT_SOUND = {
   'football.td': 'i20_crowd.caf', 'football.fg': 'i20_kick.caf', 'football.turnover': 'i20_kickoff.caf', 'football.final': 'i20_buzzer.caf',
   'hockey.goal': 'i20_puck.caf', 'hockey.final': 'i20_buzzer.caf',
   'baseball.hr': 'i20_bat.caf', 'baseball.close': 'i20_crowd.caf', 'baseball.final': 'i20_crowd.caf',
-  'tennis.match': 'i20_pop.caf', 'racing.start': 'i20_engine.caf', 'racing.finish': 'i20_engine.caf',
+  'tennis.set': 'i20_pop.caf', 'tennis.match': 'i20_pop.caf', 'racing.start': 'i20_engine.caf', 'racing.finish': 'i20_engine.caf',
   'mma.start': 'i20_bell.caf', 'mma.result': 'i20_bell.caf', 'boxing.start': 'i20_bell.caf', 'boxing.result': 'i20_bell.caf',
 };
 const PLAYER_SOUND = { goal: 'i20_goal.caf', card: 'i20_red.caf', rating: 'i20_chime.caf' };
@@ -487,7 +507,7 @@ const LEGACY_DEFAULT = {
   'basketball.start': 'i20_kickoff.caf', 'basketball.lead': 'i20_var.caf', 'basketball.close': 'i20_red.caf', 'basketball.final': 'i20_full.caf',
   'football.td': 'i20_goal.caf', 'football.fg': 'i20_var.caf', 'football.turnover': 'i20_red.caf', 'football.final': 'i20_full.caf',
   'hockey.goal': 'i20_goal.caf', 'hockey.final': 'i20_full.caf', 'baseball.hr': 'i20_goal.caf', 'baseball.close': 'i20_red.caf', 'baseball.final': 'i20_full.caf',
-  'tennis.match': 'i20_full.caf', 'racing.start': 'i20_kickoff.caf', 'racing.finish': 'i20_full.caf',
+  'tennis.set': 'i20_full.caf', 'tennis.match': 'i20_full.caf', 'racing.start': 'i20_kickoff.caf', 'racing.finish': 'i20_full.caf',
   'mma.start': 'i20_kickoff.caf', 'mma.result': 'i20_full.caf', 'boxing.start': 'i20_kickoff.caf', 'boxing.result': 'i20_full.caf',
 };
 /// The aps.sound for one alert to one device (undefined = silent banner).
@@ -500,10 +520,10 @@ function soundFor(d, key, fixed) {
 }
 const TITLE = {
   en: { goal: 'GOAL', red: 'RED CARD', var: 'VAR', kickoff: 'KICK-OFF', halftime: 'HALF-TIME', secondhalf: 'SECOND HALF', fulltime: 'FULL-TIME', start: 'UNDERWAY', lead: 'LEAD CHANGE',
-    close: 'CLOSE GAME', final: 'FINAL', td: 'TOUCHDOWN', fg: 'FIELD GOAL', turnover: 'TURNOVER', hr: 'HOME RUN', match: 'MATCH WON', finish: 'FINISH', result: 'RESULT',
+    close: 'CLOSE GAME', final: 'FINAL', td: 'TOUCHDOWN', fg: 'FIELD GOAL', turnover: 'TURNOVER', hr: 'HOME RUN', set: 'SET WON', match: 'MATCH WON', finish: 'FINISH', result: 'RESULT',
     wicket: 'WICKET', milestone: 'MILESTONE', try: 'TRY', behind: 'BEHIND' },
   ar: { goal: 'هدف', red: 'بطاقة حمراء', var: 'فار', kickoff: 'انطلاق المباراة', halftime: 'نهاية الشوط الأول', secondhalf: 'بداية الشوط الثاني', fulltime: 'نهاية المباراة', start: 'بدأت', lead: 'تغيّر المتقدّم',
-    close: 'مباراة متقاربة', final: 'النهاية', td: 'تاتش داون', fg: 'فيلد غول', turnover: 'فقدان الكرة', hr: 'هوم رن', match: 'فوز بالمباراة', finish: 'خط النهاية', result: 'النتيجة',
+    close: 'مباراة متقاربة', final: 'النهاية', td: 'تاتش داون', fg: 'فيلد غول', turnover: 'فقدان الكرة', hr: 'هوم رن', set: 'حسم مجموعة', match: 'فوز بالمباراة', finish: 'خط النهاية', result: 'النتيجة',
     wicket: 'ويكيت', milestone: 'محطة نقاط', try: 'محاولة', behind: 'خلفية' },
 };
 const I18N = require('./b24i18n'); Object.assign(TITLE, I18N.TITLE_EXTRA);
@@ -530,6 +550,16 @@ function alertText(league, u, kind, meta) {
   if (kind === 'red') { const ds = (c.details || []).filter((x) => x.redCard); const d = (meta?.count ? ds[meta.count - 1] : null) || lastDetail(c, (x) => x.redCard); if (d) who = [d.athletesInvolved?.[0]?.displayName, clock(d)].filter(Boolean).join(' '); }
   if (kind === 'var') { const ds = (c.details || []).filter((x) => /VAR|offside/i.test(x.type?.text || '')); const d = (meta?.count ? ds[meta.count - 1] : null) || lastDetail(c, (x) => /VAR|offside/i.test(x.type?.text || '')); if (d) who = [d.type?.text, clock(d)].filter(Boolean).join(' · '); }
   if (['td', 'fg', 'turnover', 'hr'].includes(kind)) who = c.situation?.lastPlay?.text || '';
+  if (kind === 'set' && sport === 'tennis') {
+    const total = Math.max(...comp.map((x) => (x.linescores || []).length), 0);
+    for (let i = total - 1; i >= 0 && !who; i--) {
+      if (c.status?.type?.state === 'in' && i === total - 1) continue;
+      const a = parseFloat(comp[0]?.linescores?.[i]?.displayValue ?? comp[0]?.linescores?.[i]?.value ?? '0') || 0;
+      const b = parseFloat(comp[1]?.linescores?.[i]?.displayValue ?? comp[1]?.linescores?.[i]?.value ?? '0') || 0;
+      if (setComplete(a, b)) who = `${nameOf(comp[0])} ${a}-${b} · set ${i + 1}`;
+      else if (setComplete(b, a)) who = `${nameOf(comp[1])} ${b}-${a} · set ${i + 1}`;
+    }
+  }
   if (kind === 'match' || kind === 'result' || kind === 'finish') { const w = comp.find((x) => x.winner); if (w) who = nameOf(w) + (kind === 'finish' ? ' wins' : ' wins'); }
   if (kind === 'close') who = c.status?.type?.shortDetail || '';
   return { line, who: String(who).slice(0, 160) };
@@ -560,7 +590,8 @@ function onMatchEvent(league, u, kind, side, meta) {
   const evScore = meta?.after ? meta.after.join('-') : snap.score.join('-');
   const evReds = kind === 'red' && meta?.count != null ? meta.count : snap.reds;
   const evVars = kind === 'var' && meta?.count != null ? meta.count : snap.vars;
-  const dk = `${u.id}:${kind}:${evScore}:${evReds}:${evVars}:${snap.lpId}`;
+  const evSets = kind === 'set' && meta?.count != null ? meta.count : 0;
+  const dk = `${u.id}:${kind}:${evScore}:${evReds}:${evVars}:${evSets}:${snap.lpId}`;
   if (sentAlerts.has(dk)) return;
   sentAlerts.set(dk, Date.now());
   for (const [k, t] of sentAlerts) if (Date.now() - t > 600000) sentAlerts.delete(k);
