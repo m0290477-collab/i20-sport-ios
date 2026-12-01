@@ -20,6 +20,14 @@ for (const k of ["timeoutsRemaining", "homeTimeouts", "awayTimeouts", "reason", 
   "moneyLine", "homeTeamOdds", "awayTeamOdds", "favorite", "underdog", "images", "location",
   "side", "returnDate", "teamId"]) KEEP.add(k);
 
+// nfl-gaps (2026-12-01): football gap round — play situation (start/end, down & distance, yards to
+// endzone), per-play yards, structured penalties and turnover flags, drives (yard line, result, time
+// elapsed), the win-probability tie share and its play linkage, full broadcast entries, venue grass.
+for (const k of ["tiePercentage", "playId", "start", "end", "down", "distance", "yardsToEndzone",
+  "possessionText", "statYardage", "penalty", "isPenalty", "isTurnover", "yardLine", "yards", "result",
+  "displayResult", "shortDisplayResult", "timeElapsed", "isScore", "offensivePlays", "grass",
+  "station", "market", "lang", "isNational"]) KEEP.add(k);
+
 // Scoreboard answers only need what the scoreboard mapping reads (lines 145-306 of ESPNClient.swift).
 const KEEP_SB = new Set(["abbreviation", "altGameNote", "alternateColor", "athlete", "athletes", "athletesInvolved", "balls", "broadcast", "broadcasts", "clock", "color", "competitions", "competitors", "curatedRank", "current", "date", "description", "detail", "details", "displayClock", "displayName", "displayValue", "downDistanceText", "endDate", "events", "flag", "fullName", "geoBroadcasts", "groupings", "headline", "headshot", "homeAway", "href", "id", "lastPlay", "leagues", "linescores", "location", "logo", "logos", "media", "name", "names", "notes", "onFirst", "onSecond", "onThird", "order", "outs", "ownGoal", "penaltyKick", "period", "possession", "record", "records", "roster", "score", "scoringPlay", "season", "seed", "shortDetail", "shortDisplayName", "shortDownDistanceText", "shortName", "situation", "startDate", "state", "status", "strikes", "summary", "team", "text", "tiebreak", "type", "value", "venue", "winner", "timeoutsRemaining", "homeTimeouts", "awayTimeouts", "wickets", "runs", "overs", "isBatting", "fours", "sixes", "target"]);
 
