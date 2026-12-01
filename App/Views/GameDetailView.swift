@@ -2794,7 +2794,7 @@ struct GameInfoCard: View {
                 if let a = detail.attendance { tile(L.s("Attendance"), a.formatted(), "") }
                 if let tally { tile(L.s("Timeouts called"), tally, "") }
                 if let gr = detail.venueGrass { tile(L.s("Surface"), gr ? L.s("Natural grass") : L.s("Artificial turf"), "") }
-                if let w = wx, !w.indoor { tile(L.s("Weather"), w.text, w.temp.map { "\(Int($0.rounded()))°C" } ?? "") }
+                if let w = wx, !w.indoor { tile(L.s("Weather"), w.text, w.temp ?? "") }
             }
             .task(id: game.id) {
                 guard wx == nil, game.leagueKey.hasPrefix("football/"), let city = detail.venueCity, !city.isEmpty else { return }
