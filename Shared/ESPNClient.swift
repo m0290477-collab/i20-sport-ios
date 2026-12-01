@@ -860,6 +860,8 @@ public struct ESPNClient: Sendable {
                             awayScore: s["awayScore"].int, homeScore: s["homeScore"].int)
         }
         if !scoringList.isEmpty { detail.scoringSummary = scoringList }
+        // nfl-gaps: venue surface for the game-info card (the basketball round's card covers the rest).
+        detail.venueGrass = j["gameInfo"]["venue"]["grass"].bool
         return detail
     }
 

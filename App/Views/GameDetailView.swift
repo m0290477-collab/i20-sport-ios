@@ -2636,6 +2636,9 @@ struct BreakInfoLines: View {
 struct GameInfoCard: View {
     let game: Game
     let detail: GameDetail
+    /// nfl-gaps: venue-city weather for outdoor football, via the same Open-Meteo service the soccer
+    /// match-info card uses (fetched by city; arenas in other sports never ask).
+    @State private var wx: MatchWeather? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: 10.5) {
             V2CardHeader(symbol: "info.circle.fill", tint: Theme.secondary, title: L.s("Match info"))
@@ -2648,6 +2651,12 @@ struct GameInfoCard: View {
                 if let v = game.venue { tile(L.s("Venue"), v, detail.venueCity ?? "") }
                 if let a = detail.attendance { tile(L.s("Attendance"), a.formatted(), "") }
                 if let tally { tile(L.s("Timeouts called"), tally, "") }
+                if let gr = detail.venueGrass { tile(L.s("Surface"), gr ? L.s("Natural grass") : L.s("Artificial turf"), "") }
+                if let w = wx, !w.indoor { tile(L.s("Weather"), w.text, w.temp.map { "\(Int($0.rounded()))°C" } ?? "") }
+            }
+            .task(id: game.id) {
+                guard wx == nil, game.leagueKey.hasPrefix("football/"), let city = detail.venueCity, !city.isEmpty else { return }
+                wx = await WeatherService.forecast(game, lat: nil, lon: nil, city: city)
             }
             if let offs = detail.officials, !offs.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
