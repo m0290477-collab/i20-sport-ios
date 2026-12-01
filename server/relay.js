@@ -855,6 +855,10 @@ function trimMatch(j) {
   const rstat = (t) => (ref?.stats || []).find((x) => x.type === t) || null;
   const statRows = (g) => (g.stats || []).filter((x) => x.type !== 'title' && Array.isArray(x.stats)).map((x) => ({ key: x.key, title: x.title, home: String(x.stats?.[0] ?? ''), away: String(x.stats?.[1] ?? '') }));
   const form = (mf.teamForm || []).map((arr) => (arr || []).slice(0, 5).map((f) => f.resultString));
+  // Soccer gaps #16: substitution reasons live on the lineup players' own substitution events, keyed by player + type + minute.
+  const subReasons = {};
+  for (const t of [lu.homeTeam, lu.awayTeam]) for (const p of [...(t?.starters || []), ...(t?.subs || [])])
+    for (const se of p.performance?.substitutionEvents || []) if (se.reason) subReasons[String(p.id) + '|' + se.type + '|' + se.time] = se.reason;
   // Soccer gaps #1: the per-player match stat sheet (5 groups, ~30 stats per player) — values formatted here
   // (fractions as "20/30", distance in km, speed in km/h); entries with no value or no key never ship.
   const fmtStat = (e) => {
@@ -890,6 +894,9 @@ function trimMatch(j) {
     events: (mf.events?.events || []).map((e) => ({ type: e.type, time: e.time, added: e.overloadTime || null, isHome: e.isHome, player: e.nameStr || e.player?.name || null, playerId: e.playerId || e.player?.id || null,
       card: e.card || null, homeScore: e.homeScore, awayScore: e.awayScore, assist: e.assistStr || null,
       subIn: e.swap?.[0]?.name || null, subOut: e.swap?.[1]?.name || null, injured: e.injuredPlayerOut || false,
+      subInId: e.swap?.[0]?.id != null ? String(e.swap[0].id) : null, subOutId: e.swap?.[1]?.id != null ? String(e.swap[1].id) : null,
+      subReason: (e.swap?.[0]?.id != null ? subReasons[String(e.swap[0].id) + '|subIn|' + e.time] : null) || (e.swap?.[1]?.id != null ? subReasons[String(e.swap[1].id) + '|subOut|' + e.time] : null) || null,
+      cardReason: e.cardReason?.defaultText || e.cardDescription || null, goalDesc: e.goalDescription || e.suffix || null, addedStr: e.minutesAddedStr || null,
       var: e.VAR?.decision?.value?.[0] || null, half: e.halfStrShort || null, addedMin: e.minutesAddedInput || null, ownGoal: !!e.ownGoal, penalty: e.goalDescriptionKey === 'penalty' || /penalty/i.test(e.goalDescription || '') })),
     home: side(lu.homeTeam), away: side(lu.awayTeam),
     coaches: { home: lu.homeTeam?.coach?.name || null, away: lu.awayTeam?.coach?.name || null },

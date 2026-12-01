@@ -23,6 +23,10 @@ struct MCEvent: Hashable, Identifiable {
     let id: String; let type: String; let minute: Int; let isHome: Bool; let player: String?; let card: String?; let assist: String?; let homeScore: Int?; let awayScore: Int?
     var added: Int? = nil; var subIn: String? = nil; var subOut: String? = nil; var varText: String? = nil; var half: String? = nil
     var injured: Bool = false; var ownGoal: Bool = false; var penalty: Bool = false; var addedMinutes: Int? = nil
+    /// Soccer gaps #12/#16/#18/#19/#10: why the card was shown, why the sub was made, the goal's description
+    /// string, the provider-side player ids (event rows open the player), the added-time announcement text.
+    var cardReason: String? = nil; var subReason: String? = nil; var goalDesc: String? = nil
+    var playerId: String? = nil; var subInId: String? = nil; var subOutId: String? = nil; var addedStr: String? = nil
     var clock: String { added.map { "\(minute)+\($0)'" } ?? "\(minute)'" }
     var isRed: Bool { card == "Red" || card == "YellowRed" }
 }
@@ -202,7 +206,8 @@ final class MatchCenterStore {
                            card: e["card"].string, assist: MatchCenterParse.cleanAssist(e["assist"].string), homeScore: e["homeScore"].int, awayScore: e["awayScore"].int,
                            added: added, subIn: e["subIn"].string, subOut: e["subOut"].string, varText: e["var"].string,
                            half: e["half"].string, injured: e["injured"].bool ?? false, ownGoal: e["ownGoal"].bool ?? false, penalty: e["penalty"].bool ?? false,
-                           addedMinutes: e["addedMin"].int)
+                           addedMinutes: e["addedMin"].int, cardReason: e["cardReason"].string, subReason: e["subReason"].string, goalDesc: e["goalDesc"].string,
+                           playerId: e["playerId"].string, subInId: e["subInId"].string, subOutId: e["subOutId"].string, addedStr: e["addedStr"].string)
         }
         return MatchCenterData(
             potmName: j["potm"]["name"].string, potmRating: j["potm"]["rating"].string,

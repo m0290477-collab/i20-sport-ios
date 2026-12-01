@@ -230,7 +230,7 @@ struct EventsListCard: View {
     let awayColor: Color
     @State private var goalsOnly = false
     var body: some View {
-        let list = Self.dedupe(Array(events.filter { goalsOnly ? $0.type == "Goal" : ["Goal", "Card", "Substitution", "VAR", "Half", "MissedPenalty"].contains($0.type) }.reversed()))
+        let list = Self.dedupe(Array(events.filter { goalsOnly ? $0.type == "Goal" : ["Goal", "Card", "Substitution", "VAR", "Half", "MissedPenalty", "AddedTime"].contains($0.type) }.reversed()))
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text(L.s("Events")).font(.rounded(20, .heavy))
@@ -253,7 +253,18 @@ struct EventsListCard: View {
         .card()
     }
 
-    private func row(_ e: MCEvent) -> some View {
+    /// Soccer gaps #18: the player an event row opens (the scorer / carded player, or the player coming on).
+    private func ref(_ e: MCEvent) -> PlayerRef? {
+        if e.type == "Substitution", let id = e.subInId, !id.isEmpty { return PlayerRef(leagueKey: game.leagueKey, athleteId: "fm" + id, name: e.subIn ?? "", fmId: id) }
+        guard let id = e.playerId, !id.isEmpty, let n = e.player, !n.isEmpty else { return nil }
+        return PlayerRef(leagueKey: game.leagueKey, athleteId: "fm" + id, name: n, fmId: id)
+    }
+
+    @ViewBuilder private func row(_ e: MCEvent) -> some View {
+        if let r = ref(e) { PlayerLink(ref: r) { rowBody(e) } } else { rowBody(e) }
+    }
+
+    private func rowBody(_ e: MCEvent) -> some View {
         let team = e.isHome ? game.home : game.away
         return HStack(alignment: .center, spacing: 9) {
             Text(e.type == "Half" ? (e.half ?? L.s("HT")) : e.clock).font(.num(15, .heavy)).monospacedDigit()
@@ -283,6 +294,9 @@ struct EventsListCard: View {
                             Text(outName).font(.rounded(14, .medium)).foregroundStyle(Theme.secondary).lineLimit(1).minimumScaleFactor(0.8)
                         }
                     }
+                    if let reason = e.subReason {
+                        Text(L.s(reason.lowercased().contains("injur") ? "Injury" : "Tactical")).font(.rounded(12, .medium)).foregroundStyle(Theme.tertiary).lineLimit(1)
+                    }
                 } else {
                     Text(title(e)).font(.rounded(15, .bold)).lineLimit(1)
                     if let s = subtitle(e) { Text(s).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary).lineLimit(2) }
@@ -310,6 +324,7 @@ struct EventsListCard: View {
             return s.isEmpty ? join(L.s("Substitution"), e.player) : s
         case "VAR": return join(L.s("VAR"), e.varText.map { L.s($0) })
         case "MissedPenalty": return join(L.s("Penalty missed"), e.player)
+        case "AddedTime": return e.addedStr ?? join(L.s("Added time"), e.addedMinutes.map { "+\($0)" })
         default: return e.half == "FT" ? L.s("Full-time") : L.s("Half-time")
         }
     }
@@ -317,12 +332,14 @@ struct EventsListCard: View {
         switch e.type {
         case "Goal":
             var parts: [String] = []
+            if let d = e.goalDesc { parts.append(d) }
             if let a = e.assist { parts.append(L.s("Assist") + " " + a) }
             if e.penalty { parts.append(L.s("Penalty")) }
             if e.ownGoal { parts.append(L.s("Own goal")) }
             if let h = e.homeScore, let a = e.awayScore { parts.append(e.isHome ? "\(h + 1)–\(a)" : "\(h)–\(a + 1)") }
             return parts.isEmpty ? nil : parts.joined(separator: " · ")
         case "VAR": return e.player
+        case "Card": return e.cardReason
         case "Half": if let h = e.homeScore, let a = e.awayScore { return "\(h)–\(a)" }; return nil
         default: return nil
         }
