@@ -315,7 +315,7 @@ struct NewsCard: View {
                     Text(n.source).font(.rounded(12, .bold)).foregroundStyle(DS.mint)
                     if let d = n.published {
                         Text("·").foregroundStyle(DS.slate)
-                        Text(d, format: .relative(presentation: .named)).font(.rounded(12, .medium)).foregroundStyle(DS.slate)
+                        Text(NewsAge.text(d)).font(.rounded(12, .medium)).foregroundStyle(DS.slate)
                     }
                 }
                 .lineLimit(1)
@@ -342,5 +342,27 @@ struct NewsCard: View {
         vc.preferredControlTintColor = UIColor(DS.mint)
         vc.dismissButtonStyle = .close
         top.present(vc, animated: true)
+    }
+}
+
+
+/// Build 24 (owner IMG_9046, "4 days ago" on fresh stories): the age of a story, cut DOWN to whole units (3 d 19 h is
+/// "3 days ago", 59 min is "59 minutes ago") in the app's own language, never the phone's. The system `.relative`
+/// style rounded up across local calendar days and used the phone locale, so the app read older than the website
+/// (which floors the same way as this). Recomputed on every redraw; a future time (clock skew) reads as "now".
+enum NewsAge {
+    private nonisolated(unsafe) static var cache: (String, RelativeDateTimeFormatter)?
+    static func text(_ d: Date, now: Date = Date()) -> String {
+        let s = max(0, now.timeIntervalSince(d))
+        let code = L.language.code
+        let f: RelativeDateTimeFormatter
+        if let c = cache, c.0 == code { f = c.1 } else {
+            f = RelativeDateTimeFormatter(); f.locale = L.language.locale; f.dateTimeStyle = .named; f.unitsStyle = .full
+            f.calendar = Calendar(identifier: .gregorian)
+            cache = (code, f)
+        }
+        let unit: Double = s < 60 ? 1 : s < 3600 ? 60 : s < 86400 ? 3600 : s < 7 * 86400 ? 86400 : 7 * 86400
+        if s < 60 { return f.localizedString(fromTimeInterval: 0) }
+        return f.localizedString(fromTimeInterval: -(s / unit).rounded(.down) * unit)
     }
 }
