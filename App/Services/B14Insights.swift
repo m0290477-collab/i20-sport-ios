@@ -352,28 +352,6 @@ actor MonthBoards {
         return v
     }
 
-    /// Build 14 (who's hot): one day of a league. Days that are over (two or more days back) never change, so they
-    /// are kept on disk for good; only yesterday and today go to the network again.
-    func day(_ league: String, _ date: Date) async -> [BoardGame] {
-        let dk = ESPNDate.dayKey(date)
-        let k = league + "|" + dk
-        if let c = cache[k], Date().timeIntervalSince(c.0) < 1800 { return c.1 }
-        let settled = date < Calendar.current.date(byAdding: .day, value: -1, to: Calendar.current.startOfDay(for: Date()))!
-        if settled, let disk = await DiskCache.shared.read([BoardGame].self, key: "b14day|" + k) {
-            cache[k] = (Date(), disk.value); return disk.value
-        }
-        let host = ESPNClient.isRelayLeague(league) ? RelayHost.base + "sb/site" : "https://site.api.espn.com/apis/site/v2/sports"
-        let v: [BoardGame] = await Task.detached(priority: .utility) { () -> [BoardGame] in
-            guard let j = try? await ESPNClient.shared.get("\(host)/\(league)/scoreboard?dates=\(dk)&limit=300") else { return [] }
-            return MonthBoards.parse(j, league: league)
-        }.value
-        cache[k] = (Date(), v)
-        if settled, !v.isEmpty, v.allSatisfy({ $0.game.state == .post || $0.game.state == .postponed }) {
-            await DiskCache.shared.write(v, key: "b14day|" + k)
-        }
-        return v
-    }
-
     nonisolated static func parse(_ j: J, league: String) -> [BoardGame] {
         var out: [BoardGame] = []
         for e in j["events"].array {
