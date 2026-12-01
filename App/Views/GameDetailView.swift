@@ -1390,6 +1390,7 @@ struct GameDetailView: View {
                 // Build 14: US sports open on Stats (no Summary tab): the result facts sit on top.
                 if g.sport != .soccer, g.state == .post, !hidden, g.sport.isTeamSport, g.competitors.count == 2 { ResultFactsCard(game: g, detail: detail, mc: mc) }
                 if g.sport == .cricket, !hidden, let d = detail, d.potm != nil || d.chaseLine != nil || !(d.infoNotes ?? []).isEmpty { CricketInfoCard(detail: d) }
+                if g.sport == .aussieRules, !hidden, let m = detail?.momentum, !m.isEmpty { MomentumCard(game: g, timeline: m) }
                 // nfl-gaps: the feed's scoring summary, once the game has started.
                 if g.sport != .soccer, g.state != .pre, !hidden, let ss = detail?.scoringSummary, !ss.isEmpty { ScoringSummaryCard(game: g, plays: ss) }
                 // Build 18 (owner): win probability as one compact line inside Stats (was its own Win % tab).
@@ -2957,6 +2958,35 @@ struct RugbyLineupCard: View {
                     .frame(height: 37.5)
                     .contentShape(Rectangle())
                     if p.id != players.last?.id { Divider().opacity(0.35) }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+    }
+}
+
+/// afl-gaps: the last-ten-scores momentum strip — one dot per score in order, in the scoring
+/// team's colour, with the split counted from the same timeline.
+struct MomentumCard: View {
+    let game: Game
+    let timeline: [String]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Text(L.s("Last 10 scores")).font(.rounded(18, .heavy))
+            HStack(spacing: 5.5) {
+                ForEach(Array(timeline.enumerated()), id: \.offset) { _, tid in
+                    Circle().fill(tid == game.home?.id ? DS.coral : Color(red: 0.35, green: 0.62, blue: 0.98))
+                        .frame(width: 15, height: 15)
+                }
+                Spacer(minLength: 0)
+            }
+            HStack(spacing: 14) {
+                ForEach(game.competitors, id: \.id) { c in
+                    HStack(spacing: 5.5) {
+                        Circle().fill(c.id == game.home?.id ? DS.coral : Color(red: 0.35, green: 0.62, blue: 0.98)).frame(width: 9, height: 9)
+                        Text("\(c.abbreviation) \(timeline.filter { $0 == c.id }.count)").font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary)
+                    }
                 }
             }
         }

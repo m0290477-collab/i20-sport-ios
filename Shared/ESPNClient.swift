@@ -904,6 +904,8 @@ public struct ESPNClient: Sendable {
         if !bcasts.isEmpty { detail.broadcastNames = bcasts }
         // rugby-gaps: header-detail events, the honest period strip, player stats, lineups, H2H.
         if leagueKey.hasPrefix("rugby") { Self.applyRugby(&detail, j, leagueKey: leagueKey) }
+        // afl-gaps: goals.behinds scores, key plays, full box names + totals, momentum.
+        if leagueKey.hasPrefix("australian-football") { Self.applyAFL(&detail, j) }
         return detail
     }
 
@@ -1145,6 +1147,43 @@ public struct ESPNClient: Sendable {
         if detail.previousMeetings.isEmpty {
             detail.previousMeetings = j["headToHeadGames"].array.compactMap { Self.game($0, event: $0, leagueKey: leagueKey, multi: false) }
         }
+    }
+
+
+    // MARK: - AFL (rest-gaps)
+
+    /// AFL's real score format lives only in the summary header linescores (goals/behinds per
+    /// quarter + cumulative) — the board carries points alone. Plays carry no scoringPlay flag, so
+    /// key-ness is derived from the play type; the box score's full column names sit in descriptions[]
+    /// beside the abbreviation labels the generic parser uses, with the team totals row in totals[].
+    static func applyAFL(_ detail: inout GameDetail, _ j: J) {
+        let comp = j["header"]["competitions"][0]
+        for i in detail.game.competitors.indices {
+            guard let rc = comp["competitors"].array.first(where: { $0["id"].string == detail.game.competitors[i].id }) else { continue }
+            let lines = rc["linescores"].array
+            guard !lines.isEmpty else { continue }
+            detail.game.competitors[i].linescores = lines.map { "\($0["goals"].int ?? 0).\($0["behinds"].int ?? 0)" }
+            if let last = lines.last, let cg = last["cumulativeGoalsDisplayValue"].string,
+               let cb = last["cumulativeBehindsDisplayValue"].string, let pts = detail.game.competitors[i].score, !pts.contains("(") {
+                detail.game.competitors[i].score = "\(cg).\(cb) (\(pts))"
+            }
+        }
+        for i in detail.plays.indices {
+            if detail.plays[i].kind == "Goal" { detail.plays[i].isScoring = true; detail.plays[i].isKey = true }
+            else if detail.plays[i].kind == "Behind" { detail.plays[i].isScoring = true }
+        }
+        for t in j["boxscore"]["players"].array {
+            guard let tid = t["team"]["id"].string, let ti = detail.boxScore.firstIndex(where: { $0.teamId == tid }) else { continue }
+            let g = t["statistics"][0]
+            let desc = g["descriptions"].array.compactMap { $0.string }
+            if desc.count == detail.boxScore[ti].labels.count { detail.boxScore[ti].labels = desc }
+            let totals = g["totals"].array.compactMap { $0.string }
+            if totals.count == detail.boxScore[ti].labels.count, !detail.boxScore[ti].rows.contains(where: { $0.name == "Total" }) {
+                detail.boxScore[ti].rows.append(BoxScoreRow(id: "aftot\(tid)", name: "Total", values: totals))
+            }
+        }
+        let tl = j["lastTen"]["scores"]["timeline"].array.compactMap { $0.string }
+        detail.momentum = tl.isEmpty ? nil : tl
     }
 
 

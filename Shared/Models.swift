@@ -352,6 +352,8 @@ public struct GameDetail: Codable, Hashable, Sendable {
     public var infoNotes: [String]? = nil
     /// cricket-gaps: the live chase equation ("Need 51 off 24 balls · req 12.75"), payload numbers only.
     public var chaseLine: String? = nil
+    /// afl-gaps: the last-ten-scores timeline (team ids in order) from the summary's lastTen.
+    public var momentum: [String]? = nil
 }
 
 /// nfl-gaps: one drive from the summary's `drives` — the chart row (start spot, plays/yards/time, result).
