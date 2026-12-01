@@ -44,36 +44,37 @@ func laLogo(_ side: LASide, _ size: CGFloat) -> some View {
 func laScore(_ s: String, _ hidden: Bool) -> Text { Text(hidden ? "–" : (s.isEmpty ? " " : s)) }
 
 /// Running clock between updates: ticks from the anchor (soccer), otherwise the status text.
+/// Build 24 (owner IMG_9043 "the time doesn't show"): period + clock are ONE text ("Q2 5:41", "P3 12:02", "Top 7th",
+/// "HT", "67:12") that shrinks to fit and never ends in "…"; the running clock is drawn by the system.
 struct LAClock: View {
     let state: GameActivityAttributes.ContentState
     var size: CGFloat = 20
+    var league: String = ""
     var body: some View {
-        Group {
-            if let anchor = state.clockAnchor, state.isLive, !state.hidden {
-                Text(timerInterval: anchor...anchor.addingTimeInterval(4 * 3600), countsDown: false, showsHours: false)
-            } else if let end = state.clockEnd, state.isLive, !state.hidden, end > Date() {
-                // Running game clock (basketball, football, hockey): the system counts it down between pushes;
-                // a push with no clockEnd (clock stopped) freezes it on the status text again.
-                HStack(spacing: 4) {
-                    Text(timerInterval: Date()...end, countsDown: true, showsHours: false)
-                    if let p = Self.periodPart(state.status) { Text("· " + p) }
-                }
-            } else {
-                Text(state.status)
-            }
-        }
-        .font(.system(size: size, weight: .semibold, design: .rounded)).monospacedDigit()
-        .foregroundStyle(.white)
-        .multilineTextAlignment(.center)
-        .lineLimit(1).minimumScaleFactor(0.6)
+        content
+            .font(.system(size: size, weight: .semibold, design: .rounded)).monospacedDigit()
+            .foregroundStyle(.white)
+            .multilineTextAlignment(.center)
+            .lineLimit(1).minimumScaleFactor(0.45)
+            .truncationMode(.middle)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
-    /// "16:57 - 2nd" → "2nd".
-    static func periodPart(_ status: String) -> String? {
-        let parts = status.components(separatedBy: " - ")
-        guard parts.count >= 2, let last = parts.last?.trimmingCharacters(in: .whitespaces), !last.isEmpty else { return nil }
-        return last
+    private var content: Text {
+        let p = Self.period(state.status, league: league)
+        if let anchor = state.clockAnchor, state.isLive, !state.hidden {
+            return Text(timerInterval: anchor...anchor.addingTimeInterval(4 * 3600), countsDown: false, showsHours: false)
+        }
+        if let end = state.clockEnd, state.isLive, !state.hidden, end > Date() {
+            // Running game clock (basketball, football, hockey): counted down by the system between pushes; a push
+            // with no clockEnd (clock stopped) freezes it on the status text again.
+            return (p.map { Text($0 + " ") } ?? Text("")) + Text(timerInterval: Date()...end, countsDown: true, showsHours: false)
+        }
+        return Text(Self.compact(state.status, league: league))
     }
+
+    static func period(_ status: String, league: String) -> String? { GameText.livePeriod(status, league: league) }
+    static func compact(_ status: String, league: String) -> String { GameText.compactLive(status, league: league) }
 }
 
 /// Before kick-off: "Tomorrow · 5:00 AM" (device time zone) and, inside the last 24 h, a ticking countdown
@@ -164,16 +165,17 @@ struct LAGameBody: View {
         } else if state.isLive && !state.hidden {
             HStack(spacing: 5) {
                 Circle().fill(Self.emerald).frame(width: 7, height: 7)
-                LAClock(state: state, size: 15).foregroundStyle(Self.mint)
+                LAClock(state: state, size: 15, league: attrs.leagueKey).foregroundStyle(Self.mint)
             }
-            .padding(.horizontal, 10).frame(height: 26)
+            .padding(.horizontal, 9).frame(height: 26)
             .background(Capsule().fill(Self.emerald.opacity(0.16)))
             .overlay(Capsule().strokeBorder(Self.emerald.opacity(0.45), lineWidth: 1))
-            .frame(minWidth: 76)
+            .frame(minWidth: 96)
+            .layoutPriority(2)
         } else {
-            Text(state.isFinal ? "FT" : state.status)
+            Text(state.isFinal ? "FT" : LAClock.compact(state.status, league: attrs.leagueKey))
                 .font(.system(size: 14, weight: .heavy, design: .rounded)).foregroundStyle(.white.opacity(0.85))
-                .lineLimit(1).minimumScaleFactor(0.6)
+                .lineLimit(1).minimumScaleFactor(0.45)
                 .padding(.horizontal, 10).frame(height: 26)
                 .background(Capsule().fill(Color.white.opacity(0.10)))
                 .frame(minWidth: 60)

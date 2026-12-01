@@ -124,7 +124,7 @@ struct StandByView: View {
                     VStack(spacing: 0) {
                         Text(g.isLive && !entry.hidden ? "\(g.leftSide?.score ?? "")-\(g.rightSide?.score ?? "")" : (g.rightSide.map { TeamNames.compact($0.name) } ?? ""))
                             .font(.system(size: 16, weight: .heavy)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.45)
-                        Text(g.isLive ? GameText.status(g) : GameText.time(g.date)).font(.system(size: 9))
+                        Text(g.isLive ? GameText.status(g) : GameText.time(g.date)).font(.system(size: 9)).lineLimit(1).minimumScaleFactor(0.5)
                     }
                     .widgetAccentable()
                 } else {
@@ -134,7 +134,7 @@ struct StandByView: View {
                         (g.state == .pre ? Text(GameText.time(g.date)) : (entry.hidden ? Text("– –") : GameText.toneScore(g, hidden: false, base: .primary)))
                             .font(.system(size: 54, weight: .black)).fontWidth(.condensed).monospacedDigit().minimumScaleFactor(0.5)
                             .widgetAccentable()
-                        Text(g.state == .pre ? GameText.shortDate(g.date) : GameText.status(g)).font(.system(size: 14, weight: .semibold))
+                        Text(g.state == .pre ? GameText.shortDate(g.date) : GameText.status(g)).font(.system(size: 14, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.5)
                             .foregroundStyle(g.isLive ? Color(red: 1, green: 0.322, blue: 0.278) : .secondary)
                     }
                     .environment(\.layoutDirection, .leftToRight)

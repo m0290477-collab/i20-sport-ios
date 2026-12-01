@@ -19,9 +19,20 @@ struct GameLiveActivity: Widget {
                         .padding(.horizontal, 4).padding(.bottom, 4)
                 }
             } compactLeading: {
-                HStack(spacing: 5) { laLogo(sides.left, 20); laScore(sides.left.score, s.hidden).font(.system(size: 16, weight: .heavy, design: .rounded)).monospacedDigit() }
+                // Build 24 (owner IMG_9043): score on the left, the period + clock in full on the right.
+                HStack(spacing: 4) {
+                    laLogo(sides.left, 18)
+                    (laScore(sides.left.score, s.hidden) + Text("-") + laScore(sides.right.score, s.hidden))
+                        .font(.system(size: 15, weight: .heavy, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+                    laLogo(sides.right, 18)
+                }
             } compactTrailing: {
-                HStack(spacing: 5) { laScore(sides.right.score, s.hidden).font(.system(size: 16, weight: .heavy, design: .rounded)).monospacedDigit(); laLogo(sides.right, 20) }
+                if s.isLive && !s.hidden {
+                    LAClock(state: s, size: 13, league: a.leagueKey).foregroundStyle(LAGameBody.mint).frame(maxWidth: 64)
+                } else {
+                    Text(s.isFinal ? "FT" : LAClock.compact(s.status, league: a.leagueKey))
+                        .font(.system(size: 13, weight: .bold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.5).frame(maxWidth: 64)
+                }
             } minimal: {
                 Text(s.hidden ? "–" : "\(sides.left.score)-\(sides.right.score)").font(.caption2.weight(.heavy)).monospacedDigit()
             }

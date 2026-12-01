@@ -405,10 +405,16 @@ struct ScoreboardPage: View {
             .padding(.horizontal, 14.5)
             .h3Segment(.middle)
         } else {
+            // Build 24 (owner IMG_9045): a list that spans several days gets a header per day ("Tomorrow · Tue, Dec 1")
+            // and each day a gently alternating tint; rows then show the time only. Local time zone.
+            let days = DayGroups.indices(games)
+            let grouped = (day == .upcoming || day == .yesterday) && Set(days).count > 1
             ForEach(Array(games.enumerated()), id: \.element.id) { i, g in
                 VStack(spacing: 0) {
-                    if i > 0 { H3Divider() }
-                    Button { Haptics.select(); router.open(games, at: g) } label: { row(g, showLeague: showLeague) }
+                    if grouped, i == 0 || days[i] != days[i - 1] {
+                        DayGroupHeader(date: g.date, odd: days[i] % 2 == 1, first: i == 0)
+                    } else if i > 0 { H3Divider() }
+                    Button { Haptics.select(); router.open(games, at: g) } label: { row(g, showLeague: showLeague, dated: !grouped) }
                         .buttonStyle(PressableRowStyle())
                         .gameTransitionSource(g.id, ns: gameNS)
                         .rowMenu(enabled: !RowExp.noRowMenu) {
@@ -431,6 +437,7 @@ struct ScoreboardPage: View {
                         }
                         .goalHaptic(g, tick: g.state == .pre ? 0 : (store.scoreTick[g.id] ?? 0), on: store.prefs.goalHaptics)
                 }
+                .background(grouped && days[i] % 2 == 1 ? Color.white.opacity(0.035) : Color.clear)
                 // Build 14 (owner: rows ghosted / day switch fades): rows draw at full opacity at once, no rise-and-fade.
                 // Build 20 (owner: more life): only the very first list after launch rises in, staggered, once.
                 .launchStagger(i)
@@ -441,24 +448,24 @@ struct ScoreboardPage: View {
     }
 
     @ViewBuilder
-    private func row(_ g: Game, showLeague: Bool) -> some View {
+    private func row(_ g: Game, showLeague: Bool, dated: Bool = true) -> some View {
         // Build 20 (owner 11:23): a great rivalry's row gets the champagne keyline, a slow glint and its name.
         if let r = Rivalry.of(g) {
-            rowCore(g, showLeague: showLeague)
+            rowCore(g, showLeague: showLeague, dated: dated)
                 .padding(.top, 10).padding(.bottom, 2)
                 .rivalryGold(r, radius: 16)
                 .overlay(alignment: .top) { RivalryChip(rivalry: r).offset(y: -4.5) }
                 .padding(.horizontal, 5.5).padding(.vertical, 7)
         } else {
-            rowCore(g, showLeague: showLeague)
+            rowCore(g, showLeague: showLeague, dated: dated)
         }
     }
 
     @ViewBuilder
-    private func rowCore(_ g: Game, showLeague: Bool) -> some View {
+    private func rowCore(_ g: Game, showLeague: Bool, dated: Bool = true) -> some View {
         if g.sport.isTeamSport, g.competitors.count == 2 {
-            if B13Legacy.on { H3GameRow(game: g, showDay: day == .upcoming, showLeague: showLeague) }
-            else { H3GameRow(game: g, showDay: day == .upcoming, showLeague: showLeague).equatable() }
+            if B13Legacy.on { H3GameRow(game: g, showDay: day == .upcoming && dated, showLeague: showLeague) }
+            else { H3GameRow(game: g, showDay: day == .upcoming && dated, showLeague: showLeague).equatable() }
         } else if g.sport == .racing, g.competitors.count > 2 {
             H3GridBlock(game: g)
         } else {

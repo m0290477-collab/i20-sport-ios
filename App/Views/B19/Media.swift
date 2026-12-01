@@ -155,6 +155,7 @@ struct GameHighlightsCard: View {
     let game: Game
     /// Draw the "coming soon" slot while nothing is found (false = hide, as before).
     var placeholder: Bool = true
+    var inTab: Bool = false
     @State private var media = MediaStore.shared
     var body: some View {
         let key = MediaStore.gameKey(game)
@@ -162,7 +163,14 @@ struct GameHighlightsCard: View {
         let active = game.state == .post || game.isLive
         Group {
             if !list.isEmpty { VideoListCard(title: L.s("Highlights"), videos: list) }
-            else if placeholder && active { HighlightsComingSoon() }
+            // Build 24 (owner IMG_9044): no big empty "coming soon" card while the game is live — highlights show
+            // only when an upload exists; the Highlights tab keeps one quiet line instead.
+            else if placeholder && game.state == .post { HighlightsComingSoon() }
+            else if inTab && game.isLive {
+                Text(L.s("Highlights appear here once the official clips are out."))
+                    .font(.rounded(14, .medium)).foregroundStyle(Theme.secondary)
+                    .frame(maxWidth: .infinity).padding(.vertical, 18).multilineTextAlignment(.center)
+            }
         }
         .animation(.spring(response: 0.4, dampingFraction: 0.85), value: list.map(\.id))
         .task(id: key + "|" + String(describing: game.state)) {

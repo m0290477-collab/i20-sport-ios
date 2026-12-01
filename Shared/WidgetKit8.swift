@@ -114,7 +114,7 @@ public struct WNextGameView: View {
                         .multilineTextAlignment(.center).lineLimit(1).minimumScaleFactor(0.7)
                     Text(GameText.dayTime(g.date)).font(wFont(11, .semibold)).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
                 } else {
-                    Text(GameText.status(g)).font(wFont(13, .heavy)).foregroundStyle(g.isLive ? widgetLive : .white.opacity(0.6)).lineLimit(1)
+                    Text(GameText.status(g)).font(wFont(13, .heavy)).foregroundStyle(g.isLive ? widgetLive : .white.opacity(0.6)).lineLimit(1).minimumScaleFactor(0.5)
                 }
             }
             .foregroundStyle(.white)
@@ -178,7 +178,7 @@ public struct WLiveListView: View {
                     .opacity(hidden ? 1 : GameText.tone(g.rightSide, in: g).opacity)
                     .frame(maxWidth: .infinity, alignment: .trailing)
                 WLogo(url: g.rightSide?.logoURL, size: 18)
-                Text(g.state == .pre ? "" : GameText.status(g)).font(wFont(10, .heavy)).foregroundStyle(g.isLive ? widgetLive : .white.opacity(0.5))
+                Text(g.state == .pre ? "" : GameText.status(g)).font(wFont(10, .heavy)).foregroundStyle(g.isLive ? widgetLive : .white.opacity(0.5)).lineLimit(1).minimumScaleFactor(0.5)
                     .frame(width: 34, alignment: .trailing).lineLimit(1).minimumScaleFactor(0.7)
             }
             .environment(\.layoutDirection, .leftToRight)
@@ -249,7 +249,7 @@ public struct WLockRectView: View {
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 4) {
                     if g.isLive { Circle().frame(width: 6, height: 6) }
-                    Text(g.isLive ? GameText.status(g) : GameText.dayTime(g.date)).font(wFont(12, .heavy)).lineLimit(1)
+                    Text(g.isLive ? GameText.status(g) : GameText.dayTime(g.date)).font(wFont(12, .heavy)).lineLimit(1).minimumScaleFactor(0.5)
                 }
                 // Build 12: one row per team, full name scaled to fit, score on the end.
                 if g.state == .pre {

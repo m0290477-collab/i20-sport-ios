@@ -1485,6 +1485,8 @@ extension L {
         "Remind me": "Hatırlat",
         "Reminder set: %d minutes before": "Hatırlatıcı kuruldu: %d dakika önce",
         "Reminder set: 1 hour before": "Hatırlatıcı kuruldu: 1 saat önce",
+        "Highlights appear here once the official clips are out.": "Özetler, resmî klipler yayımlanınca burada görünür.",
+        "Day after tomorrow": "Öbür gün",
     ]
     static let frT: [String: String] = [
         "#%d": "#%d",
@@ -2966,6 +2968,8 @@ extension L {
         "Remind me": "Me rappeler",
         "Reminder set: %d minutes before": "Rappel activé : %d minutes avant",
         "Reminder set: 1 hour before": "Rappel activé : 1 heure avant",
+        "Highlights appear here once the official clips are out.": "Les résumés apparaîtront ici dès la sortie des vidéos officielles.",
+        "Day after tomorrow": "Après-demain",
     ]
     static let esT: [String: String] = [
         "#%d": "#%d",
@@ -4447,5 +4451,7 @@ extension L {
         "Remind me": "Recordarme",
         "Reminder set: %d minutes before": "Recordatorio activado: %d minutos antes",
         "Reminder set: 1 hour before": "Recordatorio activado: 1 hora antes",
+        "Highlights appear here once the official clips are out.": "Los resúmenes aparecerán aquí cuando salgan los vídeos oficiales.",
+        "Day after tomorrow": "Pasado mañana",
     ]
 }

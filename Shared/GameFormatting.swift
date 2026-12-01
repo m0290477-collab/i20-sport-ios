@@ -38,6 +38,38 @@ public enum GameText {
     }
 
     /// Line 1 of the centre column.
+    // MARK: Build 24 — period + clock in full and short ("Q2 5:41"), shared by the app, widgets and Live Activity.
+    /// "5:41 - 2nd" → "Q2" (basketball / NFL), "P2" (hockey), "H2" (college basketball halves); "OT", "2OT" kept.
+    public static func livePeriod(_ status: String, league: String) -> String? {
+        let parts = status.components(separatedBy: " - ")
+        guard parts.count >= 2, let raw = parts.last?.trimmingCharacters(in: .whitespaces), !raw.isEmpty else { return nil }
+        return shortPeriod(raw, league: league)
+    }
+
+    public static func shortPeriod(_ raw: String, league: String) -> String {
+        let low = raw.lowercased()
+        if low.contains("ot") || low.contains("overtime") {
+            let n = Int(low.prefix { $0.isNumber }) ?? 1
+            return n > 1 ? "\(n)OT" : "OT"
+        }
+        guard let n = Int(low.prefix { $0.isNumber }), n > 0 else { return raw }
+        if league.hasPrefix("hockey/") { return "P\(n)" }
+        if low.contains("half") || league.hasSuffix("mens-college-basketball") && !league.contains("womens") { return "H\(n)" }
+        return "Q\(n)"
+    }
+
+    /// The frozen / non-clock status in full and short: "5:41 - 2nd" → "Q2 5:41", "Halftime" → "HT",
+    /// "End of 3rd" → "End Q3"; soccer "67'" and baseball "Top 7th" stay as they are.
+    public static func compactLive(_ status: String, league: String) -> String {
+        let t = status.trimmingCharacters(in: .whitespaces)
+        let low = t.lowercased()
+        if low == "halftime" || low == "half" || low == "ht" { return "HT" }
+        let parts = t.components(separatedBy: " - ")
+        if parts.count >= 2, let p = livePeriod(t, league: league) { return p + " " + parts[0].trimmingCharacters(in: .whitespaces) }
+        if low.hasPrefix("end of ") { return "End " + shortPeriod(String(t.dropFirst(7)), league: league) }
+        return t
+    }
+
     public static func status(_ g: Game) -> String {
         switch g.state {
         case .pre: return time(g.date)
@@ -45,7 +77,7 @@ public enum GameText {
         case .postponed: return L.s("Postponed")
         case .live:
             if g.shortDetail.lowercased().contains("half") { return L.s("Half") }
-            return g.shortDetail.isEmpty ? (g.clock ?? L.s("Live")) : g.shortDetail
+            return g.shortDetail.isEmpty ? (g.clock ?? L.s("Live")) : compactLive(g.shortDetail, league: g.leagueKey)
         case .unknown: return g.shortDetail
         }
     }

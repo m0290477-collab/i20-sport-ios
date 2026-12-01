@@ -1539,5 +1539,7 @@ extension L {
         "Remind me": "ذكّرني",
         "Reminder set: %d minutes before": "تم ضبط التذكير: قبل %d دقيقة",
         "Reminder set: 1 hour before": "تم ضبط التذكير: قبل ساعة",
+        "Highlights appear here once the official clips are out.": "تظهر الملخصات هنا عند نشر المقاطع الرسمية.",
+        "Day after tomorrow": "بعد غد",
     ]
 }

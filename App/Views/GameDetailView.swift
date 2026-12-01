@@ -1141,7 +1141,7 @@ struct GameDetailView: View {
         case .highlights:
             LazyVStack(spacing: 12.5) {
                 if hidden { EmptyCard(title: L.s("Scores are hidden"), subtitle: L.s("Tap the score to reveal it first.")).card() }
-                else { GameHighlightsCard(game: g) }
+                else { GameHighlightsCard(game: g, inTab: true) }
             }
         case .news:
             LazyVStack(spacing: 12.5) {
