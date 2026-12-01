@@ -451,6 +451,9 @@ struct StaticWash: View {
     let left: Color
     let right: Color
     @MainActor private static var cache: [String: UIImage] = [:]
+    /// Perf-rocket3: first-seen order for `cache`, so the cap trims the stalest washes instead of wiping
+    /// all twelve at once (a wipe made every visible header re-render its wash in the same frame).
+    @MainActor private static var order: [String] = []
 
     var body: some View {
         if let img = Self.image(left, right) {
@@ -478,8 +481,12 @@ struct StaticWash: View {
         r.scale = 1   // ~1 MB per pair; smooth gradients need no more
         r.isOpaque = false
         guard let img = r.uiImage else { return nil }
-        if cache.count > 12 { cache.removeAll() }
         cache[key] = img
+        order.append(key)
+        while cache.count > 12, let old = order.first, old != key {
+            order.removeFirst()
+            cache[old] = nil
+        }
         return img
     }
 }
