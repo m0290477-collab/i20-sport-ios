@@ -1506,6 +1506,10 @@ extension L {
         "Scores, News and Videos for each one": "النتائج والأخبار والفيديوهات لكل واحد",
         "Teams, leagues and players": "الفرق والدوريات واللاعبون",
         "Videos are off for everything.": "الفيديوهات متوقفة للجميع.",
+        "Match Alerts": "تنبيهات المباريات",
+        "Choose what you want for your favourites": "اختر ما تريده لمفضلاتك",
+        "You can change this later in Settings": "يمكنك تغيير ذلك لاحقًا من الإعدادات",
+        "Turn on in Settings": "فعّلها من الإعدادات",
         // b22-end
     ]
 }

@@ -23,8 +23,12 @@ struct OnboardingView: View {
                 LeaguePickStep(onBack: leaguesBack, onNext: { step = 2 }, onSkip: { finish() }).transition(.opacity)
             case 2:
                 TeamPickStep(onBack: { step = 1 }, onNext: { step = 3 }, onSkip: { finish() }).transition(.opacity)
+            case 3:
+                // Build 22: Notifications (the permission prompt only on its Next). Upgrading users who never saw it
+                // get this step alone, once (startStep 3).
+                NotifPickStep(onBack: notifBack, onNext: afterNotif, onSkip: afterNotif).transition(.opacity)
             default:
-                PlayerPickStep(onBack: { step = 2 }, onNext: { finish() }, onSkip: { finish() }).transition(.opacity)
+                PlayerPickStep(onBack: { step = 3 }, onNext: { finish() }, onSkip: { finish() }).transition(.opacity)
             }
         }
         .animation(Theme.spring, value: step)
@@ -36,6 +40,13 @@ struct OnboardingView: View {
         #endif
     }
 
+    /// Build 22: after the Notifications step — players next, or done when it was shown on its own (upgrade).
+    private var notifBack: (() -> Void)? {
+        if startStep == 3 { return nil }
+        return { step = 2 }
+    }
+    private func afterNotif() { if startStep == 3 { finish() } else { step = 4 } }
+
     /// Back from leagues goes to the welcome page only on a fresh install.
     private var leaguesBack: (() -> Void)? {
         if startStep >= 1 { return nil }
@@ -45,7 +56,8 @@ struct OnboardingView: View {
     private func finish() {
         var p = store.prefs
         p.onboarded = true
-        p.onboardingVersion = UserPrefs.onboardingCurrent
+        p.onboardingVersion = max(p.onboardingVersion, UserPrefs.onboardingCurrent)
+        p.notifOnboarded = true
         store.prefs = p
         if let onClose { onClose() } else { router.showOnboarding = false }
         MatchAlerts.scheduleSync()

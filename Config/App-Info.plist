@@ -24,7 +24,6 @@
 	<key>LSRequiresIPhoneOS</key><true/>
 	<key>NSPhotoLibraryAddUsageDescription</key><string>Save score cards to your photo library.</string>
 	<key>NSCalendarsWriteOnlyAccessUsageDescription</key><string>Add your team's fixtures to your calendar.</string>
-	<key>NSUserNotificationsUsageDescription</key><string>Goal alerts for the teams you choose.</string>
 	<key>LSApplicationQueriesSchemes</key><array><string>instagram-stories</string></array>
 	<key>ITSAppUsesNonExemptEncryption</key><false/>
 	<key>NSSupportsLiveActivities</key><true/>

@@ -113,6 +113,8 @@ public struct UserPrefs: Codable, Equatable, Sendable {
     /// ("n|<id>" / "v|<id>" → on/off; id = "league#teamId", a league key, or "p:<playerId>"). Missing = default:
     /// teams and players News + Videos on; leagues News off, Videos on.
     public var newsAlerts: Bool = true
+    /// Build 22: the onboarding Notifications step was seen (shown once to upgrading users who never saw it).
+    public var notifOnboarded: Bool = false
     public var videoAlerts: Bool = true
     public var mediaAlerts: [String: Bool] = [:]
     /// Build 22: per-league and per-player Scores / Goals switches (followed teams keep `mutedTeams`).
@@ -157,7 +159,7 @@ public struct UserPrefs: Codable, Equatable, Sendable {
              liveActivityTeams, liveActivityLeagues, goalHaptics, onboarded, dismissedTips, goalAlertTeams,
              matchAlerts, alertKinds, inAppSounds, morningRecap, alertSounds, quietHours, quietStart, quietEnd, onlyTeams, alertSubs, mutedTeams,
              leagueOrder, menuHidden, followedPlayers, playerAlertKinds, matchDay, onboardingVersion, soundMode,
-             lineupAlerts, kickoffReminder, newsAlerts, videoAlerts, mediaAlerts, mutedLeagues, mutedPlayers
+             lineupAlerts, kickoffReminder, newsAlerts, videoAlerts, mediaAlerts, mutedLeagues, mutedPlayers, notifOnboarded
     }
 
     /// Tolerant decoding: a field added in a later version never wipes the user's follows.
@@ -198,6 +200,7 @@ public struct UserPrefs: Codable, Equatable, Sendable {
         lineupAlerts = (try? c.decodeIfPresent(Bool.self, forKey: .lineupAlerts)) ?? d.lineupAlerts
         kickoffReminder = (try? c.decodeIfPresent(Bool.self, forKey: .kickoffReminder)) ?? d.kickoffReminder
         newsAlerts = (try? c.decodeIfPresent(Bool.self, forKey: .newsAlerts)) ?? d.newsAlerts
+        notifOnboarded = (try? c.decodeIfPresent(Bool.self, forKey: .notifOnboarded)) ?? d.notifOnboarded
         videoAlerts = (try? c.decodeIfPresent(Bool.self, forKey: .videoAlerts)) ?? d.videoAlerts
         mediaAlerts = (try? c.decodeIfPresent([String: Bool].self, forKey: .mediaAlerts)) ?? d.mediaAlerts
         mutedLeagues = (try? c.decodeIfPresent(Set<String>.self, forKey: .mutedLeagues)) ?? d.mutedLeagues

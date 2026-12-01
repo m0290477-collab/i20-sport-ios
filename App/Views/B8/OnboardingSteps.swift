@@ -14,6 +14,10 @@ struct OnboardStepChrome<Content: View>: View {
     var onBack: (() -> Void)?
     var onSkip: (() -> Void)? = nil
     let onNext: () -> Void
+    /// Build 22: the Notifications step has no search field, a footer line and a 4-step progress bar.
+    var showsSearch: Bool = true
+    var footer: String? = nil
+    var total: Int = 4
     @ViewBuilder var content: () -> Content
     @FocusState private var searching: Bool
 
@@ -42,11 +46,11 @@ struct OnboardStepChrome<Content: View>: View {
                             .accessibilityLabel(L.s("Back"))
                     }
                     HStack(spacing: 5.5) {
-                        ForEach(1...3, id: \.self) { i in
+                        ForEach(1...total, id: \.self) { i in
                             Capsule().fill(i <= step ? Theme.brand : Color.white.opacity(0.16)).frame(height: 4.5)
                         }
                     }
-                    .accessibilityElement().accessibilityLabel(L.f("Step %d of %d", step, 3))
+                    .accessibilityElement().accessibilityLabel(L.f("Step %d of %d", step, total))
                     if let onSkip {
                         Button { Haptics.select(); searching = false; onSkip() } label: {
                             Text(L.s("Skip")).font(.rounded(16, .bold)).foregroundStyle(.white)
@@ -65,7 +69,7 @@ struct OnboardStepChrome<Content: View>: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 9) {
-                SearchField(text: $query, prompt: prompt, focused: $searching)
+                if showsSearch { SearchField(text: $query, prompt: prompt, focused: $searching) }
                 Button { Haptics.select(); searching = false; onNext() } label: {
                     HStack(spacing: 7.5) {
                         Text(nextTitle).font(.rounded(19, .heavy))
@@ -80,6 +84,10 @@ struct OnboardStepChrome<Content: View>: View {
                     .background(Capsule().fill(Color.white))
                 }
                 .buttonStyle(.plain)
+                if let footer {
+                    Text(footer).font(.rounded(13, .medium)).foregroundStyle(Theme.tertiary).multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
+                }
             }
             .padding(.horizontal, 14.5).padding(.top, 9).padding(.bottom, 7.5)
             .pinnedBottomBar()
@@ -302,7 +310,7 @@ struct PlayerPickStep: View {
 
     var body: some View {
         let q = query.trimmingCharacters(in: .whitespaces)
-        OnboardStepChrome(step: 3, title: L.s("Favourite players"), subtitle: L.s("Get an alert when they score, see red, or get their rating at full time."),
+        OnboardStepChrome(step: 4, title: L.s("Favourite players"), subtitle: L.s("Get an alert when they score, see red, or get their rating at full time."),
                           count: store.prefs.followedPlayers.count, nextTitle: L.s("Done"), query: $query, prompt: L.s("Search any player"),
                           onBack: onBack, onSkip: onSkip, onNext: onNext) {
             if q.count < 2 {

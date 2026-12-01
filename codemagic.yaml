@@ -207,6 +207,9 @@ workflows:
               shoot n_03_media_targets 26 -screen section -section alerts -alertson YES -menuleagues 5 -menuteams 10 -demoplayers YES -mediatargets YES
               shoot n_04_media_targets_ar 26 -screen section -section alerts -alertson YES -menuleagues 5 -menuteams 10 -demoplayers YES -mediatargets YES -lang ar
               shoot n_05_alerts_ar 22 -screen section -section alerts -alertson YES -menuleagues 5 -menuteams 10 -lang ar
+              shoot o_01_onb_notifications 20 -screen onboarding -onbstep 3
+              shoot o_02_onb_notifications_ar 20 -screen onboarding -onbstep 3 -lang ar
+              shoot o_03_onb_notifications_denied 20 -screen onboarding -onbstep 3 -notifdenied YES
               shoot q_04_eng_game 30 -screen game -league soccer/eng.1 -prefer post -tab facts
               shoot q_06_eng_team 30 -screen team -teamleague soccer/eng.1 -teamid 359 -teamtab news
               shoot q_07_esp_game 30 -screen game -league soccer/esp.1 -prefer post -tab facts
