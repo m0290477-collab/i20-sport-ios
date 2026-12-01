@@ -519,6 +519,9 @@ struct GameCardBackground: View {
     }
 
     @MainActor private static var cache: [String: UIImage] = [:]
+    /// Perf-rocket3: first-seen order for `cache`, so the cap trims the stalest card washes instead of
+    /// wiping all sixteen at once (a wipe made every visible card re-render its wash in the same frame).
+    @MainActor private static var order: [String] = []
     @MainActor static func image(_ left: Color, _ right: Color) -> UIImage? {
         let key = "\(left)|\(right)"
         if let hit = cache[key] { return hit }
@@ -526,8 +529,12 @@ struct GameCardBackground: View {
         r.scale = 1
         r.isOpaque = true
         guard let img = r.uiImage else { return nil }
-        if cache.count > 16 { cache.removeAll() }
         cache[key] = img
+        order.append(key)
+        while cache.count > 16, let old = order.first, old != key {
+            order.removeFirst()
+            cache[old] = nil
+        }
         return img
     }
 }
