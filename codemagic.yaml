@@ -243,7 +243,7 @@ workflows:
               for LK in basketball/nba football/nfl soccer/eng.1 hockey/nhl; do
                 N=$(echo $LK | tr '/.' '__')
                 shoot h_${N}_live 30 -screen game -league $LK -tab facts
-                shoot h_${N}_live_hl 30 -screen game -league $LK -tab highlights
+                shoot h_${N}_live_stats 30 -screen game -league $LK -tab stats
               done
               shoot w_widgets 34 -screen widgets
               shoot w_widgets_ar 34 -screen widgets -lang ar
@@ -281,8 +281,8 @@ workflows:
                 sleep 10; xcrun simctl io "$UDID" screenshot "$OUT/$P${NAME}_2.png" || true
                 sleep 10; xcrun simctl io "$UDID" screenshot "$OUT/$P${NAME}_3.png" || true
               }
-              shootseq v_01_esp_watch no -screen game -league soccer/esp.1 -prefer post -tab highlights
-              shootseq v_02_ita_inline no -screen game -league soccer/ita.1 -prefer post -tab highlights
+              shootseq v_01_esp_watch no -screen game -league soccer/esp.1 -prefer post -tab facts
+              shootseq v_02_ita_inline no -screen game -league soccer/ita.1 -prefer post -tab facts
             fi
             if [ "$SHOTS" = "28" ]; then
               # Build 22 QA: menu (icon bar, 0.69 width, hugs rows) with 1 / 5 / 15 leagues + 10 teams, EN + AR; header

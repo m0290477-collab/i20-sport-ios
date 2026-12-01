@@ -534,10 +534,9 @@ struct GameDetailView: View {
         if h2hEmpty { t = t.filter { $0 != .h2h } }
         // Build 21 (owner IMG_9009, every league and sport): live and finished games get a Highlights tab right after
         // the first tab (Summary, or Stats where there is no Summary); finished games also get the match News tab.
-        if g.state != .pre, !t.isEmpty {
-            t.insert(.highlights, at: 1)
-            if g.state == .post { t.append(.news) }
-        }
+        // Build 24 (owner IMG_9048/9049): no Highlights tab — the highlights card lives only in Stats / Summary and
+        // only when the match has videos.
+        if g.state == .post, !t.isEmpty { t.append(.news) }
         return t
     }
 
@@ -1102,7 +1101,7 @@ struct GameDetailView: View {
             LazyVStack(spacing: 12.5) {   // build 17: cards build as they scroll in (tab switch)
                 // Build 19: US sports open on Stats — official highlights first for a finished game.
                 // Build 21: live too, with the "coming soon" slot until the upload is out.
-                if g.sport != .soccer, g.state != .pre, !hidden { GameHighlightsCard(game: g) }
+                if g.sport != .soccer, g.state != .pre, !hidden { GameHighlightsCard(game: g, placeholder: false) }
                 // Build 14: US sports open on Stats (no Summary tab): the result facts sit on top.
                 if g.sport != .soccer, g.state == .post, !hidden, g.sport.isTeamSport, g.competitors.count == 2 { ResultFactsCard(game: g, detail: detail, mc: mc) }
                 // Build 18 (owner): win probability as one compact line inside Stats (was its own Win % tab).
@@ -1163,7 +1162,7 @@ extension GameDetailView {
             // Build 18 (owner): the on-device story when this phone writes one, otherwise the 30-second catch-up — never both.
             // Build 19 (owner, top priority): official highlight videos right at the top of a finished game's Summary.
             // Build 21: live and finished, with the shimmering "coming soon" slot until the upload is out.
-            if g.state != .pre, !hiddenNow { GameHighlightsCard(game: g) }
+            if g.state != .pre, !hiddenNow { GameHighlightsCard(game: g, placeholder: false) }
             if g.state == .post, !hiddenNow { MatchStoryCard(game: g, detail: detail, mc: mc) }
             // Build 14 (owner item 3): "First win vs X since 2019", the winner's run.
             if g.state == .post, !hiddenNow, g.sport.isTeamSport, g.competitors.count == 2 { ResultFactsCard(game: g, detail: detail, mc: mc) }

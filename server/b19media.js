@@ -745,10 +745,45 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null } = {}) {
   /// A list promise, or [] after `ms` (the fetch keeps going and is cached for the next read).
   const within = (p, ms) => Promise.race([p.catch(() => []), new Promise((r) => setTimeout(() => r([]), ms))]);
   const SPORT_WORD = { soccer: 'football', basketball: 'NBA', football: 'NFL', hockey: 'NHL', baseball: 'MLB' };
+  // Build 24 (owner IMG_9046): ESPN's per-league headlines (site API; RSS answers 403) — real publish times and the
+  // competition tag ESPN gives each story, so a league screen has today's stories. Video clips ("Media") left out.
+  const ESPN_NEWS = /^(soccer\/(eng\.1|esp\.1|ita\.1|ger\.1|fra\.1|usa\.1|ned\.1|por\.1|uefa\.champions|uefa\.europa|uefa\.europa\.conf|ksa\.1|mex\.1)|basketball\/(nba|wnba|mens-college-basketball)|football\/(nfl|college-football)|hockey\/nhl|baseball\/mlb)$/;
+  const espnMem = new Map();
+  function espnNews(league) {
+    if (!ESPN_NEWS.test(league || '')) return Promise.resolve([]);
+    const c = espnMem.get(league); if (c && Date.now() - c.at < 90000) return c.p;
+    const p = (async () => {
+      const r = await fetch(`https://site.api.espn.com/apis/site/v2/sports/${league}/news?limit=40`, { signal: AbortSignal.timeout(6000), headers: { 'user-agent': 'Mozilla/5.0 i24-relay' } });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const j = await r.json();
+      return (j.articles || []).filter((a) => a.type !== 'Media' && a.headline && a.links?.web?.href)
+        .map((a) => ({ title: String(a.headline).trim(), link: String(a.links.web.href).replace(/^http:/, 'https:'), source: 'ESPN', published: isoZ(a.published),
+          thumb: (a.images || []).find((i) => /^https:/.test(i.url || ''))?.url || null, desc: String(a.description || ''), seen: Date.now(), espnLeague: league }));
+    })().catch((e) => { log('b24 espn news', league, e.message); espnMem.delete(league); return []; });
+    espnMem.set(league, { at: Date.now(), p }); return p;
+  }
+  // Competition words: a story about another competition never sits under a domestic league (IMG_9046: Atlético v
+  // Viking / Bournemouth at Celta under LaLiga). Matched on title + summary.
+  const COMP_KW = ['champions league', 'europa league', 'conference league', 'world cup', 'nations league', 'copa del rey', 'fa cup', 'carabao cup', 'league cup', 'coppa italia', 'dfb pokal', 'dfb-pokal', 'coupe de france', 'club world cup', 'qualifier', 'qualifying'];
+  const VS_EURO = /\b(viking|bodo|glimt|slavia|sparta prague|slovan|qarabag|ferencvaros|celtic|rangers|olympiacos|fenerbahce|galatasaray|besiktas|brugge|anderlecht|copenhagen|salzburg|sturm|young boys|basel|dinamo zagreb|red star|crvena|shakhtar|dynamo kyiv|ludogorets|legia|lech|malmo|midtjylland|ajax|psv|feyenoord|benfica|porto|sporting cp|braga|bournemouth|nottingham forest|aston villa|tottenham|chelsea|arsenal|liverpool|manchester city|man city|manchester united|newcastle|bayern|dortmund|leverkusen|leipzig|frankfurt|psg|paris saint-germain|monaco|lille|marseille|lyon|inter|milan|juventus|napoli|atalanta|roma|lazio|bologna)\b/;
+  function otherComp(league, n) {
+    const t = ' ' + fold(n.title + ' ' + (n.desc || '')) + ' ';
+    const own = LEAGUE_KW[league] || [];
+    if (own.some((k) => t.includes(' ' + k + ' '))) return false;
+    if (COMP_KW.some((k) => t.includes(k))) return true;
+    // A domestic league's own publisher reporting a European night (opponent from another league, no league words).
+    if (/^soccer\/(esp|ita|ger|fra|eng)\.1$/.test(league) && n.source !== 'ESPN') {
+      const dom = { 'soccer/esp.1': /\b(madrid|barcelona|barca|atletico|sevilla|betis|villarreal|valencia|sociedad|bilbao|athletic|celta|girona|osasuna|getafe|mallorca|espanyol|alaves|rayo|elche|levante|oviedo)\b/ }[league];
+      if (dom && dom.test(t)) { const rest = t.replace(dom, ' '); if (VS_EURO.test(rest) && !/\bla ?liga\b/.test(t)) return true; }
+    }
+    return false;
+  }
+  const isDomestic = (lg) => /^soccer\/[a-z]{3}\.1$/.test(lg || '');
+
   async function newsFor(league, teams, player) {
     const sport = String(league || '').split('/')[0];
     const feeds = NEWS[sport] || []; if (!feeds.length) return [];
-    const lists = await Promise.all(feeds.map(([s, u]) => newsFeed(s, u).catch((e) => { log('b20m news', s, e.message); return []; })));
+    const lists = await Promise.all(feeds.map(([s, u]) => newsFeed(s, u).catch((e) => { log('b20m news', s, e.message); return []; })).concat([within(espnNews(league), 2500)]));
     const fresh = (n) => !n.published || Date.now() - Date.parse(n.published) < 10 * 864e5;
     const match = (n) => { const t = n.title + ' ' + n.desc; return teams.some((tm) => mentions(t, tm, league)) || (player && mentionsPlayer(t, player, teams, league)); };
     let items = lists.flat().filter(fresh);
@@ -762,7 +797,8 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null } = {}) {
       }
     } else if (LEAGUE_KW[league]) {
       const kw = LEAGUE_KW[league]; const own = (NEWS[sport] || []).filter((x) => x[2] && x[2].includes(league)).map((x) => x[0]);
-      const hit = (n) => own.includes(n.source) || kw.some((k) => (' ' + fold(n.title + ' ' + n.desc) + ' ').includes(' ' + k + ' '));
+      const hit = (n) => (n.espnLeague === league || own.includes(n.source) || kw.some((k) => (' ' + fold(n.title + ' ' + n.desc) + ' ').includes(' ' + k + ' ')))
+        && !(isDomestic(league) && n.espnLeague !== league && otherComp(league, n)) && !(n.espnLeague && n.espnLeague !== league);
       items = items.filter(hit).concat(league === 'soccer/eng.1' ? items.filter((n) => !hit(n) && !['CBS Sports', 'FourFourTwo', ...(NEWS.soccer.filter((x) => x[2]).map((x) => x[0]))].includes(n.source)) : []);
       if (GNEWS_FALLBACK && items.length < 5) {
         const g = await within(newsFeed('Google News', `https://news.google.com/rss/search?q=${encodeURIComponent('"' + LEAGUE_WORD[league] + '" when:3d')}&hl=en-US&gl=US&ceid=US:en`), 2000);
@@ -788,7 +824,8 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null } = {}) {
     const fs_ = [...polled.values()].filter((f) => f.kind === 'news' && (!sport || f.sport === sport));
     let items = fs_.flatMap((f) => f.items.map((n) => ({ n, f })));
     if (LEAGUE_KW[league]) {
-      const kw = LEAGUE_KW[league]; const hit = items.filter(({ n, f }) => (f.leagues && f.leagues.includes(league)) || kw.some((k) => (' ' + fold(n.title + ' ' + n.desc) + ' ').includes(' ' + k + ' ')));
+      const kw = LEAGUE_KW[league]; const hit = items.filter(({ n, f }) => ((f.leagues && f.leagues.includes(league)) || kw.some((k) => (' ' + fold(n.title + ' ' + n.desc) + ' ').includes(' ' + k + ' ')))
+        && !(isDomestic(league) && otherComp(league, n)));
       if (hit.length >= 3) items = hit;
     }
     const t = (x) => Date.parse(x.n.published || '') || x.n.seen || 0;
@@ -889,11 +926,20 @@ setTimeout(function(){if(!window.YT||!YT.Player)post('error:load')},8000);
           // no team / player: the league's latest (same as /x/news/latest?league=), topped up with league headlines
           const lg = q(url, 'league', 40);
           let n = latestNews(lg, 20).map(({ title, link, source, published, thumb }) => ({ title, link, source, published, thumb }));
+          // Build 24: ESPN's own stories for this competition, merged newest first (each story once).
+          const es = (await within(espnNews(lg), 2500)).filter((x) => x.thumb && Date.now() - Date.parse(x.published || 0) < 10 * 864e5)
+            .map(({ title, link, source, published, thumb }) => ({ title, link, source, published, thumb }));
+          if (es.length) {
+            const have = new Set(n.map((x) => fold(x.title).slice(0, 60)));
+            n = n.concat(es.filter((x) => !have.has(fold(x.title).slice(0, 60))))
+              .sort((a, b) => Date.parse(b.published || 0) - Date.parse(a.published || 0)).slice(0, 20);
+          }
           if (n.length < 8) {
             const extra = await cached(`nw:${lg}||`, 10 * 60000, () => newsFor(lg, [], ''), 5 * 60000, gen.news + ':' + gen.thumb).catch(() => []);
             const have = new Set(n.map((x) => fold(x.title).slice(0, 60)));
             n = n.concat(extra.filter((x) => !have.has(fold(x.title).slice(0, 60)))).slice(0, 20);
           }
+          n.sort((a, b) => Date.parse(b.published || 0) - Date.parse(a.published || 0));   // newest first, always
           return json(res, 200, { news: n }, 'public, max-age=15');
         }
         const n = await cached(`nw:${q(url, 'league', 40)}|${teams.map(fold).join(',')}|${fold(q(url, 'player'))}`, 10 * 60000,
