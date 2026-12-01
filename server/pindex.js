@@ -8,8 +8,21 @@ const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
 
-// League order = popularity proxy (with each club's table position inside the league).
+// League order = popularity proxy (with each club's popularity position inside the league).
 const LEAGUES = [47, 87, 55, 54, 53, 536, 130, 57, 61, 71, 268, 112, 230, 48, 524, 519, 535, 538, 530, 529, 516, 544];
+// pop-order (2026-12-01): ranked clubs per FotMob league id (folded names, global-follower order from
+// the 2026-12-01 audits). A ranked club's in-league rank is its position here, not its live table
+// position; unranked clubs keep table order after them. Mirrors ClubPopularity in the app.
+const POPULAR = {
+  47: ['manchester united', 'manchester city', 'liverpool', 'chelsea', 'arsenal', 'tottenham hotspur'],
+  87: ['real madrid', 'barcelona', 'atletico madrid'],
+  55: ['juventus', 'ac milan', 'inter', 'internazionale', 'roma'],
+  54: ['bayern munich', 'bayern munchen', 'borussia dortmund'],
+  53: ['paris saint germain'],
+  536: ['al nassr', 'al hilal', 'al ittihad', 'al ahli'],
+  130: ['inter miami'],
+  519: ['al ahly', 'zamalek', 'pyramids'],
+};
 const POS = { keepers: 'k', defenders: 'd', midfielders: 'm', attackers: 'f' };
 const POS_NAME = { k: 'keeper', d: 'defender', m: 'midfielder', f: 'forward' };
 
@@ -44,8 +57,16 @@ function make({ fetchJSON, UA, FM, flagOf, cache, dataDir, log }) {
   }
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-  function addSquad(teamId, j, rank, leagueName) {
+  function popIndex(list, name) { const p = ' ' + fold(name) + ' '; return list.findIndex((k) => p.includes(' ' + k + ' ')); }
+
+  function addSquad(teamId, j, rank, leagueName, leagueId, li, ti) {
     const name = j?.details?.name || null;
+    // pop-order (2026-12-01): the club rank (its teams entry and its players' club rank) uses the
+    // popularity position above where the club is ranked; unranked clubs keep table order after the
+    // ranked ones (offset past the longest ranked list, inside the league's 40-wide rank band).
+    const pop = POPULAR[leagueId];
+    const pi = pop && name ? popIndex(pop, name) : -1;
+    const clubRank = pi >= 0 ? li * 40 + pi : (pop ? li * 40 + ti + 8 : rank);
     const groups = (j?.squad?.squad || []).filter((g) => g.title !== 'coach');
     // Same shape the relay's /squad cache uses, so the lineup builder and search enrichment get it for free.
     cache.set('sq:' + teamId, { at: Date.now(), ttl: 12 * 3600000, v: {
@@ -53,12 +74,12 @@ function make({ fetchJSON, UA, FM, flagOf, cache, dataDir, log }) {
       groups: groups.map((g) => ({ key: POS_NAME[POS[g.title]] || g.title, players: (g.members || []).map((m) => ({ id: String(m.id), name: m.name,
         number: m.shirtNumber != null ? String(m.shirtNumber) : null, flag: flagOf(m.ccode), country: m.cname || null, age: m.age ?? null })) })).filter((g) => g.players.length),
     } });
-    if (name) teams.set(String(teamId), { i: String(teamId), n: name, s: j?.details?.shortName || name, lg: leagueName || null, r: rank });
+    if (name) teams.set(String(teamId), { i: String(teamId), n: name, s: j?.details?.shortName || name, lg: leagueName || null, r: clubRank });
     for (const g of groups) for (const m of g.members || []) {
       if (!m?.id || !m.name) continue;
       const id = String(m.id), old = players.get(id);
-      if (old && old.r < rank && old.t !== String(teamId)) continue;   // keep the higher-ranked club when two lists overlap
-      players.set(id, { i: id, n: m.name, t: String(teamId), tn: name, p: POS[g.title] || null, no: m.shirtNumber != null ? String(m.shirtNumber) : null, f: flagOf(m.ccode), r: rank });
+      if (old && old.r < clubRank && old.t !== String(teamId)) continue;   // keep the higher-ranked club when two lists overlap
+      players.set(id, { i: id, n: m.name, t: String(teamId), tn: name, p: POS[g.title] || null, no: m.shirtNumber != null ? String(m.shirtNumber) : null, f: flagOf(m.ccode), r: clubRank });
     }
   }
 
@@ -75,7 +96,7 @@ function make({ fetchJSON, UA, FM, flagOf, cache, dataDir, log }) {
         const ids = []; for (const l of lists) for (const t of l) if (t?.id && !ids.includes(t.id)) ids.push(t.id);
         const lname = lg?.details?.name || null;
         for (let ti = 0; ti < ids.length; ti++) {
-          try { const j = await fetchJSON(`${FM}/teams?id=${ids[ti]}`, 12000, UA); addSquad(ids[ti], j, li * 40 + ti, lname); nTeams++; } catch {}
+          try { const j = await fetchJSON(`${FM}/teams?id=${ids[ti]}`, 12000, UA); addSquad(ids[ti], j, li * 40 + ti, lname, LEAGUES[li], li, ti); nTeams++; } catch {}
           await sleep(1000);
         }
         builtAt = Date.now(); reindex();       // searchable as each league lands
