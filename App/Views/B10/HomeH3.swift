@@ -210,8 +210,10 @@ struct H3GameRow: View, Equatable {
             VStack(alignment: leading ? .leading : .trailing, spacing: 5.5) {
                 HStack(spacing: 9) {
                     if !leading, let record, game.state != .post { recordText(record) }
+                    if !leading, let m = mark(c) { WinnerMark(draw: m) }
                     crest
                     if leading, let record, game.state != .post { recordText(record) }
+                    if leading, let m = mark(c) { WinnerMark(draw: m) }
                 }
                 Text(displayName(c))
                     .font(.system(size: 14.5, weight: tone.weight(.semibold)))
@@ -222,6 +224,17 @@ struct H3GameRow: View, Equatable {
         } else {
             Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
         }
+    }
+
+    /// Build 27: the followed team in this game (its view colours the score square).
+    private var followedSide: Competitor? {
+        game.competitors.first { store.prefs.isFollowing(teamId: $0.id, leagueKey: game.leagueKey) }
+    }
+    /// Build 27: small square beside `c` in a finished game with no followed team — false = winner (green),
+    /// true = draw (grey), nil = none.
+    private func mark(_ c: Competitor) -> Bool? {
+        guard game.state == .post, !hidden, followedSide == nil, let o = TeamResultRow.outcome(game, teamId: c.id) else { return nil }
+        switch o { case .win: return false; case .draw: return true; case .loss: return nil }
     }
 
     private func recordText(_ r: String) -> some View {
@@ -248,6 +261,18 @@ struct H3GameRow: View, Equatable {
             case .live, .post:
                 let len = (game.leftSide?.score ?? "0").count + (game.rightSide?.score ?? "0").count
                 let size: CGFloat = len >= 5 ? 24 : (len == 4 ? 28 : 32)
+                if game.state == .post, !hidden, let f = followedSide {
+                    // Build 27: a followed team's final — the score in its result square (green / red / grey).
+                    let o = TeamResultRow.outcome(game, teamId: f.id)
+                    Text("\(game.leftSide?.score ?? "0") – \(game.rightSide?.score ?? "0")")
+                        .font(.num(size * 0.72, .heavy)).monospacedDigit().foregroundStyle(ResultBox.digits(o))
+                        .lineLimit(1).minimumScaleFactor(0.6)
+                        .padding(.horizontal, 10).frame(minWidth: 78, minHeight: size * 1.12)
+                        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(ResultBox.fill(o)))
+                        .overlay(alignment: .topLeading) { RedCardMark(count: game.reds(game.leftSide)).offset(x: 6, y: -10) }
+                        .overlay(alignment: .topTrailing) { RedCardMark(count: game.reds(game.rightSide)).offset(x: -6, y: -10) }
+                        .accessibilityLabel(o == .win ? L.s("Win") : o == .loss ? L.s("Loss") : L.s("Draw"))
+                } else {
                 HStack(spacing: 6.0) {
                     SpoilerScore(text: game.leftSide?.score ?? "0", hidden: hidden, size: size,
                                  tone: GameText.tone(game.leftSide, in: game), animated: true) { store.revealed.insert(game.id) }
@@ -258,6 +283,7 @@ struct H3GameRow: View, Equatable {
                         .overlay(alignment: .top) { if !hidden { RedCardMark(count: game.reds(game.rightSide)).offset(y: -10) } }
                 }
                 .fixedSize()
+                }
                 if game.isLive {
                     LiveClockPill(game: game, size: 12.5).pulseOnChange(game.competitors.map { $0.score ?? "" })
                 } else {
