@@ -324,7 +324,9 @@ struct PlayerPickStep: View {
     @State private var suggested: [FollowHit] = []
     @State private var searching = false
 
-    private static let suggestions = ["Mohamed Salah", "Kylian Mbappé", "Lamine Yamal", "Erling Haaland", "Cristiano Ronaldo", "Lionel Messi", "LeBron James", "Stephen Curry"]
+    // pop-order (2026-12-01): global follower order (Ronaldo ~670M, Messi ~510M, Neymar ~235M, Mbappé,
+    // Salah, Yamal, Haaland; LeBron and Curry lead the NBA) — Neymar was missing from this list entirely.
+    private static let suggestions = ["Cristiano Ronaldo", "Lionel Messi", "Neymar", "Kylian Mbappé", "Mohamed Salah", "Lamine Yamal", "Erling Haaland", "LeBron James", "Stephen Curry"]
 
     var body: some View {
         let q = query.trimmingCharacters(in: .whitespaces)
