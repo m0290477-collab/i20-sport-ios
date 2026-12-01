@@ -248,9 +248,9 @@ struct GameCardPeek: View {
                             Group {
                                 if hidden { Text("– –") } else {
                                     let lt = GameText.tone(g.leftSide, in: g), rt = GameText.tone(g.rightSide, in: g)
-                                    Text("\(g.leftSide?.score ?? "0")").foregroundStyle(DS.pearl.opacity(lt.opacity))
+                                    Text("\(g.leftSide?.score ?? "0")").foregroundStyle(lt.color ?? DS.pearl.opacity(lt.opacity))
                                     + Text(" – ").foregroundStyle(DS.slate)
-                                    + Text("\(g.rightSide?.score ?? "0")").foregroundStyle(DS.pearl.opacity(rt.opacity))
+                                    + Text("\(g.rightSide?.score ?? "0")").foregroundStyle(rt.color ?? DS.pearl.opacity(rt.opacity))
                                 }
                             }
                                 .font(.system(size: size, weight: .bold, design: .rounded)).monospacedDigit()
@@ -287,8 +287,9 @@ struct GameCardPeek: View {
                     .frame(width: 70.5, height: 70.5)
                     .background(Circle().fill(DS.s1))
                     .overlay(Circle().strokeBorder(DS.hairline))
-                Text(c.displayName).font(.system(size: 14.5, weight: tone.weight(.semibold))).opacity(tone.opacity)
+                Text(c.displayName).font(.system(size: 14.5, weight: tone.weight(.semibold))).resultTint(tone)
                     .lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.75)
+                ResultChip(tone: tone, size: 12.5)
             }
         }
         .frame(width: GameDetailView.sideWidth)
@@ -1023,10 +1024,12 @@ struct GameDetailView: View {
                     .overlay(Circle().strokeBorder(DS.hairline))
                 // Build 11 (owner): full names on the card ("Crystal Palace", not "C Palace").
                 let tone = hidden ? ResultTone.plain : GameText.tone(c, in: g)
-                Text((c.seed.map { $0 + " " } ?? "") + c.displayName).font(.system(size: 14.5, weight: tone.weight(.semibold))).foregroundStyle(DS.pearl)
-                    .opacity(tone.opacity)
+                // Build 25 (owner IMG_9066): the result in colour — name tinted, W / L / D chip under it.
+                Text((c.seed.map { $0 + " " } ?? "") + c.displayName).font(.system(size: 14.5, weight: tone.weight(.semibold)))
+                    .resultTint(tone)
                     .lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.75)
                     .fixedSize(horizontal: false, vertical: true)
+                if g.state == .post { ResultChip(tone: tone, size: 12.5) }
                 if let r = c.record, !r.isEmpty {
                     Text(r).font(.num(12.5, .medium)).foregroundStyle(DS.slate).monospacedDigit()
                 }
@@ -1061,7 +1064,7 @@ struct GameDetailView: View {
                 HStack(spacing: 5.5) {
                     TeamLogo(url: g.leftSide?.logoURL, size: 23.5)
                     Text(g.leftSide?.displayShort ?? "").font(.rounded(14, .bold)).lineLimit(1).minimumScaleFactor(0.7)
-                        .opacity(hidden ? 1 : GameText.tone(g.leftSide, in: g).opacity)
+                        .resultTint(hidden ? .plain : GameText.tone(g.leftSide, in: g), base: .white)
                 }
             }
             Spacer(minLength: 4)
@@ -1077,7 +1080,7 @@ struct GameDetailView: View {
             teamLink(g.rightSide) {
                 HStack(spacing: 5.5) {
                     Text(g.rightSide?.displayShort ?? "").font(.rounded(14, .bold)).lineLimit(1).minimumScaleFactor(0.7)
-                        .opacity(hidden ? 1 : GameText.tone(g.rightSide, in: g).opacity)
+                        .resultTint(hidden ? .plain : GameText.tone(g.rightSide, in: g), base: .white)
                     TeamLogo(url: g.rightSide?.logoURL, size: 23.5)
                 }
             }
@@ -1360,10 +1363,10 @@ struct StatsTab: View {
                 HStack(spacing: 0) {
                     let tone = GameText.tone(c, in: game)
                     Text(c.abbreviation).font(.rounded(15, tone.weight(.semibold))).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-                        .opacity(tone.opacity)
+                        .resultTint(tone)
                     ForEach(0..<n, id: \.self) { i in Text(c.linescores[safe: i] ?? "").frame(width: col, alignment: .trailing) }
                     Text(c.score ?? "").fontWeight(tone.scoreWeight(.bold)).frame(width: col + 6, alignment: .trailing)
-                        .opacity(tone.opacity)
+                        .resultTint(tone)
                 }
                 .font(.num(15, .regular)).monospacedDigit()
             }
@@ -1804,7 +1807,7 @@ struct ResultsTab: View {
                     TeamLogo(url: c.headshotURL ?? c.logoURL, size: 23.5, fallbackText: c.abbreviation)
                     VStack(alignment: .leading) {
                         let tone = hidden ? ResultTone.plain : GameText.tone(c, in: game)
-                        Text(c.displayName).font(.subheadline.weight(tone.weight(.regular))).opacity(tone.opacity)
+                        Text(c.displayName).font(.subheadline.weight(tone.weight(.regular))).resultTint(tone)
                         if let r = c.record { Text(r).font(.rounded(12, .regular)).foregroundStyle(Theme.tertiary) }
                     }
                     Spacer()

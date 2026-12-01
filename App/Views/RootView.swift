@@ -570,7 +570,13 @@ struct MainHeader: View {
 
     var body: some View {
         HStack(spacing: 7.5) {
-            Button { router.go(.home) } label: { Wordmark().seasonalWordmark() }
+            // Build 25 (owner IMG_9068): bigger, animated wordmark (Build 26 seasonal dress kept); compact when a long pill needs the room.
+            Button { router.go(.home) } label: {
+                ViewThatFits(in: .horizontal) {
+                    HeaderWordmark(size: 27.5).seasonalWordmark(size: 27.5)
+                    HeaderWordmark(size: 23.5).seasonalWordmark()
+                }
+            }
                 .buttonStyle(.plain)
                 .accessibilityLabel(L.s("Home"))
             Spacer(minLength: 8)

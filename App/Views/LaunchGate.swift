@@ -17,8 +17,9 @@ final class LaunchGate {
     /// Minimum on-screen time so the gate never flickers (the logo/score needs a beat to read).
     /// Build 10: the G3 "Ball drop" gate played for 3 s. Build 18 (owner): 1 s; it stays longer only while the
     /// data is not ready yet, and never past 1.5 s (the disk snapshot is shown when the network is slow).
-    static let minShow: Double = 0.35
-    static let maxShow: Double = 1.2
+    /// Build 25 (owner IMG_9070): the animated splash shows at least ~0.8 s and never past 2 s (data first).
+    static let minShow: Double = 0.8
+    static let maxShow: Double = 2.0
     @ObservationIgnored private var backgroundAt: Date?
     @ObservationIgnored private var started = false
     @ObservationIgnored private(set) var shownAt = Date()
@@ -128,7 +129,8 @@ struct LaunchGateView: View {
     var body: some View {
         ZStack {
             Color("LaunchBG")
-            Image("Splash")
+            // Build 25 (owner IMG_9070): the same picture, animated (first frame = the launch screen, pixel for pixel).
+            SplashAnimated()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .clipped()

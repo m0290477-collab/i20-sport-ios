@@ -497,7 +497,8 @@ struct TeamResultRow: View {
     var body: some View {
         let hidden = store.scoreHidden(game)
         let o = hidden ? nil : Self.outcome(game, teamId: teamId)
-        let fill: Color = switch o { case .win: Color(hex: "1FA35C"); case .loss: Color(hex: "D9443A"); default: Color(white: 0.36) }
+        // Build 25 (owner IMG_9066): the app-wide result colours — W green, L muted red, D amber (dark text on them).
+        let fill: Color = switch o { case .win: ResultTone.winColor; case .loss: ResultTone.lossColor; case .draw: ResultTone.drawColor; default: Color(white: 0.36) }
         VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 7) {
                 Text(GameText.shortDate(game.date)).font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary)
@@ -508,7 +509,7 @@ struct TeamResultRow: View {
             HStack(spacing: 9) {
                 side(game.home, leading: true)
                 Text(hidden ? "– : –" : "\(game.home?.score ?? "0") – \(game.away?.score ?? "0")")
-                    .font(.num(15, .bold)).monospacedDigit().foregroundStyle(.white)
+                    .font(.num(15, .heavy)).monospacedDigit().foregroundStyle(o == nil ? Color.white : DS.night)
                     .padding(.horizontal, 10).frame(minWidth: 65, minHeight: 29)
                     .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(fill))
                     .accessibilityLabel(o == .win ? L.s("Win") : o == .loss ? L.s("Loss") : o == .draw ? L.s("Draw") : "")

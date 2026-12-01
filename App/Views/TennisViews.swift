@@ -80,6 +80,8 @@ struct TennisSetCells: View {
 struct TennisRow: View {
     @Environment(DataStore.self) private var store
     let game: Game
+    /// Build 25: inside a day section the banner carries the day.
+    var timeOnly: Bool = false
 
     private var hidden: Bool { store.scoreHidden(game) }
 
@@ -89,7 +91,7 @@ struct TennisRow: View {
                 Text(game.note ?? "").font(.rounded(13, .bold)).foregroundStyle(Theme.tertiary).lineLimit(1)
                 Spacer(minLength: 8)
                 if game.isLive { Circle().fill(Theme.live).frame(width: 5.5, height: 5.5) }
-                Text(game.state == .pre ? GameText.dayTime(game.date) : GameText.status(game))
+                Text(game.state == .pre ? (timeOnly ? GameText.time(game.date) : GameText.dayTime(game.date)) : GameText.status(game))
                     .font(.rounded(12, .semibold)).foregroundStyle(game.isLive ? Theme.live : Theme.secondary)
                     .lineLimit(1).fixedSize()
                     .padding(.trailing, 12.5)    // sits over the set grid, not over the arrow column
@@ -99,7 +101,7 @@ struct TennisRow: View {
                     TennisFlags(c: c)
                     Text(c.pairName ?? c.shortName)
                         .font(.rounded(16, (hidden ? ResultTone.plain : GameText.tone(c, in: game)).weight(.medium)))
-                        .foregroundStyle(.white)
+                        .resultTint(hidden ? ResultTone.plain : GameText.tone(c, in: game), base: .white)
                         .lineLimit(1).minimumScaleFactor(0.75).truncationMode(.tail)
                     if let s = c.seed, !s.isEmpty { Text("(\(s))").font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary).fixedSize() }
                     Spacer(minLength: 6)
@@ -117,7 +119,7 @@ struct TennisRow: View {
                     .frame(width: 9)
                 }
                 .frame(minHeight: 23.5)
-                .opacity((hidden ? ResultTone.plain : GameText.tone(c, in: game)).opacity)
+                .opacity({ let t = hidden ? ResultTone.plain : GameText.tone(c, in: game); return t.color == nil ? t.opacity : 1 }())
             }
         }
         .environment(\.layoutDirection, .leftToRight)
@@ -149,7 +151,7 @@ struct TennisScoreCard: View {
                 HStack(spacing: 9) {
                     TennisFlags(c: c, width: 25.5)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(c.pairName ?? c.name).font(.rounded(17, (hidden ? ResultTone.plain : GameText.tone(c, in: game)).weight(.semibold))).lineLimit(1).minimumScaleFactor(0.7)
+                        Text(c.pairName ?? c.name).font(.rounded(17, (hidden ? ResultTone.plain : GameText.tone(c, in: game)).weight(.semibold))).resultTint(hidden ? ResultTone.plain : GameText.tone(c, in: game)).lineLimit(1).minimumScaleFactor(0.7)
                         if c.pairName != nil { Text(c.name).font(.rounded(12, .medium)).foregroundStyle(Theme.tertiary).lineLimit(1).minimumScaleFactor(0.7) }
                     }
                     Spacer(minLength: 6)
@@ -160,7 +162,7 @@ struct TennisScoreCard: View {
                     }
                     .frame(width: 12.5)
                 }
-                .opacity((hidden ? ResultTone.plain : GameText.tone(c, in: game)).opacity)
+                .opacity({ let t = hidden ? ResultTone.plain : GameText.tone(c, in: game); return t.color == nil ? t.opacity : 1 }())
             }
         }
         .environment(\.layoutDirection, .leftToRight)

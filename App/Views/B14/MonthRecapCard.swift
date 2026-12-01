@@ -100,7 +100,7 @@ struct MonthRecapView<Controls: View>: View {
             // Every result.
             FlowRow(spacing: 5.5) {
                 ForEach(recap.rows) { r in
-                    let c: Color = r.result == .w ? DS.mint : (r.result == .l ? DS.coralText : DS.mist)
+                    let c: Color = r.result == .w ? ResultTone.winColor : (r.result == .l ? ResultTone.lossColor : ResultTone.drawColor)
                     HStack(spacing: 4.5) {
                         Text(r.result == .w ? L.s("W") : (r.result == .l ? L.s("L") : L.s("D")))
                             .font(.system(size: 10, weight: .heavy)).foregroundStyle(c)
