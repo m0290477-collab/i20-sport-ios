@@ -40,12 +40,18 @@ enum PP {
         var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "UTC")!
         return c.dateComponents([.year], from: born, to: Date()).year
     }
+    /// Perf-rocket3: shared formatters (the MCDate pattern — set up once, never mutated after, so the
+    /// parses stay thread-safe). PP.iso runs inside row bodies across the people pages, sometimes twice
+    /// for the same row, and an ISO8601DateFormatter allocation per call was pure body cost.
+    nonisolated(unsafe) private static let isoFrac: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f
+    }()
+    nonisolated(unsafe) private static let isoPlain: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime]; return f
+    }()
     static func iso(_ s: String?) -> Date? {
         guard let s else { return nil }
-        let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let d = f.date(from: s) { return d }
-        f.formatOptions = [.withInternetDateTime]
-        return f.date(from: s)
+        return isoFrac.date(from: s) ?? isoPlain.date(from: s)
     }
     static func year(_ s: String?) -> String? { s.map { String($0.prefix(4)) } }
 
