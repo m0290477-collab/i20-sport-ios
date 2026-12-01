@@ -131,6 +131,9 @@ final class Derived {
 actor FaceBoxes {
     static let shared = FaceBoxes()
     private var known: [String: [Double]?] = [:]
+    /// Perf-rocket2: first-seen order for `known`, so the 4,000 cap trims the stalest boxes instead of
+    /// wiping every known box at once.
+    private var knownOrder: [String] = []
     private var waiting: [String: [CheckedContinuation<[Double]??, Never>]] = [:]
     private var batch: [String] = []
     private var scheduled = false
@@ -166,7 +169,10 @@ actor FaceBoxes {
             if let ans = a, let v = ans.boxes[u] { r = .some(v) }
             else if let ans = a, ans.pending?.contains(u) == true, (tries[u] ?? 0) < 2 { retry.append(u); tries[u, default: 0] += 1; continue }
             else if a != nil { r = .some(nil) }   // answered without a box after retries: plain crop
-            if let r { known[u] = r }
+            if let r {
+                if known[u] == nil { knownOrder.append(u) }
+                known[u] = r
+            }
             for c in waiting.removeValue(forKey: u) ?? [] { c.resume(returning: r) }
         }
         if !retry.isEmpty {
@@ -176,7 +182,12 @@ actor FaceBoxes {
                 self.requeue(again)
             }
         }
-        if known.count > 4000 { known.removeAll() }
+        // Perf-rocket2: trim the stalest boxes instead of wiping every known box at 4,000 — the wipe
+        // sent every face back to the relay (or on-device Vision) until it had been asked for again.
+        while known.count > 4000, let old = knownOrder.first {
+            knownOrder.removeFirst()
+            known[old] = nil
+        }
     }
     private var tries: [String: Int] = [:]
     private func requeue(_ us: [String]) {
