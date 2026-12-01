@@ -701,6 +701,7 @@ struct LegendProfileView: View {
     @State private var openTrophy: String?
     @State private var shareImage: Image?
     @State private var story: LegendStory?
+    @State private var pastHero = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -730,6 +731,8 @@ struct LegendProfileView: View {
                 }
             }
             .scrollIndicators(.hidden)
+            // Once the cover has scrolled away, a scrim under the status bar keeps section titles off the clock.
+            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 240 } action: { _, v in if pastHero != v { pastHero = v } }
             #if DEBUG
             .task {
                 guard UserDefaults.standard.integer(forKey: "scrolly") > 0 else { return }
@@ -739,6 +742,7 @@ struct LegendProfileView: View {
             }
             .ignoresSafeArea(edges: .top)
             .background(Theme.base)
+            .overlay(alignment: .top) { StatusBarShield(on: pastHero) }
             .overlay(alignment: .topLeading) {
                 // Pushed page: back (or swipe right anywhere).
                 CircleIconButton(systemImage: "chevron.backward", size: 36) { dismiss() }

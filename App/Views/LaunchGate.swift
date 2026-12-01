@@ -127,14 +127,26 @@ enum AppUpdate {
 /// Home. Drawn at the image's own point size, centred — exactly how the system draws the launch screen.
 struct LaunchGateView: View {
     var body: some View {
-        ZStack {
-            Color("LaunchBG")
-            // Build 25 (owner IMG_9070): the same picture, animated (first frame = the launch screen, pixel for pixel).
-            SplashAnimated()
+        // Build 26 QA (splash flash): the overlay this sits in is not exactly the screen (CI recordings showed the
+        // animated picture ~7 pt lower than the system launch screen on both the 16e and the 17 Pro Max, so the
+        // hand-off cross-faded two offset copies). Pin the picture's centre to the screen's centre in global
+        // coordinates instead of trusting the container's frame.
+        GeometryReader { g in
+            let f = g.frame(in: .global)
+            let screen = UIScreen.main.bounds
+            ZStack(alignment: .topLeading) {
+                Color("LaunchBG")
+                // Build 25 (owner IMG_9070): the same picture, animated (first frame = the launch screen, pixel for pixel).
+                SplashAnimated()
+                    .fixedSize()
+                    .position(x: screen.midX - f.minX, y: screen.midY - f.minY)
+            }
+            #if DEBUG
+            .onAppear { print("SPLASHGEO frame=\(f) screen=\(screen)") }
+            #endif
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .clipped()
         .ignoresSafeArea()
+        .clipped()
         .accessibilityHidden(true)
     }
 }
