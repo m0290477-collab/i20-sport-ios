@@ -55,6 +55,21 @@ public struct Competitor: Codable, Hashable, Sendable, Identifiable {
     /// volleyball-gaps: per-set winner flags, derived from the set scores (the feed carries no flag) —
     /// the linescore card bolds the winning side's set score. Live games leave the current set unflagged.
     public var setWins: [Bool]? = nil
+    /// Rest-gaps: record splits beyond the first line ("10-13-3" total, then home / road summaries), NHL & co.
+    public var recordLines: [String]? = nil
+    /// Rest-gaps (baseball): hits / errors from the competition's own counters (the R/H/E line),
+    /// plus the per-inning hits / errors the linescore entries carry, parallel to `linescores`.
+    public var hits: Int? = nil
+    public var errors: Int? = nil
+    public var lineHits: [Int]? = nil
+    public var lineErrors: [Int]? = nil
+    /// Rest-gaps (tennis): this side serves the current game (`competitors[].possession` on the live feed).
+    public var serving: Bool? = nil
+    /// Rest-gaps (golf): rounds 1-4 with hole-by-hole cards where the feed carries them (PGA / Champions).
+    public var rounds: [GolfRound]? = nil
+    /// Rest-gaps (MMA): judges' cards — per judge, the round scores in order; `judgeTotals` the same judges' totals.
+    public var judgeCards: [[Int]]? = nil
+    public var judgeTotals: [Int]? = nil
 
     public init(id: String, name: String, shortName: String, abbreviation: String, logoURL: URL? = nil,
                 headshotURL: URL? = nil, colorHex: String? = nil, altColorHex: String? = nil, homeAway: String? = nil,
@@ -116,6 +131,19 @@ public struct Game: Codable, Hashable, Sendable, Identifiable {
     /// Rest-gaps: what a "period" is called in this competition ("Set", "Quarter", "Half"), from the
     /// summary's format.regulation.displayName — period titles stop saying "Period N" where the feed names them.
     public var periodName: String? = nil
+    /// Rest-gaps (tennis): the round ("Quarterfinal", "Round of 16") from `competitions[].round.displayName`.
+    public var roundName: String? = nil
+    /// Rest-gaps (tennis): the court name (`venue.court`) — `venue` itself stays the city / arena line.
+    public var venueCourt: String? = nil
+    /// Rest-gaps (MMA): how the fight ended ("KO/TKO", "Submission", "Decision") from the event log's winner entry.
+    public var finishMethod: String? = nil
+    /// Rest-gaps (MMA): a belt is on the line (an athlete accolade names a title).
+    public var titleFight: Bool? = nil
+    /// Rest-gaps (MMA): scheduled rounds (`format.regulation.periods`: 5 for title / main-event fights, else 3).
+    public var scheduledRounds: Int? = nil
+    /// Rest-gaps (MMA): the feed's own fight log worth showing (knockdowns, takedowns, submission attempts,
+    /// reversals) as type texts in feed order. The feed gives no athlete or clock for these — never invented.
+    public var fightLog: [String]? = nil
 
     public var home: Competitor? { competitors.first { $0.homeAway == "home" } ?? competitors.last }
     public var away: Competitor? { competitors.first { $0.homeAway == "away" } ?? competitors.first }
@@ -241,6 +269,34 @@ public struct Play: Codable, Hashable, Sendable, Identifiable {
         let dx = x - 25, dy = y - 1.5
         return (dx * dx + dy * dy).squareRoot()
     }
+    /// Rest-gaps: the play's own coordinates where the feed carries them — hockey shot location
+    /// (`coordinate`, rink feet), baseball pitch location (`pitchCoordinate`, the feed's 0-250 grid).
+    public var x: Double? = nil
+    public var y: Double? = nil
+    /// Rest-gaps (hockey): manpower state of the play, short form ("EV", "PP", "SH") from `strength`.
+    public var strength: String? = nil
+    /// Rest-gaps: structured participants (scorer / assister / goalie, pitcher / batter, shooter / saver…)
+    /// with the feed's own role text. Names only — ids stay in the parser.
+    public var parts: [PlayPart]? = nil
+    /// Rest-gaps (hockey): penalty detail on an infraction play ("Minor · 2 min · Tripping").
+    public var penalty: String? = nil
+    /// Rest-gaps (baseball): the pitch itself ("Sinker · 95 mph") and the count after it ("2-1").
+    public var pitch: String? = nil
+    public var count: String? = nil
+    /// Rest-gaps (baseball): base runners by name after the play ("1B: J. Cox"), from the play's own
+    /// onFirst/onSecond/onThird athlete objects resolved against the box score.
+    public var runners: String? = nil
+    /// Rest-gaps: home win probability (0...1) attached to this play by the feed's `winprobability[].playId`.
+    public var winPct: Double? = nil
+    /// Rest-gaps: the play is a shot attempt (`shootingPlay` in the feed — hockey shots, basketball attempts).
+    public var isShot: Bool = false
+}
+
+/// One structured participant of a play, with the feed's role text ("scorer", "pitcher", "face-off-winner").
+public struct PlayPart: Codable, Hashable, Sendable {
+    public var name: String
+    public var role: String
+    public init(name: String, role: String) { self.name = name; self.role = role }
 }
 
 public struct LineupPlayer: Codable, Hashable, Sendable, Identifiable {
@@ -449,6 +505,97 @@ public struct GameOdds: Codable, Hashable, Sendable {
     public var overUnder: Double? = nil
     public var awayMoneyLine: Int? = nil
     public var homeMoneyLine: Int? = nil
+    // (Injuries / officials / attendance / broadcasts: the basketball round's TeamInjuries /
+    // GameOfficial / attendance / broadcastNames models cover them — rest-gaps reuses those.)
+    /// Rest-gaps (hockey): who is on the ice now, team id -> player names (live summaries carry `onIce`).
+    public var onIce: [String: [String]]? = nil
+    /// Rest-gaps (baseball): team stats in the feed's own groups (Batting / Pitching / Fielding) — the flat
+    /// `teamStats` pairing breaks on this shape (it produced four phantom rows), so grouped sports use this.
+    public var statGroups: [TeamStatGroup]? = nil
+    /// Rest-gaps (baseball): probable starting pitchers with their season line, pre-game.
+    public var probables: [ProbablePitcher]? = nil
+    /// Rest-gaps (baseball): batting orders from `rosters` (starters in bat order + bench), per team.
+    public var battingOrders: [BattingOrder]? = nil
+    /// Rest-gaps (baseball): the live situation with names — batter, pitcher, on-deck from the summary.
+    public var liveSituation: LiveSituation? = nil
+}
+
+
+/// Team stats under the feed's own group title (baseball's Batting / Pitching / Fielding).
+public struct TeamStatGroup: Codable, Hashable, Sendable, Identifiable {
+    public var id: String { title }
+    public var title: String
+    public var stats: [TeamStat]
+    public init(title: String, stats: [TeamStat]) { self.title = title; self.stats = stats }
+}
+
+/// A probable starting pitcher and the season line the feed prints for him.
+public struct ProbablePitcher: Codable, Hashable, Sendable, Identifiable {
+    public var id: String { teamId }
+    public var teamId: String
+    public var name: String
+    public var line: String?           // "12-4 · 3.21 ERA · 168 K" as the feed's own stats read
+    public var headshotURL: URL?
+    public init(teamId: String, name: String, line: String?, headshotURL: URL?) {
+        self.teamId = teamId; self.name = name; self.line = line; self.headshotURL = headshotURL
+    }
+}
+
+/// One spot in a batting order.
+public struct BattingSpot: Codable, Hashable, Sendable, Identifiable {
+    public var id: String { name }
+    public var name: String
+    public var position: String        // "SS", "C", "DH"
+    public var jersey: String?
+    public var headshotURL: URL?
+    public init(name: String, position: String, jersey: String?, headshotURL: URL?) {
+        self.name = name; self.position = position; self.jersey = jersey; self.headshotURL = headshotURL
+    }
+}
+
+/// A team's batting order: the nine starters in order, then the bench.
+public struct BattingOrder: Codable, Hashable, Sendable, Identifiable {
+    public var id: String { teamId }
+    public var teamId: String
+    public var starters: [BattingSpot]
+    public var bench: [BattingSpot]
+    public init(teamId: String, starters: [BattingSpot], bench: [BattingSpot]) {
+        self.teamId = teamId; self.starters = starters; self.bench = bench
+    }
+}
+
+/// Baseball's live situation with the people named (the summary's situation + the latest play's people).
+public struct LiveSituation: Codable, Hashable, Sendable {
+    public var batter: String?
+    public var pitcher: String?
+    public var onDeck: String?
+    public var inHole: String?
+    public init(batter: String?, pitcher: String?, onDeck: String?, inHole: String?) {
+        self.batter = batter; self.pitcher = pitcher; self.onDeck = onDeck; self.inHole = inHole
+    }
+}
+
+/// One golf round: total strokes, the to-par line, and the hole-by-hole card when the feed carries it.
+public struct GolfRound: Codable, Hashable, Sendable, Identifiable {
+    public var id: Int { number }
+    public var number: Int             // 1...4 (playoff holes, period 5+, are not rounds)
+    public var strokes: Int?           // `linescores[].value`
+    public var toPar: String           // `linescores[].displayValue` ("-4", "E")
+    public var holes: [GolfHole]
+    public init(number: Int, strokes: Int?, toPar: String, holes: [GolfHole]) {
+        self.number = number; self.strokes = strokes; self.toPar = toPar; self.holes = holes
+    }
+}
+
+/// One hole of a golf round card, in the order played.
+public struct GolfHole: Codable, Hashable, Sendable, Identifiable {
+    public var id: Int { hole }
+    public var hole: Int               // the hole number (`period` of the nested linescore)
+    public var strokes: Int?
+    public var scoreType: String       // relative to par as the feed prints it ("E", "-1", "+2")
+    public init(hole: Int, strokes: Int?, scoreType: String) {
+        self.hole = hole; self.strokes = strokes; self.scoreType = scoreType
+    }
 }
 
 /// Build 12: one team leader from the game summary ("Points · 28.1 · J. Tatum").

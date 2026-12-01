@@ -268,7 +268,9 @@ public struct ESPNClient: Sendable {
                     shortName: pair.isEmpty ? (roster["shortDisplayName"].string ?? "") : pair,
                     abbreviation: lastNames.map { String($0.prefix(3)).uppercased() }.joined(separator: "/"),
                     logoURL: flags.first, homeAway: x["homeAway"].string, score: x["score"].displayValue,
-                    isWinner: x["winner"].bool, seed: x["seed"].string, order: x["order"].int,
+                    isWinner: x["winner"].bool,
+                    seed: x["curatedRank"]["current"].int.flatMap { $0 < 99 ? String($0) : nil } ?? x["seed"].string,
+                    order: x["order"].int,
                     linescores: lines, isAthlete: true)
                 comp.tiebreaks = tbs
                 comp.flags = flags
@@ -294,6 +296,46 @@ public struct ESPNClient: Sendable {
             // nba-gaps: the header flags the team on the ball per competitor (the summary often has no
             // `situation` at all); remembered here, applied to the situation below.
             if x["possession"].bool == true { possessionFlag = comp.id }
+            // Rest-gaps: record splits (total first, then the home / road lines) where the feed lists them.
+            let recs = x["records"].array.compactMap { $0["summary"].string }
+            if recs.count > 1 { comp.recordLines = recs }
+            // Rest-gaps (baseball): the competition's own hit / error counters.
+            comp.hits = x["hits"].int
+            comp.errors = x["errors"].int
+            if leagueKey.hasPrefix("baseball") {
+                let lh = x["linescores"].array.map { $0["hits"].int }
+                if lh.contains(where: { $0 != nil }) { comp.lineHits = lh.map { $0 ?? 0 } }
+                let le = x["linescores"].array.map { $0["errors"].int }
+                if le.contains(where: { $0 != nil }) { comp.lineErrors = le.map { $0 ?? 0 } }
+            }
+            // Rest-gaps (tennis): who serves the current game.
+            if x["possession"].bool == true { comp.serving = true }
+            // Rest-gaps (golf): rounds 1-4 only — playoff holes arrive as extra periods (5, 402…) and are
+            // not rounds. Hole cards ride inside each round's own linescores where the tour's feed has them.
+            if leagueKey.hasPrefix("golf/") {
+                let rounds: [GolfRound] = x["linescores"].array.compactMap { r in
+                    guard let p = r["period"].int, (1...4).contains(p) else { return nil }
+                    let holes: [GolfHole] = r["linescores"].array.compactMap { h in
+                        guard let hn = h["period"].int else { return nil }
+                        return GolfHole(hole: hn, strokes: h["value"].int,
+                                        scoreType: h["scoreType"]["displayValue"].string ?? h["displayValue"].string ?? "")
+                    }
+                    return GolfRound(number: p, strokes: r["value"].int,
+                                     toPar: r["displayValue"].string ?? "", holes: holes)
+                }
+                if !rounds.isEmpty { comp.rounds = rounds.sorted { $0.number < $1.number } }
+            }
+            // Rest-gaps (MMA): a linescore whose own linescores nest inside it is a judge's card (its
+            // displayValue is the judge's total, "89.0" — meaningless bare). Lift the rounds out and
+            // clear the flat lines so nothing renders the bare totals.
+            if leagueKey.hasPrefix("mma/") {
+                let nested = x["linescores"].array.filter { !$0["linescores"].array.isEmpty }
+                if !nested.isEmpty {
+                    comp.judgeCards = nested.map { j in j["linescores"].array.compactMap { $0["value"].int } }
+                    comp.judgeTotals = nested.compactMap { $0["value"].int }
+                    comp.linescores = []
+                }
+            }
             return comp
         }
         .sorted { ($0.homeAway == "away" ? 0 : 1, $0.order ?? 0) < ($1.homeAway == "away" ? 0 : 1, $1.order ?? 0) }
@@ -350,6 +392,31 @@ public struct ESPNClient: Sendable {
                 }
                 game.competitors[0].setWins = wa; game.competitors[1].setWins = wb
             }
+        }
+        // Rest-gaps (tennis): the round and the court ride on the competition, not the event.
+        if leagueKey.hasPrefix("tennis/") {
+            game.roundName = c["round"]["displayName"].string
+            game.venueCourt = c["venue"]["court"].string
+        }
+        // Rest-gaps (MMA): the finish, from the bout's own event log — the winner entry names the method
+        // ("Unofficial Winner Kotko" / "… Submission" / "… Decision"); the rest of the log worth showing
+        // is the action (knockdowns, takedowns, submission attempts, reversals), in feed order. A belt on
+        // either athlete's accolades makes it a title fight; the format says how many rounds were set.
+        if leagueKey.hasPrefix("mma/") {
+            let log = c["details"].array.compactMap { $0["type"]["text"].string }
+            for t in log where t.hasPrefix("Unofficial Winner") {
+                let m = t.replacingOccurrences(of: "Unofficial Winner ", with: "")
+                game.finishMethod = m == "Kotko" ? "KO/TKO" : m
+            }
+            let notable = log.filter { ["Knockdown", "Takedown", "Submission Attempt", "Reversal"].contains($0) }
+            if !notable.isEmpty { game.fightLog = notable }
+            let belts = c["competitors"].array.contains { x in
+                (x["athlete"]["accolades"].array + x["accolades"].array).contains {
+                    ($0["type"].string ?? "").lowercased().contains("belt") || ($0["name"].string ?? "").lowercased().contains("title")
+                }
+            }
+            if belts { game.titleFight = true }
+            game.scheduledRounds = c["format"]["regulation"]["periods"].int
         }
         // Build 10: goals listed on the scoreboard (soccer), for the scorer lines on Home rows.
         if leagueKey.hasPrefix("soccer/") {
@@ -558,6 +625,30 @@ public struct ESPNClient: Sendable {
                 x.penaltyName = x.kind ?? "Penalty"
             }
             if p["isTurnover"].bool == true { x.isTurnover = true }
+            // Rest-gaps: the play's own extras, where the feed carries them (nil everywhere else).
+            x.isShot = p["shootingPlay"].bool ?? false
+            let coord = p["coordinate"].exists ? p["coordinate"] : p["pitchCoordinate"]
+            x.x = coord["x"].double; x.y = coord["y"].double
+            if let st = p["strength"]["abbreviation"].string ?? p["strength"]["text"].string {
+                x.strength = st == "power-play" ? "PP" : st == "short-handed" ? "SH" : st == "even-strength" ? "EV" : st
+            }
+            let partsRG: [PlayPart] = p["participants"].array.compactMap { q in
+                guard let n = q["athlete"]["shortName"].string ?? q["athlete"]["displayName"].string else { return nil }
+                return PlayPart(name: n, role: q["type"].string ?? "")
+            }
+            if !partsRG.isEmpty { x.parts = partsRG }
+            if let pt = p["type"]["penaltyType"].string {
+                x.penalty = [pt, p["type"]["penaltyMinutes"].string.map { "\($0) min" }, p["type"]["text"].string]
+                    .compactMap { $0 }.joined(separator: " · ")
+            }
+            if leagueKey.hasPrefix("baseball") {
+                if let pt = p["pitchType"]["text"].string {
+                    x.pitch = [pt, p["pitchVelocity"].int.map { "\($0) mph" }].compactMap { $0 }.joined(separator: " · ")
+                }
+                if let rc = p["resultCount"], rc.exists {
+                    x.count = "\(rc["balls"].int ?? 0)-\(rc["strikes"].int ?? 0)"
+                }
+            }
             return x
         }
         if j["plays"].exists {
@@ -722,6 +813,36 @@ public struct ESPNClient: Sendable {
             }
         }
         box = box.map { BoxOrder.keyFirst($0, leagueKey: leagueKey) }
+
+        // Rest-gaps (baseball): the feed groups team stats (Batting / Pitching / Fielding, each with its
+        // own `stats` list). The flat pairing above reads the four group names as stats and produces
+        // phantom rows; grouped feeds are paired per group instead, and StatsTab renders the groups.
+        var statGroups: [TeamStatGroup] = []
+        if let homeT, let awayT, homeT["statistics"].array.first?["stats"].exists == true {
+            for hg in homeT["statistics"].array {
+                guard let gname = hg["name"].string,
+                      let ag = awayT["statistics"].array.first(where: { $0["name"].string == gname }) else { continue }
+                let amap = Dictionary(ag["stats"].array.map { ($0["name"].string ?? "", $0) }, uniquingKeysWith: { x, _ in x })
+                var rows: [TeamStat] = []
+                for h in hg["stats"].array {
+                    guard let key = h["name"].string, let av = amap[key] else { continue }
+                    let hd = h["displayValue"].string ?? "", ad = av["displayValue"].string ?? ""
+                    if hd.isEmpty && ad.isEmpty { continue }
+                    rows.append(TeamStat(key: key, label: h["shortDisplayName"].string ?? h["displayName"].string ?? key,
+                                         away: ad, home: hd,
+                                         awayValue: Double(ad) ?? av["value"].double ?? 0,
+                                         homeValue: Double(hd) ?? h["value"].double ?? 0))
+                }
+                if !rows.isEmpty { statGroups.append(TeamStatGroup(title: hg["displayName"].string ?? gname.capitalized, stats: rows)) }
+            }
+        }
+
+        // Rest-gaps: win probability linked to its plays — the feed keys each point by playId.
+        let wpByPlay: [String: Double] = Dictionary(j["winprobability"].array.compactMap { w in
+            guard let pid = w["playId"].string, let v = w["homeWinPercentage"].double else { return nil }
+            return (pid, v)
+        }, uniquingKeysWith: { a, _ in a })
+        if !wpByPlay.isEmpty { plays = plays.map { var p = $0; p.winPct = wpByPlay[p.id]; return p } }
 
         // Standings embedded in summary
         let standings = Self.standingsTables(fromGroups: j["standings"]["groups"].array, leagueKey: leagueKey, embedded: true)
@@ -921,6 +1042,88 @@ public struct ESPNClient: Sendable {
         if leagueKey.hasPrefix("rugby") { Self.applyRugby(&detail, j, leagueKey: leagueKey) }
         // afl-gaps: goals.behinds scores, key plays, full box names + totals, momentum.
         if leagueKey.hasPrefix("australian-football") { Self.applyAFL(&detail, j) }
+        // Rest-gaps: grouped baseball stats assignment (built above), hockey on-ice, baseball
+        // probables / batting orders / named live situation / runner names. (Injuries, officials,
+        // attendance and broadcasts ride the basketball round's models, parsed above.)
+        if !statGroups.isEmpty { detail.statGroups = statGroups }
+        if leagueKey.hasPrefix("hockey"), j["onIce"].exists {
+            var nameOf: [String: (String, String)] = [:]
+            for t in j["boxscore"]["players"].array {
+                let tid = t["team"]["id"].string ?? ""
+                for g in t["statistics"].array { for a in g["athletes"].array {
+                    if let aid = a["athlete"]["id"].string { nameOf[aid] = (a["athlete"]["shortName"].string ?? a["athlete"]["displayName"].string ?? "", tid) }
+                } }
+            }
+            var ice: [String: [String]] = [:]
+            for grp in j["onIce"].array {
+                let ids = grp["entries"].array.compactMap { $0["athleteid"].string }
+                let named = ids.compactMap { nameOf[$0] }
+                guard let tid = named.first?.1 else { continue }
+                let names = named.filter { $0.1 == tid }.map(\.0)
+                if !names.isEmpty { ice[tid] = names }
+            }
+            if !ice.isEmpty { detail.onIce = ice }
+        }
+        if leagueKey.hasPrefix("baseball") {
+            let probs: [ProbablePitcher] = j["header"]["competitions"][0]["probables"].array.compactMap { p in
+                guard let n = p["athlete"]["displayName"].string else { return nil }
+                let line = p["statistics"].array.compactMap { st -> String? in
+                    guard let v = st["displayValue"].string, !v.isEmpty else { return nil }
+                    let lab = st["abbreviation"].string ?? st["shortDisplayName"].string ?? ""
+                    return lab.isEmpty ? v : "\(v) \(lab)"
+                }.joined(separator: " · ")
+                return ProbablePitcher(teamId: p["team"]["id"].string ?? "", name: n,
+                                       line: line.isEmpty ? nil : line, headshotURL: p["athlete"]["headshot"]["href"].url)
+            }
+            if !probs.isEmpty { detail.probables = probs }
+            let orders: [BattingOrder] = j["rosters"].array.compactMap { r in
+                let tid = r["team"]["id"].string ?? ""
+                let all: [(Int, BattingSpot, Bool)] = r["roster"].array.compactMap { p in
+                    guard let n = p["athlete"]["displayName"].string, let bo = p["batOrder"].int else { return nil }
+                    return (bo, BattingSpot(name: n, position: p["position"]["abbreviation"].string ?? "",
+                                            jersey: p["jersey"].string, headshotURL: p["athlete"]["headshot"]["href"].url),
+                            p["starter"].bool ?? false)
+                }
+                guard !all.isEmpty else { return nil }
+                return BattingOrder(teamId: tid,
+                                    starters: all.filter { $0.2 }.sorted { $0.0 < $1.0 }.map(\.1),
+                                    bench: all.filter { !$0.2 }.sorted { $0.0 < $1.0 }.map(\.1))
+            }
+            if !orders.isEmpty { detail.battingOrders = orders }
+            var nameById: [String: String] = [:]
+            for t in j["boxscore"]["players"].array { for g in t["statistics"].array { for a in g["athletes"].array {
+                if let aid = a["athlete"]["id"].string { nameById[aid] = a["athlete"]["shortName"].string ?? a["athlete"]["displayName"].string ?? "" }
+            } } }
+            let sit = j["header"]["competitions"][0]["situation"]
+            func nm(_ x: J) -> String? { x["athlete"]["displayName"].string ?? x["athlete"]["id"].string.flatMap { nameById[$0] } }
+            var batter = nm(sit["batter"]), pitcher = nm(sit["pitcher"])
+            if batter == nil || pitcher == nil {
+                for p in j["plays"].array.reversed() {
+                    for x in p["participants"].array {
+                        if x["type"].string == "batter", batter == nil { batter = nm(x) }
+                        if x["type"].string == "pitcher", pitcher == nil { pitcher = nm(x) }
+                    }
+                    if batter != nil && pitcher != nil { break }
+                }
+            }
+            if batter != nil || pitcher != nil {
+                detail.liveSituation = LiveSituation(batter: batter, pitcher: pitcher,
+                                                     onDeck: nm(sit["onDeck"]), inHole: nm(sit["inHole"]))
+            }
+            var runnerByPlay: [String: String] = [:]
+            for raw in j["plays"].array {
+                guard let pid = raw["id"].string else { continue }
+                let spots: [(String, J)] = [("1B", raw["onFirst"]), ("2B", raw["onSecond"]), ("3B", raw["onThird"])]
+                let named = spots.compactMap { (lab, x) -> String? in
+                    guard x.exists, let n = nm(x) else { return nil }
+                    return lab + ": " + n
+                }
+                if !named.isEmpty { runnerByPlay[pid] = named.joined(separator: " · ") }
+            }
+            if !runnerByPlay.isEmpty {
+                detail.plays = detail.plays.map { var p = $0; p.runners = runnerByPlay[p.id]; return p }
+            }
+        }
         return detail
     }
 
