@@ -88,8 +88,15 @@ struct PlayerFaceAsync: View {
     /// Known photo-service id (lineups from the match centre carry it): used first, no name search needed.
     var photoId: String? = nil
     @State private var urls: [URL] = []
+    /// Build 29: the known photo URLs in the first frame (the cached photo paints at once, no initials flash).
+    private var firstURLs: [URL] {
+        var u: [URL] = []
+        if let id = photoId, !id.isEmpty, let x = URL(string: "https://images.fotmob.com/image_resources/playerimages/\(id).png") { u.append(x) }
+        for x in PlayerPhotos.knownURLs(name: name, espn: espn) where !u.contains(x) { u.append(x) }
+        return u
+    }
     var body: some View {
-        PlayerDot(urls: urls, number: number, color: color, size: size, name: name)
+        PlayerDot(urls: urls.isEmpty ? firstURLs : urls, number: number, color: color, size: size, name: name)
             .task(id: name) {
                 var u: [URL] = []
                 if let id = photoId, !id.isEmpty, let x = URL(string: "https://images.fotmob.com/image_resources/playerimages/\(id).png") { u.append(x) }

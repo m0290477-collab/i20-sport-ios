@@ -192,7 +192,7 @@ struct PlayerPageView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                CachedImage(urls: photoURLs, contentMode: .fill, fillAlignment: .top, maxPixel: 600) { Color.clear }
+                CachedImage(urls: photoURLs, contentMode: .fill, fillAlignment: .top, maxPixel: 400) { Color.clear }.plainFraming()   // b29: 131 pt × 3, resized (was the full 600 px PNG)
                     .frame(width: photoW, height: photoH)
                     .clipped()
                     .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.62), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))

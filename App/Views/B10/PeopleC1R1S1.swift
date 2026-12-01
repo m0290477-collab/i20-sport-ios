@@ -331,7 +331,7 @@ struct VenuePage: View {
         VStack(alignment: .leading, spacing: 7.5) {
             ZStack(alignment: .bottomLeading) {
                 if let p = j?["photo"].url {
-                    CachedImage(p, contentMode: .fill, maxPixel: 1100) { StadiumArt().padding(27) }
+                    CachedImage(p, contentMode: .fill, maxPixel: 960) { StadiumArt().padding(27) }   // b29: 960 px server-resized mirror (was 1100 → 1280 copy)
                         .frame(height: 180).frame(maxWidth: .infinity).clipped()
                         .overlay(LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .center, endPoint: .bottom))
                 } else {

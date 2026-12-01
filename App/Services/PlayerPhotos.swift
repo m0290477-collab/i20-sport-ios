@@ -29,7 +29,25 @@ actor PlayerPhotos {
         s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).lowercased()
     }
 
+    /// Build 29 (owner: photos show initials, then load): the last answer per player, readable synchronously, so a
+    /// row that appears again starts with its photo URLs in the first frame (no empty → initials frame).
+    nonisolated(unsafe) private static var known: [String: [URL]] = [:]
+    private static let knownLock = NSLock()
+    nonisolated static func knownURLs(name: String, espn: URL?) -> [URL] {
+        knownLock.lock(); defer { knownLock.unlock() }
+        return known[name + "|" + (espn?.absoluteString ?? "")] ?? []
+    }
+
     func urls(name: String, espn: URL?, team: String? = nil) async -> [URL] {
+        let out = await resolve(name: name, espn: espn, team: team)
+        Self.knownLock.lock()
+        if Self.known.count > 2000 { Self.known.removeAll() }
+        Self.known[name + "|" + (espn?.absoluteString ?? "")] = out
+        Self.knownLock.unlock()
+        return out
+    }
+
+    private func resolve(name: String, espn: URL?, team: String?) async -> [URL] {
         var out: [URL] = []
         // Build 9: the on-device player index (name + club) answers first, without any request.
         if let p = await MainActor.run(body: { SearchIndex.shared.player(named: name, team: team) }), let u = p.photoURL { out.append(u) }

@@ -85,7 +85,10 @@ actor ImageCache {
         var total = items.reduce(0) { $0 + $1.2 }
         guard total > limit else { return }
         items.sort { $0.1 < $1.1 }
-        for (u, _, size) in items where total > limit * 8 / 10 { try? FileManager.default.removeItem(at: u); total -= size }
+        for (u, _, size) in items where total > limit * 8 / 10 {
+            try? FileManager.default.removeItem(at: u); total -= size
+            ImageCache.diskLock.lock(); ImageCache.diskNames.remove(u.lastPathComponent); ImageCache.diskLock.unlock()
+        }
     }
 
     init() {
@@ -93,6 +96,11 @@ actor ImageCache {
         memory.totalCostLimit = 96 * 1024 * 1024   // decoded bytes; crests/faces ≤480 px, legend portraits at display size × 3
         dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("img", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let d = dir
+        DispatchQueue.global(qos: .utility).async {
+            let names = (try? FileManager.default.contentsOfDirectory(atPath: d.path)) ?? []
+            ImageCache.diskLock.lock(); ImageCache.diskNames.formUnion(names); ImageCache.diskLock.unlock()
+        }
     }
 
     nonisolated func cached(_ url: URL) -> UIImage? { memory.object(forKey: url as NSURL) }
@@ -130,6 +138,20 @@ actor ImageCache {
         return URL(string: s.replacingCharacters(in: r, with: "/\(pick)px-")) ?? url
     }
 
+    /// Build 29: `upload.wikimedia.org/wikipedia/<proj>/a/ab/File.jpg` (an original) → its thumbnail at the next
+    /// standard width at or above `maxPixel`. Nil for thumbs, SVG/GIF/TIFF and other hosts.
+    nonisolated static func wikiThumb(_ url: URL, maxPixel: Int) -> URL? {
+        let s = url.absoluteString
+        guard s.hasPrefix("https://upload.wikimedia.org/wikipedia/"), !s.contains("/thumb/"), url.query == nil else { return nil }
+        let ext = url.pathExtension.lowercased()
+        guard ["jpg", "jpeg", "png", "webp"].contains(ext) else { return nil }
+        let parts = url.path.split(separator: "/")   // wikipedia, <proj>, a, ab, File.jpg
+        guard parts.count == 5, parts[2].count == 1, parts[3].count == 2 else { return nil }
+        let w = [250, 330, 500, 960, 1280, 1920].first { $0 >= maxPixel } ?? 1920
+        let name = String(parts[4])
+        return URL(string: "https://upload.wikimedia.org/wikipedia/\(parts[1])/thumb/\(parts[2])/\(parts[3])/\(name)/\(w)px-\(name)")
+    }
+
     /// Build 12: our photo mirror on the relay for any Wikimedia-hosted image (s ≤ 480 px for faces and rows,
     /// l ≤ 1280 px for hero portraits). Nil for every other host.
     nonisolated static func mirrorURL(_ url: URL, maxPixel: Int) -> URL? {
@@ -148,9 +170,21 @@ actor ImageCache {
         return [120, 160, 250, 330, 500, 640, 960].first { $0 >= max(px, 1) }
     }
 
+    /// Build 29 (owner: player photos show initials, then load): names of the image files on disk, so a view can
+    /// tell in its first frame (one set lookup, no file access) that its picture is a disk read away and hold the
+    /// initials back for that moment.
+    nonisolated(unsafe) private static var diskNames = Set<String>()
+    nonisolated private static let diskLock = NSLock()
+    nonisolated private static func noteOnDisk(_ path: URL) { diskLock.lock(); diskNames.insert(path.lastPathComponent); diskLock.unlock() }
+    nonisolated func onDisk(_ url: URL, maxPixel: Int) -> Bool {
+        let n = diskPath(url, maxPixel).lastPathComponent
+        ImageCache.diskLock.lock(); defer { ImageCache.diskLock.unlock() }
+        return ImageCache.diskNames.contains(n)
+    }
+
     /// Mirrored photos are stored per size class (a small face file must never stand in for a hero portrait).
-    private func diskPath(_ url: URL, _ maxPixel: Int) -> URL {
-        if ImageCache.sizedURL(url, maxPixel: maxPixel) != url { return file(URL(string: url.absoluteString + "#w\(ImageCache.sizeBucket(maxPixel))") ?? url) }
+    nonisolated private func diskPath(_ url: URL, _ maxPixel: Int) -> URL {
+        if ImageCache.sizedURL(url, maxPixel: maxPixel) != url { return file(URL(string: url.absoluteString + "#w\(ImageCache.espnBucket(maxPixel))") ?? url) }
         return ImageCache.mirrorURL(url, maxPixel: maxPixel) == nil ? file(url)
             : file(URL(string: url.absoluteString + (ImageCache.mirrorBucket(maxPixel).map { "#mirror-w\($0)" } ?? (maxPixel > 600 ? "#mirror-l" : "#mirror-s"))) ?? url)
     }
@@ -161,10 +195,30 @@ actor ImageCache {
     nonisolated static func sizeBucket(_ px: Int) -> Int {
         [96, 160, 240, 320, 480, 640, 960].first { $0 >= px } ?? 960
     }
+    /// Build 29 (owner: images heavy): every size goes through the resizer (the old `< 600 px` cliff sent 600 px player
+    /// heroes as the full PNG), in finer steps (400 px for the 131 pt player hero: 600×436 232 KB → ~70 KB), and
+    /// URLs that already carry a query are handled: a `combiner/i?img=…` URL gets its `w`/`h` set to the bucket
+    /// (league logos were asked for at 500 px for 24 pt rows); a plain `/i/…png?…` drops its query into the resizer.
+    nonisolated static func espnBucket(_ px: Int) -> Int {
+        [96, 160, 240, 320, 400, 480, 640, 960, 1280].first { $0 >= px } ?? 1280
+    }
     nonisolated static func sizedURL(_ url: URL, maxPixel: Int) -> URL {
-        guard url.host == "a.espncdn.com", maxPixel < 600, url.path.hasPrefix("/i/"),
-              url.path.hasSuffix(".png") || url.path.hasSuffix(".jpg"), url.query == nil else { return url }
-        return URL(string: "https://a.espncdn.com/combiner/i?img=\(url.path)&w=\(sizeBucket(maxPixel))") ?? url
+        guard !B25Legacy.on || maxPixel < 600 else { return url }
+        guard url.host == "a.espncdn.com", maxPixel > 0 else { return url }
+        let w = espnBucket(maxPixel)
+        if url.path == "/combiner/i", var c = URLComponents(url: url, resolvingAgainstBaseURL: false),
+           let img = c.queryItems?.first(where: { $0.name == "img" })?.value, img.hasPrefix("/") {
+            let had = c.queryItems ?? []
+            let oldW = had.first { $0.name == "w" }.flatMap { $0.value.flatMap(Int.init) }
+            if let oldW, oldW <= w { return url }   // already at or below the size we need
+            var items = had.filter { $0.name != "w" && $0.name != "h" }
+            items.append(URLQueryItem(name: "w", value: "\(w)"))
+            if had.contains(where: { $0.name == "h" }) { items.append(URLQueryItem(name: "h", value: "\(w)")) }
+            c.queryItems = items
+            return c.url ?? url
+        }
+        guard url.path.hasPrefix("/i/"), url.path.hasSuffix(".png") || url.path.hasSuffix(".jpg") else { return url }
+        return URL(string: "https://a.espncdn.com/combiner/i?img=\(url.path)&w=\(w)") ?? url
     }
 
     /// Build 17: the decode size for a picture drawn `side` points across (3× screens), in the same buckets.
@@ -178,11 +232,11 @@ actor ImageCache {
         let path = diskPath(url, maxPixel)
         guard !FileManager.default.fileExists(atPath: path.path), let m = ImageCache.mirrorURL(url, maxPixel: maxPixel) else { return }
         if let (d, r) = try? await Upstream.data(from: m, session: ImageCache.session), (r as? HTTPURLResponse)?.statusCode == 200, d.count > 64 {
-            try? d.write(to: path, options: .atomic)
+            try? d.write(to: path, options: .atomic); ImageCache.noteOnDisk(path)
         }
     }
 
-    private func file(_ url: URL) -> URL {
+    nonisolated private func file(_ url: URL) -> URL {
         let h = url.absoluteString.unicodeScalars.reduce(UInt64(5381)) { ($0 << 5) &+ $0 &+ UInt64($1.value) }
         return dir.appendingPathComponent(String(h))
     }
@@ -226,20 +280,27 @@ actor ImageCache {
             // year); upstream only when the mirror has nothing for it.
             if let m = ImageCache.mirrorURL(url, maxPixel: maxPixel) {
                 var mr = URLRequest(url: m)
-                mr.timeoutInterval = 8
+                mr.timeoutInterval = 4   // build 29: was 8 s; the hedged fetch below takes over sooner
                 if let (d, r) = try? await Upstream.data(for: mr, session: ImageCache.session), (r as? HTTPURLResponse)?.statusCode == 200,
                    let img = ImageCache.decode(d, maxPixel: maxPixel) {
-                    try? d.write(to: path, options: .atomic)
+                    try? d.write(to: path, options: .atomic); ImageCache.noteOnDisk(path)
                     return img
                 }
             }
-            var req = URLRequest(url: ImageCache.sizedURL(ImageCache.fetchURL(url), maxPixel: maxPixel))
-            req.setValue("i20Sport/1.0 (https://i20i.com)", forHTTPHeaderField: "User-Agent") // Wikimedia asks for a UA
-            guard let (d, r) = try? await Upstream.data(for: req, session: ImageCache.session),
-                  (r as? HTTPURLResponse)?.statusCode ?? 200 < 400,
-                  let img = ImageCache.decode(d, maxPixel: maxPixel) else { return nil }
-            try? d.write(to: path, options: .atomic)
-            return img
+            // Build 29: relay and original host race (hedged) instead of waiting out the relay; a Wikimedia original
+            // is asked for as its standard-width thumbnail first (a mirror miss used to download the multi-MB file).
+            var tries = [ImageCache.sizedURL(ImageCache.fetchURL(url), maxPixel: maxPixel)]
+            if let t = ImageCache.wikiThumb(url, maxPixel: maxPixel) { tries.insert(t, at: 0) }
+            for f in tries {
+                var req = URLRequest(url: f)
+                req.setValue("i20Sport/1.0 (https://i20i.com)", forHTTPHeaderField: "User-Agent") // Wikimedia asks for a UA
+                guard let (d, r) = try? await Upstream.data(for: req, session: ImageCache.session, hedge: true),
+                      (r as? HTTPURLResponse)?.statusCode ?? 200 < 400,
+                      let img = ImageCache.decode(d, maxPixel: maxPixel) else { continue }
+                try? d.write(to: path, options: .atomic); ImageCache.noteOnDisk(path)
+                return img
+            }
+            return nil
         }
         inFlight[mkey] = t
         let img = await t.value
@@ -303,7 +364,19 @@ struct CachedImage<Placeholder: View>: View {
 
     /// Build 10: a face picture (fill, top-aligned) is framed around the face (head and shoulders), app-wide.
     /// Big portraits (hero pictures, decoded larger than 480 px) keep their own framing.
-    private var faceMode: Bool { contentMode == .fill && fillAlignment == .top && maxPixel <= 480 }
+    private var faceMode: Bool { !plain && contentMode == .fill && fillAlignment == .top && maxPixel <= 480 }
+    /// Build 29: a top-aligned fill that keeps its own framing (player hero at 400 px), no face crop.
+    var plain = false
+    func plainFraming() -> Self { var c = self; c.plain = true; return c }
+    /// Build 29: which request the "hold the placeholder back" window has run out for.
+    @State private var holdOverKey: String = ""
+    /// The picture is a disk read away (or the size is not measured yet): the first frames stay empty instead of
+    /// flashing the initials placeholder, for at most 350 ms.
+    private var holdPlaceholder: Bool {
+        guard holdOverKey != requestKey, !B25Legacy.on, let u = urls.first else { return false }
+        if px == 0 { return true }
+        return urls.contains { ImageCache.shared.onDisk($0, maxPixel: px) } || ImageCache.shared.onDisk(u, maxPixel: px)
+    }
 
     /// The picture at the requested size (or the one this view already loaded for this request).
     private var exact: UIImage? {
@@ -316,7 +389,12 @@ struct CachedImage<Placeholder: View>: View {
     /// frame, no placeholder). Faces keep their framed crop only.
     private var ready: UIImage? {
         if let e = exact { return e }
-        if faceMode { return nil }
+        // Build 29: a face whose photo is in memory (any size) draws it at once, top-framed, until its crop is ready
+        // (it used to show the initials for that moment).
+        if faceMode {
+            let p = px == 0 ? 160 : px
+            return urls.lazy.compactMap { ImageCache.shared.cached($0, maxPixel: p) ?? ImageCache.shared.cachedAny($0, maxPixel: p) }.first
+        }
         return urls.lazy.compactMap { ImageCache.shared.cachedAny($0, maxPixel: px) }.first
     }
 
@@ -351,7 +429,7 @@ struct CachedImage<Placeholder: View>: View {
                 if contentMode == .fill {
                     // Fill without growing the layout: the picture never spills over neighbouring views.
                     Color.clear
-                        .overlay(alignment: faceMode ? .center : fillAlignment) {
+                        .overlay(alignment: faceMode && exact != nil ? .center : fillAlignment) {
                             Image(uiImage: image).resizable().interpolation(.high).scaledToFill()
                         }
                         .clipped()
@@ -360,11 +438,18 @@ struct CachedImage<Placeholder: View>: View {
                     Image(uiImage: image).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
                         .transition(.opacity)
                 }
+            } else if holdPlaceholder {
+                Color.clear
             } else {
                 placeholder()
             }
         }
         .task(id: requestKey) { await load() }
+        .task(id: "hold" + requestKey) {
+            guard holdOverKey != requestKey else { return }
+            try? await Task.sleep(for: .milliseconds(350))
+            if !Task.isCancelled { holdOverKey = requestKey }
+        }
     }
 
     @State private var appearedAt: CFTimeInterval = 0
@@ -372,12 +457,13 @@ struct CachedImage<Placeholder: View>: View {
             let k = requestKey
             let maxPixel = px
             if exact != nil || maxPixel == 0 { return }   // auto size: waits for the first layout
+            let started = CACurrentMediaTime()
             for u in urls {
                 if let img = await ImageCache.shared.image(u, maxPixel: maxPixel) {
                     guard !Task.isCancelled else { return }
                     imageKey = k
                     guard faceMode else {
-                        let had = ready != nil
+                        let had = ready != nil || CACurrentMediaTime() - started < 0.15   // b29: fast disk read: no fade
                         // Build 25: no fade when a picture of it is already showing (it only gets sharper).
                         if had { image = img } else { withAnimation(.easeInOut(duration: 0.2)) { image = img } }
                         if B25Legacy.perf, appearedAt > 0 { PerfImg.mark(u, CACurrentMediaTime() - appearedAt) }
@@ -389,7 +475,9 @@ struct CachedImage<Placeholder: View>: View {
                     let mp = maxPixel
                     let quick = await Task.detached(priority: .userInitiated) { FaceCrop.quick(img, url: u, maxPixel: mp) }.value
                     guard !Task.isCancelled else { return }
-                    withAnimation(.easeInOut(duration: 0.2)) { image = quick }
+                    // Build 29: a photo from memory / disk (fast) just appears; only a network load fades in.
+                    if ready != nil || CACurrentMediaTime() - started < 0.15 { image = quick }
+                    else { withAnimation(.easeInOut(duration: 0.2)) { image = quick } }
                     let framed = await FaceCrop.framed(img, url: u, maxPixel: maxPixel)
                     if !Task.isCancelled { image = framed }
                     return

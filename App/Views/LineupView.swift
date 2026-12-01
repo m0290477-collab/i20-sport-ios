@@ -110,7 +110,7 @@ struct PlayerOnPitch: View {
     var body: some View {
         VStack(spacing: 2) {
             ZStack(alignment: .topTrailing) {
-                PlayerDot(urls: urls, number: player.jersey, color: color, size: 36)
+                PlayerDot(urls: urls.isEmpty ? PlayerPhotos.knownURLs(name: player.name, espn: player.headshotURL) : urls, number: player.jersey, color: color, size: 36)   // b29: known photo in the first frame
                 HStack(spacing: 1) {
                     if player.yellowCard { RoundedRectangle(cornerRadius: 1).fill(.yellow).frame(width: 5.5, height: 8) }
                     if player.redCard { RoundedRectangle(cornerRadius: 1).fill(.red).frame(width: 5.5, height: 8) }
