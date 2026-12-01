@@ -281,9 +281,10 @@ final class LegendsStore {
         let big = heroes.filter { seen.insert($0.id).inserted }.compactMap { $0.photo.url(forPixel: 960) }
         ImageCache.warm(big, maxPixel: 960)
         var seenURL = Set<URL>()
+        // Build 26: the hub's cover rails draw at the 500 px size class (146 × 212 pt covers), so that is what is warmed.
         let firsts = (file?.lists ?? []).filter { isSportLevel($0) }.prefix(4).flatMap { $0.entries.prefix(4) }   // b25c: the lists on the first screens only
-            .compactMap { legends[$0.id]?.photo.url(forPixel: 330) }.filter { seenURL.insert($0).inserted }
-        ImageCache.warm(firsts, maxPixel: 330)
+            .compactMap { legends[$0.id]?.photo.url(forPixel: 500) }.filter { seenURL.insert($0).inserted }
+        ImageCache.warm(firsts, maxPixel: 500)
     }
 
     // MARK: categories & regions (v2)

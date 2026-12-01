@@ -119,23 +119,25 @@ struct FlagView: View {
 
 // MARK: - Home
 
+/// Build 26 (owner, magazine cover): the hub opens on the Legend of the day as a full cover, then each published
+/// list as an "issue": its title, its source line and a rail of covers with the gold rank; any cover opens the list
+/// as stories. Rivalries stay one tap away. No haptics anywhere in Legends.
 struct LegendsHomeView: View {
     @Environment(LegendsStore.self) private var store
     @Environment(Router.self) private var router
+    @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var sport: String? = nil
-    /// Build 19: sport chips only; each sport lists its top three by real honours.
     @State private var selectedLegend: Legend?
     @State private var selectedMatchup: Matchup?
     @State private var showQuiz = false
-    @State private var hero = 0
+    @State private var story: LegendStory?
     /// Build 11 (owner): Legends is also the home of Rivalries, switched inline (no pages). Build 18: Compare removed (owner).
     enum Pane: String, CaseIterable, Hashable { case legends, rivalries }
     @State private var pane: Pane = .legends
 
     private var sports: [LegendSport] { (store.file?.sports ?? []).filter { s in store.all.contains { $0.sport == s.id } } }
 
-    /// Build 14 (audit: same crash class as the b13 game card): the carousel pages over a snapshot taken once, so a
-    /// store update never changes the paging view's pages mid-swipe.
+    /// Build 14 (audit): the featured set is a snapshot taken once, so a store update never reshuffles it mid-view.
     @State private var featuredSnap: [Legend] = []
     private var featured: [Legend] { featuredSnap.isEmpty ? featuredLive : featuredSnap }
     private var featuredLive: [Legend] {
@@ -149,15 +151,9 @@ struct LegendsHomeView: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 16.5, pinnedViews: [.sectionHeaders]) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(L.s("Hall of Fame")).overlineStyle(DS.champagne)
-                    Text(L.s("Legends")).font(.serif(42)).foregroundStyle(DS.pearl)
-                    Text(L.f("%d legends · %d sports · %d great rivalries", store.all.count, sports.count, store.matchups.count))
-                        .font(.system(size: 13.5, weight: .medium)).foregroundStyle(DS.mist).padding(.top, 3.5)
-                }
-                .padding(.top, 7.5)
-                GlassSegmented(items: Pane.allCases, selection: $pane, tint: DS.champagne) { p in
+            LazyVStack(alignment: .leading, spacing: 18) {
+                masthead
+                LegendsTabs(items: Pane.allCases, selection: $pane) { p in
                     switch p {
                     case .legends: L.s("Legends")
                     case .rivalries: L.s("Rivalries")
@@ -175,12 +171,15 @@ struct LegendsHomeView: View {
             .padding(.bottom, DS.S.tabBarClearance)
         }
         .scrollIndicators(.hidden)
+        .modifier(DebugScrollY())
         .background(NightBackground(glow: DS.champagne))
         .task { store.prefetchPhotos(); await store.refreshLive() }
-        // Build 10: no sheets. Profiles and rivalries push (swipe back); Quiz is a main screen.
+        .task(id: store.all.count) { if featuredSnap.isEmpty, !featuredLive.isEmpty { featuredSnap = featuredLive } }
+        // Build 10: no sheets for pages. Profiles and rivalries push (swipe back); stories are a full-screen cover.
         .pushOnSet($selectedLegend) { router.push(DetailRoute.legend($0.id)) }
         .pushOnSet($selectedMatchup) { router.push($0) }
         .pushOnTrue($showQuiz) { router.go(.quiz) }
+        .legendStory($story)
         #if DEBUG
         .task {
             if let p = UserDefaults.standard.string(forKey: "legendspane").flatMap(Pane.init(rawValue:)) { pane = p }
@@ -188,27 +187,74 @@ struct LegendsHomeView: View {
             if let id = UserDefaults.standard.string(forKey: "legendid") { try? await Task.sleep(for: .seconds(1)); selectedLegend = store.legends[id] }
             if UserDefaults.standard.bool(forKey: "quiz") { try? await Task.sleep(for: .seconds(1)); showQuiz = true }
             if let m = UserDefaults.standard.string(forKey: "matchup") { try? await Task.sleep(for: .seconds(1)); selectedMatchup = store.matchups.first { $0.id == m } }
+            // Build 26 QA: `-legendstory <list id | featured> [-legendstoryindex n] [-legendstoryhold YES]`.
+            if let k = UserDefaults.standard.string(forKey: "legendstory") {
+                for _ in 0..<20 where store.lists.isEmpty { try? await Task.sleep(for: .milliseconds(250)) }
+                try? await Task.sleep(for: .seconds(1))
+                let n = UserDefaults.standard.integer(forKey: "legendstoryindex")
+                if k == "featured" { story = store.featuredStory(featuredLive, start: n) }
+                else if let l = store.lists.first(where: { $0.id == k }) { story = store.story(for: l, start: n) }
+            }
         }
         #endif
     }
 
+    private var masthead: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 8) {
+                Text(L.s("Hall of Fame").uppercased()).font(.system(size: 11.5, weight: .heavy)).kerning(L.isArabic ? 0 : 2).foregroundStyle(HOF.gold)
+                Rectangle().fill(HOF.gold.opacity(0.4)).frame(height: 1)
+            }
+            Text(L.s("Legends")).font(.system(size: 46, weight: .bold, design: .serif)).foregroundStyle(DS.pearl)
+                .lineLimit(1).minimumScaleFactor(0.7)
+            Text(L.f("%d legends · %d sports · %d great rivalries", store.all.count, sports.count, store.matchups.count))
+                .font(.system(size: 13, weight: .medium, design: .serif)).italic().foregroundStyle(DS.mist)
+                .lineLimit(2).minimumScaleFactor(0.85)
+        }
+        .padding(.top, 7.5)
+    }
+
     @ViewBuilder
     private var legendsPane: some View {
-                heroCarousel
-                actions
-                EraTimeline(legends: store.all) { selectedLegend = $0 }
-                chips
-                // Build 25 (owner): each sport's published top 10, men and women separately (all sports); a chosen
-                // sport also shows its league lists (Premier League, LaLiga, Saudi Pro League …).
-                ForEach(sports.filter { sport == nil || $0.id == sport }) { s in
-                    let lists = sport == nil ? store.sportLists(s.id) : store.sportLists(s.id) + store.lists.filter { $0.sport == s.id && !store.isSportLevel($0) }
-                    ForEach(lists) { list in
-                        Section {
-                            LegendListBlock(list: list) { selectedLegend = $0 }
-                        } header: { sportHeader(s, count: list.entries.count, suffix: store.isSportLevel(list) ? list.genderName : list.title) }
-                    }
+        if let today = featured.first {
+            Button { story = store.featuredStory(featured, start: 0) } label: {
+                TodayCover(legend: today, placement: store.primaryPlacement(today.id), count: featured.count)
+            }
+            .buttonStyle(EditorialPress())
+            if featured.count > 1 { featuredRail }
+        }
+        actions
+        chips
+        // Build 25 (owner): each sport's published top 10, men and women separately (all sports); a chosen
+        // sport also shows its league lists (Premier League, LaLiga, Saudi Pro League …).
+        ForEach(sports.filter { sport == nil || $0.id == sport }) { s in
+            let lists = sport == nil ? store.sportLists(s.id) : store.sportLists(s.id) + store.lists.filter { $0.sport == s.id && !store.isSportLevel($0) }
+            ForEach(lists) { list in
+                ListIssue(list: list, kicker: s.name, title: store.isSportLevel(list) ? list.genderName : list.title) { i in
+                    story = store.story(for: list, start: i)
                 }
+            }
+        }
+        EraTimeline(legends: store.all) { selectedLegend = $0 }
+    }
 
+    /// The other featured legends as small covers (they continue the Legend-of-the-day story).
+    private var featuredRail: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 10) {
+                ForEach(Array(featured.enumerated().dropFirst()), id: \.element.id) { i, l in
+                    let p = store.primaryPlacement(l.id)
+                    Button { story = store.featuredStory(featured, start: i) } label: {
+                        LegendCoverCard(legend: l, rank: (p?.list.ranked ?? false) ? p?.entry.rank : nil,
+                                        tied: p.map { $0.list.ranked && store.isTied($0.list, $0.entry.rank) } ?? false,
+                                        tint: LegendPalette.tint(list: p?.list, sport: l.sport), width: 118, height: 168)
+                    }
+                    .buttonStyle(EditorialPress())
+                }
+            }
+        }
+        .contentMargins(.horizontal, 14.5, for: .scrollContent)
+        .padding(.horizontal, -14.5)
     }
 
     /// Build 11: the great rivalries (moved here from the menu), grouped by sport, filtered by the sport chips.
@@ -218,13 +264,12 @@ struct LegendsHomeView: View {
         let rivalSports = sports.filter { s in rivals.contains { store.legends[$0.a]?.sport == s.id } }
         chips
         ForEach(rivalSports.filter { sport == nil || $0.id == sport }) { s in
-            Section {
-                VStack(spacing: 10.5) {
-                    ForEach(rivals.filter { store.legends[$0.a]?.sport == s.id }) { m in
-                        Button { selectedMatchup = m } label: { RivalryCard(matchup: m) }.buttonStyle(PressableRowStyle())
-                    }
+            VStack(alignment: .leading, spacing: 10.5) {
+                sectionHead(s, title: L.s("Rivalries"))
+                ForEach(rivals.filter { store.legends[$0.a]?.sport == s.id }) { m in
+                    Button { selectedMatchup = m } label: { RivalryCard(matchup: m) }.buttonStyle(EditorialPress())
                 }
-            } header: { sportHeader(s, count: nil, suffix: L.s("Rivalries")) }
+            }
         }
         if rivalSports.allSatisfy({ s in sport != nil && s.id != sport }) {
             Text(L.s("No rivalries for this sport yet.")).font(.rounded(15, .semibold)).foregroundStyle(Theme.secondary)
@@ -232,121 +277,185 @@ struct LegendsHomeView: View {
         }
     }
 
-    private var heroCarousel: some View {
-        TabView(selection: $hero) {
-            ForEach(Array(featured.enumerated()), id: \.element.id) { i, l in
-                Button { selectedLegend = l } label: { HeroCard(legend: l, kicker: i == 0 ? L.s("Legend of the day") : L.s("Featured")) }
-                    .buttonStyle(.plain)
-                    .tag(i)
-            }
-        }
-        .tabViewStyle(.page(indexDisplayMode: .never))
-        .task(id: store.all.count) {
-            if featuredSnap.isEmpty, !featuredLive.isEmpty { featuredSnap = featuredLive }
-        }
-        .frame(height: 396)
-        .overlay(alignment: .bottom) {
-            HStack(spacing: 5.5) {
-                ForEach(0..<featured.count, id: \.self) { i in
-                    Capsule().fill(i == hero ? HOF.gold : Color.white.opacity(0.3)).frame(width: i == hero ? 18 : 6, height: 5.5)
-                }
-            }
-            .padding(.bottom, 12.5)
-            .animation(Theme.ease, value: hero)
-        }
-    }
-
     private var actions: some View {
-        HStack(spacing: 9) {
-            Button { showQuiz = true } label: {
-                HStack(spacing: 9) {
-                    I20Icon("gamecontroller.fill", size: 18, weight: .bold).foregroundStyle(.black)
-                        .frame(width: 37.5, height: 37.5).background(Circle().fill(HOF.gold))
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(L.s("Legends Quiz")).font(.serif(17))
-                        Text(L.s("4 game modes")).font(.rounded(12, .semibold)).foregroundStyle(Theme.secondary)
-                    }
-                    Spacer(minLength: 0)
+        Button { showQuiz = true } label: {
+            HStack(spacing: 11) {
+                Image(systemName: "gamecontroller.fill").font(.system(size: 16, weight: .bold)).foregroundStyle(.black)
+                    .frame(width: 38, height: 38).background(Circle().fill(HOF.gold))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(L.s("Legends Quiz")).font(.system(size: 17, weight: .semibold, design: .serif)).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(L.s("4 game modes")).font(.rounded(12, .semibold)).foregroundStyle(Theme.secondary).lineLimit(1)
                 }
-                .padding(10.5)
-                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(LinearGradient(colors: [HOF.goldSoft, DS.s1], startPoint: .leading, endPoint: .trailing)))
-                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(HOF.gold.opacity(0.35)))
+                Spacer(minLength: 0)
+                Image(systemName: L.isRTL ? "chevron.left" : "chevron.right").font(.system(size: 12, weight: .heavy)).foregroundStyle(HOF.gold.opacity(0.8))
             }
-            .buttonStyle(PressableRowStyle())
+            .padding(10.5)
+            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(LinearGradient(colors: [HOF.goldSoft, DS.s1], startPoint: .leading, endPoint: .trailing)))
+            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(HOF.gold.opacity(0.3)))
         }
+        .buttonStyle(EditorialPress())
     }
 
     private var chips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 7.5) {
                 chip(nil, L.s("All sports"), "square.grid.2x2.fill")
-                ForEach(sports) { s in chip(s.id, L.isArabic ? s.ar : s.en, HOF.sportIcon(s.id)) }
+                ForEach(sports) { s in chip(s.id, s.name, HOF.sportIcon(s.id)) }
             }
         }
-    }
-
-    /// "World Cups · Ballons d'Or · …": the selected category's basis, else the honours behind the top legend's rank.
-    private func basisLine(_ sport: String, _ list: [Legend]) -> String? {
-        let labels = (list.first?.rankBasis ?? []).prefix(4).map(\.label)
-        return labels.isEmpty ? nil : labels.joined(separator: " · ")
+        .contentMargins(.horizontal, 14.5, for: .scrollContent)
+        .padding(.horizontal, -14.5)
     }
 
     private func chip(_ id: String?, _ title: String, _ icon: String) -> some View {
         let on = sport == id
-        return Button { sport = id; Haptics.select() } label: {
+        let tint = id.map { LegendPalette.tint(sport: $0) } ?? HOF.gold
+        return Button { withAnimation(reduce ? nil : .easeOut(duration: 0.18)) { sport = id } } label: {
             HStack(spacing: 5.5) {
                 I20Icon(icon, size: 12.0, weight: .bold)
-                Text(title).font(.rounded(14, .bold))
+                Text(title).font(.rounded(14, .bold)).lineLimit(1)
             }
             .padding(.horizontal, 12.0).padding(.vertical, 8)
             .foregroundStyle(on ? Color.black : Color.white)
-            .background(Capsule().fill(on ? HOF.gold : Color.white.opacity(0.09)))
+            .background(Capsule().fill(on ? AnyShapeStyle(HOF.gold) : AnyShapeStyle(LinearGradient(colors: [tint.opacity(0.32), Color.white.opacity(0.06)], startPoint: .leading, endPoint: .trailing))))
             .overlay(Capsule().strokeBorder(on ? Color.clear : Color.white.opacity(0.1)))
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
-    private func sportHeader(_ s: LegendSport, count: Int?, suffix: String? = nil) -> some View {
+    private func sectionHead(_ s: LegendSport, title: String) -> some View {
         HStack(spacing: 9) {
-            I20Icon(HOF.sportIcon(s.id), size: 13.5, weight: .bold).foregroundStyle(HOF.gold)
-                .frame(width: 28.5, height: 28.5).background(Circle().fill(HOF.goldSoft))
-            Text((L.isArabic ? s.ar : s.en) + (suffix.map { " · " + $0 } ?? "")).font(.serif(20))
-            Spacer()
-            if let count { Text(L.f("%d legends", count)).font(.rounded(12, .bold)).foregroundStyle(Theme.tertiary) }
+            Image(systemName: HOF.sportIcon(s.id)).font(.system(size: 13, weight: .bold)).foregroundStyle(HOF.gold)
+                .frame(width: 30, height: 30).background(Circle().fill(LegendPalette.tint(sport: s.id).opacity(0.45)))
+            Text(s.name + " · " + title).font(.system(size: 20, weight: .semibold, design: .serif)).lineLimit(1).minimumScaleFactor(0.75)
+            Spacer(minLength: 0)
         }
-        .padding(.vertical, 9)
-        .frame(maxWidth: .infinity)
-        .background(Theme.base.opacity(0.96))
     }
 }
 
-/// Full-bleed hero card for the carousel.
-struct HeroCard: View {
-    let legend: Legend
+/// One published list on the hub: sport kicker, list title, source line (and note), the cover rail, "Stories".
+struct ListIssue: View {
+    let list: LegendList
     let kicker: String
+    let title: String
+    let open: (Int) -> Void
     var body: some View {
-        ZStack(alignment: .bottomLeading) {
-            GradedPortrait(legend: legend, corner: 30, drift: true)
-            LinearGradient(colors: [.clear, .clear, HOF.ink.opacity(0.75), HOF.ink], startPoint: .top, endPoint: .bottom)
-                .clipShape(RoundedRectangle(cornerRadius: 27, style: .continuous))
-            VStack(alignment: .leading, spacing: 5.5) {
-                Text(kicker.uppercased()).font(.rounded(11, .heavy)).kerning(L.isArabic ? 0 : 1.4).foregroundStyle(.black)
-                    .padding(.horizontal, 8).padding(.vertical, 3.5).background(Capsule().fill(HOF.gold))
-                if let e = legend.epithet {
-                    Text("“\(e)”").font(.system(size: 15.0, weight: .semibold, design: .serif)).italic().foregroundStyle(HOF.gold)
+        let tint = LegendPalette.tint(list: list, sport: list.sport)
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(alignment: .center, spacing: 10) {
+                Image(systemName: HOF.sportIcon(list.sport)).font(.system(size: 14, weight: .bold)).foregroundStyle(HOF.gold)
+                    .frame(width: 34, height: 34)
+                    .background(Circle().fill(LinearGradient(colors: [tint, tint.opacity(0.4)], startPoint: .top, endPoint: .bottom)))
+                    .overlay(Circle().strokeBorder(HOF.gold.opacity(0.35)))
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(kicker.uppercased()).font(.system(size: 10.5, weight: .heavy)).kerning(L.isArabic ? 0 : 1.5).foregroundStyle(HOF.gold)
+                        .lineLimit(1).minimumScaleFactor(0.8)
+                    Text(title).font(.system(size: 21, weight: .semibold, design: .serif)).foregroundStyle(.white)
+                        .lineLimit(2).minimumScaleFactor(0.75)
                 }
-                Text(legend.name).font(.system(size: 34.5, weight: .black, design: .rounded)).lineLimit(2).minimumScaleFactor(0.6)
-                    .shadow(color: .black.opacity(0.5), radius: 7.5, y: 2)
-                HStack(spacing: 7.5) {
-                    FlagView(url: legend.flagURL, height: 12.0)
-                    Text([legend.countryName, legend.positionText, legend.eraText].compactMap { $0 }.joined(separator: " · "))
-                        .font(.rounded(14, .semibold)).foregroundStyle(.white.opacity(0.8)).lineLimit(1)
+                Spacer(minLength: 6)
+                StoriesButton { open(0) }
+            }
+            LegendSourceLine(list: list)
+            if let n = list.noteEn, !L.isArabic { Text(n).font(.rounded(11.5, .medium)).foregroundStyle(Theme.tertiary).fixedSize(horizontal: false, vertical: true) }
+            LegendCoverRail(list: list, open: open)
+        }
+        .padding(.top, 14)
+        .background(alignment: .top) {
+            LinearGradient(colors: [tint.opacity(0.3), .clear], startPoint: .top, endPoint: .bottom)
+                .frame(height: 120)
+                .mask(LinearGradient(colors: [.black, .black.opacity(0)], startPoint: .leading, endPoint: .trailing))
+                .padding(.horizontal, -14.5)
+                .allowsHitTesting(false)
+        }
+        .overlay(alignment: .top) { Rectangle().fill(HOF.gold.opacity(0.22)).frame(height: 1) }
+    }
+}
+
+/// Legend of the day as a magazine cover: full-bleed photo with Ken Burns and a gentle scroll parallax, the story
+/// bars as a hint, the gold rank from the list the legend is best known by, name, key numbers, source line.
+struct TodayCover: View {
+    let legend: Legend
+    let placement: (list: LegendList, entry: LegendList.Entry)?
+    let count: Int
+    @Environment(LegendsStore.self) private var store
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    var body: some View {
+        let tint = LegendPalette.tint(list: placement?.list, sport: legend.sport)
+        let ranked = placement?.list.ranked ?? false
+        Color.clear
+            .aspectRatio(0.74, contentMode: .fit)
+            .frame(maxWidth: .infinity)
+            .overlay {
+                GeometryReader { g in
+                    let still = reduce
+                    CoverPhoto(legend: legend, tint: tint, maxPixel: 960, motion: true, kenBurnsDuration: 12)
+                        .frame(width: g.size.width, height: g.size.height + 40)
+                        .visualEffect { c, proxy in
+                            c.offset(y: still ? -20 : max(-40, min(0, -20 - proxy.frame(in: .scrollView).minY * 0.12)))
+                        }
+                        .frame(width: g.size.width, height: g.size.height)
+                        .clipped()
                 }
             }
-            .padding(18).padding(.bottom, 16.5)
-        }
-        .overlay(RoundedRectangle(cornerRadius: 27, style: .continuous).strokeBorder(HOF.gold.opacity(0.25), lineWidth: 1))
-        .padding(.horizontal, 2)
+            .overlay {
+                LinearGradient(stops: [.init(color: Color.black.opacity(0.45), location: 0), .init(color: .clear, location: 0.18),
+                                       .init(color: .clear, location: 0.38), .init(color: tint.opacity(0.35), location: 0.58),
+                                       .init(color: DS.night.opacity(0.92), location: 0.8), .init(color: DS.night, location: 1)],
+                               startPoint: .top, endPoint: .bottom)
+            }
+            .overlay(alignment: .top) {
+                VStack(spacing: 9) {
+                    HStack(spacing: 3) {
+                        ForEach(0..<max(count, 1), id: \.self) { i in
+                            Capsule().fill(i == 0 ? Color.white : Color.white.opacity(0.3)).frame(height: 2.5)
+                        }
+                    }
+                    HStack {
+                        Text(L.s("Legend of the day").uppercased()).font(.system(size: 11, weight: .heavy)).kerning(L.isArabic ? 0 : 1.4)
+                            .foregroundStyle(.black).lineLimit(1).minimumScaleFactor(0.7)
+                            .padding(.horizontal, 9).frame(height: 23).background(Capsule().fill(HOF.gold))
+                        Spacer(minLength: 6)
+                        Text(Date().formatted(.dateTime.day().month(.wide).locale(L.language.locale)))
+                            .font(.system(size: 12, weight: .semibold, design: .serif)).italic().foregroundStyle(.white.opacity(0.85))
+                            .lineLimit(1)
+                    }
+                }
+                .padding(14)
+            }
+            .overlay(alignment: .bottomLeading) {
+                VStack(alignment: .leading, spacing: 6) {
+                    GoldRank(rank: ranked ? placement?.entry.rank : nil,
+                             tied: placement.map { ranked && store.isTied($0.list, $0.entry.rank) } ?? false, size: 92)
+                    if let e = legend.epithet {
+                        Text("“\(e)”").font(.system(size: 15, weight: .semibold, design: .serif)).italic().foregroundStyle(HOF.gold)
+                            .lineLimit(1).minimumScaleFactor(0.75)
+                    }
+                    Text(legend.name).font(.system(size: 34, weight: .bold, design: .serif)).foregroundStyle(.white)
+                        .lineLimit(2).minimumScaleFactor(0.55).fixedSize(horizontal: false, vertical: true)
+                        .shadow(color: .black.opacity(0.5), radius: 7, y: 2)
+                    HStack(spacing: 7) {
+                        FlagView(url: legend.flagURL, height: 11)
+                        Text([legend.countryName, legend.positionText, legend.eraText].compactMap { $0 }.joined(separator: " · "))
+                            .font(.rounded(13, .semibold)).foregroundStyle(.white.opacity(0.8)).lineLimit(1).minimumScaleFactor(0.7)
+                    }
+                    Rectangle().fill(HOF.gold.opacity(0.35)).frame(height: 1).padding(.vertical, 2)
+                    CoverStats(stats: legend.shownStats, valueSize: 22)
+                    if let list = placement?.list {
+                        Text((placement?.entry.rank).map { "#\($0) " + store.listTitle(list) + "  ·  " + list.sourceLine } ?? (store.listTitle(list) + "  ·  " + list.sourceLine))
+                            .font(.rounded(11.5, .semibold)).foregroundStyle(HOF.gold.opacity(0.9))
+                            .lineLimit(2).minimumScaleFactor(0.85).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(16)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(HOF.gold.opacity(0.3), lineWidth: 1))
+            .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+            .accessibilityElement(children: .combine)
+            .accessibilityHint(LX.s("Tap or swipe for the next legend"))
+            .accessibilityAddTraits(.isButton)
     }
 }
 
@@ -591,6 +700,8 @@ struct LegendProfileView: View {
     @State private var matchup: Matchup?
     @State private var openTrophy: String?
     @State private var shareImage: Image?
+    @State private var story: LegendStory?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         MaybeNavigationStack {
@@ -603,6 +714,7 @@ struct LegendProfileView: View {
                             Text(l.bio).font(.system(size: 15.0, weight: .regular, design: .serif)).foregroundStyle(.white.opacity(0.88))
                                 .lineSpacing(3).fixedSize(horizontal: false, vertical: true)
                             facts(l)
+                            placements(l)
                             if !l.shownStats.isEmpty { numbers(l) }
                             cabinet(l).id("cabinet")
                             if !l.moments.isEmpty { moments(l) }
@@ -635,42 +747,113 @@ struct LegendProfileView: View {
             }
             .toolbar(.hidden, for: .navigationBar)
             .pushOnSet($matchup) { router.push($0) }
+            .legendStory($story, currentProfile: legendId)
             .task(id: legendId) { try? await Task.sleep(for: .seconds(1.2)); if let l = store.legends[legendId] { shareImage = LegendShare.render(l) } }
         }
         .preferredColorScheme(.dark)
     }
 
+    /// Build 26 (magazine cover): the photo fills most of the screen (Ken Burns, scroll parallax and stretch, all off
+    /// with Reduce Motion) in the colour of the list the legend is best known by; the huge gold rank opens that
+    /// list's story at this legend; then epithet, name, origin and the key numbers.
     private func hero(_ l: Legend) -> some View {
-        ZStack(alignment: .bottomLeading) {
-            GradedPortrait(legend: l, drift: true)
-                .frame(height: 486)
-                .goldShimmerOnce()
-            LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .clear, location: 0.42),
-                                   .init(color: HOF.ink.opacity(0.85), location: 0.82), .init(color: Theme.base, location: 1)],
+        let p = store.primaryPlacement(l.id)
+        let tint = LegendPalette.tint(list: p?.list, sport: l.sport)
+        let ranked = p?.list.ranked ?? false
+        let still = reduceMotion
+        return ZStack(alignment: .bottomLeading) {
+            GeometryReader { g in
+                CoverPhoto(legend: l, tint: tint, maxPixel: 960, motion: true, kenBurnsDuration: 12)
+                    .frame(width: g.size.width, height: g.size.height)
+                    .visualEffect { c, proxy in
+                        let y = proxy.frame(in: .scrollView).minY
+                        return c
+                            .scaleEffect(still || y <= 0 ? 1 : 1 + y / max(proxy.size.height, 1), anchor: .bottom)
+                            .offset(y: still ? 0 : (y > 0 ? -y : -y * 0.35))
+                    }
+            }
+            .goldShimmerOnce()
+            LinearGradient(stops: [.init(color: Color.black.opacity(0.5), location: 0), .init(color: .clear, location: 0.16),
+                                   .init(color: .clear, location: 0.36), .init(color: tint.opacity(0.4), location: 0.56),
+                                   .init(color: HOF.ink.opacity(0.9), location: 0.8), .init(color: Theme.base, location: 1)],
                            startPoint: .top, endPoint: .bottom)
-            VStack(alignment: .leading, spacing: 7.5) {
+                .allowsHitTesting(false)
+            VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 5.5) {
-                    I20Icon(HOF.sportIcon(l.sport), size: 10, weight: .bold)
-                    Text(L.s("Hall of Fame")).font(.rounded(11, .heavy)).kerning(L.isArabic ? 0 : 1.4)
+                    Image(systemName: HOF.sportIcon(l.sport)).font(.system(size: 10, weight: .bold))
+                    Text(L.s("Hall of Fame").uppercased()).font(.system(size: 11, weight: .heavy)).kerning(L.isArabic ? 0 : 1.4)
+                        .lineLimit(1).minimumScaleFactor(0.8)
                 }
-                .foregroundStyle(.black).padding(.horizontal, 9).padding(.vertical, 4.5).background(Capsule().fill(HOF.gold))
+                .foregroundStyle(.black).padding(.horizontal, 9).frame(height: 23).background(Capsule().fill(HOF.gold))
+                if let p, ranked, let r = p.entry.rank {
+                    Button { if let i = p.list.entries.firstIndex(where: { $0.id == l.id }) { story = store.story(for: p.list, start: i) } } label: {
+                        HStack(alignment: .lastTextBaseline, spacing: 10) {
+                            GoldRank(rank: r, tied: store.isTied(p.list, r), size: 110)
+                            Text(store.listTitle(p.list)).font(.system(size: 14, weight: .semibold, design: .serif)).italic()
+                                .foregroundStyle(.white.opacity(0.85)).lineLimit(2).minimumScaleFactor(0.8)
+                                .padding(.bottom, 14)
+                        }
+                    }
+                    .buttonStyle(EditorialPress())
+                    .accessibilityHint(LX.s("Stories"))
+                }
                 if let e = l.epithet {
-                    Text("“\(e)”").font(.system(size: 19.5, weight: .semibold, design: .serif)).italic().foregroundStyle(HOF.gold)
+                    Text("“\(e)”").font(.system(size: 18, weight: .semibold, design: .serif)).italic().foregroundStyle(HOF.gold)
+                        .lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
                 }
-                Text(l.name).font(.system(size: 39.5, weight: .black, design: .rounded)).lineLimit(2).minimumScaleFactor(0.55)
+                Text(l.name).font(.system(size: 42, weight: .bold, design: .serif)).lineLimit(2).minimumScaleFactor(0.5)
+                    .fixedSize(horizontal: false, vertical: true)
                     .shadow(color: .black.opacity(0.6), radius: 9, y: 3)
                 HStack(spacing: 7.5) {
                     FlagView(url: l.flagURL, height: 13.5)
                     Text([l.countryName, l.positionText, l.eraText].compactMap { $0 }.joined(separator: "  ·  "))
-                        .font(.rounded(15, .semibold)).foregroundStyle(.white.opacity(0.82)).lineLimit(1).minimumScaleFactor(0.8)
+                        .font(.rounded(15, .semibold)).foregroundStyle(.white.opacity(0.82)).lineLimit(1).minimumScaleFactor(0.7)
                 }
-                // Build 25 (owner): every published list this legend is on, each line opening its article.
-                ForEach(store.lists.filter { $0.entries.contains { $0.id == l.id } }.prefix(4)) { list in
-                    let e = list.entries.first { $0.id == l.id }
-                    LegendSourceLine(list: list, prefix: (e?.rank).map { "#\($0) " + list.title + "  ·  " } ?? (list.title + "  ·  "))
-                }
+                Rectangle().fill(HOF.gold.opacity(0.35)).frame(height: 1).padding(.vertical, 3)
+                CoverStats(stats: l.shownStats, valueSize: 26)
+                if let p { LegendSourceLine(list: p.list) }
             }
-            .padding(.horizontal, 16.5).padding(.bottom, 5.5)
+            .padding(.horizontal, 16.5).padding(.bottom, 6)
+        }
+        .containerRelativeFrame(.vertical) { h, _ in max(560, h * 0.86) }
+    }
+
+    /// Every published list this legend is on, each with its rank and its tappable source line; "Stories" opens it.
+    @ViewBuilder
+    private func placements(_ l: Legend) -> some View {
+        let ls = store.listsContaining(l.id)
+        if ls.count > 1 {
+            VStack(alignment: .leading, spacing: 10.5) {
+                header(LX.s("On the lists"), "list.number")
+                VStack(spacing: 0) {
+                    ForEach(Array(ls.enumerated()), id: \.element.id) { k, list in
+                        let e = list.entries.first { $0.id == l.id }
+                        if k > 0 { Rectangle().fill(Theme.hairline).frame(height: 1) }
+                        HStack(alignment: .center, spacing: 12) {
+                            Group {
+                                if list.ranked, let r = e?.rank { GoldRank(rank: r, tied: store.isTied(list, r), size: 34, showLabel: false) }
+                                else { Image(systemName: "laurel.leading").font(.system(size: 20, weight: .semibold)).foregroundStyle(HOF.gold) }
+                            }
+                            .frame(width: 52, alignment: .leading)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(store.listTitle(list)).font(.system(size: 16, weight: .semibold, design: .serif)).lineLimit(2).minimumScaleFactor(0.8)
+                                LegendSourceLine(list: list)
+                            }
+                            Spacer(minLength: 4)
+                            Button { if let i = list.entries.firstIndex(where: { $0.id == l.id }) { story = store.story(for: list, start: i) } } label: {
+                                Image(systemName: "play.fill").font(.system(size: 11, weight: .bold)).foregroundStyle(.black)
+                                    .frame(width: 30, height: 30).background(Circle().fill(HOF.gold))
+                            }
+                            .buttonStyle(EditorialPress())
+                            .accessibilityLabel(LX.s("Stories"))
+                        }
+                        .padding(.vertical, 10)
+                    }
+                }
+                .padding(.horizontal, 12.5)
+                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(DS.s1))
+                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(HOF.gold.opacity(0.15)))
+            }
         }
     }
 
@@ -695,10 +878,12 @@ struct LegendProfileView: View {
         .padding(.horizontal, 3.5)
     }
 
+    /// Build 26: editorial section head — gold mark, serif title, a hairline gold rule to the edge.
     private func header(_ t: String, _ icon: String) -> some View {
-        HStack(spacing: 7.5) {
-            I20Icon(icon, size: 12.5, weight: .bold).foregroundStyle(HOF.gold)
-            Text(t).font(.serif(22))
+        HStack(spacing: 8) {
+            Image(systemName: icon).font(.system(size: 12, weight: .bold)).foregroundStyle(HOF.gold)
+            Text(t).font(.system(size: 22, weight: .semibold, design: .serif)).lineLimit(1).minimumScaleFactor(0.75).layoutPriority(1)
+            Rectangle().fill(LinearGradient(colors: [HOF.gold.opacity(0.45), .clear], startPoint: .leading, endPoint: .trailing)).frame(height: 1)
         }
     }
 
@@ -824,7 +1009,7 @@ struct LegendProfileView: View {
             VStack(alignment: .leading, spacing: 10.5) {
                 header(L.s("Rivalries"), "bolt.fill")
                 ForEach(ms) { m in
-                    Button { matchup = m } label: { RivalryCard(matchup: m, height: 144) }.buttonStyle(PressableRowStyle())
+                    Button { matchup = m } label: { RivalryCard(matchup: m, height: 144) }.buttonStyle(EditorialPress())
                 }
             }
         }
@@ -879,7 +1064,7 @@ struct TrophyTile: View {
     let sport: String
     @Binding var open: String?
     var body: some View {
-        Button { open = open == item.nameEn ? nil : item.nameEn; Haptics.select() } label: {
+        Button { open = open == item.nameEn ? nil : item.nameEn } label: {
             VStack(spacing: 5.5) {
                 ZStack(alignment: .topTrailing) {
                     Image(TrophyArt.image(for: item.nameEn, sport: sport)).resizable().scaledToFit().frame(width: 70.5, height: 70.5)
@@ -1581,52 +1766,62 @@ struct LegendSourceLine: View {
     }
 }
 
-/// Build 25: one published list — its source line, its note, then the legends in the article's order (ties share a rank).
+/// Build 25: one published list — its source line, its note, then the legends in the article's order (ties share a
+/// rank). Build 26: shown as a cover rail; a cover opens the list as stories (`onPick` is kept for callers that
+/// want a profile instead).
 struct LegendListBlock: View {
     let list: LegendList
     var limit: Int = 10
-    var onPick: (Legend) -> Void
+    var onPick: ((Legend) -> Void)? = nil
     @Environment(LegendsStore.self) private var store
+    @State private var story: LegendStory?
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
             LegendSourceLine(list: list)
             if let n = list.noteEn, !L.isArabic { Text(n).font(.rounded(11.5, .medium)).foregroundStyle(Theme.tertiary).fixedSize(horizontal: false, vertical: true) }
-            LazyVStack(alignment: .leading, spacing: 9) {
-                ForEach(Array((limit >= 10 ? store.members(list) : Array(store.members(list).prefix(limit))).enumerated()), id: \.element.0.id) { _, m in
-                    Button { onPick(m.0) } label: { LegendListCard(legend: m.0, rank: list.ranked ? m.1.rank : nil) }.buttonStyle(PressableRowStyle())
-                }
+            LegendCoverRail(list: list, limit: max(limit, 10)) { i in
+                if let onPick, let m = store.members(list)[safe: i] { onPick(m.0) } else { story = store.story(for: list, start: i) }
             }
         }
+        .legendStory($story)
     }
 }
 
 /// Build 25 (owner): a Legends section on every league page — the league's own list, else its sport's list.
+/// Build 26: a cover banner in the league's colour, the source line, and the full top 10 as a cover rail; any
+/// cover (or "Stories") opens the list as stories.
 struct LeagueLegendsSection: View {
     let leagueKey: String
     @Environment(LegendsStore.self) private var store
-    @Environment(Router.self) private var router
-    @State private var expanded = false
+    @State private var story: LegendStory?
     var body: some View {
         if let list = store.list(forLeague: leagueKey) {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 8) {
-                    I20Icon(HOF.sportIcon(list.sport), size: 13, weight: .bold).foregroundStyle(HOF.gold)
-                        .frame(width: 27, height: 27).background(Circle().fill(HOF.goldSoft))
-                    Text(L.f("%@ legends", list.title)).font(.serif(20))
-                    Spacer()
-                }
-                LegendListBlock(list: list, limit: expanded ? 10 : 3) { router.push(DetailRoute.legend($0.id)) }
-                if !expanded && list.entries.count > 3 {
-                    Button { withAnimation(.easeOut(duration: 0.2)) { expanded = true } } label: {
-                        Text(L.f("Top %d", list.entries.count)).font(.rounded(13.5, .bold)).foregroundStyle(HOF.gold)
-                            .frame(maxWidth: .infinity).frame(height: 36)
-                            .background(Capsule().fill(HOF.goldSoft))
+            let tint = LegendPalette.tint(league: leagueKey, sport: list.sport)
+            VStack(alignment: .leading, spacing: 11) {
+                HStack(alignment: .center, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(L.s("Hall of Fame").uppercased()).font(.system(size: 10.5, weight: .heavy)).kerning(L.isArabic ? 0 : 1.6)
+                            .foregroundStyle(HOF.gold).lineLimit(1).minimumScaleFactor(0.8)
+                        Text(L.f("%@ legends", list.title)).font(.system(size: 21, weight: .semibold, design: .serif)).foregroundStyle(.white)
+                            .lineLimit(2).minimumScaleFactor(0.75)
                     }
-                    .buttonStyle(.plain)
+                    Spacer(minLength: 6)
+                    StoriesButton { story = store.story(for: list, start: 0) }
                 }
+                LegendSourceLine(list: list)
+                LegendCoverRail(list: list, bleed: 14) { i in story = store.story(for: list, start: i) }
             }
             .padding(14)
-            .background(CardBackground(radius: 19.5))
+            .background {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 19.5, style: .continuous).fill(DS.s1)
+                    RoundedRectangle(cornerRadius: 19.5, style: .continuous)
+                        .fill(LinearGradient(colors: [tint.opacity(0.55), tint.opacity(0.12), .clear], startPoint: .topLeading, endPoint: .bottom))
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 19.5, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 19.5, style: .continuous).strokeBorder(HOF.gold.opacity(0.22)))
+            .legendStory($story)
         }
     }
 }
