@@ -3,7 +3,6 @@
 //  • polls the public scoreboard feed ONCE centrally (≈1.5 s for leagues with live games, 30 s otherwise)
 //  • diffs every event and pushes {type:"changed"} over Server-Sent Events to open apps (near-instant foreground updates)
 //  • optional APNs: Live Activity push-to-update + goal alerts (disabled until APNS_* env vars are set)
-//  • anonymous "Who will win?" votes (one per device), watch-party emoji reactions
 //  • match-centre proxy (ratings, xG, shot map, momentum, unavailable players) with caching + rate limit
 // Binds to 127.0.0.1 by default; expose through nginx.
 
@@ -38,7 +37,6 @@ function store(name, init) {
     save() { clearTimeout(t); t = setTimeout(() => fs.writeFile(file + '.tmp', JSON.stringify(v), () => fs.rename(file + '.tmp', file, () => {})), 500); },
   };
 }
-const votes = store('votes', {});            // game -> { device: pick }
 const tokens = store('tokens', { activities: {}, devices: {} });
 // Bell subscriptions keyed by push token: [{ scope: game|league|team, league, id, events:[sport.kind], until, at }]
 const subsStore = store('subs', {});
@@ -142,7 +140,7 @@ function allow(key, n, perMs) {
 const clean = (s, max = 80) => String(s || '').normalize('NFC').replace(/[^\p{L}\p{N}_\-:.\/#,+ ']/gu, '').slice(0, max);   // build 9: keep accented letters (Alavés, Málaga were stripped to Alavs/Mlaga and never matched)
 
 // ---------------------------------------------------------------- SSE clients
-const clients = new Set(); // { res, leagues:Set, party }
+const clients = new Set(); // { res, leagues:Set }
 function broadcast(msg, filter) {
   const line = 'data: ' + JSON.stringify(msg) + '\n\n';
   for (const c of clients) if (!filter || filter(c)) c.res.write(line);
@@ -823,35 +821,10 @@ const routes = {
   'GET /health': (req, res) => send(res, 200, { ok: true, clients: clients.size, leagues: [...leagueState.entries()].map(([l, s]) => ({ l, live: s.live, events: s.snap.size, failures: s.failures })), apns: apnsEnabled(), apnsEnv: APNS.host.includes('sandbox') ? 'sandbox' : 'production', apnsSent: apnsStats.sent, apnsCodes: apnsStats.codes, activities: Object.keys(tokens.get().activities).length, devices: Object.keys(tokens.get().devices).length, uptime: Math.round(process.uptime()) }),
   'GET /events': (req, res, url) => {
     const leagues = new Set(clean(url.searchParams.get('leagues'), 2000).split(',').filter(Boolean).slice(0, 60));
-    const party = clean(url.searchParams.get('party'), 12).toUpperCase();
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
     res.write('retry: 3000\n\n');
-    const c = { res, leagues, party }; clients.add(c);
-    const presence = () => { if (!party) return; const n = [...clients].filter((x) => x.party === party).length; broadcast({ type: 'presence', party, count: n }, (x) => x.party === party); };
-    presence();
-    req.on('close', () => { clients.delete(c); presence(); });
-  },
-  'GET /vote': (req, res, url) => {
-    const g = clean(url.searchParams.get('game')), dev = clean(url.searchParams.get('device'), 64);
-    const v = votes.get()[g] || {}; const t = { away: 0, draw: 0, home: 0 };
-    for (const p of Object.values(v)) if (t[p] !== undefined) t[p]++;
-    send(res, 200, { ...t, mine: v[dev] || null });
-  },
-  'POST /vote': async (req, res) => {
-    const b = await readBody(req); const g = clean(b.game), dev = clean(b.device, 64), pick = clean(b.pick, 5);
-    if (!g || !dev || !['away', 'draw', 'home'].includes(pick)) return send(res, 400, { error: 'bad' });
-    if (!allow('vote:' + dev, 30, 60000)) return send(res, 429, { error: 'slow down' });
-    const all = votes.get(); all[g] = all[g] || {};
-    if (!all[g][dev]) { all[g][dev] = pick; votes.save(); }          // one vote per device
-    return routes['GET /vote'](req, res, new URL(`http://x/vote?game=${encodeURIComponent(g)}&device=${encodeURIComponent(dev)}`));
-  },
-  'POST /react': async (req, res) => {
-    const b = await readBody(req); const party = clean(b.party, 12).toUpperCase(), dev = clean(b.device, 64);
-    const emoji = String(b.emoji || '').slice(0, 8);
-    if (!party || !/^\p{Extended_Pictographic}/u.test(emoji)) return send(res, 400, { error: 'bad' });
-    if (!allow('react:' + dev, 5, 1000)) return send(res, 429, { error: 'slow down' });
-    broadcast({ type: 'reaction', party, emoji }, (c) => c.party === party);
-    send(res, 200, { ok: true });
+    const c = { res, leagues }; clients.add(c);
+    req.on('close', () => { clients.delete(c); });
   },
   'POST /register/activity': async (req, res) => {
     const b = await readBody(req); const tok = clean(b.token, 200);
