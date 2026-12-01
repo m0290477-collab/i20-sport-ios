@@ -41,6 +41,9 @@ struct PreviewTab: View, Equatable {
             if game.sport.isTeamSport, game.competitors.count == 2 { StakesCard(game: game, detail: detail) }
             KeyPlayersCard(game: game, mc: mc, detail: detail, homeColor: homeColor, awayColor: awayColor)
             if let m = mc, !m.insights.isEmpty { InsightsCard(game: game, insights: m.insights) }
+            if game.sport == .soccer, let p = detail?.oddsProbs, p.count == 3 {
+                WinProb1X2Card(game: game, probs: p, homeColor: homeColor, awayColor: awayColor)
+            }
             // nba-gaps: the summary's injury lists (US sports — soccer uses the match centre's grids).
             if game.sport != .soccer, let injuries = detail?.injuries, !injuries.isEmpty {
                 InjuryListCard(game: game, injuries: injuries)

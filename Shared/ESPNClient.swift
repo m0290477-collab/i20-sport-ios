@@ -669,6 +669,16 @@ public struct ESPNClient: Sendable {
                               let w = j["winprobability"].array.compactMap { $0["homeWinPercentage"].double }
                               return w.isEmpty ? nil : w
                           }(),
+                          oddsProbs: {
+                              // Soccer gaps #9: the first complete 1X2 line in the summary's odds array.
+                              for o in j["odds"].array {
+                                  guard let h = o["homeTeamOdds"]["odds"]["value"].double, let d = o["drawOdds"]["value"].double,
+                                        let a = o["awayTeamOdds"]["odds"]["value"].double, h > 1, d > 1, a > 1 else { continue }
+                                  let ih = 1 / h, idr = 1 / d, ia = 1 / a, t = ih + idr + ia
+                                  return [ih / t, idr / t, ia / t]
+                              }
+                              return nil
+                          }(),
                           videos: {
                               let v: [VideoClip] = j["videos"].array.compactMap { x in
                                   guard let id = x["id"].string, let d = x["duration"].int, d <= 150 else { return nil }

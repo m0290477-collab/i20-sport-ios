@@ -294,6 +294,9 @@ public struct GameDetail: Codable, Hashable, Sendable {
     public var scorers: [String: [String]] // teamId -> ["S. Rodríguez 90+2'"]
     /// Home-team win probability (0…1) after each play, from ESPN `winprobability` (US sports).
     public var winProbability: [Double]? = nil
+    /// Soccer gaps #9: pre-match 1X2 probabilities (home, draw, away — normalized implied probabilities
+    /// from the summary's odds line; the provider is never named in the UI). Nil when no line exists.
+    public var oddsProbs: [Double]? = nil
     /// Short official clips listed in the game JSON (≤ 150 s), played inline.
     public var videos: [VideoClip]? = nil
     /// Recent form per team id, newest first: "WDLWW" (soccer `lastFiveGames`).

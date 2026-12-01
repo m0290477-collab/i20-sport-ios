@@ -595,6 +595,38 @@ struct ShotMapCard: View {
     }
 }
 
+/// Soccer gaps #9: the pre-match 1X2 line as a probability bar (home · draw · away), from the match
+/// summary's odds — percentages only, no odds and no provider name anywhere.
+struct WinProb1X2Card: View {
+    let game: Game
+    let probs: [Double]
+    let homeColor: Color
+    let awayColor: Color
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            V2CardHeader(symbol: "percent", tint: Color(red: 0.3, green: 0.55, blue: 1.0), title: L.s("Win probability"))
+            GeometryReader { g in
+                HStack(spacing: 3.0) {
+                    Capsule().fill(homeColor).frame(width: max(8, (g.size.width - 6) * probs[0]))
+                    Capsule().fill(Color.white.opacity(0.3)).frame(width: max(8, (g.size.width - 6) * probs[1]))
+                    Capsule().fill(awayColor)
+                }
+            }
+            .frame(height: 13.5)
+            HStack {
+                Text("\(game.home?.abbreviation ?? "") \(Int((probs[0] * 100).rounded()))%").foregroundStyle(DS.pearl)
+                Spacer()
+                Text("\(L.s("Draw")) \(Int((probs[1] * 100).rounded()))%").foregroundStyle(Theme.secondary)
+                Spacer()
+                Text("\(Int((probs[2] * 100).rounded()))% \(game.away?.abbreviation ?? "")").foregroundStyle(DS.pearl)
+            }
+            .font(.num(14.5, .heavy)).monospacedDigit()
+        }
+        .environment(\.layoutDirection, .leftToRight)
+        .card()
+    }
+}
+
 /// Build 18 (owner): win probability as one compact row inside Stats (no Win % tab): away % · mini line · home %.
 /// One Canvas pass per update.
 struct WinProbLine: View, Equatable {
