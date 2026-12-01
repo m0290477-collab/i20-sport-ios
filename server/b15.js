@@ -67,7 +67,7 @@ function make({ SITE, UA, log, dataDir = '/data' }) {
     const live = isLive(j);
     if (kind === 'summary') {
       const st = j.header?.competitions?.[0]?.status?.type?.state;
-      return live ? 2000 : st === 'post' ? 600000 : 60000;
+      return live ? 4000 : st === 'post' ? 600000 : 60000;
     }
     if (kind === 'standings') return 300000;
     if (kind.startsWith('teams')) return 900000;
@@ -125,7 +125,7 @@ function make({ SITE, UA, log, dataDir = '/data' }) {
     stats.seeded++;
   }
 
-  async function build(kind, league, q) {
+  async function build(kind, league, q, prev) {
     const qs = kind === 'summary' ? 'event=' + q.get('event') : ['dates', 'limit', 'groups', 'fixture'].filter((k) => q.get(k)).map((k) => k + '=' + encodeURIComponent(q.get(k))).join('&');
     const base = kind === 'standings' ? SITE.replace('/apis/site/v2/', '/apis/v2/') : SITE;
     const t0 = Date.now();
@@ -136,10 +136,12 @@ function make({ SITE, UA, log, dataDir = '/data' }) {
     if (!r.ok) { const e = new Error('HTTP ' + r.status); e.status = r.status; throw e; }
     const text = await r.text();
     stats.upstreamMs += Date.now() - t0;
+    const th = require('crypto').createHash('sha1').update(text).digest('base64');
+    if (prev && prev.th === th) { stats.reused = (stats.reused || 0) + 1; return { ...prev, at: Date.now() }; }
     const j = JSON.parse(text);
     const p = pack(j, Buffer.byteLength(text), (kind === 'scoreboard' || kind.endsWith('/schedule')) ? KEEP_SB : KEEP);
     stats.built++;
-    return { ...p, at: Date.now(), ttl: ttlFor(kind, q, j) };
+    return { ...p, th, at: Date.now(), ttl: ttlFor(kind, q, j) };
   }
 
   // Mirrored paths: site API scoreboard / summary / teams / team / schedule / roster, and the v2 standings.
@@ -156,7 +158,7 @@ function make({ SITE, UA, log, dataDir = '/data' }) {
     if (!e || Date.now() - e.at > e.ttl) {
       try {
         let f = inflight.get(k);
-        if (!f) { f = build(kind, league, q).finally(() => inflight.delete(k)); inflight.set(k, f); }
+        if (!f) { f = build(kind, league, q, e).finally(() => inflight.delete(k)); inflight.set(k, f); }
         e = await f; put(k, e);
       } catch (err) {
         stats.errors++;
