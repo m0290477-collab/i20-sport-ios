@@ -327,3 +327,65 @@ public enum LeagueCatalog {
 
     public static let defaultFollowed = ["soccer/eng.1", "soccer/esp.1", "soccer/uefa.champions", "basketball/nba"]
 }
+
+/// pop-order (owner, 2026-12-01): presentation order of clubs by GLOBAL popularity — the audits'
+/// follower ranking (CIES Football Observatory, May 2026, cross-checked in the 2026-12-01 audits).
+/// Ranked clubs come first: the world top 10 across leagues, then the club's own league list;
+/// every other club keeps alphabetical order after them. ORDER ONLY — the same clubs in the same
+/// lists; read solely by the sorts in ESPNClient.teams, DataStore's team-list installs, onboarding
+/// team search and the global search Teams section.
+public enum ClubPopularity {
+    /// World top 10 by combined followers (folded names), in order.
+    static let world: [String] = ["real madrid", "barcelona", "manchester united", "paris saint germain",
+                                  "manchester city", "liverpool", "bayern munich", "juventus", "chelsea", "arsenal"]
+    /// Ranked clubs per league (folded names), in popularity order.
+    static let leagues: [String: [String]] = [
+        "soccer/eng.1": ["manchester united", "manchester city", "liverpool", "chelsea", "arsenal", "tottenham hotspur"],
+        "soccer/esp.1": ["real madrid", "barcelona", "atletico madrid"],
+        "soccer/ita.1": ["juventus", "ac milan", "inter", "internazionale", "roma"],
+        "soccer/ger.1": ["bayern munich", "borussia dortmund"],
+        "soccer/fra.1": ["paris saint germain"],
+        "soccer/ksa.1": ["al nassr", "al hilal", "al ittihad", "al ahli"],
+        "soccer/fm.519": ["al ahly", "zamalek", "pyramids"],
+        "soccer/usa.1": ["inter miami"],
+        "basketball/nba": ["los angeles lakers", "golden state warriors", "chicago bulls", "cleveland cavaliers",
+                           "miami heat", "houston rockets", "boston celtics", "san antonio spurs"],
+        "football/nfl": ["dallas cowboys", "new england patriots", "philadelphia eagles", "kansas city chiefs",
+                         "pittsburgh steelers", "san francisco 49ers", "green bay packers"],
+        "baseball/mlb": ["new york yankees", "los angeles dodgers", "boston red sox", "chicago cubs",
+                         "toronto blue jays", "atlanta braves", "new york mets"],
+        "hockey/nhl": ["chicago blackhawks", "pittsburgh penguins", "boston bruins", "toronto maple leafs",
+                       "new york rangers", "montreal canadiens", "detroit red wings"],
+    ]
+
+    /// Same folding as SearchIndex.fold (kept local: the Shared layer cannot see the app layer).
+    static func fold(_ s: String) -> String {
+        var t = s.folding(options: [.diacriticInsensitive, .caseInsensitive, .widthInsensitive], locale: Locale(identifier: "en")).lowercased()
+        for (a, b) in [("ø", "o"), ("æ", "ae"), ("ß", "ss"), ("ł", "l"), ("đ", "d"), ("ı", "i")] { t = t.replacingOccurrences(of: a, with: b) }
+        let mapped = t.unicodeScalars.map { CharacterSet.alphanumerics.contains($0) ? Character($0) : " " }
+        return String(mapped).split(separator: " ").joined(separator: " ")
+    }
+
+    /// Index of the club in a ranked list, matching on whole words ("as roma" matches "roma",
+    /// "inter miami cf" matches "inter miami"); nil when the club is not ranked there.
+    private static func rank(of folded: String, in list: [String]) -> Int? {
+        let padded = " " + folded + " "
+        return list.firstIndex { padded.contains(" " + $0 + " ") }
+    }
+
+    /// Lower sorts earlier: world top 10 first, then the club's own league rank, unranked last.
+    public static func key(leagueKey: String, name: String) -> Int {
+        let f = fold(name)
+        if let w = rank(of: f, in: world) { return w }
+        if let l = leagues[leagueKey], let r = rank(of: f, in: l) { return 100 + r }
+        return Int.max
+    }
+
+    /// Popularity order for one league's team list; unranked clubs stay alphabetical after the ranked ones.
+    public static func sort(_ teams: [TeamInfo], leagueKey: String) -> [TeamInfo] {
+        teams.sorted { a, b in
+            let ka = key(leagueKey: leagueKey, name: a.name), kb = key(leagueKey: leagueKey, name: b.name)
+            return ka != kb ? ka < kb : a.name < b.name
+        }
+    }
+}

@@ -1647,8 +1647,9 @@ public struct ESPNClient: Sendable {
 
     public func teams(_ leagueKey: String) async throws -> [TeamInfo] {
         let j = try await getFast(leagueKey, "teams?limit=500")
-        return j["sports"][0]["leagues"][0]["teams"].array.map { Self.team($0["team"], leagueKey: leagueKey) }
-            .sorted { $0.name < $1.name }
+        // pop-order (2026-12-01): global club popularity first (ClubPopularity), the rest alphabetical.
+        return ClubPopularity.sort(j["sports"][0]["leagues"][0]["teams"].array.map { Self.team($0["team"], leagueKey: leagueKey) },
+                                   leagueKey: leagueKey)
     }
 
     /// Build 9: clubs the scoreboard publishes without a crest (rugby, cricket, …) get one through the relay,

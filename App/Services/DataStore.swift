@@ -484,7 +484,8 @@ final class DataStore {
     func loadTeams(_ league: String) async {
         let key = "tm|" + league
         if teams[league] == nil, let disk = await cache.read([TeamInfo].self, key: key) {
-            teams[league] = disk.value; fetchedAt[key] = disk.savedAt
+            // pop-order (2026-12-01): cached lists were stored alphabetically — present them in club-popularity order too.
+            teams[league] = ClubPopularity.sort(disk.value, leagueKey: league); fetchedAt[key] = disk.savedAt
         }
         guard Date().timeIntervalSince(fetchedAt[key] ?? .distantPast) > 7 * 86_400 else { return }
         await coalesce(key) { [api, cache] in
@@ -500,7 +501,7 @@ final class DataStore {
     func loadTeamsBatch(_ leagues: [String]) async {
         var add: [String: [TeamInfo]] = [:]
         for l in leagues where teams[l] == nil {
-            if let disk = await cache.read([TeamInfo].self, key: "tm|" + l) { add[l] = disk.value; fetchedAt["tm|" + l] = disk.savedAt }
+            if let disk = await cache.read([TeamInfo].self, key: "tm|" + l) { add[l] = ClubPopularity.sort(disk.value, leagueKey: l); fetchedAt["tm|" + l] = disk.savedAt }
         }
         if !add.isEmpty { teams.merge(add) { old, _ in old } }
         let stale = leagues.filter { Date().timeIntervalSince(fetchedAt["tm|" + $0] ?? .distantPast) > 7 * 86_400 }
