@@ -40,8 +40,12 @@ struct SearchView: View {
             let r = await Task.detached(priority: .userInitiated) { () -> Results in
                 var out = Results(key: q)
                 if q.count >= 2 {
-                    out.teams = Array(teams.values.lazy.flatMap { $0 }.filter {
+                    // pop-order (2026-12-01): global club popularity decides which 30 survive the cap.
+                    out.teams = Array(teams.values.flatMap { $0 }.filter {
                         $0.name.lowercased().contains(q) || $0.abbreviation.lowercased() == q || $0.shortName.lowercased().contains(q)
+                    }.sorted { a, b in
+                        let ka = ClubPopularity.key(leagueKey: a.leagueKey, name: a.name), kb = ClubPopularity.key(leagueKey: b.leagueKey, name: b.name)
+                        return ka != kb ? ka < kb : a.name < b.name
                     }.prefix(30))
                     var seen = Set<String>()
                     out.games = boards.flatMap(\.games).filter { g in g.competitors.contains { $0.name.lowercased().contains(q) } && seen.insert(g.id).inserted }
