@@ -146,21 +146,6 @@ struct SheetHeader: View {
     }
 }
 
-/// Red live pill: dot + minute / period. Static on purpose: a looping animation would keep the display
-/// pipeline busy for as long as a live game is on screen (battery + heat).
-struct LivePill: View {
-    let text: String
-    var size: CGFloat = 15.0
-    var breathing: Bool = false
-    var body: some View {
-        HStack(spacing: 4.5) {
-            LiveDot(size: size * 0.42, breathing: breathing)
-            Text(text).font(.num(size / DS.k, .bold)).foregroundStyle(DS.coralText).monospacedDigit()
-                .lineLimit(1).minimumScaleFactor(0.7)
-        }
-    }
-}
-
 // MARK: - Logos
 
 struct TeamLogo: View {
