@@ -28,17 +28,6 @@ enum B13Legacy {
 
 /// Build 14: `-legacy14 YES` (debug only) keeps build 13's neighbour warm-up on the game card (700 ms after rest, one
 /// after the other) for a before/after on paging in the same app.
-/// Build 14 (heat): `-legacyheat YES` (debug only) brings back the breathing live dot for a before/after.
-enum B14Heat {
-    @MainActor static var legacy: Bool {
-        #if DEBUG
-        UserDefaults.standard.bool(forKey: "legacyheat")
-        #else
-        false
-        #endif
-    }
-}
-
 /// Build 15: `-legacy15 YES` (debug only) runs build 14's section switch (screens torn down and rebuilt) for an A/B.
 /// Build 24 before/after switch: `-legacy24 YES` restores the build-22/23 pill glass morph, the single kept league
 /// page and the full-strength section colour, so one binary measures both.
