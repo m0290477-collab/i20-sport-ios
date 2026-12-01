@@ -492,7 +492,7 @@ struct MainShellScreen: View {
             guard case .league(let k) = m else { return }
             if keptLeague != k { keptLeague = k }
             var l = keptLeagues.filter { $0 != k }; l.append(k)
-            let cap = B24Legacy.on ? 1 : 4
+            let cap = B24Legacy.on ? 1 : 2   // b29 (hang hunt #2 item 9): Home + the last 2 leagues kept alive (was 4)
             if l.count > cap { l.removeFirst(l.count - cap) }
             if l != keptLeagues { keptLeagues = l }
         }
