@@ -5,37 +5,18 @@ import SwiftUI
 // line, pitch zone, probables and batting orders, golf's hole-by-hole cards, MMA's judges' cards
 // and fight log. Nothing here invents a value: a card exists only when its data arrived.
 
-/// Officials, attendance, broadcasts and record splits from the game summary (every sport whose
-/// summary carries them — the soccer match centre has its own card, this is the summary one).
-struct SummaryInfoCard: View {
+/// Home / away record splits from the scoreboard's own records (total first, then the splits) —
+/// the one part of the summary info the game-info card does not show. Officials, attendance,
+/// broadcasts and injuries ride the basketball round's cards (GameInfoCard, Preview injuries).
+struct RecordSplitsCard: View {
     let game: Game
-    let detail: GameDetail
     var body: some View {
-        let rows: [(String, String)] = {
-            var r: [(String, String)] = []
-            if let a = detail.attendance { r.append((L.s("Attendance"), a.formatted())) }
-            if let b = detail.broadcasts, !b.isEmpty { r.append((L.s("Broadcast"), b.joined(separator: ", "))) }
-            return r
-        }()
-        VStack(alignment: .leading, spacing: 10.5) {
-            V2CardHeader(symbol: "info.circle.fill", tint: Theme.secondary, title: L.s("Match info"))
-            ForEach(Array(rows.enumerated()), id: \.offset) { _, r in
-                HStack(alignment: .firstTextBaseline, spacing: 9) {
-                    Text(r.0).font(.rounded(13, .semibold)).foregroundStyle(Theme.tertiary).frame(width: 92, alignment: .leading)
-                    Text(r.1).font(.rounded(14.5, .medium)).fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 0)
-                }
-            }
-            if let offs = detail.officials, !offs.isEmpty {
-                Text(L.s("Officials")).font(.rounded(13, .semibold)).foregroundStyle(Theme.tertiary).padding(.top, 2)
-                ForEach(Array(offs.enumerated()), id: \.offset) { _, o in
-                    Text(o).font(.rounded(14.5, .medium))
-                }
-            }
+        VStack(alignment: .leading, spacing: 8) {
+            V2CardHeader(symbol: "chart.bar.fill", tint: Theme.secondary, title: L.s("Record splits"))
             ForEach(game.competitors) { c in
                 if let lines = c.recordLines, lines.count > 1 {
                     HStack(alignment: .firstTextBaseline, spacing: 9) {
-                        Text(c.displayShort).font(.rounded(13, .semibold)).foregroundStyle(Theme.tertiary).frame(width: 92, alignment: .leading)
+                        Text(c.displayShort).font(.rounded(13, .semibold)).foregroundStyle(Theme.tertiary).frame(width: 52, alignment: .leading)
                         Text(lines.enumerated().map { i, v in i == 0 ? v : (i == 1 ? L.s("Home") + " " + v : L.s("Away") + " " + v) }.joined(separator: " · "))
                             .font(.num(13.5, .medium)).monospacedDigit()
                         Spacer(minLength: 0)
@@ -46,45 +27,7 @@ struct SummaryInfoCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()
     }
-    /// The card renders only when the summary brought something for it.
-    static func hasContent(_ d: GameDetail?, game: Game) -> Bool {
-        guard let d else { return false }
-        return d.attendance != nil || (d.broadcasts?.isEmpty == false) || (d.officials?.isEmpty == false)
-            || game.competitors.contains { ($0.recordLines?.count ?? 0) > 1 }
-    }
-}
-
-/// The summary's own injury list, grouped by team: name, status, what it is, expected return.
-struct InjuriesCard: View {
-    let game: Game
-    let injuries: [GameInjury]
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10.5) {
-            V2CardHeader(symbol: "cross.case.fill", tint: Theme.live, title: L.s("Injuries"))
-            ForEach(game.competitors) { c in
-                let mine = injuries.filter { $0.teamId == c.id }
-                if !mine.isEmpty {
-                    HStack(spacing: 7.5) {
-                        TeamLogo(url: c.logoURL, size: 17, fallbackText: c.abbreviation)
-                        Text(c.displayName).font(.rounded(14.5, .bold))
-                    }
-                    ForEach(mine) { x in
-                        HStack(alignment: .firstTextBaseline, spacing: 9) {
-                            Text(x.name).font(.rounded(14.5, .medium)).lineLimit(1)
-                            Spacer(minLength: 6)
-                            VStack(alignment: .trailing, spacing: 1) {
-                                Text(x.status).font(.rounded(12.5, .bold)).foregroundStyle(Theme.live)
-                                Text([x.detail, x.returnDate.map { L.s("Back") + " " + $0 }].compactMap { $0 }.joined(separator: " · "))
-                                    .font(.rounded(12, .medium)).foregroundStyle(Theme.tertiary)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card()
-    }
+    static func hasContent(_ g: Game) -> Bool { g.competitors.contains { ($0.recordLines?.count ?? 0) > 1 } }
 }
 
 // MARK: - Hockey

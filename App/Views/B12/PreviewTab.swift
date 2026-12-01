@@ -25,6 +25,10 @@ struct PreviewTab: View, Equatable {
     var body: some View {
         VStack(spacing: 12.5) {
             KickoffCard(game: game, info: mc?.info)
+            // Rest-gaps (baseball): the probable starting pitchers, from the summary's own probables.
+            if game.sport == .baseball, let probs = detail?.probables, !probs.isEmpty {
+                ProbablesCard(game: game, probables: probs)
+            }
             if !game.sport.isTeamSport {
                 EmptyView()
             } else if mc != nil || detail != nil {

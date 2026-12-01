@@ -782,6 +782,9 @@ struct GameDetailView: View {
         default:
             // Build 10: head-to-head + form going in on every pre-match card, every team sport (opens on it).
             // Build 18: win probability is a compact line inside Stats (no Win % tab), no Moments tab.
+            if g.sport == .baseball {
+                return g.state == .pre ? [.preview, .h2h, .lineup, .stats, .box, .plays, .table] : [.stats, .lineup, .box, .plays, .h2h, .table]
+            }
             return g.state == .pre ? [.preview, .h2h, .stats, .box, .plays, .table] : [.stats, .box, .plays, .h2h, .table]
         }
     }
@@ -1416,6 +1419,19 @@ struct GameDetailView: View {
                     if !m.playerStats.isEmpty { PlayerStatsCard(game: g, mc: m, homeColor: homeColor, awayColor: awayColor) }
                 } else {
                     StatsTab(game: g, detail: detail, awayColor: awayColor, homeColor: homeColor, offline: store.isOffline)
+                    // Rest-gaps: the remaining sports' own surfaces, each only when its data arrived.
+                    if let d = detail, !hidden {
+                        if g.sport == .hockey {
+                            if HockeyShotMapCard.hasShots(d.plays) { HockeyShotMapCard(game: g, plays: d.plays, homeColor: homeColor, awayColor: awayColor) }
+                            if let ice = d.onIce, g.isLive { HockeyOnIceCard(game: g, onIce: ice) }
+                            if !d.plays.isEmpty { ShotsByPeriodCard(game: g, plays: d.plays) }
+                        }
+                        if g.sport == .baseball {
+                            if PitchZoneCard.hasPitches(d.plays) { PitchZoneCard(plays: d.plays) }
+                            if let ls = d.liveSituation, g.isLive { LiveSituationCard(situation: ls) }
+                        }
+                        if RecordSplitsCard.hasContent(g) { RecordSplitsCard(game: g) }
+                    }
                 }
                 if let i = mc?.info { MatchInfoCard(info: i, weather: mc?.weather, broadcast: g.broadcast, officials: mc?.officials ?? []) }
                 // nba-gaps: the shot chart from the plays' own coordinates (basketball, once the game starts).
@@ -1437,7 +1453,9 @@ struct GameDetailView: View {
             .highlightsPoll(g)   // b25: videos asked for even while no card shows
         case .plays: PlaysTab(game: g, plays: detail?.plays ?? [], detail: detail, awayColor: awayColor, homeColor: homeColor, hidden: hidden, names: detail?.athleteNames)
         case .lineup:
-            if g.sport == .rugby || g.sport == .rugbyLeague {
+            if g.sport == .baseball {
+                BattingOrderView(game: g, orders: detail?.battingOrders ?? [])
+            } else if g.sport == .rugby || g.sport == .rugbyLeague {
                 RugbyLineupCard(game: g, lineups: detail?.lineups ?? [])
             } else if let m = mc, let h = m.home, let a = m.away, h.starters.contains(where: { $0.x != nil }) {
                 LineupTabV3(game: g, home: h, away: a, potm: m.potmName, homeColor: homeColor, awayColor: awayColor, mc: m, espnLineups: detail?.lineups ?? []).equatable()
@@ -1626,8 +1644,11 @@ struct StatsTab: View {
     var body: some View {
         VStack(spacing: 12.5) {
             if game.state == .pre, let d = detail, !d.previousMeetings.isEmpty || d.form != nil { HeadToHeadCard(game: game, detail: d) }
-            if game.sport != .soccer, game.competitors.contains(where: { !$0.linescores.isEmpty }), !store.scoreHidden(game) { linescore }
-            if let stats = detail?.teamStats, !stats.isEmpty, !store.scoreHidden(game) {
+            if game.sport == .baseball, game.competitors.contains(where: { !$0.linescores.isEmpty }), !store.scoreHidden(game) { BaseballLineCard(game: game) }
+            else if game.sport != .soccer, game.competitors.contains(where: { !$0.linescores.isEmpty }), !store.scoreHidden(game) { linescore }
+            if let groups = detail?.statGroups, !groups.isEmpty, !store.scoreHidden(game) {
+                TeamStatGroupsCard(groups: groups, game: game, awayColor: awayColor, homeColor: homeColor)
+            } else if let stats = detail?.teamStats, !stats.isEmpty, !store.scoreHidden(game) {
                 VStack(spacing: 12.5) {
                     Text(L.s("Team Stats")).cardTitle()
                     // nba-gaps: every team stat the feed sends (25 in the NBA — the old 14 cap cut rushing /
@@ -1892,7 +1913,7 @@ struct PlaysTab: View {
         case .soccer:
             switch n { case 1: return L.s("1st Half"); case 2: return L.s("2nd Half"); case 3, 4: return L.s("Extra Time"); case 5: return L.s("Penalties"); default: return L.s("Match") }
         case .basketball, .football: return n > 4 ? L.s("Overtime") : L.f("Quarter %d", n)
-        case .hockey: return n > 3 ? L.s("Overtime") : L.f("Period %d", n)
+        case .hockey: return n >= 5 ? L.s("Shootout") : (n > 3 ? L.s("Overtime") : L.f("Period %d", n))
         case .baseball: return L.f("Inning %d", n)
         default:
             // Rest-gaps: the feed names the period ("Set" in volleyball/tennis-style formats) — use it.
@@ -1952,6 +1973,21 @@ struct PlaysTab: View {
                         Text(L.f("%d ft shot", Int(d.rounded()))).font(.rounded(12, .medium)).foregroundStyle(Theme.tertiary)
                     }
                     playMeta(p)
+                    // Rest-gaps: the play's own details the feed carries (pitch + count + runners + win%,
+                    // strength, penalty) — the rows were bare sentences before.
+                    if let pitch = p.pitch {
+                        HStack(spacing: 7) {
+                            Text(pitch).font(.num(12.5, .semibold)).foregroundStyle(Theme.secondary)
+                            if let cnt = p.count { Text("· " + cnt).font(.num(12.5, .semibold)).foregroundStyle(Theme.tertiary) }
+                            if let r = p.runners { Text("· " + r).font(.rounded(12.5, .medium)).foregroundStyle(Theme.tertiary).lineLimit(1) }
+                            Spacer(minLength: 0)
+                            if let wp = p.winPct { Text(L.f("Win %% %.0f", wp * 100)).font(.num(12, .semibold)).foregroundStyle(Theme.tertiary) }
+                        }
+                    }
+                    if let st = p.strength, st != "EV" {
+                        Text(st == "PP" ? L.s("Power play") : L.s("Short-handed")).font(.rounded(12, .bold)).foregroundStyle(Theme.gold)
+                    }
+                    if let pen = p.penalty { Text(pen).font(.rounded(12.5, .medium)).foregroundStyle(Theme.live) }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -2426,9 +2462,54 @@ struct ResultsTab: View {
     var body: some View {
         if game.sport == .tennis, game.competitors.count == 2 {
             TennisScoreCard(game: game, hidden: hidden)
+        } else if game.sport == .golf {
+            // Rest-gaps (golf): real tied positions, round strokes, the hole-by-hole card on tap.
+            GolfLeaderboard(game: game, hidden: hidden)
+        } else if game.sport == .mma {
+            mmaList
         } else {
             list
         }
+    }
+
+    /// Rest-gaps (MMA): the bout as the feed tells it — method + round/time under the winner,
+    /// the judges' cards labelled, the fight log counted. The bare judge totals never render.
+    private var mmaList: some View {
+        VStack(spacing: 12.5) {
+            VStack(spacing: 0) {
+                ForEach(game.competitors) { c in
+                    HStack(spacing: 9) {
+                        TeamLogo(url: c.headshotURL ?? c.logoURL, size: 26, fallbackText: c.abbreviation)
+                        VStack(alignment: .leading, spacing: 1) {
+                            HStack(spacing: 6) {
+                                Text(c.displayName).font(.subheadline.weight(c.isWinner == true ? .bold : .regular))
+                                if game.titleFight == true { Image(systemName: "medal.fill").font(.rounded(11, .regular)).foregroundStyle(Theme.gold) }
+                            }
+                            if let r = c.record { Text(r).font(.rounded(12, .regular)).foregroundStyle(Theme.tertiary) }
+                            if c.isWinner == true, let m = game.finishMethod, !hidden {
+                                Text(m + finishSuffix).font(.rounded(12.5, .semibold)).foregroundStyle(Theme.gold)
+                            }
+                        }
+                        Spacer()
+                        if c.isWinner == true, !hidden { Image(systemName: "trophy.fill").foregroundStyle(Theme.gold).font(.rounded(12, .regular)) }
+                    }
+                    .padding(.vertical, 7.5)
+                    Divider().overlay(Theme.hairline)
+                }
+                if let m = game.finishMethod, m == "Decision", let rounds = game.scheduledRounds, !hidden {
+                    Text(L.f("Went the full %d rounds", rounds)).font(.rounded(12.5, .medium)).foregroundStyle(Theme.tertiary).padding(.top, 6)
+                }
+            }
+            .card()
+            if !hidden, JudgesCard.hasCards(game) { JudgesCard(game: game) }
+            if !hidden, let log = game.fightLog, !log.isEmpty { FightLogCard(log: log) }
+        }
+    }
+    private var finishSuffix: String {
+        var parts: [String] = []
+        if let p = game.period { parts.append(L.f("Round %d", p)) }
+        if let clk = game.clock, !clk.isEmpty { parts.append(clk) }
+        return parts.isEmpty ? "" : " · " + parts.joined(separator: " · ")
     }
 
     private var list: some View {
