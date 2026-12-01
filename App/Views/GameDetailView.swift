@@ -545,7 +545,7 @@ enum DetailTab: String, Hashable {
         case .table: L.s("Table")
         case .series: L.s("Series")
         case .results: L.s("Results")
-        case .tracker: L.s("Pitch")
+        case .tracker: L.s("Live pitch")   // b30: reads as the live court
         }
     }
 }
@@ -751,9 +751,11 @@ struct GameDetailView: View {
             if g.state == .pre { return [.preview, .h2h, .lineup, .table] }   // build 12: Preview first   // v3 order: Summary · Stats · Lineups · Replay · H2H · Table, extras after
             // Build 18 (owner): no Replay tab (the goal replay sits in Summary), no Moments tab (Plays covers it).
             if g.state == .post { return [.facts, .stats, .lineup, .h2h, .table, .plays] }
-            // The live pitch needs momentum data: the tab appears once it has arrived, never as a stuck skeleton.
-            if mc?.momentum.isEmpty ?? true { return [.facts, .stats, .lineup, .h2h, .table, .plays] }
-            return [.facts, .stats, .lineup, .h2h, .table, .tracker, .plays]
+            // The live pitch needs real match data: the tab appears once any feed (momentum, shots or key events) has
+            // arrived, never as a stuck skeleton. Build 30: shots / events alone are enough (labelled "Partial data").
+            // It sits right after Summary so the live court is one swipe away.
+            if !LivePitchData.available(g, mc) { return [.facts, .stats, .lineup, .h2h, .table, .plays] }
+            return [.facts, .tracker, .stats, .lineup, .h2h, .table, .plays]
         default:
             // Build 10: head-to-head + form going in on every pre-match card, every team sport (opens on it).
             // Build 18: win probability is a compact line inside Stats (no Win % tab), no Moments tab.
@@ -1407,6 +1409,11 @@ extension GameDetailView {
             // Build 18 (owner): the on-device story when this phone writes one, otherwise the 30-second catch-up — never both.
             // Build 19 (owner, top priority): official highlight videos right at the top of a finished game's Summary.
             // Build 21: live and finished, with the shimmering "coming soon" slot until the upload is out.
+            // Build 30 (owner): a small live 2D pitch first on live soccer games (pressure zone, shots, key events), only
+            // from real match data; tap opens the Pitch tab.
+            if !hiddenNow, let m = mc, LivePitchData.available(g, m) {
+                LivePitchMini(game: g, mc: m, homeColor: homeColor, awayColor: awayColor) { tab = .tracker }
+            }
             if g.state != .pre, !hiddenNow { GameHighlightsCard(game: g, placeholder: false) }
             if g.state == .post, !hiddenNow { MatchStoryCard(game: g, detail: detail, mc: mc) }
             // Build 14 (owner item 3): "First win vs X since 2019", the winner's run.

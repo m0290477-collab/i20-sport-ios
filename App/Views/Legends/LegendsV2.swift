@@ -969,7 +969,7 @@ struct LegendProfileView: View {
                 }
             }
             if let o = openTrophy, let t = items.first(where: { $0.nameEn == o }), !t.years.isEmpty {
-                Text((L.isArabic ? t.nameAr : t.nameEn) + ": " + t.years).font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary)
+                Text(t.name + ": " + t.years).font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary)
                     .transition(.opacity)
             }
         }
@@ -1007,7 +1007,7 @@ struct LegendProfileView: View {
                     if i > 0 { Rectangle().fill(Theme.hairline).frame(height: 1) }
                     HStack(alignment: .top, spacing: 10.5) {
                         Image("trophy_medal").resizable().scaledToFit().frame(width: 23.5, height: 23.5)
-                        Text(L.isArabic ? r.ar : r.en).font(.rounded(15, .semibold)).fixedSize(horizontal: false, vertical: true)
+                        Text(r.text).font(.rounded(15, .semibold)).fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 0)
                     }
                     .padding(.vertical, 10)
@@ -1115,7 +1115,7 @@ struct TrophyTile: View {
                     Text("×\(item.count)").font(.rounded(13, .black)).foregroundStyle(.black)
                         .padding(.horizontal, 5.5).padding(.vertical, 2).background(Capsule().fill(HOF.gold)).offset(x: 9, y: -3.5)
                 }
-                Text(L.isArabic ? item.nameAr : item.nameEn).font(.rounded(12, .bold)).multilineTextAlignment(.center)
+                Text(item.name).font(.rounded(12, .bold)).multilineTextAlignment(.center)
                     .lineLimit(2, reservesSpace: true).frame(width: 93.5)
             }
             .padding(.vertical, 10.5).padding(.horizontal, 5.5)

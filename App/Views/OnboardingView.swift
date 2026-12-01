@@ -16,19 +16,21 @@ struct OnboardingView: View {
     var body: some View {
         ZStack {
             // Build 8: welcome → leagues → teams → favourite players. What is picked becomes Home.
+            // Build 30 (owner): Notifications is the last step, after players — which alerts you get (goals, line-ups,
+            // kick-off, full time, red cards) and for which favourites. Skip on an earlier step jumps to it.
             switch step {
             case 0:
                 welcome.transition(.asymmetric(insertion: .opacity, removal: .move(edge: .leading).combined(with: .opacity)))
             case 1:
-                LeaguePickStep(onBack: leaguesBack, onNext: { step = 2 }, onSkip: { finish() }).transition(.opacity)
+                LeaguePickStep(onBack: leaguesBack, onNext: { step = 2 }, onSkip: { step = 4 }).transition(.opacity)
             case 2:
-                TeamPickStep(onBack: { step = 1 }, onNext: { step = 3 }, onSkip: { finish() }).transition(.opacity)
+                TeamPickStep(onBack: { step = 1 }, onNext: { step = 3 }, onSkip: { step = 4 }).transition(.opacity)
             case 3:
-                // Build 22: Notifications (the permission prompt only on its Next). Upgrading users who never saw it
-                // get this step alone, once (startStep 3).
-                NotifPickStep(onBack: notifBack, onNext: afterNotif, onSkip: afterNotif).transition(.opacity)
+                PlayerPickStep(onBack: { step = 2 }, onNext: { step = 4 }, onSkip: { step = 4 }).transition(.opacity)
             default:
-                PlayerPickStep(onBack: { step = 3 }, onNext: { finish() }, onSkip: { finish() }).transition(.opacity)
+                // Build 22: Notifications (the permission prompt only on its Next). Upgrading users who never saw it
+                // get this step alone, once (startStep 4).
+                NotifPickStep(onBack: notifBack, onNext: { finish() }, onSkip: { finish() }).transition(.opacity)
             }
         }
         .animation(Theme.spring, value: step)
@@ -40,12 +42,11 @@ struct OnboardingView: View {
         #endif
     }
 
-    /// Build 22: after the Notifications step — players next, or done when it was shown on its own (upgrade).
+    /// Build 30: back from Notifications goes to players, except when the step was shown on its own (upgrade).
     private var notifBack: (() -> Void)? {
-        if startStep == 3 { return nil }
-        return { step = 2 }
+        if startStep >= 4 { return nil }
+        return { step = 3 }
     }
-    private func afterNotif() { if startStep == 3 { finish() } else { step = 4 } }
 
     /// Back from leagues goes to the welcome page only on a fresh install.
     private var leaguesBack: (() -> Void)? {

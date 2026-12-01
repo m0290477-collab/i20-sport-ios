@@ -132,6 +132,10 @@ struct TeamOverviewCards: View {
     let leagueKey: String
     let teamName: String
     let color: Color
+    /// Build 30: for the coach row (coach page header).
+    var teamLogo: URL? = nil
+    var colorHex: String? = nil
+    @State private var coach: TeamCoachStore.Coach?
     @Environment(DataStore.self) private var store
     @Environment(Router.self) private var router
     private var c: TeamCentre? { CentreStore.shared.team(leagueKey, teamName) }
@@ -139,6 +143,8 @@ struct TeamOverviewCards: View {
     var body: some View {
         VStack(spacing: 12.5) {
             if let c {
+                // Build 30 (owner rule): the head coach, opening the coach page by source id.
+                if let coach { TeamCoachRow(coach: coach, teamName: teamName, teamLogo: teamLogo, colorHex: colorHex) }
                 if !c.last10.isEmpty { form(c) }
                 if !c.upcoming.isEmpty { difficulty(c) }
                 news(c)
@@ -149,6 +155,43 @@ struct TeamOverviewCards: View {
             }
         }
         .task { await CentreStore.shared.loadTeam(leagueKey, name: teamName) }
+        // Build 30 (speed): the Overview's top scorer and injured / suspended players are read ahead like the squad
+        // (bounded, one at a time, after the tab settles, cancelled when the Overview leaves), so a tap opens with content.
+        .task(id: c?.fmTeamId ?? "") {
+            guard let id = c?.fmTeamId else { return }
+            if let known = TeamCoachStore.cache[id] { coach = known; return }
+            coach = await TeamCoachStore.coach(teamId: id)
+        }
+        .task(id: readAheadKey) {
+            guard let c, !readAheadKey.isEmpty else { return }
+            try? await Task.sleep(for: .milliseconds(600))
+            guard !Task.isCancelled else { return }
+            var refs: [PlayerRef] = []
+            if let id = c.topScorerId, let n = c.topScorerName, Self.isSourceId(id) { refs.append(playerRef(id: id, name: n, number: nil)) }
+            for p in c.injured {
+                if let id = rosterId(p, c), Self.isSourceId(id) { refs.append(playerRef(id: id, name: p.name, number: p.number)) }
+            }
+            await PlayerLoader.warm(refs, limit: 8)
+        }
+    }
+
+    private var readAheadKey: String {
+        guard let c else { return "" }
+        return (c.topScorerId ?? "") + "|" + c.injured.map(\.id).joined(separator: ",")
+    }
+
+    /// A free-data player id (digits only). Anything else is not an id a page can open.
+    static func isSourceId(_ id: String) -> Bool { !id.isEmpty && id.allSatisfy(\.isNumber) }
+
+    /// Build 19 (P0): the injury list's id is the roster id; fall back to the squad by name or shirt when it is missing.
+    private func rosterId(_ p: TeamNewsPlayer, _ c: TeamCentre) -> String? {
+        let rid = p.id.isEmpty ? (c.players.first(where: { $0.name == p.name || ($0.number != nil && $0.number == p.number) })?.id ?? "") : p.id
+        return rid.isEmpty ? nil : rid
+    }
+
+    private func playerRef(id: String, name: String, number: Int?) -> PlayerRef {
+        PlayerRef(leagueKey: leagueKey, athleteId: "fm" + id, name: name, fmId: id, photo: CentrePhoto.url(id), tint: color,
+                  team: teamName, shirt: number.map(String.init))
     }
 
     private func form(_ c: TeamCentre) -> some View {
@@ -223,10 +266,22 @@ struct TeamOverviewCards: View {
                 Text(L.s("Full squad available")).font(.rounded(15, .medium)).foregroundStyle(Theme.secondary)
             }
             ForEach(c.injured) { p in
-                // Build 19 (P0): the injury list's id is the roster id; fall back to the squad by name or shirt when it is missing.
-                let rid = p.id.isEmpty ? (c.players.first(where: { $0.name == p.name || ($0.number != nil && $0.number == p.number) })?.id ?? "") : p.id
+                // Build 30 (owner rule): a row opens the player's page by source id; a row without one is plain text.
+                let rid = rosterId(p, c) ?? ""
                 let photo = CentrePhoto.url(rid)
-                Button { router.push(PlayerRef(leagueKey: leagueKey, athleteId: "fm" + rid, name: p.name, fmId: rid.isEmpty ? nil : rid, photo: photo)) } label: {
+                if Self.isSourceId(rid) {
+                    Button { router.push(playerRef(id: rid, name: p.name, number: p.number)) } label: { injuredRow(p, photo: photo) }
+                        .buttonStyle(PressableRowStyle())
+                } else {
+                    injuredRow(p, photo: photo)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+    }
+
+    private func injuredRow(_ p: TeamNewsPlayer, photo: URL?) -> some View {
                 HStack(spacing: 9) {
                     CachedImage(urls: photo.map { [$0] } ?? [], contentMode: .fill, fillAlignment: .top) { Circle().fill(Color.white.opacity(0.08)) }
                         .frame(width: 32.5, height: 32.5).clipShape(Circle())
@@ -246,15 +301,19 @@ struct TeamOverviewCards: View {
                     Spacer()
                 }
                 .contentShape(Rectangle())
-                }
-                .buttonStyle(PressableRowStyle())
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card()
     }
 
-    private func topScorer(_ n: String, id: String?, goals: Int, assists: Int) -> some View {
+    /// Build 30: the top scorer opens his page by source id (plain card when the data has no id).
+    @ViewBuilder private func topScorer(_ n: String, id: String?, goals: Int, assists: Int) -> some View {
+        if let id, Self.isSourceId(id) {
+            Button { router.push(playerRef(id: id, name: n, number: nil)) } label: { topScorerCard(n, id: id, goals: goals, assists: assists) }
+                .buttonStyle(PressableRowStyle())
+        } else {
+            topScorerCard(n, id: id, goals: goals, assists: assists)
+        }
+    }
+
+    private func topScorerCard(_ n: String, id: String?, goals: Int, assists: Int) -> some View {
         HStack(spacing: 10.5) {
             CachedImage(urls: CentrePhoto.url(id).map { [$0] } ?? [], contentMode: .fill, fillAlignment: .top) { Circle().fill(color.opacity(0.4)) }
                 .frame(width: 46.5, height: 46.5).clipShape(Circle())
@@ -267,6 +326,7 @@ struct TeamOverviewCards: View {
             VStack(spacing: 0) { Text("\(assists)").font(.rounded(26, .heavy)); Text(L.s("Assists")).font(.rounded(11, .semibold)).foregroundStyle(Theme.secondary) }
         }
         .monospacedDigit()
+        .contentShape(Rectangle())
         .card(tint: color)
     }
 

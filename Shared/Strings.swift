@@ -16,6 +16,7 @@ public enum L {
     /// One table per language (Shared/StringsAr.swift, Shared/Strings24.swift). English is the key itself; a key a
     /// table lacks falls back to English.
     public static func s(_ key: String) -> String {
+        if let v = b30(key) { return v }
         if let v = b25(key) { return v }
         switch language.resolved {
         case .arabic: return ar[key] ?? key
@@ -31,6 +32,16 @@ public enum L {
         switch language.resolved {
         case .arabic: ar; case .turkish: tr; case .french: fr; case .spanish: es
         default: en
+        }
+    }
+
+    /// Build 30: a data string carried as en + ar fields plus a tr / fr / es map (legends data). A missing
+    /// translation falls back to English, never to another language.
+    public static func tx(_ en: String, _ ar: String, _ t: [String: String]?) -> String {
+        switch language.resolved {
+        case .arabic: return ar.isEmpty ? en : ar
+        case .turkish, .french, .spanish: return t?[code] ?? en
+        default: return en
         }
     }
 

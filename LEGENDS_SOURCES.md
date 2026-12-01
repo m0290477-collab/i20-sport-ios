@@ -4,6 +4,7 @@ Every list is the top 10 exactly as the opened article gives it (ties keep the a
 Each list shows a tappable line in the app: "Ranking: <publication, year> · Stats: <site>" that opens the article URL below.
 
 Cricket, rugby and cycling are not shown in build 25: no specialist magazine publishes a usable all-time top 10 (see the end of this file).
+Build 30 (owner-approved): Cricket and Rugby are back with the lists below (top 5 each); cycling stays hidden.
 
 ## soccer · men
 - Publication: **FourFourTwo**, last updated July 6, 2026 — "Ranked! The 100 best football players of all time"
@@ -30,7 +31,7 @@ Cricket, rugby and cycling are not shown in build 25: no specialist magazine pub
   3. Christine Sinclair
   4. Heidi Mohr
   5. Michelle Akers
-  6. Sun Yat-sen
+  6. Sun Wen
   7. Birgit Prinz
   8. Anja Mittag
   9. Heidi Støre
@@ -625,10 +626,39 @@ Cricket, rugby and cycling are not shown in build 25: no specialist magazine pub
   •. Yelena Isinbayeva — Pole vault · 106 pts
   •. Sabine Braun — Heptathlon · 102 pts
 
+## cricket · men (build 30)
+- Publication: **Wisden Cricketers' Almanack**, 2000 edition — "Wisden Cricketers of the Century" (100-member panel, five votes each; shown in vote order)
+- URL: https://en.wikipedia.org/w/index.php?oldid=1364737527
+- Shown on league pages: cricket/8044, cricket/20921
+- Ranked: yes (vote order) · Stats: Wikipedia
+  1. Don Bradman
+  2. Garfield Sobers
+  3. Jack Hobbs
+  4. Shane Warne
+  5. Viv Richards
+
+## rugby · men (build 30)
+- Publication: **Radio Times**, published 23 February 2023 — "Best rugby players of all time ranked" (top 5 of its 10)
+- URL: https://www.radiotimes.com/tv/sport/rugby-union/best-rugby-players-all-time/
+- Shown on league pages: every rugby league in the catalogue
+- Ranked: yes · Stats: Wikipedia
+  1. Jonah Lomu
+  2. Richie McCaw
+  3. Dan Carter
+  4. Jonny Wilkinson
+  5. Brian O'Driscoll
+
+Facts for these ten (bio, career, trophy cabinet, numbers, records, signature moments, epithets where documented) come from
+English Wikipedia revisions read on 2026-12-01 (each legend's `wiki` link); generator Scripts/legends_b30_cricket_rugby.py.
+Photos (Wikimedia Commons, free licences): Bradman (Sam Hood / Begoon · CC BY-SA 3.0 au), Sobers (The Madras · CC BY 3.0),
+Hobbs (unknown · public domain), Warne (Tourism Victoria · CC BY 2.0), Richards (Pamri · public domain), Lomu (Bjorn Bednarek ·
+CC BY-SA 2.0), McCaw and Carter (NZ Government, Office of the Governor-General · CC BY 4.0), Wilkinson (Stefano Delfrate ·
+CC BY-SA 4.0), O'Driscoll (Paul Walsh · CC BY 2.0).
+
 ## Not shown (flagged for the owner)
 
-- **Cricket** — Wisden publishes no all-time top 10. Its only all-time selection is the five Wisden Cricketers of the Century (Wisden Cricketers' Almanack 2000: Don Bradman, Garfield Sobers, Jack Hobbs, Shane Warne, Viv Richards); its 2025–26 all-time lists are role-and-format ICC rating lists (e.g. T20I all-rounders, 4 Mar 2026). Options: show the Wisden five (selection, 2000), or one Wisden role list per format.
-- **Rugby** — Rugby World has no numbered all-time list. "Who are the greatest rugby union players of all time?" (Ciara Fern, 27 May 2025) reviews World Rugby Player of the Year winners, unranked; its Top 50 (Nov 2026) ranks current players only. Options: show the POTY-winners article as a selection, or the 2026 Top 50 labelled "best right now".
+- **Cricket** (shown again from build 30 with the Wisden five) — Wisden publishes no all-time top 10. Its only all-time selection is the five Wisden Cricketers of the Century (Wisden Cricketers' Almanack 2000: Don Bradman, Garfield Sobers, Jack Hobbs, Shane Warne, Viv Richards); its 2025–26 all-time lists are role-and-format ICC rating lists (e.g. T20I all-rounders, 4 Mar 2026). Options: show the Wisden five (selection, 2000), or one Wisden role list per format.
+- **Rugby** (shown again from build 30 with Radio Times 2023, top 5) — Rugby World has no numbered all-time list. "Who are the greatest rugby union players of all time?" (Ciara Fern, 27 May 2025) reviews World Rugby Player of the Year winners, unranked; its Top 50 (Nov 2026) ranks current players only. Options: show the POTY-winners article as a selection, or the 2026 Top 50 labelled "best right now".
 - **Cycling** — Procycling magazine is defunct; Cycling Weekly's "Who is the greatest cyclist of all time?" (18 Oct 2023) is four editors' picks, not a ranking; Cyclingnews only ranks sprinters (2024). ProCyclingStats' all-time ranking (data, not a magazine) sits behind a bot check.
 
 ## Photos (Wikimedia Commons, free licences)
@@ -648,7 +678,7 @@ Cricket, rugby and cycling are not shown in build 25: no specialist magazine pub
 - Christine Sinclair: [Robin Glover · CC BY 4.0](https://commons.wikimedia.org/wiki/File:Christine_Sinclair_2016_(3x4_cropped).jpg)
 - Heidi Mohr: no free photo on Wikimedia Commons (initial shown)
 - Michelle Akers: [Bryan Berlin · CC BY-SA 4.0](https://commons.wikimedia.org/wiki/File:Michelle_Akers_USWNT_v_Colombia_Mar_7_2026-54_(cropped).jpg)
-- Sun Yat-sen: [上海波尔照相馆 · Public domain](https://commons.wikimedia.org/wiki/File:孙中山肖像.jpg)
+- Sun Wen: no free photo on Wikimedia Commons / Wikidata (initial shown). Build 30 fix: the entry had carried Sun Yat-sen (the politician) by mistake.
 - Birgit Prinz: [El Loko · CC BY 4.0](https://commons.wikimedia.org/wiki/File:Birgit_Prinz_20180519_(cropped).jpg)
 - Anja Mittag: [EL Loko · CC BY 4.0](https://commons.wikimedia.org/wiki/File:Anja_Mittag_20181101_02_(cropped).jpg)
 - Heidi Støre: no free photo on Wikimedia Commons (initial shown)

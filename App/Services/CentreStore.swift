@@ -103,6 +103,8 @@ struct TeamCentre: Codable, Hashable {
     var trophies: [TeamTrophy]? = nil
     /// Build 15: the club's moves in / out (relay, from the free data).
     var transfers: [TeamTransfer]? = nil
+    /// Build 30: the club's free-data team id (same id space as coach / player / club pages), from /mc/team.
+    var fmTeamId: String? = nil
 
     var goalsFor: Int { last10.reduce(0) { $0 + $1.gf } }
     var goalsAgainst: Int { last10.reduce(0) { $0 + $1.ga } }
@@ -189,6 +191,7 @@ final class CentreStore {
                                 fee: t["fee"].double, free: t["free"].bool ?? false, loan: t["loan"].bool ?? false,
                                 until: t["until"].string)
         }
+        c.fmTeamId = j["teamId"].string.flatMap { $0.isEmpty ? nil : $0 }
         fetchedAt[k] = Date()
         if teams[id] != c { teams[id] = c }
         await DiskCache.shared.write(c, key: k)

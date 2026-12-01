@@ -1,3 +1,20 @@
+# Build 30 (coded 2026-12-01 on b24, compile-checked only, not released)
+- Live pitch: the game page's Pitch tab is now "Live pitch" (right after Summary) and a small live pitch sits on top of a
+  live soccer game's Summary (tap → tab). Drawn only from the relay's match data: pressure zone + attack arrow + pressure
+  strip from momentum, real shot positions (last 10 min bright, goals ringed gold), a 0–90' key-events line (goals,
+  cards, VAR, shot ticks), shots / on target / xG per side. Shown once ANY feed exists; a "Partial data" chip + a line
+  naming what the match sends when momentum, shots or events are missing. No ball-tracking feed exists → never claimed.
+- Onboarding: welcome → leagues → teams → players → Notifications (last). New "Alerts you get": Goals, Line-ups,
+  Kick-off, Full time, Red cards, wired to prefs.alertKinds / prefs.lineupAlerts (same as Settings → Alerts); system
+  default sound only. Skip on leagues/teams/players jumps to Notifications. Upgraders who never saw it: startStep 4.
+- Speed / links: team Overview reads ahead its top scorer + injured/suspended players (PlayerLoader.warm, 8, after 0.6 s);
+  top scorer card opens his page by source id; injury rows without an id are plain text; club Overview shows the head
+  coach from relay /pp/team?id=<free-data team id> (mc/team teamId) and opens the coach page by that id. US-sport
+  coaches are not shown (no coach page exists for that id space).
+- Legends: Cricket (Wisden Cricketers of the Century, 2000: Bradman, Sobers, Hobbs, Warne, Richards) and Rugby (Radio
+  Times 2023 top 5: Lomu, McCaw, Carter, Wilkinson, O'Driscoll) with epithets, trophy cabinet, records, moments, career,
+  numbers in all 5 languages (legend data now carries tr/fr/es maps). Fixed: women's #6 "Sun Yat-sen" → Sun Wen.
+
 # i20 Sport — backlog (next release)
 
 ## Build 7 (2026-11-28) — shipped in one release build

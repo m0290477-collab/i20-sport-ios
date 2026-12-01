@@ -105,7 +105,7 @@ struct TeamPageView: View {
                                 // fixture difficulty, top scorer, honours, headlines and the ground.
                                 nextMatchCard
                                 TeamVideosCard(leagueKey: ref.leagueKey, teamName: n, teamId: ref.teamId)
-                                TeamOverviewCards(leagueKey: ref.leagueKey, teamName: n, color: color)
+                                TeamOverviewCards(leagueKey: ref.leagueKey, teamName: n, color: color, teamLogo: page?.team.logoURL ?? seed?.logoURL, colorHex: page?.team.colorHex ?? seed?.colorHex)
                                 NewsCard(leagueKey: ref.leagueKey, names: [n])
                                 stadiumCard
                             }

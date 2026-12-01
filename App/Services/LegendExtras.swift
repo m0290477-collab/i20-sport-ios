@@ -3,7 +3,7 @@ import Foundation
 /// Editorial extras for legends: widely documented nicknames, positions, signature moments (year + one
 /// line) and rivalry context. Only facts that are well established; anything not listed stays hidden.
 enum LegendExtras {
-    struct Moment: Hashable { let year: Int; let en: String; let ar: String; var text: String { L.isArabic ? ar : en } }
+    struct Moment: Hashable { let year: Int; let en: String; let ar: String; var t: [String: String]? = nil; var text: String { L.tx(en, ar, t) } }
 
     static let epithet: [String: (en: String, ar: String)] = [
         "messi": ("La Pulga", "البرغوث"), "ronaldo": ("CR7", "CR7"), "pele": ("O Rei", "الملك"),
@@ -179,11 +179,19 @@ enum LegendExtras {
 }
 
 extension Legend {
-    var epithet: String? { LegendExtras.epithet[id].map { L.isArabic ? $0.ar : $0.en } ?? (L.isArabic ? nicknameAr : nicknameEn) }
-    var positionText: String? { LegendExtras.position[id].map { L.isArabic ? $0.ar : $0.en } ?? (L.isArabic ? positionAr : positionEn) }
-    var moments: [LegendExtras.Moment] { LegendExtras.moments[id] ?? (signatureMoments ?? []).map { .init(year: $0.year, en: $0.en, ar: $0.ar) } }
+    var epithet: String? {
+        if let e = LegendExtras.epithet[id] { return L.isArabic ? e.ar : e.en }
+        if L.isArabic { return nicknameAr }
+        return nicknameEn.map { L.tx($0, $0, nicknameT) }
+    }
+    var positionText: String? {
+        if let e = LegendExtras.position[id] { return L.isArabic ? e.ar : e.en }
+        if L.isArabic { return positionAr }
+        return positionEn.map { L.tx($0, $0, positionT) }
+    }
+    var moments: [LegendExtras.Moment] { LegendExtras.moments[id] ?? (signatureMoments ?? []).map { .init(year: $0.year, en: $0.en, ar: $0.ar, t: $0.t) } }
     var flagURL: URL? { LegendExtras.flagURL(country) ?? flagCode.flatMap { URL(string: "https://a.espncdn.com/i/teamlogos/countries/500/\($0).png") } }
-    var countryName: String { L.isArabic ? countryAr : country }
+    var countryName: String { L.tx(country, countryAr, countryT) }
 
     /// Career span from the career path ("1956–1977"; active careers end with "–").
     var era: (start: Int, end: Int?)? {
@@ -217,6 +225,15 @@ enum TrophyArt {
     static func image(for name: String, sport: String) -> String {
         let n = name.lowercased()
         if n.contains("world cup") && sport == "soccer" { return "trophy_worldcup" }
+        // Build 30: cricket / rugby — our own generic cup for their world cups, medal for halls of fame, golden ball
+        // for the player-of-the-year style awards, continental art for European club cups, league art for leagues.
+        if sport == "cricket" || sport == "rugby" {
+            if n.contains("hall of fame") || n.contains("knight") || n.contains("commonwealth") { return "trophy_medal" }
+            if n.contains("of the year") || n.contains("of the century") || n.contains("of the decade") || n.contains("player of the tournament") { return "trophy_goldenball" }
+            if n.contains("heineken") || n.contains("champions cup") { return "trophy_continental" }
+            if n.contains("super rugby") || n.contains("top 14") || n.contains("premier league") || n.contains("pro12") || n.contains("county") { return "trophy_league" }
+            return "trophy_cup"
+        }
         if n.contains("olympic") { return "trophy_medal" }
         if n.contains("stanley") { return "trophy_hockeycup" }
         if n.contains("super bowl") { return "trophy_footballtrophy" }

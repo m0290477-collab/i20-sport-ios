@@ -324,7 +324,7 @@ struct PlayerPickStep: View {
 
     var body: some View {
         let q = query.trimmingCharacters(in: .whitespaces)
-        OnboardStepChrome(step: 4, title: L.s("Favourite players"), subtitle: L.s("Get an alert when they score, see red, or get their rating at full time."),
+        OnboardStepChrome(step: 3, title: L.s("Favourite players"), subtitle: L.s("Get an alert when they score, see red, or get their rating at full time."),
                           count: store.prefs.followedPlayers.count, nextTitle: L.s("Done"), query: $query, prompt: L.s("Search any player"),
                           onBack: onBack, onSkip: onSkip, onNext: onNext) {
             if q.count < 2 {

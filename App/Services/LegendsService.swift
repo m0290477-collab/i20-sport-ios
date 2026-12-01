@@ -33,7 +33,9 @@ struct LegendList: Codable, Hashable, Identifiable {
     var fallbackEn: String? = nil
     var statsSite: String? = nil
     var entries: [Entry]
-    var title: String { L.isArabic ? titleAr : titleEn }
+    /// Build 30: the title in tr / fr / es (en / ar above).
+    var titleT: [String: String]? = nil
+    var title: String { L.tx(titleEn, titleAr, titleT) }
     var genderName: String { gender == "women" ? L.s("Women") : L.s("Men") }
     /// "Ranking: FourFourTwo, 2026 · Stats: NHL Stats" (unranked lists say "Selected, no order").
     var sourceLine: String {
@@ -51,17 +53,21 @@ struct LegendSport: Codable, Hashable, Identifiable {
     /// Build 24 (owner): the published list each sport's legends come from (top 5 in its order, or "selected by").
     var sourceEn: String? = nil; var sourceAr: String? = nil; var sourceUrl: String? = nil; var ranked: Bool? = nil
     var source: String? { L.isArabic ? (sourceAr ?? sourceEn) : sourceEn }
+    /// Build 30: the sport name in tr / fr / es.
+    var t: [String: String]? = nil
     /// "Ranking: FIFA Player of the Century (2000)" / "Selected by Wisden …".
     var sourceLine: String? { source.map { ranked == false ? L.f("Selected by %@", $0) : L.f("Ranking: %@", $0) } }
-    var name: String { L.isArabic ? ar : en }
+    var name: String { L.tx(en, ar, t) }
 }
 
 /// A category chip (or region chip). `basis` says which honours order the legends inside it.
 struct LegendCategory: Codable, Hashable, Identifiable {
     var id: String; var en: String; var ar: String
     var basisEn: String? = nil; var basisAr: String? = nil
-    var name: String { L.isArabic ? ar : en }
-    var basis: String? { L.isArabic ? basisAr : basisEn }
+    /// Build 30: tr / fr / es.
+    var t: [String: String]? = nil; var basisT: [String: String]? = nil
+    var name: String { L.tx(en, ar, t) }
+    var basis: String? { basisEn.map { L.tx($0, basisAr ?? $0, basisT) } }
 }
 
 /// One honour count that justifies a legend's rank inside its category (e.g. World Cups 3).
@@ -69,7 +75,7 @@ struct RankStat: Codable, Hashable { var key: String; var labelEn: String; var l
     var label: String { L.isArabic ? labelAr : labelEn } }
 
 /// A dated signature moment carried in the JSON (year + one line).
-struct SignatureMoment: Codable, Hashable { var year: Int; var en: String; var ar: String }
+struct SignatureMoment: Codable, Hashable { var year: Int; var en: String; var ar: String; var t: [String: String]? = nil }
 
 struct SourceRef: Codable, Hashable { var name: String; var url: String }
 
@@ -107,7 +113,9 @@ struct LegendStat: Codable, Hashable, Identifiable {
     /// Set at runtime when a live source replaced the documented base.
     var liveFrom: String?
 
-    var label: String { L.isArabic ? labelAr : labelEn }
+    /// Build 30: the label in tr / fr / es.
+    var labelT: [String: String]? = nil
+    var label: String { L.tx(labelEn, labelAr, labelT) }
 
     /// Exact display: integers with grouping, rates with their natural precision. Never "900+".
     var display: String {
@@ -127,11 +135,14 @@ struct LegendStat: Codable, Hashable, Identifiable {
     }
 }
 
-struct TitleItem: Codable, Hashable { var nameEn: String; var nameAr: String; var count: Int; var years: String }
-struct TitleGroup: Codable, Hashable { var groupEn: String; var groupAr: String; var items: [TitleItem] }
+struct TitleItem: Codable, Hashable { var nameEn: String; var nameAr: String; var count: Int; var years: String
+    var t: [String: String]? = nil
+    var name: String { L.tx(nameEn, nameAr, t) } }
+struct TitleGroup: Codable, Hashable { var groupEn: String; var groupAr: String; var items: [TitleItem]; var t: [String: String]? = nil }
 struct CareerStep: Codable, Hashable { var years: String; var team: String }
-struct RecordLine: Codable, Hashable { var en: String; var ar: String }
-struct Milestone: Codable, Hashable { var date: String; var en: String; var ar: String; var text: String { L.isArabic ? ar : en } }
+struct RecordLine: Codable, Hashable { var en: String; var ar: String; var t: [String: String]? = nil
+    var text: String { L.tx(en, ar, t) } }
+struct Milestone: Codable, Hashable { var date: String; var en: String; var ar: String; var t: [String: String]? = nil; var text: String { L.tx(en, ar, t) } }
 
 struct LiveConfig: Codable, Hashable {
     var provider: String                  // nhl | mlb | espnNBA | espnSoccer
@@ -183,9 +194,12 @@ struct Legend: Codable, Hashable, Identifiable {
     var flagCode: String? = nil          // ESPN country code for the flag when the country is not in LegendExtras.flagCode
     /// Build 25: the name in all 5 app languages (Wikidata labels; en/ar as curated).
     var names: [String: String]? = nil
+    /// Build 30 (cricket / rugby): bio, country, epithet and position in tr / fr / es (en / ar in the fields above).
+    var bioT: [String: String]? = nil; var countryT: [String: String]? = nil
+    var nicknameT: [String: String]? = nil; var positionT: [String: String]? = nil
 
     var name: String { names?[L.code] ?? (L.isArabic ? nameAr : nameEn) }
-    var bio: String { L.isArabic ? bioAr : bioEn }
+    var bio: String { L.tx(bioEn, bioAr, bioT) }
     var isLiving: Bool { died == nil }
 
     func stat(_ key: String) -> LegendStat? { stats.first { $0.key == key } }
@@ -299,7 +313,7 @@ final class LegendsStore {
     }
     /// Lists that are the sport's own (shown on the Legends home); the rest belong to league pages.
     func isSportLevel(_ l: LegendList) -> Bool { l.leagues.isEmpty || Self.sportLevelIds.contains(l.id) }
-    static let sportLevelIds: Set<String> = ["soccer-men", "soccer-women", "nba", "wnba", "nfl", "nhl", "mlb", "tennis-men", "tennis-women", "f1", "mma", "golf-men", "golf-women"]
+    static let sportLevelIds: Set<String> = ["soccer-men", "soccer-women", "nba", "wnba", "nfl", "nhl", "mlb", "tennis-men", "tennis-women", "f1", "mma", "golf-men", "golf-women", "cricket-men", "rugby-men"]   // b30: + cricket, rugby
     /// A league page's list: its own list, else the sport-level list of the same gender (women's leagues → women's list).
     func list(forLeague key: String) -> LegendList? {
         if let own = lists.first(where: { $0.leagues.contains(key) }) { return own }
@@ -483,7 +497,7 @@ final class LegendsStore {
         var titleYears: [Int: Int] = [:]
         for g in l.titles { for t in g.items {
             let ys = years(t.years)
-            for y in Set(ys) where y > 1850 { titleYears[y, default: 0] += 1; byYear[y, default: []].append("🏆 " + (L.isArabic ? t.nameAr : t.nameEn)) }
+            for y in Set(ys) where y > 1850 { titleYears[y, default: 0] += 1; byYear[y, default: []].append("🏆 " + t.name) }
         } }
         for m in l.milestones ?? [] { if let y = Int(m.date.prefix(4)) { byYear[y, default: []].append("★ " + m.text) } }
         if let y = Int(l.born.prefix(4)) { byYear[y, default: []].insert(L.s("Born"), at: 0) }

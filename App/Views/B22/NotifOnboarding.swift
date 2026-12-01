@@ -19,10 +19,95 @@ struct NotifPickStep: View {
 
     private enum Kind { case match, news, videos }
 
+    /// Build 30 (owner): what the alerts are about, picked once here and wired to the same settings as
+    /// Settings → Alerts (alert kinds sent to our server; line-ups = the "Lineups are out" smart alert). Every push uses
+    /// the phone's standard notification sound — no custom sounds.
+    enum AlertType: String, CaseIterable, Identifiable {
+        case goals, lineups, kickoff, fulltime, red
+        var id: String { rawValue }
+        /// The alert kinds this switch covers (all sports where the same moment exists). Line-ups is a separate flag.
+        var kinds: [String] {
+            switch self {
+            case .goals: return ["soccer.goal", "hockey.goal"]
+            case .lineups: return []
+            case .kickoff: return ["soccer.kickoff", "basketball.start", "racing.start", "mma.start", "boxing.start"]
+            case .fulltime: return ["soccer.fulltime", "basketball.final", "football.final", "hockey.final", "baseball.final",
+                                    "tennis.match", "racing.finish", "mma.result", "boxing.result"]
+            case .red: return ["soccer.red"]
+            }
+        }
+        var title: String {
+            switch self {
+            case .goals: L.s("Goals"); case .lineups: L.s("Line-ups"); case .kickoff: L.s("Kick-off")
+            case .fulltime: L.s("Full time"); case .red: L.s("Red cards")
+            }
+        }
+        var subtitle: String {
+            switch self {
+            case .goals: L.s("Scorer, minute and score")
+            case .lineups: L.s("About an hour before your teams play")
+            case .kickoff: L.s("When the match starts")
+            case .fulltime: L.s("The final score")
+            case .red: L.s("Player and minute")
+            }
+        }
+        var symbol: String {
+            switch self {
+            case .goals: "soccerball"; case .lineups: "person.3.fill"; case .kickoff: "flag.fill"
+            case .fulltime: "flag.checkered"; case .red: "rectangle.portrait.fill"
+            }
+        }
+        var tint: Color {
+            switch self {
+            case .goals: Theme.brand; case .lineups: DS.sky; case .kickoff: Color.white.opacity(0.75)
+            case .fulltime: Color.white.opacity(0.75); case .red: Theme.live
+            }
+        }
+    }
+
+    private func typeOn(_ t: AlertType) -> Bool {
+        if t == .lineups { return store.prefs.lineupAlerts }
+        return t.kinds.contains { store.prefs.alertKinds.contains($0) }
+    }
+    private func setType(_ t: AlertType, _ on: Bool) {
+        Haptics.select()
+        if t == .lineups { store.prefs.lineupAlerts = on; return }
+        var k = store.prefs.alertKinds
+        for x in t.kinds { if on { k.insert(x) } else { k.remove(x) } }
+        store.prefs.alertKinds = k
+    }
+
+    @ViewBuilder private var typeSection: some View {
+        OnboardSection(title: L.s("Alerts you get"))
+        VStack(spacing: 0) {
+            ForEach(Array(AlertType.allCases.enumerated()), id: \.element) { i, t in
+                if i > 0 { RowDivider() }
+                HStack(spacing: 10.5) {
+                    I20Icon(t.symbol, size: 14, weight: .bold).foregroundStyle(t.tint)
+                        .frame(width: 30, height: 30)
+                        .background(RoundedRectangle(cornerRadius: 8.5, style: .continuous).fill(t.tint.opacity(0.16)))
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(t.title).font(.rounded(16, .semibold)).lineLimit(1)
+                        Text(t.subtitle).font(.rounded(12.5, .medium)).foregroundStyle(Theme.secondary).lineLimit(2)
+                    }
+                    Spacer(minLength: 6)
+                    Toggle("", isOn: Binding(get: { typeOn(t) }, set: { setType(t, $0) }))
+                        .labelsHidden()
+                        .accessibilityLabel(t.title)
+                }
+                .padding(.horizontal, 12.5).padding(.vertical, 10)
+            }
+        }
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.white.opacity(0.05)))
+        Text(L.s("Alerts use your phone's standard notification sound."))
+            .font(.rounded(12.5, .medium)).foregroundStyle(Theme.tertiary)
+            .padding(.top, 6).padding(.horizontal, 4)
+    }
+
     var body: some View {
         let p = store.prefs
         let leagues = p.followedLeagues.compactMap(LeagueCatalog.league)
-        OnboardStepChrome(step: 3, title: L.s("Notifications"), subtitle: L.s("Choose what you want for your favourites"),
+        OnboardStepChrome(step: 4, title: L.s("Notifications"), subtitle: L.s("Choose what you want for your favourites"),
                           count: 0, nextTitle: L.s("Next"), query: $query, prompt: "",
                           onBack: onBack, onSkip: onSkip, onNext: next,
                           showsSearch: false, footer: L.s("You can change this later in Settings")) {
@@ -41,6 +126,7 @@ struct NotifPickStep: View {
                 .buttonStyle(.plain)
                 .padding(.top, 8)
             }
+            typeSection
             if p.followedTeams.isEmpty && leagues.isEmpty {
                 Text(L.s("Follow a team, league or player to choose its alerts."))
                     .font(.rounded(15, .medium)).foregroundStyle(Theme.secondary).frame(maxWidth: .infinity).padding(.vertical, 30)
@@ -126,7 +212,11 @@ struct NotifPickStep: View {
         guard !asking else { return }
         let p = store.prefs
         let ids = p.followedTeams.map { $0.leagueKey + "#" + $0.teamId } + p.followedLeagues
-        let anyOn = ids.contains { id in [Kind.match, .news, .videos].contains { isOn($0, id) } }
+        // Build 30: match alerts count only when at least one alert type is on; news / videos count on their own.
+        let anyType = AlertType.allCases.contains { typeOn($0) }
+        let anyMatch = anyType && ids.contains { isOn(.match, $0) }
+        let anyMedia = ids.contains { id in isOn(.news, id) || isOn(.videos, id) }
+        let anyOn = anyMatch || anyMedia
         guard anyOn else { onNext(); return }
         asking = true
         Task { @MainActor in

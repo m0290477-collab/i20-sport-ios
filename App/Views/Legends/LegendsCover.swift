@@ -64,6 +64,8 @@ enum LegendPalette {
         case "athletics": return "B5591D"
         case "swimming": return "0F628F"
         case "gymnastics": return "5E2C8A"
+        case "cricket": return "1D5C63"      // build 30
+        case "rugby": return "6B5421"
         default: return "4A4F55"
         }
     }

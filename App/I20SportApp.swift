@@ -53,7 +53,7 @@ struct I20SportApp: App {
                     #endif
                     if !store.prefs.onboarded { router.onboardingStart = 0; router.showOnboarding = true }   // first launch: welcome, then pick teams
                     else if store.prefs.needsOnboardingUpgrade { router.onboardingStart = 1; router.showOnboarding = true }   // upgrade: once, pre-filled, Skip
-                    else if !store.prefs.notifOnboarded { router.onboardingStart = 3; router.showOnboarding = true }   // build 22: the Notifications step once
+                    else if !store.prefs.notifOnboarded { router.onboardingStart = 4; router.showOnboarding = true }   // build 22: the Notifications step once (b30: step 4)
                     if let u = deepLink.url { deepLink.url = nil; handle(u) }
                     // Build 9: non-critical launch work waits until the first frames (and the gate) are done.
                     #if DEBUG
