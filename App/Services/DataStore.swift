@@ -445,7 +445,11 @@ final class DataStore {
         await coalesce(key) { [api, cache] in
             guard ESPNClient.summarySupported(game.leagueKey) || game.leagueKey == "racing/f1" else { return }   // rest-gaps: ditto — the page renders from the board
             let d: GameDetail
-            if game.leagueKey == "racing/f1" {
+            if game.leagueKey == "lacrosse/pll" {
+                // lacrosse-gaps: the ESPN summary is a shell — merge the league's own box score in.
+                guard let ld = await api.lacrosseDetail(game) else { await MainActor.run { self.failures += 1 }; return }
+                d = ld
+            } else if game.leagueKey == "racing/f1" {
                 // racing-gaps: no ESPN summary exists — the detail is the relay's OpenF1/Jolpica join.
                 guard let rd = await api.racingDetail(game) else { await MainActor.run { self.failures += 1 }; return }
                 d = rd

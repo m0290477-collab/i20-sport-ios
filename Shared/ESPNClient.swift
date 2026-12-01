@@ -970,6 +970,56 @@ public struct ESPNClient: Sendable {
     }
 
 
+    // MARK: - PLL detail (lacrosse-gaps)
+
+    /// ESPN's PLL summary is an empty shell; the league's own stats API (via the relay's
+    /// /x/pll/box join — start time + team code) carries the real box score and team stats.
+    /// Starts from the ordinary summary and fills what it lacks; any failure keeps the summary.
+    public func lacrosseDetail(_ game: Game) async -> GameDetail? {
+        guard var detail = try? await summary(game.leagueKey, eventId: game.eventId, base: game) else { return nil }
+        let iso = ISO8601DateFormatter()
+        let q = "x/pll/box?date=\(iso.string(from: game.date))&home=\(game.home?.abbreviation ?? "")&away=\(game.away?.abbreviation ?? "")"
+        guard let url = URL(string: RelayHost.base + q),
+              let (data, resp) = try? await URLSession.shared.data(from: url),
+              (resp as? HTTPURLResponse)?.statusCode == 200, let j = try? J(data: data) else { return detail }
+        func teamId(_ code: String) -> String? { game.competitors.first { $0.abbreviation == code }?.id }
+        if detail.boxScore.isEmpty {
+            var tables: [BoxScoreTable] = []
+            for (code, rows) in j["players"].dictionary {
+                guard let tid = teamId(code) else { continue }
+                let rs: [BoxScoreRow] = rows.array.map { r in
+                    let fo = (r["foW"].int ?? 0) + (r["foL"].int ?? 0)
+                    return BoxScoreRow(id: r["name"].string ?? "", name: r["name"].string ?? "",
+                                       values: [String(r["points"].int ?? 0), String(r["g1"].int ?? 0), String(r["g2"].int ?? 0),
+                                                String(r["assists"].int ?? 0), String(r["shots"].int ?? 0), String(r["gb"].int ?? 0),
+                                                fo > 0 ? "\(r["foW"].int ?? 0)-\(r["foL"].int ?? 0)" : "–",
+                                                (r["saves"].int ?? 0) > 0 ? String(r["saves"].int ?? 0) : "–"])
+                }
+                if !rs.isEmpty { tables.append(BoxScoreTable(id: "pll\(code)", teamId: tid, title: "Box score", labels: ["PTS", "G", "2PT", "A", "SH", "GB", "FO", "SV"], rows: rs)) }
+            }
+            if !tables.isEmpty { detail.boxScore = tables }
+        }
+        if detail.teamStats.isEmpty, let home = game.home, let away = game.away {
+            func tv(_ code: String, _ key: String) -> (String, Double)? {
+                let t = j["teams"][code]
+                if let d = t[key].double { return (key == "faceoffPct" ? "\(Int((d * 100).rounded()))%" : "\(Int(d))", key == "faceoffPct" ? d * 100 : d) }
+                if let i = t[key].int { return ("\(i)", Double(i)) }
+                return nil
+            }
+            let defs: [(String, String)] = [("goals", "Goals"), ("assists", "Assists"), ("groundBalls", "Ground balls"),
+                                            ("faceoffPct", "Faceoff %"), ("clears", "Clears"), ("powerPlayGoals", "Power-play goals"),
+                                            ("causedTurnovers", "Caused turnovers"), ("turnovers", "Turnovers")]
+            var pairs: [TeamStat] = []
+            for (key, label) in defs {
+                guard let h = tv(home.abbreviation, key), let a = tv(away.abbreviation, key) else { continue }
+                pairs.append(TeamStat(key: key, label: label, away: a.0, home: h.0, awayValue: a.1, homeValue: h.1))
+            }
+            if !pairs.isEmpty { detail.teamStats = pairs }
+        }
+        return detail
+    }
+
+
     // MARK: - Cricket (rest-gaps)
 
     /// Everything the cricket summary carries that the generic parser never looks at: ball-by-ball
