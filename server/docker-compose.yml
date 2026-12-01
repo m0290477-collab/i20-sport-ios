@@ -10,11 +10,11 @@ services:
     volumes:
       - ./data:/data
       - ./secrets:/secrets:ro      # put AuthKey_XXXX.p8 here when APNs is enabled
-    mem_limit: 384m
-    memswap_limit: 384m
+    mem_limit: 1g
+    memswap_limit: 1g
     cpus: 1.5
     environment:
-      - NODE_OPTIONS=--max-old-space-size=288
+      - NODE_OPTIONS=--max-old-space-size=768
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8787/health"]
       interval: 30s
