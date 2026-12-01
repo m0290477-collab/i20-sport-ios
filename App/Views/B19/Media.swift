@@ -154,7 +154,7 @@ final class MediaStore {
 struct GameHighlightsCard: View {
     let game: Game
     /// Draw the "coming soon" slot while nothing is found (false = hide, as before).
-    var placeholder: Bool = true
+    var placeholder: Bool = false   // b24: never a "coming soon" slot
     var inTab: Bool = false
     @State private var media = MediaStore.shared
     var body: some View {

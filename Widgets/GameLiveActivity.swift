@@ -21,10 +21,11 @@ struct GameLiveActivity: Widget {
             } compactLeading: {
                 // Build 24 (owner IMG_9043): score on the left, the period + clock in full on the right.
                 HStack(spacing: 4) {
-                    laLogo(sides.left, 18)
+                    // Build 24 QA: one crest only, so a three-digit NBA score fits the narrow leading slot.
+                    laLogo(sides.left, 16)
                     (laScore(sides.left.score, s.hidden) + Text("-") + laScore(sides.right.score, s.hidden))
-                        .font(.system(size: 15, weight: .heavy, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
-                    laLogo(sides.right, 18)
+                        .font(.system(size: 14, weight: .heavy, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+                        .fixedSize()
                 }
             } compactTrailing: {
                 if s.isLive && !s.hidden {

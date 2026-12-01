@@ -251,10 +251,20 @@ struct LAPreviewScreen: View {
                         .padding(.horizontal, 12)
                     Text("Dynamic Island (compact)").font(.rounded(12, .regular)).foregroundStyle(.white.opacity(0.5)).padding(.top, 18)
                     let sides = laSides(attrs, state)
+                    // Mirrors the real compact regions (Widgets/GameLiveActivity.swift): crest + "98-113" | clock.
                     HStack {
-                        HStack(spacing: 4) { laLogo(sides.left, 18); laScore(sides.left.score, state.hidden).font(.system(size: 15, weight: .heavy, design: .rounded)) }
+                        HStack(spacing: 4) {
+                            laLogo(sides.left, 16)
+                            (laScore(sides.left.score, state.hidden) + Text("-") + laScore(sides.right.score, state.hidden))
+                                .font(.system(size: 14, weight: .heavy, design: .rounded)).monospacedDigit().lineLimit(1).fixedSize()
+                        }
                         Spacer()
-                        HStack(spacing: 4) { laScore(sides.right.score, state.hidden).font(.system(size: 15, weight: .heavy, design: .rounded)); laLogo(sides.right, 18) }
+                        if state.isLive && !state.hidden {
+                            LAClock(state: state, size: 13, league: attrs.leagueKey).foregroundStyle(LAGameBody.mint).frame(maxWidth: 64)
+                        } else {
+                            Text(state.isFinal ? "FT" : LAClock.compact(state.status, league: attrs.leagueKey))
+                                .font(.system(size: 13, weight: .bold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.5).frame(maxWidth: 64)
+                        }
                     }
                     .foregroundStyle(.white).padding(.horizontal, 14).frame(width: 250, height: 37)
                     .background(Capsule().fill(.black))

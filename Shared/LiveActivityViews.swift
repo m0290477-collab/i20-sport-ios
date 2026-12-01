@@ -182,9 +182,13 @@ struct LAGameBody: View {
         }
     }
 
+    /// Build 24 QA (NBA 98–113 read "98  1…" on the Lock Screen): a score is never cut. When either side has three
+    /// digits both scores step down together, and a score keeps its full width (the names under the crests give way).
     private func score(_ s: String) -> some View {
-        laScore(s, state.hidden).font(.system(size: scoreSize, weight: .heavy, design: .rounded)).monospacedDigit()
-            .foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.6)
+        let sides = laSides(attrs, state)
+        let wide = max(sides.left.score.count, sides.right.score.count) >= 3
+        return laScore(s, state.hidden).font(.system(size: scoreSize * (wide ? 0.74 : 1), weight: .heavy, design: .rounded)).monospacedDigit()
+            .foregroundStyle(.white).lineLimit(1).fixedSize(horizontal: true, vertical: false).layoutPriority(3)
     }
 
     private func team(_ s: LASide, star: HorizontalEdge) -> some View {
@@ -200,7 +204,7 @@ struct LAGameBody: View {
                     .offset(x: star == .leading ? -8 : 8, y: 0)
             }
         }
-        .frame(width: max(crest + 22, 72))
+        .frame(width: max(crest + 10, 54))
     }
 }
 

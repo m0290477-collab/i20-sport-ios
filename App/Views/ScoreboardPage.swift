@@ -408,7 +408,7 @@ struct ScoreboardPage: View {
             // Build 24 (owner IMG_9045): a list that spans several days gets a header per day ("Tomorrow · Tue, Dec 1")
             // and each day a gently alternating tint; rows then show the time only. Local time zone.
             let days = DayGroups.indices(games)
-            let grouped = (day == .upcoming || day == .yesterday) && Set(days).count > 1
+            let grouped = (day == .upcoming || day == .yesterday) && !games.isEmpty   // b24 QA: one-day lists (UCL Tue) get their header too
             ForEach(Array(games.enumerated()), id: \.element.id) { i, g in
                 VStack(spacing: 0) {
                     if grouped, i == 0 || days[i] != days[i - 1] {
