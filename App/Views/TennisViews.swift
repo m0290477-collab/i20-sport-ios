@@ -19,6 +19,43 @@ enum TennisGrid {
         if let d = Double(v) { return String(Int(d)) }
         return v
     }
+
+    // Rest-gaps: derivations the feed supports but the page never showed.
+    /// "RET" / "WO" for the player who did not finish (the status detail carries the word).
+    static func endBadge(_ g: Game, _ i: Int) -> String? {
+        guard g.state == .post, g.competitors.indices.contains(i), g.competitors[i].isWinner != true else { return nil }
+        let d = (g.statusDetail ?? "").lowercased()
+        if d.contains("walkover") { return "WO" }
+        if d.contains("retir") { return "RET" }
+        return nil
+    }
+    /// Best-of from the sets evidence: a 4th set played, or 3 sets won, means five; a finished
+    /// two-set win means three. Anything else stays unlabelled rather than guessed.
+    static func bestOf(_ g: Game) -> String? {
+        let sets = g.competitors.map(\.linescores.count).max() ?? 0
+        if sets >= 4 { return L.s("Best of 5") }
+        if g.state == .post, let w = g.competitors.first(where: { $0.isWinner == true }) {
+            let won = (0..<sets).filter { s in g.competitors.firstIndex(of: w).map { wonSet(g, $0, s) } ?? false }.count
+            if won >= 3 { return L.s("Best of 5") }
+            if won == 2 { return L.s("Best of 3") }
+        }
+        return nil
+    }
+    /// The official-style sentence: "Sinner def. Alcaraz 6-4, 3-6, 7-6(4)".
+    static func sentence(_ g: Game) -> String? {
+        guard g.state == .post, g.competitors.count == 2,
+              let wi = g.competitors.firstIndex(where: { $0.isWinner == true }) else { return nil }
+        let w = g.competitors[wi], l = g.competitors[1 - wi]
+        let sets = (0..<TennisGrid.setCount(g)).map { s -> String in
+            let wg = games(w.linescores[safe: s] ?? ""), lg = games(l.linescores[safe: s] ?? "")
+            var t = wg + "-" + lg
+            if let tb = l.tiebreaks?[safe: s], !tb.isEmpty, wonSet(g, wi, s), Int(wg) == 7 { t += "(" + tb + ")" }
+            return t
+        }.filter { !$0.hasPrefix("-") }
+        guard !sets.isEmpty else { return nil }
+        let badge = endBadge(g, 1 - wi).map { " · " + $0 } ?? ""
+        return (w.pairName ?? w.name) + " " + L.s("def.") + " " + (l.pairName ?? l.name) + " " + sets.joined(separator: ", ") + badge
+    }
 }
 
 /// Flags for a singles player (one) or a doubles pair (two, stacked).
@@ -86,7 +123,7 @@ struct TennisRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6.0) {
             HStack(spacing: 5.5) {
-                Text(game.note ?? "").font(.rounded(13, .bold)).foregroundStyle(Theme.tertiary).lineLimit(1)
+                Text([game.roundName, game.note].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")).font(.rounded(13, .bold)).foregroundStyle(Theme.tertiary).lineLimit(1)
                 Spacer(minLength: 8)
                 if game.isLive { Circle().fill(Theme.live).frame(width: 5.5, height: 5.5) }
                 Text(game.state == .pre ? GameText.dayTime(game.date) : GameText.status(game))
@@ -97,11 +134,16 @@ struct TennisRow: View {
             ForEach(Array(game.competitors.prefix(2).enumerated()), id: \.offset) { i, c in
                 HStack(spacing: 7.5) {
                     TennisFlags(c: c)
+                    // Rest-gaps: the live serve dot — the feed's own `possession` flag on the server.
+                    if game.isLive, c.serving == true, !hidden {
+                        Circle().fill(Theme.gold).frame(width: 7, height: 7).accessibilityLabel(Text(L.s("Serving")))
+                    }
                     Text(c.pairName ?? c.shortName)
                         .font(.rounded(16, (hidden ? ResultTone.plain : GameText.tone(c, in: game)).weight(.medium)))
                         .foregroundStyle(.white)
                         .lineLimit(1).minimumScaleFactor(0.75).truncationMode(.tail)
                     if let s = c.seed, !s.isEmpty { Text("(\(s))").font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary).fixedSize() }
+                    if let b = TennisGrid.endBadge(game, i), !hidden { Text(b).font(.rounded(11, .heavy)).foregroundStyle(Theme.live).fixedSize() }
                     Spacer(minLength: 6)
                     if game.state != .pre {
                         if hidden {
@@ -133,6 +175,15 @@ struct TennisScoreCard: View {
     let hidden: Bool
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
+            // Rest-gaps: round + court + best-of, from the competition's own fields.
+            if game.roundName != nil || game.venueCourt != nil || TennisGrid.bestOf(game) != nil {
+                HStack(spacing: 7) {
+                    if let r = game.roundName { Text(r).font(.rounded(13.5, .bold)).foregroundStyle(Theme.gold) }
+                    if let c = game.venueCourt { Text(c).font(.rounded(13, .medium)).foregroundStyle(Theme.tertiary) }
+                    Spacer(minLength: 0)
+                    if let bo = TennisGrid.bestOf(game) { Text(bo).font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary) }
+                }
+            }
             HStack(spacing: 7.5) {
                 Text(game.note ?? "").font(.rounded(14, .bold)).foregroundStyle(Theme.secondary).lineLimit(1)
                 Spacer(minLength: 6)
@@ -148,8 +199,14 @@ struct TennisScoreCard: View {
             ForEach(Array(game.competitors.prefix(2).enumerated()), id: \.offset) { i, c in
                 HStack(spacing: 9) {
                     TennisFlags(c: c, width: 25.5)
+                    if game.isLive, c.serving == true, !hidden {
+                        Circle().fill(Theme.gold).frame(width: 7.5, height: 7.5).accessibilityLabel(Text(L.s("Serving")))
+                    }
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(c.pairName ?? c.name).font(.rounded(17, (hidden ? ResultTone.plain : GameText.tone(c, in: game)).weight(.semibold))).lineLimit(1).minimumScaleFactor(0.7)
+                        HStack(spacing: 6) {
+                            Text(c.pairName ?? c.name).font(.rounded(17, (hidden ? ResultTone.plain : GameText.tone(c, in: game)).weight(.semibold))).lineLimit(1).minimumScaleFactor(0.7)
+                            if let b = TennisGrid.endBadge(game, i), !hidden { Text(b).font(.rounded(11.5, .heavy)).foregroundStyle(Theme.live).fixedSize() }
+                        }
                         if c.pairName != nil { Text(c.name).font(.rounded(12, .medium)).foregroundStyle(Theme.tertiary).lineLimit(1).minimumScaleFactor(0.7) }
                     }
                     Spacer(minLength: 6)
@@ -161,6 +218,10 @@ struct TennisScoreCard: View {
                     .frame(width: 12.5)
                 }
                 .opacity((hidden ? ResultTone.plain : GameText.tone(c, in: game)).opacity)
+            }
+            // Rest-gaps: the official-style result sentence under a finished match.
+            if !hidden, let sent = TennisGrid.sentence(game) {
+                Text(sent).font(.rounded(13.5, .medium)).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
         .environment(\.layoutDirection, .leftToRight)
