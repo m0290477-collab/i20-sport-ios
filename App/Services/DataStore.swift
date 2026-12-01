@@ -376,7 +376,12 @@ final class DataStore {
         }
         guard let d = try? await api.summary(game.leagueKey, eventId: game.eventId, base: game) else { return }
         warmDetails[game.id] = (d, Date())
-        if warmDetails.count > 12 { warmDetails = warmDetails.filter { $0.key == game.id } }
+        if warmDetails.count > 12 {
+            // Perf-rocket: trim the stalest read-aheads instead of wiping all but one — the wipe threw away the
+            // neighbours the pager had just fetched whenever a 13th game was warmed, so the next swipe paid a
+            // fresh summary load instead of promoting the warmed copy.
+            for (k, _) in warmDetails.sorted(by: { $0.value.1 < $1.value.1 }).prefix(warmDetails.count - 12) { warmDetails[k] = nil }
+        }
         await cache.write(d, key: key)
     }
 
