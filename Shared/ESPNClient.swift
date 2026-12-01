@@ -90,7 +90,7 @@ public struct ESPNClient: Sendable {
         func usable() -> Bool { Date() >= downUntil }
         func etag(_ u: String) -> String? { etags[u] }
         func ok(_ u: String, etag: String?) { if let etag { etags[u] = etag }; if etags.count > 400 { etags.removeAll() } }
-        func fail() { downUntil = Date().addingTimeInterval(300)   // build 29: 5 min (was 1) }
+        func fail() { downUntil = Date().addingTimeInterval(300) }   // build 29: 5 min (was 1)
     }
     static let gate = FastGate()
 
