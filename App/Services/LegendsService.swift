@@ -274,14 +274,14 @@ final class LegendsStore {
         }
         guard !prefetched else { return }
         prefetched = true
-        for s in Set(all.map(\.sport)) { heroes += ranked(sport: s).prefix(3) }
+        // b25c: only the carousel's heroes at 960 px (each sport's top 3 show as 330 px list faces, prefetched below).
         var seen = Set<String>()
         // Build 25 (owner: light images): heroes at 960 px, list faces at 330 px (a 70 pt card × 3), never the originals,
         // and only the first legends of each list (the rest load as they scroll in).
         let big = heroes.filter { seen.insert($0.id).inserted }.compactMap { $0.photo.url(forPixel: 960) }
         ImageCache.warm(big, maxPixel: 960)
         var seenURL = Set<URL>()
-        let firsts = (file?.lists ?? []).filter { isSportLevel($0) }.flatMap { $0.entries.prefix(4) }
+        let firsts = (file?.lists ?? []).filter { isSportLevel($0) }.prefix(4).flatMap { $0.entries.prefix(4) }   // b25c: the lists on the first screens only
             .compactMap { legends[$0.id]?.photo.url(forPixel: 330) }.filter { seenURL.insert($0).inserted }
         ImageCache.warm(firsts, maxPixel: 330)
     }

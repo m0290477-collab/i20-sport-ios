@@ -2,8 +2,8 @@ import SwiftUI
 import UIKit
 
 /// One toast for the whole app (Home, game page, sheets). It is drawn in its own pass-through window above
-/// every sheet and cover. Build 9: it drops in at the TOP, just under the 58 pt header, on the side of the button
-/// that triggered it (header buttons sit on the trailing side), never moves content and disappears after 1.8 s.
+/// every sheet and cover. Build 25: it rises at the BOTTOM, centred (Build 9-24 dropped it under the header, where it
+/// covered the day picker), never moves content and disappears after 1.8 s.
 @MainActor
 @Observable
 final class ToastCenter {
@@ -56,16 +56,19 @@ private final class PassThroughWindow: UIWindow {
 
 private struct ToastOverlay: View {
     var body: some View {
+        // Build 25 (owner IMG_9058: a toast under the header sat on the day picker and hid "Today"): every toast now
+        // rises from the BOTTOM, centred, above the home indicator and clear of the weak-connection pill (28.5 pt + 9),
+        // so it never covers the header, the day picker or a pinned tab strip, in any of the 5 languages.
         VStack {
-            if let t = ToastCenter.shared.item {
-                ToastView(text: t.text, symbol: t.symbol, compact: t.anchor != .center)
-                    .id(t.id)
-                    .frame(maxWidth: .infinity, alignment: t.anchor == .center ? .center : (t.anchor == .leading ? .leading : .trailing))
-                    .padding(.horizontal, 10.5)
-                    .transition(.opacity.combined(with: .move(edge: .top)).combined(with: .scale(scale: 0.96, anchor: .top)))
-                    .padding(.top, 54)   // under the 58 pt header bar
-            }
             Spacer()
+            if let t = ToastCenter.shared.item {
+                ToastView(text: t.text, symbol: t.symbol, compact: false)
+                    .id(t.id)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .padding(.horizontal, 10.5)
+                    .transition(.opacity.combined(with: .move(edge: .bottom)).combined(with: .scale(scale: 0.96, anchor: .bottom)))
+                    .padding(.bottom, 46)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .allowsHitTesting(false)

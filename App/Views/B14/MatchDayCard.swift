@@ -11,7 +11,10 @@ import SwiftUI
 enum FeaturedPick {
     @MainActor static func pick(store: DataStore) -> Game? {
         let leagues = store.prefs.homeLeagues
-        let games = leagues.flatMap { store.games($0, .today) }.filter { $0.sport.isTeamSport && $0.competitors.count == 2 }
+        // b25c (QA: a US night game still live after midnight in the phone's zone sits on yesterday's list — it was
+        // never featured): live games from yesterday's lists count too.
+        let games = (leagues.flatMap { store.games($0, .today) } + leagues.flatMap { store.games($0, .yesterday) }.filter(\.isLive))
+            .filter { $0.sport.isTeamSport && $0.competitors.count == 2 }
         let followed = Set(store.prefs.followedTeams.map { $0.leagueKey + "#" + $0.teamId })
         let mine: (Game) -> Bool = { g in g.competitors.contains { followed.contains(g.leagueKey + "#" + $0.id) } }
         let rank: (Game) -> Int = { leagues.firstIndex(of: $0.leagueKey) ?? 99 }

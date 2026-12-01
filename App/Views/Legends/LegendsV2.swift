@@ -90,7 +90,11 @@ struct GradedPortrait: View {
             .task(id: legend.id + "#\(px)") {
                 // Build 25 (owner: light images): the Wikimedia thumbnail sized to this frame (× screen scale), not the
                 // 1200 px copy for every 70 pt list face; decoded off the main thread by the shared cache.
-                let p = max(120, min(1280, Int(need.rounded(.up))))
+                // Build 25c (speed table: Legends cold = 223 requests / 21.9 MB): the decode size snaps to the same
+                // size steps the prefetch uses (330 px list faces, 960 px heroes), so a prefetched copy is reused from
+                // disk instead of fetched a second time at a slightly different size; heroes stop at 960 px.
+                let raw = max(120, min(960, Int(need.rounded(.up))))
+                let p = [120, 250, 330, 500, 960].first { $0 >= raw } ?? 960
                 guard let u = legend.photo.url(forPixel: p) else { return }
                 if let hit = ImageCache.shared.cached(u, maxPixel: p) { img = hit; return }
                 if let x = await ImageCache.shared.image(u, maxPixel: p) { withAnimation(.easeInOut(duration: 0.2)) { img = x } }
@@ -415,7 +419,7 @@ struct EraTimeline: View {
                                     Button { open(l) } label: {
                                         HStack(spacing: 5.5) {
                                             // Build 19 (scroll stall): a plain small photo decoded at display size (no grading passes).
-                                            CachedImage(urls: URL(string: l.photo.url).map { [$0] } ?? [], contentMode: .fill, fillAlignment: .top) {
+                                            CachedImage(urls: l.photo.url(forPixel: 120).map { [$0] } ?? [], contentMode: .fill, fillAlignment: .top) {   // b25c: 27 pt face = the 120 px thumb, not the original
                                                 Text(String(l.nameEn.prefix(1))).font(.rounded(12, .heavy)).foregroundStyle(HOF.gold.opacity(0.6))
                                                     .frame(maxWidth: .infinity, maxHeight: .infinity).background(DS.s3)
                                             }

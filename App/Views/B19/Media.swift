@@ -59,9 +59,15 @@ final class MediaStore {
     /// other phones get the embeddable copy first.
     @ObservationIgnored private var reported = Set<String>()
     func reportUnplayable(_ id: String, code: String) {
+        // b25c: debug / CI simulator builds never report (YouTube answers datacenter IPs with bot checks and 150s,
+        // which marked good videos "YouTube only" for every phone).
+        #if DEBUG
+        return
+        #else
         guard reported.insert(id).inserted else { return }
         let cc = Locale.current.region?.identifier ?? ""
         Task { _ = await RelayClient.shared.post("x/videos/unplayable", ["v": id, "code": code, "cc": cc]) }
+        #endif
     }
 
     /// Build 20 (owner 11:49): news and videos come from our own site first (https://i24i.com/srv/x/…), then the old
@@ -330,6 +336,8 @@ struct NewsCard: View {
         }
         .animation(.spring(response: 0.4, dampingFraction: 0.85), value: list.map(\.id))
         .onChange(of: list.prefix(limit).map(\.id), initial: true) { _, _ in NewsThumbs.warm(list.prefix(limit + 4).compactMap(\.thumb)) }
+        // b25c speed table: the News screen's own content signal (its 5 s refresh kept the network from ever going quiet)
+        .onChange(of: list.isEmpty, initial: true) { _, empty in if !empty, path == "x/news/latest" { PerfNav.content("news") } }
     }
     private func row(_ n: MediaNews) -> some View {
         HStack(alignment: .top, spacing: 10.5) {

@@ -303,6 +303,11 @@ workflows:
               done
               shoot h_home_upcoming 26 -screen home -day upcoming -menuleagues 15 -menuteams 10
               shoot h_home_yesterday 26 -screen home -day yesterday -menuleagues 15 -menuteams 10
+              # Build 25 toast placement (bottom, never over the day picker / header), 5 languages + a game page.
+              for LG in en ar tr fr es; do
+                shoot t_${LG}_toast 20 -screen home -menuleagues 15 -menuteams 10 -toast "Reminder set: 1 hour before" -lang $LG
+              done
+              shoot t_game_toast 30 -screen game -league basketball/nba -prefer post -tab stats -toast "Alerts on"
               # image first paint: cold (fresh install = empty cache) then warm, then the build-24 paths for comparison
               xcrun simctl uninstall "$UDID" com.i20i.sport || true; xcrun simctl install "$UDID" "$APP"
               shoot i_cold_news 26 -screen game -league soccer/esp.1 -prefer post -tab news -imgperf YES
@@ -362,6 +367,7 @@ workflows:
               shoot h_en_small 24 -screen home -menuleagues 15 -menuteams 10
               shoot h_ar_small 24 -screen home -menuleagues 15 -menuteams 10 -lang ar
               shoot d_nba_live_box_small 28 -screen game -league basketball/nba -tab box
+              shoot t_ar_toast_small 20 -screen home -menuleagues 15 -menuteams 10 -toast "Reminder set: 1 hour before" -lang ar
             fi
             if [ "$SHOTS" = "29d" ]; then
               # Build 24 final QA (after the status-bar strip + Highlights-tab removal + news age): scrolled pages under
@@ -1348,7 +1354,10 @@ workflows:
       - name: Increment build number
         script: |
           LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" || echo 0)
-          agvtool new-version -all $((LATEST + 1))
+          # b25: the build number can be fixed by the release (BUILD_NUMBER, default LATEST + 1); never reused.
+          N=${BUILD_NUMBER:-$((LATEST + 1))}
+          if [ "$N" -le "$LATEST" ]; then echo "build $N <= latest $LATEST on TestFlight"; exit 1; fi
+          agvtool new-version -all "$N"; echo "build number $N"
       - name: Build IPA
         script: |
           xcode-project build-ipa --project I20Sport.xcodeproj --scheme I20Sport

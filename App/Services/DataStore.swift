@@ -481,12 +481,16 @@ final class DataStore {
     /// only for what is on screen, and never in the background.
     func pollLive(leagues: [String]) async {
         while !Task.isCancelled {
-            let anyLive = leagues.contains { games($0, .today).contains(where: \.isLive) }
+            // b25c: a night game still live on yesterday's list (Home's featured card) is polled too.
+            let liveY = leagues.filter { games($0, .yesterday).contains(where: \.isLive) }
+            let anyLive = !liveY.isEmpty || leagues.contains { games($0, .today).contains(where: \.isLive) }
             try? await Task.sleep(for: pollDelay(base: anyLive ? 5 : 60))
             guard !Task.isCancelled else { return }
             await waitForForeground()
-            let targets = anyLive ? leagues.filter { games($0, .today).contains(where: \.isLive) } : leagues
-            await loadViews(leagues: targets, day: .today, force: true)
+            let todayLive = leagues.filter { games($0, .today).contains(where: \.isLive) }
+            let targets = anyLive ? todayLive : leagues
+            if !targets.isEmpty { await loadViews(leagues: targets, day: .today, force: true) }
+            if !liveY.isEmpty { await loadViews(leagues: liveY, day: .yesterday, force: true) }
         }
     }
 

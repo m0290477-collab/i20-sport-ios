@@ -225,6 +225,12 @@ struct ScoreboardPage: View {
             }
             // Build 24: reminders follow reschedules / finished games seen in these lists.
             await MatchReminders.refresh(leagues.flatMap { store.games($0, day) })
+            // b25c: before noon, a US league's night game can still be live on yesterday's list (ESPN dates are US
+            // Eastern); read those lists once so Home's featured card can show it.
+            if case .home = kind, day == .today, onScreen, Calendar.current.component(.hour, from: Date()) < 12 {
+                let us = leagues.filter { !$0.hasPrefix("soccer/") && store.games($0, .yesterday).isEmpty }.prefix(6)
+                await withTaskGroup(of: Void.self) { g in for k in us { g.addTask { await store.loadScoreboard(k, .yesterday) } } }
+            }
             if day == .today, onScreen { await store.pollLive(leagues: leagues) }
         }
         #if DEBUG

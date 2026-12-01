@@ -103,7 +103,7 @@ enum ScreenRouter {
             }
         }
         if let t = UserDefaults.standard.string(forKey: "toast") {
-            Task { try? await Task.sleep(for: .seconds(6)); ToastCenter.shared.show(t, symbol: "bell.fill") }
+            Task { try? await Task.sleep(for: .seconds(6)); ToastCenter.shared.show(L.s(t), symbol: "bell.fill") }   // b25c: a real string key, in the app language
         }
         switch screen {
         case "gate", "gateteam": await LaunchGate.prefetch(store: store)
@@ -295,6 +295,8 @@ struct LAPreviewScreen: View {
         if p.followedLeagues.isEmpty { p.followedLeagues = LeagueCatalog.defaultFollowed }
         p.onboarded = true
         p.notifOnboarded = true   // build 22: screens skip the one-time Notifications step
+        // b25c QA: `-lang` applies to the Lock Screen preview too (it skipped ScreenRouter.apply, so the _ar shots were English)
+        if UserDefaults.standard.string(forKey: "lang") != nil { p.language = AppLanguage.from(code: UserDefaults.standard.string(forKey: "lang")) }
         store.prefs = p
         var pool: [Game] = []
         let only = UserDefaults.standard.string(forKey: "league")
