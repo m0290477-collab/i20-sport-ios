@@ -187,7 +187,7 @@ struct LineupBuilderView: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 7.5) {
                 ForEach(Self.order, id: \.self) { f in
-                    Button { Haptics.select(); withAnimation(DS.Motion.move) { formation = f; refit() } } label: {
+                    Button { Haptics.select(); withAnimation(DS.Motion.move) { let old = slots; formation = f; refit(from: old) } } label: {
                         VStack(spacing: 4.5) {
                             FormationMini(slots: Self.formations[f] ?? [], on: formation == f)
                             Text(f).font(.num(13, .heavy)).monospacedDigit().foregroundStyle(formation == f ? DS.mint : DS.mist)
@@ -379,29 +379,65 @@ struct LineupBuilderView: View {
         }
     }
 
-    /// Best XI for the formation: highest season rating per role, injured players left out.
-    private func autofill() {
+    /// Fill the empty slots of `out` from the squad: highest season rating per role, injured players left out.
+    private func fillEmpty(_ out: inout [Int: Pick]) {
         guard !squad.isEmpty else { return }
-        var used = Set<String>(); var out: [Int: Pick] = [:]
+        var used = Set(out.values.compactMap(\.photoId))
         let fit = squad.filter { !$0.injured }.sorted { ($0.rating ?? 0) > ($1.rating ?? 0) }
-        for s in slots {
+        for s in slots where out[s.id] == nil {
             if let m = fit.first(where: { !used.contains($0.id) && $0.role == s.role }) ?? fit.first(where: { !used.contains($0.id) && $0.role != "G" && s.role != "G" }) {
                 used.insert(m.id); out[s.id] = pick(m)
             }
         }
+    }
+
+    /// Best XI for the formation: highest season rating per role, injured players left out.
+    private func autofill() {
+        guard !squad.isEmpty else { return }
+        var out: [Int: Pick] = [:]
+        fillEmpty(&out)
         picks = out
         captain = out.max { ($0.value.rating ?? 0) < ($1.value.rating ?? 0) }?.key
         group = slots.first { out[$0.id] == nil }?.role ?? "M"
     }
 
     /// A new formation keeps the chosen players where their role still fits.
-    private func refit() {
-        let old = picks.values.sorted { ($0.rating ?? 0) > ($1.rating ?? 0) }
-        guard !old.isEmpty else { return }
-        if !squad.isEmpty { autofill(); return }
+    private func refit(from oldSlots: [Slot]) {
+        guard !picks.isEmpty else { return }
+        let captainPick = captain.flatMap { picks[$0] }
+        // Tag each pick with a role — the squad's role when the player is in the squad, else the role of
+        // the slot it held — and with its old position, so it can land on the closest fitting new slot.
+        var tagged: [(pick: Pick, role: Character, x: Double, y: Double)] = []
+        var covered = Set<Int>()
+        for s in oldSlots {
+            guard let p = picks[s.id] else { continue }
+            covered.insert(s.id)
+            let role = p.photoId.flatMap { id in squad.first { $0.id == id }?.role } ?? s.role
+            tagged.append((p, role, s.x, s.y))
+        }
+        for (k, p) in picks where !covered.contains(k) {
+            tagged.append((p, p.photoId.flatMap { id in squad.first { $0.id == id }?.role } ?? "M", 0.5, 0.56))
+        }
+        tagged.sort { ($0.pick.rating ?? 0) > ($1.pick.rating ?? 0) }
+        func adjacent(_ a: Character, _ b: Character) -> Bool {
+            let lines: [Character] = ["D", "M", "F"]
+            guard let i = lines.firstIndex(of: a), let j = lines.firstIndex(of: b) else { return false }
+            return abs(i - j) == 1
+        }
         var out: [Int: Pick] = [:]
-        for (s, p) in zip(slots, old) { out[s.id] = p }
+        for t in tagged {
+            let empty = slots.filter { out[$0.id] == nil }
+            let sameLine = empty.filter { $0.role == t.role }
+            let pool = sameLine.isEmpty ? empty.filter { adjacent(t.role, $0.role) } : sameLine   // the keeper line stays closed both ways
+            if let best = pool.min(by: { hypot($0.x - t.x, $0.y - t.y) < hypot($1.x - t.x, $1.y - t.y) }) { out[best.id] = t.pick }
+        }
+        // Picks that fit nowhere simply leave `picks`: a squad player is back in the tray (pickedIds
+        // derives from picks), never deleted. Empty slots then fill from the squad as in autofill().
+        fillEmpty(&out)
         picks = out
+        if let cp = captainPick, let k = out.first(where: { $0.value == cp })?.key { captain = k }
+        else { captain = out.max { ($0.value.rating ?? 0) < ($1.value.rating ?? 0) }?.key }
+        group = slots.first { out[$0.id] == nil }?.role ?? "M"
     }
 
     private func pick(_ p: XIPlayer) -> Pick {
