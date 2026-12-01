@@ -1420,7 +1420,7 @@ struct GameDetailView: View {
                 if g.sport != .soccer { NewsCard(leagueKey: g.leagueKey, names: [g.home?.name, g.away?.name].compactMap { $0 }) }
             }
             .highlightsPoll(g)   // b25: videos asked for even while no card shows
-        case .plays: PlaysTab(game: g, plays: detail?.plays ?? [], awayColor: awayColor, homeColor: homeColor, hidden: hidden, names: detail?.athleteNames)
+        case .plays: PlaysTab(game: g, plays: detail?.plays ?? [], detail: detail, awayColor: awayColor, homeColor: homeColor, hidden: hidden, names: detail?.athleteNames)
         case .lineup:
             if let m = mc, let h = m.home, let a = m.away, h.starters.contains(where: { $0.x != nil }) {
                 LineupTabV3(game: g, home: h, away: a, potm: m.potmName, homeColor: homeColor, awayColor: awayColor, mc: m, espnLineups: detail?.lineups ?? []).equatable()
@@ -1748,6 +1748,8 @@ struct PlaysTab: View {
     }
     let game: Game
     let plays: [Play]
+    /// nfl-gaps: the summary detail, for the drive chart that leads the tab (football).
+    var detail: GameDetail? = nil
     let awayColor: Color
     let homeColor: Color
     let hidden: Bool
@@ -1775,6 +1777,11 @@ struct PlaysTab: View {
         // Build 17 (device: game tab taps 150–270 ms): up to 120 play cards were built at once on every switch to
         // Plays; now only the ones on screen (lazy inside the page's lazy stack).
         LazyVStack(spacing: 9) {
+            // nfl-gaps: the drive chart the plays belong to (and the drive in progress, live) leads the tab.
+            if !hidden, let drives = detail?.drives, !drives.isEmpty {
+                if game.state == .live, let cur = detail?.currentDrive { CurrentDriveCard(game: game, drive: cur, awayColor: awayColor, homeColor: homeColor) }
+                DriveChartCard(game: game, drives: drives, awayColor: awayColor, homeColor: homeColor)
+            }
             Segmented(items: [false, true], selection: $keyOnly) { $0 ? L.s("Key Plays") : L.s("All Plays") }
             // nba-gaps: filter the feed to one team (US sports; soccer keeps its single combined feed).
             if game.sport != .soccer, game.competitors.count == 2 {
@@ -1972,6 +1979,107 @@ struct PlaysTab: View {
         return PlayerRef(leagueKey: game.leagueKey, athleteId: id, name: n, photo: photo,
                          tint: team.map { Color(hex: TeamColor.usable($0.colorHex, $0.altColorHex)) },
                          team: team?.displayName, teamLogo: team?.logoURL)
+    }
+}
+
+// MARK: - Drive chart (nfl-gaps)
+
+/// One drive row shared by the chart and the live current-drive card: logo, the drive's own summary line
+/// ("8 plays, 85 yards, 4:06"), where it started, and how it ended.
+struct DriveRow: View {
+    let game: Game
+    let drive: DriveInfo
+    let awayColor: Color
+    let homeColor: Color
+
+    private var team: Competitor? { game.competitors.first { $0.id == drive.teamId } }
+    private var resultTint: Color {
+        if drive.isScore { return DS.mint }
+        switch (drive.result ?? "").uppercased() {
+        case "INT", "FUM", "FUMBLE", "DOWNS": return Theme.live
+        case "FG": return DS.amber
+        default: return Theme.secondary
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: 9) {
+            TeamLogo(url: team?.logoURL, size: 19, fallbackText: team?.abbreviation ?? "")
+            VStack(alignment: .leading, spacing: 1.5) {
+                Text(drive.description.isEmpty ? composed : drive.description)
+                    .font(.rounded(13.5, .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                if let s = drive.startText {
+                    Text(L.f("Started at %@", s)).font(.rounded(12, .medium)).foregroundStyle(Theme.secondary).lineLimit(1)
+                }
+            }
+            Spacer(minLength: 4)
+            if let r = drive.displayResult ?? drive.result, !r.isEmpty {
+                Text(r).font(.rounded(11.5, .heavy)).foregroundStyle(resultTint)
+                    .padding(.horizontal, 7).padding(.vertical, 3)
+                    .background(Capsule().fill(resultTint.opacity(0.14)))
+                    .lineLimit(1)
+            }
+        }
+        .environment(\.layoutDirection, .leftToRight)
+    }
+
+    private var composed: String {
+        [drive.playsCount.map { "\($0) plays" }, drive.yards.map { "\($0) yards" }, drive.timeElapsed].compactMap { $0 }.joined(separator: ", ")
+    }
+}
+
+/// The game's drives, newest first, with each side's average drive start worked out of the same data.
+struct DriveChartCard: View {
+    let game: Game
+    let drives: [DriveInfo]
+    let awayColor: Color
+    let homeColor: Color
+
+    /// Average start spot on the 0–100 own-yard-line scale, named off the side it belongs to.
+    private func avgStart(_ teamId: String?) -> String? {
+        guard let teamId, let team = game.competitors.first(where: { $0.id == teamId }) else { return nil }
+        let ys = drives.filter { $0.teamId == teamId }.compactMap(\.startYardLine)
+        guard !ys.isEmpty else { return nil }
+        let own = 100 - ys.reduce(0, +) / ys.count
+        if own > 50, let opp = game.competitors.first(where: { $0.id != teamId }) { return "\(opp.abbreviation) \(100 - own)" }
+        return "\(team.abbreviation) \(own)"
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10.5) {
+            V2CardHeader(symbol: "chart.bar.fill", tint: DS.sky, title: L.s("Drives"))
+            let avgs = [game.away, game.home].compactMap { c in avgStart(c?.id).map { "\(c?.abbreviation ?? "") \($0)" } }
+            if !avgs.isEmpty {
+                Text(L.s("Avg drive start") + ": " + avgs.joined(separator: " · "))
+                    .font(.rounded(12.5, .semibold)).foregroundStyle(Theme.secondary)
+            }
+            ForEach(Array(drives.reversed())) { d in DriveRow(game: game, drive: d, awayColor: awayColor, homeColor: homeColor) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+    }
+}
+
+/// The drive in progress on a live game: same row, under a live header, with the last play under it.
+struct CurrentDriveCard: View {
+    let game: Game
+    let drive: DriveInfo
+    let awayColor: Color
+    let homeColor: Color
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 7) {
+                OnCourtDot(size: 8)
+                Text(L.s("Current drive")).font(.rounded(15, .heavy))
+            }
+            DriveRow(game: game, drive: drive, awayColor: awayColor, homeColor: homeColor)
+            if let last = drive.lastPlayText, !last.isEmpty {
+                Text(last).font(.rounded(13, .regular)).foregroundStyle(.white.opacity(0.75))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card(tint: Theme.live.opacity(0.3))
     }
 }
 

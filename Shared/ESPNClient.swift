@@ -827,6 +827,28 @@ public struct ESPNClient: Sendable {
         }()
         // cricket-gaps: commentary, scorecards, notes, player of the match, the chase.
         if leagueKey.hasPrefix("cricket/") { Self.applyCricket(&detail, j) }
+        // nfl-gaps: drives (football) — the chart the plays were grouped in, plus the drive in progress.
+        func driveInfo(_ d: J) -> DriveInfo {
+            var v = DriveInfo(id: d["id"].string ?? UUID().uuidString,
+                              teamId: d["team"]["id"].string,
+                              description: d["description"].string ?? "",
+                              startText: d["start"]["text"].string,
+                              endText: d["end"]["text"].string,
+                              result: d["result"].string,
+                              displayResult: d["displayResult"].string ?? d["shortDisplayResult"].string,
+                              yards: d["yards"].int,
+                              playsCount: d["offensivePlays"].int ?? (d["plays"].exists ? d["plays"].array.count : nil),
+                              timeElapsed: d["timeElapsed"]["displayValue"].string,
+                              isScore: d["isScore"].bool ?? false)
+            v.startYardLine = d["start"]["yardLine"].int
+            v.startPeriod = d["start"]["period"]["number"].int
+            v.startClock = d["start"]["clock"]["displayValue"].string
+            v.lastPlayText = d["plays"].array.last?["text"].string
+            return v
+        }
+        let driveList = j["drives"]["previous"].array.map(driveInfo)
+        if !driveList.isEmpty { detail.drives = driveList }
+        if j["drives"]["current"].exists { detail.currentDrive = driveInfo(j["drives"]["current"]) }
         return detail
     }
 

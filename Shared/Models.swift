@@ -333,6 +333,17 @@ public struct GameDetail: Codable, Hashable, Sendable {
     /// nba-gaps: athlete id → display name, from the box score / leaders / injuries of this summary —
     /// resolves play participants for tap-through.
     public var athleteNames: [String: String]? = nil
+    /// nfl-gaps: the game's drives, oldest first (football summaries), and the drive in progress live.
+    public var drives: [DriveInfo]? = nil
+    public var currentDrive: DriveInfo? = nil
+    /// nfl-gaps: the feed's ready-made scoring summary (score plays with PAT / 2-pt detail), in game order.
+    public var scoringSummary: [ScoringPlayInfo]? = nil
+    /// nfl-gaps: win probability with the tie share kept and each point tied to its play id.
+    public var winProbPoints: [WinProbPoint]? = nil
+    /// nfl-gaps: every broadcast outlet the feed lists (name + station), not just the first.
+    public var broadcastNames: [String]? = nil
+    /// nfl-gaps: venue surface from `gameInfo.venue.grass` (true = natural grass).
+    public var venueGrass: Bool? = nil
     /// nba-gaps: anything for the game-info card (officials, attendance, venue photo).
     public var hasGameInfo: Bool { officials?.isEmpty == false || attendance != nil || venueImage != nil }
     /// cricket-gaps: player of the match (header status.featuredAthletes).
@@ -341,6 +352,59 @@ public struct GameDetail: Codable, Hashable, Sendable {
     public var infoNotes: [String]? = nil
     /// cricket-gaps: the live chase equation ("Need 51 off 24 balls · req 12.75"), payload numbers only.
     public var chaseLine: String? = nil
+}
+
+/// nfl-gaps: one drive from the summary's `drives` — the chart row (start spot, plays/yards/time, result).
+public struct DriveInfo: Codable, Hashable, Sendable, Identifiable {
+    public var id: String
+    public var teamId: String?
+    public var description: String        // "8 plays, 85 yards, 4:06"
+    public var startText: String?         // "BAL 15"
+    public var endText: String?
+    public var result: String?            // "TD", "PUNT", "INT"…
+    public var displayResult: String?     // "Touchdown"
+    public var yards: Int?
+    public var playsCount: Int?
+    public var timeElapsed: String?       // "4:06"
+    public var isScore: Bool = false
+    /// Drive start in yards-to-endzone terms (85 = own 15), for the average-drive-start line.
+    public var startYardLine: Int? = nil
+    public var startPeriod: Int? = nil
+    public var startClock: String? = nil
+    /// The drive's last play text (the live "current drive" card).
+    public var lastPlayText: String? = nil
+    public init(id: String, teamId: String?, description: String, startText: String?, endText: String?, result: String?,
+                displayResult: String?, yards: Int?, playsCount: Int?, timeElapsed: String?, isScore: Bool) {
+        self.id = id; self.teamId = teamId; self.description = description; self.startText = startText; self.endText = endText
+        self.result = result; self.displayResult = displayResult; self.yards = yards; self.playsCount = playsCount
+        self.timeElapsed = timeElapsed; self.isScore = isScore
+    }
+}
+
+/// nfl-gaps: one scoring play from the summary's `scoringPlays` list.
+public struct ScoringPlayInfo: Codable, Hashable, Sendable, Identifiable {
+    public var id: String
+    public var teamId: String?
+    public var text: String               // "Devontez Walker 38 Yd pass from Lamar Jackson (Tyler Loop Kick)"
+    public var typeText: String?          // "Passing Touchdown"
+    public var clock: String
+    public var period: Int?
+    public var awayScore: Int?
+    public var homeScore: Int?
+    public init(id: String, teamId: String?, text: String, typeText: String?, clock: String, period: Int?, awayScore: Int?, homeScore: Int?) {
+        self.id = id; self.teamId = teamId; self.text = text; self.typeText = typeText; self.clock = clock
+        self.period = period; self.awayScore = awayScore; self.homeScore = homeScore
+    }
+}
+
+/// nfl-gaps: one win-probability sample: home win share, tie share, and the play it followed.
+public struct WinProbPoint: Codable, Hashable, Sendable {
+    public var home: Double
+    public var tie: Double = 0
+    public var playId: String? = nil
+    public init(home: Double, tie: Double = 0, playId: String? = nil) {
+        self.home = home; self.tie = tie; self.playId = playId
+    }
 }
 
 /// nba-gaps: one team's injury list from the game summary.
