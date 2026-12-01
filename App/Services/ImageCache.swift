@@ -407,11 +407,11 @@ extension CachedImage where Placeholder == Color {
 /// Build 25 QA: first-paint time per picture kind (debug `-imgperf YES`), printed once per URL.
 enum PerfImg {
     nonisolated(unsafe) private static var seen = Set<String>()
-    nonisolated static func mark(_ url: URL?, _ secs: CFTimeInterval) {
-        guard let url, !seen.contains(url.absoluteString) else { return }
-        seen.insert(url.absoluteString)
+    nonisolated static func mark(_ url: URL?, _ secs: CFTimeInterval, kind given: String? = nil) {
+        guard let url, !seen.contains(url.absoluteString + (given ?? "")) else { return }
+        seen.insert(url.absoluteString + (given ?? ""))
         let s = url.absoluteString
-        let kind = s.contains("/x/thumb") || s.contains("news") ? "news" : (s.contains("/logos/") || s.contains("teamlogos") || s.contains("combiner") ? "logo" : "other")
+        let kind = given ?? (s.contains("/x/thumb") || s.contains("news") ? "news" : (s.contains("/logos/") || s.contains("teamlogos") || s.contains("combiner") ? "logo" : "other"))
         print("PERF img_\(kind)_ms=\(Int((secs * 1000).rounded())) \(url.lastPathComponent.prefix(40))"); fflush(stdout)
     }
 }

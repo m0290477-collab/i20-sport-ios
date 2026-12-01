@@ -407,12 +407,17 @@ workflows:
               # sections / result colours), no right-edge clipping, News sections (no stuck skeletons, no grey thumbs),
               # PL top scorers / assists crests, Legends hub image timings (new vs -legacy27), onboarding steps.
               shoot 00_warmup 22 -screen home -menuleagues 15 -menuteams 10
+              # cold image timings: each mode on its own empty image cache (the app's Caches/img is cleared first)
+              xcrun simctl get_app_container "$UDID" com.i20i.sport data > /tmp/appdata.txt 2>/dev/null && rm -rf "$(cat /tmp/appdata.txt)/Library/Caches/img" || true
               shoot i_leg_legacy 26 -screen legends -legendsport soccer -scrolly 760 -imgperf YES -legacy27 YES
+              xcrun simctl terminate "$UDID" com.i20i.sport || true
+              rm -rf "$(cat /tmp/appdata.txt)/Library/Caches/img" || true
               shoot i_leg_new 26 -screen legends -legendsport soccer -scrolly 760 -imgperf YES
               for LG in en ar; do
                 shoot h_${LG}_upcoming 26 -screen home -day upcoming -menuleagues 15 -menuteams 10 -lang $LG
-                shoot h_${LG}_upcoming_mid 28 -screen home -day upcoming -homescroll mid -menuleagues 15 -menuteams 10 -lang $LG
+                shoot h_${LG}_upcoming_scroll 28 -screen home -day upcoming -scrolly 2600 -menuleagues 15 -menuteams 10 -lang $LG
                 shoot h_${LG}_yesterday 26 -screen home -day yesterday -menuleagues 15 -menuteams 10 -lang $LG
+                shoot h_${LG}_yesterday_nofollow 26 -screen home -day yesterday -menuleagues 15 -menuteams 0 -lang $LG
                 shoot h_${LG}_today 26 -screen home -day today -menuleagues 15 -menuteams 10 -lang $LG
                 shoot w_${LG}_pl_upcoming 24 -screen leaguepage -league soccer/eng.1 -day upcoming -lang $LG
                 shoot n_${LG}_news 30 -screen section -section news -menuleagues 15 -menuteams 10 -imgperf YES -lang $LG

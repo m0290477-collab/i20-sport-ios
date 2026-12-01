@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import WebKit
 import SafariServices
 
@@ -400,9 +401,11 @@ struct NewsThumbView: View {
             }
         }
         .task(id: thumb) {
-            guard ready == nil else { return }
+            guard ready == nil else { if B25Legacy.perf { PerfImg.mark(thumb, 0, kind: "news") }; return }
+            let t0 = CACurrentMediaTime()
             for u in urls {
                 if let x = await ImageCache.shared.image(u, maxPixel: NewsThumbs.px) {
+                    if B25Legacy.perf { PerfImg.mark(thumb, CACurrentMediaTime() - t0, kind: "news") }
                     if !Task.isCancelled { withAnimation(.easeOut(duration: 0.2)) { img = x } }
                     return
                 }

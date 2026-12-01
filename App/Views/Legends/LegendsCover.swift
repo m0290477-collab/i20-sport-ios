@@ -260,7 +260,8 @@ struct CoverPhoto: View {
 
     private func load() async {
         guard let u = legend.photo.url(forPixel: maxPixel) else { failed = true; return }
-        if let hit = ImageCache.shared.cached(u, maxPixel: maxPixel) { img = hit; exact = true; return }
+        let t0 = CACurrentMediaTime()
+        if let hit = ImageCache.shared.cached(u, maxPixel: maxPixel) { img = hit; exact = true; if B25Legacy.perf { PerfImg.mark(u, 0, kind: "legend\(maxPixel)") }; return }
         // First frame: a smaller copy already in memory (the rail's 500 px cover under a story page), then the sharp one.
         if img == nil {
             for p in [500, 330, 250] where p < maxPixel {
@@ -270,6 +271,7 @@ struct CoverPhoto: View {
         let x = await ImageCache.shared.image(u, maxPixel: maxPixel)
         guard !Task.isCancelled else { return }
         if let x {
+            if B25Legacy.perf { PerfImg.mark(u, CACurrentMediaTime() - t0, kind: "legend\(maxPixel)") }
             withAnimation(reduce || img != nil ? nil : .easeOut(duration: 0.25)) { img = x; exact = true }
         } else if img == nil { failed = true }
     }

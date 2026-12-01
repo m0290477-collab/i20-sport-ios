@@ -210,5 +210,6 @@ struct NewsScreen: View {
             .padding(.horizontal, DS.S.margin)
         }
         .scrollIndicators(.hidden)
+        .modifier(DebugScrollY())
     }
 }

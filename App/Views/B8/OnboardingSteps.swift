@@ -36,6 +36,7 @@ struct OnboardStepChrome<Content: View>: View {
                 .padding(.bottom, 21.5)
         }
         .defaultScrollAnchor(.top)
+        .modifier(DebugScrollY())
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(spacing: 9) {
