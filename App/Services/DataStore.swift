@@ -91,10 +91,61 @@ final class DataStore {
     private(set) var isOffline = false
     private func setOffline(_ v: Bool) { if isOffline != v { isOffline = v } }
     private func setBoard(_ key: String, _ sb: ESPNClient.Scoreboard) {
+        // Stutter fix (item 4): while a game card slides open or closed, a list that is already on screen keeps its
+        // board; the newest copy waits (latest per key) and lands right after the slide. First loads never wait.
+        if Date() < boardHoldUntil, scoreboards[key] != nil {
+            heldBoards[key] = sb
+            scheduleBoardFlush()
+            return
+        }
+        heldBoards[key] = nil
         var ix: [String: Int] = [:]
         for (i, g) in sb.games.enumerated() where ix[g.id] == nil { ix[g.id] = i }
         boardIndex[key] = ix
         scoreboards[key] = sb
+    }
+
+    // MARK: Transition hold (item 4)
+
+    @ObservationIgnored private var boardHoldUntil = Date.distantPast
+    @ObservationIgnored private var heldBoards: [String: ESPNClient.Scoreboard] = [:]
+    @ObservationIgnored private var boardFlush: Task<Void, Never>?
+    /// The newest copy of a board, held or applied (what the next update must build on).
+    private func latestBoard(_ key: String) -> ESPNClient.Scoreboard? { heldBoards[key] ?? scoreboards[key] }
+
+    /// Holds list updates for at most `seconds` (a game card transition). Never longer than 1.2 s in one go.
+    func holdBoardUpdates(for seconds: Double) {
+        let until = Date().addingTimeInterval(min(1.2, max(0, seconds)))
+        if until > boardHoldUntil { boardHoldUntil = until }
+        scheduleBoardFlush()
+    }
+
+    /// The transition finished: applies whatever waited, now.
+    func endBoardHold() {
+        boardHoldUntil = .distantPast
+        boardFlush?.cancel(); boardFlush = nil
+        flushHeldBoards()
+    }
+
+    private func scheduleBoardFlush() {
+        guard boardFlush == nil else { return }
+        boardFlush = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                guard let wait = self?.boardHoldUntil.timeIntervalSinceNow else { return }
+                if wait <= 0 { break }
+                try? await Task.sleep(for: .milliseconds(Int(wait * 1000) + 10))
+            }
+            guard !Task.isCancelled, let store = self else { return }
+            store.boardFlush = nil
+            store.flushHeldBoards()
+        }
+    }
+
+    private func flushHeldBoards() {
+        guard !heldBoards.isEmpty else { return }
+        let held = heldBoards
+        heldBoards = [:]
+        for (k, sb) in held { setBoard(k, sb) }
     }
     /// The game as the given board has it (observes only that board).
     func boardGame(_ g: Game, _ day: DayTab) -> Game? {
@@ -218,7 +269,7 @@ final class DataStore {
 
     private func apply(_ fresh: ESPNClient.Scoreboard, key: String) { PerfHooks.span("store.apply") { applyCore(fresh, key: key) } }
     private func applyCore(_ fresh: ESPNClient.Scoreboard, key: String) {
-        if let old = scoreboards[key] {
+        if let old = latestBoard(key) {
             let oldScores = Dictionary(old.games.map { ($0.id, $0.competitors.map { $0.score ?? "" }) }, uniquingKeysWith: { a, _ in a })
             for g in fresh.games where g.isLive {
                 if let prev = oldScores[g.id], prev != g.competitors.map({ $0.score ?? "" }) {
@@ -229,7 +280,7 @@ final class DataStore {
                 }
             }
         }
-        prewarmFinished(old: scoreboards[key]?.games ?? [], fresh: fresh.games)
+        prewarmFinished(old: latestBoard(key)?.games ?? [], fresh: fresh.games)
         setBoard(key, fresh)
         fetchedAt[key] = Date()
         failed.remove(key)
@@ -432,10 +483,14 @@ final class DataStore {
     private func applyDiffsCore(_ league: String, _ diffs: [J]) -> Bool {
         let key = sbKey(league, .today)
         if !diffs.isEmpty { lastDiffAt[league] = Date() }
-        guard !diffs.isEmpty, var sb = scoreboards[key] else { return true }
+        guard !diffs.isEmpty, var sb = latestBoard(key) else { return true }
+        // A held (not yet applied) board may order its games differently from the index of the one on screen.
+        let ix = heldBoards[key] == nil ? boardIndex[key] : nil
         var full = false, any = false
         for d in diffs {
-            guard let i = boardIndex[key]?[d["c"].string ?? ""] ?? sb.games.firstIndex(where: { $0.eventId == d["e"].string }), i < sb.games.count else { full = true; continue }
+            let cid = d["c"].string ?? ""
+            let found = ix?[cid] ?? sb.games.firstIndex(where: { $0.id == cid }) ?? sb.games.firstIndex(where: { $0.eventId == d["e"].string })
+            guard let i = found, i < sb.games.count else { full = true; continue }
             var g = sb.games[i]
             let oldScores = g.competitors.map { $0.score ?? "" }, oldState = g.state
             if let st = d["st"].string, let s = GameState(rawValue: st), g.state != .postponed { g.state = s }

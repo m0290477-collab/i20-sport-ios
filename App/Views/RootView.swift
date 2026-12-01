@@ -160,7 +160,12 @@ final class Router {
             if gameSheet == nil { sheetPath = NavigationPath() }
             // Stutter fix (item 3): a highlight playing inside the game page (or on the page behind it) is torn down
             // the moment the card opens or starts closing, never carried through the slide.
-            if (gameSheet == nil) != (oldValue == nil) { YTPlayerModel.releaseActive() }
+            if (gameSheet == nil) != (oldValue == nil) {
+                YTPlayerModel.releaseActive()
+                // Item 4: the list behind keeps its rows still while the card slides (the card ends the hold early
+                // once its open slide is done; a close always waits out the slide).
+                DataStore.shared.holdBoardUpdates(for: gameSheet != nil ? 0.9 : 0.6)
+            }
             if (gameSheet == nil) != (oldValue == nil) { if gameSheet != nil { perfNav() } else { perfRouteChanged() } }
         }
     }
