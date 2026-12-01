@@ -43,6 +43,11 @@ enum LX {
 
 // MARK: - Palette (league colour, else the sport's own)
 
+extension LegendText {
+    /// Epithet in the language's quotation marks (Arabic «…», others “…”).
+    static func quoted(_ s: String) -> String { L.isArabic ? "«\(s)»" : "“\(s)”" }
+}
+
 enum LegendPalette {
     static func sportHex(_ s: String) -> String {
         switch s {
@@ -335,6 +340,7 @@ struct GoldRank: View {
                         .kerning(L.isArabic ? 0 : 1.6)
                         .foregroundStyle(HOF.gold)
                         .lineLimit(1).minimumScaleFactor(0.7)
+                        .shadow(color: .black.opacity(0.6), radius: 4)
                 }
                 Text((tied ? "=" : "") + "\(rank)")
                     .font(.system(size: size, weight: .black, design: .serif))
@@ -790,7 +796,7 @@ struct StoryPage: View {
                     Text(LX.s("Selected").uppercased()).font(.system(size: 12, weight: .heavy)).kerning(L.isArabic ? 0 : 1.6).foregroundStyle(HOF.gold)
                 }
                 if let e = l.epithet {
-                    Text("“\(e)”").font(.system(size: small ? 16 : 18, weight: .semibold, design: .serif)).italic().foregroundStyle(HOF.gold)
+                    Text(LegendText.quoted(e)).font(.system(size: small ? 16 : 18, weight: .semibold, design: .serif)).italic().foregroundStyle(HOF.gold)
                         .lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
                 }
                 Text(l.name).font(.system(size: small ? 36 : 42, weight: .bold, design: .serif)).foregroundStyle(.white)

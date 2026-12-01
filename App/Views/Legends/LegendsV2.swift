@@ -429,7 +429,7 @@ struct TodayCover: View {
                     GoldRank(rank: ranked ? placement?.entry.rank : nil,
                              tied: placement.map { ranked && store.isTied($0.list, $0.entry.rank) } ?? false, size: 92)
                     if let e = legend.epithet {
-                        Text("“\(e)”").font(.system(size: 15, weight: .semibold, design: .serif)).italic().foregroundStyle(HOF.gold)
+                        Text(LegendText.quoted(e)).font(.system(size: 15, weight: .semibold, design: .serif)).italic().foregroundStyle(HOF.gold)
                             .lineLimit(1).minimumScaleFactor(0.75)
                     }
                     Text(legend.name).font(.system(size: 34, weight: .bold, design: .serif)).foregroundStyle(.white)
@@ -798,7 +798,7 @@ struct LegendProfileView: View {
                     .accessibilityHint(LX.s("Stories"))
                 }
                 if let e = l.epithet {
-                    Text("“\(e)”").font(.system(size: 18, weight: .semibold, design: .serif)).italic().foregroundStyle(HOF.gold)
+                    Text(LegendText.quoted(e)).font(.system(size: 18, weight: .semibold, design: .serif)).italic().foregroundStyle(HOF.gold)
                         .lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
                 }
                 Text(l.name).font(.system(size: 42, weight: .bold, design: .serif)).lineLimit(2).minimumScaleFactor(0.5)
