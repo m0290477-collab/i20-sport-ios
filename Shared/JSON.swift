@@ -18,6 +18,8 @@ public struct J: @unchecked Sendable {
 
     public var exists: Bool { raw != nil && !(raw is NSNull) }
     public var array: [J] { (raw as? [Any])?.map(J.init) ?? [] }
+    /// cricket-gaps: object payloads keyed by id (the ball-by-ball commentaries) need dictionary access.
+    public var dictionary: [String: J] { (raw as? [String: Any])?.mapValues(J.init) ?? [:] }
     public var dict: [String: J] { ((raw as? [String: Any]) ?? [:]).mapValues(J.init) }
 
     public var string: String? {

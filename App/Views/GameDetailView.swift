@@ -1384,6 +1384,7 @@ struct GameDetailView: View {
                 if g.sport != .soccer, g.state != .pre, !hidden, let v = detail?.videos, !v.isEmpty { ESPNClipsCard(game: g, clips: v) }
                 // Build 14: US sports open on Stats (no Summary tab): the result facts sit on top.
                 if g.sport != .soccer, g.state == .post, !hidden, g.sport.isTeamSport, g.competitors.count == 2 { ResultFactsCard(game: g, detail: detail, mc: mc) }
+                if g.sport == .cricket, !hidden, let d = detail, d.potm != nil || d.chaseLine != nil || !(d.infoNotes ?? []).isEmpty { CricketInfoCard(detail: d) }
                 // Build 18 (owner): win probability as one compact line inside Stats (was its own Win % tab).
                 if g.sport != .soccer, let wp = detail?.winProbability, wp.count > 2, !hidden {
                     WinProbLine(game: g, values: wp, awayColor: awayColor, homeColor: homeColor).equatable()
@@ -2518,6 +2519,37 @@ struct RecapCard: View {
             Text(recap.headline).font(.rounded(16.5, .bold)).fixedSize(horizontal: false, vertical: true)
             if !recap.text.isEmpty {
                 Text(recap.text).font(.rounded(14, .regular)).foregroundStyle(.white.opacity(0.78))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+    }
+}
+
+/// cricket-gaps: player of the match, the live chase equation and the feed's own match notes
+/// (toss first, then powerplay / DRS / milestone notes) — all payload text, nothing invented.
+struct CricketInfoCard: View {
+    let detail: GameDetail
+    var body: some View {
+        VStack(alignment: .leading, spacing: 7.5) {
+            Text(L.s("Match info")).font(.rounded(18, .heavy))
+            if let potm = detail.potm {
+                HStack(spacing: 7.5) {
+                    I20Icon("star.fill", size: 13).foregroundStyle(Theme.gold)
+                    Text(L.s("Player of the match")).foregroundStyle(Theme.secondary)
+                    Spacer(minLength: 6)
+                    Text(potm).fontWeight(.semibold).multilineTextAlignment(.trailing)
+                }.font(.rounded(14.5))
+            }
+            if let chase = detail.chaseLine {
+                HStack(spacing: 7.5) {
+                    I20Icon("target", size: 13).foregroundStyle(DS.coral)
+                    Text(chase).fontWeight(.semibold)
+                }.font(.rounded(14.5))
+            }
+            ForEach(detail.infoNotes ?? [], id: \.self) { n in
+                Text(n).font(.rounded(13.5)).foregroundStyle(Theme.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

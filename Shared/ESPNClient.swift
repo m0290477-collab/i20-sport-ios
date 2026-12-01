@@ -237,7 +237,15 @@ public struct ESPNClient: Sendable {
             let headshot = t["headshot"]["href"].url ?? t["headshot"].url
             let record = x["records"][0]["summary"].string ?? x["record"][0]["displayValue"].string ?? x["record"].string
             let seed = x["curatedRank"]["current"].int.flatMap { $0 < 99 ? String($0) : nil } ?? x["seed"].string
-            let lines = x["linescores"].array.compactMap { $0["displayValue"].string ?? $0["value"].string }
+            // cricket-gaps: a cricket linescore's displayValue is the PERIOD NUMBER (1, 2) — the old line
+            // rendered "1 2" as the score. The innings score is runs/wickets from the entry itself; a
+            // side that fielded that innings keeps an empty cell so the strip stays column-aligned.
+            let lines: [String] = leagueKey.hasPrefix("cricket/")
+                ? x["linescores"].array.map { l in
+                    (l["isBatting"].bool == true || (l["runs"].int ?? 0) > 0 || (l["wickets"].int ?? 0) > 0)
+                        ? "\(l["runs"].int ?? 0)/\(l["wickets"].int ?? 0)" : ""
+                  }
+                : x["linescores"].array.compactMap { $0["displayValue"].string ?? $0["value"].string }
             let tbs = x["linescores"].array.map { l -> String in l["tiebreak"].int.map(String.init) ?? "" }
             // Doubles: no team/athlete, a roster of two players with their own flags.
             let roster = x["roster"]
@@ -783,8 +791,155 @@ public struct ESPNClient: Sendable {
             }
             return m.isEmpty ? nil : m
         }()
+        // cricket-gaps: commentary, scorecards, notes, player of the match, the chase.
+        if leagueKey.hasPrefix("cricket/") { Self.applyCricket(&detail, j) }
         return detail
     }
+
+    // MARK: - Cricket (rest-gaps)
+
+    /// Everything the cricket summary carries that the generic parser never looks at: ball-by-ball
+    /// commentary (a dictionary under the header competition), the scorecards (matchcards carry the
+    /// last innings incl. dismissals + partnerships; the rosters carry every innings), the toss and
+    /// match notes, player of the match and the live chase equation. Nil-tolerant throughout; every
+    /// number shown comes from the payload.
+    static func applyCricket(_ detail: inout GameDetail, _ j: J) {
+        let comp = j["header"]["competitions"][0]
+        func ns(_ v: J) -> String { v.string ?? v.int.map(String.init) ?? v.displayValue ?? "" }
+        func sr(_ runs: String, _ balls: String) -> String {
+            guard let r = Double(runs), let b = Double(balls), b > 0 else { return "–" }
+            return String(format: "%.1f", r / b * 100)
+        }
+        // The game-page strip: innings as "runs/wkts (overs ov)".
+        for i in detail.game.competitors.indices {
+            guard let rc = comp["competitors"].array.first(where: { $0["id"].string == detail.game.competitors[i].id }) else { continue }
+            detail.game.competitors[i].linescores = rc["linescores"].array.map { l in
+                let batted = l["isBatting"].bool == true || (l["runs"].int ?? 0) > 0 || (l["wickets"].int ?? 0) > 0
+                guard batted else { return "" }
+                let ov = l["overs"].double ?? 0
+                return "\(l["runs"].int ?? 0)/\(l["wickets"].int ?? 0) (\(ov == ov.rounded() ? String(Int(ov)) : String(ov)) ov)"
+            }
+        }
+        func battingTeam(_ n: Int) -> String? {
+            comp["competitors"].array.first { c in c["linescores"].array.contains { $0["period"].int == n && $0["isBatting"].bool == true } }?["id"].string
+        }
+        // Ball-by-ball commentary → plays (newest first, like every other sport's list).
+        if detail.plays.isEmpty {
+            var plays: [Play] = []
+            for (_, e) in comp["commentaries"].dictionary {
+                let txt = e["shortText"].string ?? e["text"].string?.replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression) ?? ""
+                guard !txt.isEmpty else { continue }
+                let wicket = e["dismissal"]["dismissal"].bool == true || !(e["dismissal"]["text"].string ?? "").isEmpty
+                let ov = e["over"]
+                plays.append(Play(id: "cb\(e["id"].string ?? UUID().uuidString)", text: txt,
+                                  clock: ov.exists ? "\(ov["number"].int ?? 0).\(ov["ball"].int ?? 0)" : "",
+                                  period: e["period"].int, teamId: e["team"]["id"].string,
+                                  isScoring: (e["scoreValue"].int ?? 0) > 0,
+                                  isKey: wicket || e["boundary"].bool == true,
+                                  kind: wicket ? "Wicket" : (e["boundary"].bool == true ? "Boundary" : nil)))
+            }
+            plays.sort { (Int($0.id.dropFirst(2)) ?? 0) > (Int($1.id.dropFirst(2)) ?? 0) }   // commentary ids ascend with time; newest first
+            detail.plays = plays
+        }
+        // Scorecards. Matchcards first (dismissals + partnerships live only there).
+        var tables: [BoxScoreTable] = []
+        var coveredBat: Set<Int> = [], coveredBowl: Set<Int> = []
+        for card in j["matchcards"].array {
+            let n = card["inningsNumber"].int ?? 1
+            guard let bat = battingTeam(n) else { continue }
+            let other = detail.game.competitors.first { $0.id != bat }?.id ?? bat
+            switch card["typeID"].int {
+            case 11:
+                coveredBat.insert(n)
+                var rows: [BoxScoreRow] = card["playerDetails"].array.map { pd in
+                    BoxScoreRow(id: pd["playerID"].string ?? ns(pd["playerName"]), name: pd["playerName"].string ?? "",
+                                values: [pd["dismissal"].string ?? "", ns(pd["runs"]), ns(pd["ballsFaced"]), ns(pd["fours"]), ns(pd["sixes"]), sr(ns(pd["runs"]), ns(pd["ballsFaced"]))])
+                }
+                if let ex = card["extras"].string { rows.append(BoxScoreRow(id: "cex\(n)", name: "Extras", values: [ex, "", "", "", "", ""])) }
+                if card["runs"].int != nil { rows.append(BoxScoreRow(id: "ctot\(n)", name: "Total", values: ["", ns(card["runs"]), "", "", "", ""])) }
+                tables.append(BoxScoreTable(id: "cbat\(n)", teamId: bat, title: "Batting · Innings \(n)", labels: ["Out", "R", "B", "4s", "6s", "SR"], rows: rows))
+            case 12:
+                coveredBowl.insert(n)
+                let rows: [BoxScoreRow] = card["playerDetails"].array.map { pd in
+                    BoxScoreRow(id: pd["playerID"].string ?? ns(pd["playerName"]), name: pd["playerName"].string ?? "",
+                                values: [ns(pd["overs"]), ns(pd["maidens"]), ns(pd["conceded"]), ns(pd["wickets"]), ns(pd["economyRate"])])
+                }
+                tables.append(BoxScoreTable(id: "cbowl\(n)", teamId: other, title: "Bowling · Innings \(n)", labels: ["O", "M", "R", "W", "Econ"], rows: rows))
+            case 13:
+                let rows: [BoxScoreRow] = card["playerDetails"].array.map { pd in
+                    BoxScoreRow(id: "cp\(n)-\(pd["partnershipWicketName"].string ?? "")",
+                                name: "\(pd["partnershipWicketName"].string ?? "") wicket",
+                                values: ["\(pd["player1Name"].string ?? "") \(ns(pd["player1Runs"])) · \(pd["player2Name"].string ?? "") \(ns(pd["player2Runs"]))", ns(pd["partnershipRuns"]), ns(pd["partnershipOvers"])])
+                }
+                if !rows.isEmpty { tables.append(BoxScoreTable(id: "cpart\(n)", teamId: bat, title: "Partnerships · Innings \(n)", labels: ["Pair", "Runs", "Ov"], rows: rows)) }
+            default: break
+            }
+        }
+        // Rosters carry the innings the matchcards omit (they hold the last one only). Control % rides
+        // the batting rows when the roster reports it.
+        for t in j["rosters"].array {
+            guard let tid = t["team"]["id"].string else { continue }
+            var batRows: [Int: [BoxScoreRow]] = [:], bowlRows: [Int: [BoxScoreRow]] = [:], ctrl: [String: String] = [:]
+            for p in t["roster"].array {
+                guard let pid = p["athlete"]["id"].string, let pname = p["athlete"]["displayName"].string else { continue }
+                for per in p["linescores"].array {
+                    let n = per["period"].int ?? 0
+                    let inner = per["linescores"][0]
+                    if let cp = inner["statistics"]["batting"]["controlPercentage"].double { ctrl[pid] = String(format: "%.0f", cp) }
+                    for cat in inner["statistics"]["categories"].array {
+                        var st: [String: String] = [:]
+                        for x in cat["stats"].array { if let k = x["name"].string { st[k] = x["displayValue"].string ?? "" } }
+                        // The roster lists all XI per innings: the feed's own `batted` flag separates the
+                        // card from the did-not-bats, and a bowler must have actually sent a ball down.
+                        if st["ballsFaced"] != nil, (st["batted"] ?? "1") == "1" {
+                            batRows[n, default: []].append(BoxScoreRow(id: pid, name: pname, values: [st["runs"] ?? "0", st["ballsFaced"] ?? "0", st["fours"] ?? "0", st["sixes"] ?? "0", sr(st["runs"] ?? "0", st["ballsFaced"] ?? "0")]))
+                        } else if (Double(st["overs"] ?? "") ?? 0) > 0 || (Int(st["wickets"] ?? "") ?? 0) > 0 || (Int(st["conceded"] ?? "") ?? 0) > 0 {
+                            bowlRows[n, default: []].append(BoxScoreRow(id: pid, name: pname, values: [st["overs"] ?? "0", st["maidens"] ?? "0", st["conceded"] ?? "0", st["wickets"] ?? "0", st["economyRate"] ?? "–"]))
+                        }
+                    }
+                }
+            }
+            for (n, rows) in batRows where !coveredBat.contains(n) {
+                let hasCtrl = rows.contains { ctrl[$0.id] != nil }
+                let rows2 = rows.map { r in BoxScoreRow(id: r.id, name: r.name, values: hasCtrl ? r.values + [ctrl[r.id] ?? "–"] : r.values, headshotURL: r.headshotURL) }
+                tables.append(BoxScoreTable(id: "rbat\(n)-\(tid)", teamId: tid, title: "Batting · Innings \(n)",
+                                            labels: ["R", "B", "4s", "6s", "SR"] + (hasCtrl ? ["Ctrl %"] : []), rows: rows2))
+            }
+            for (n, rows) in bowlRows where !coveredBowl.contains(n) {
+                tables.append(BoxScoreTable(id: "rbowl\(n)-\(tid)", teamId: tid, title: "Bowling · Innings \(n)", labels: ["O", "M", "R", "W", "Econ"], rows: rows))
+            }
+        }
+        if !tables.isEmpty { detail.boxScore = tables }
+        // Player of the match.
+        detail.potm = comp["status"]["featuredAthletes"][0]["athlete"]["displayName"].string
+        // Toss + match notes (powerplay, DRS, milestones live here).
+        var notes: [String] = []
+        for note in j["notes"].array {
+            guard let txt = note["text"].string, !txt.isEmpty, !txt.contains("http") else { continue }
+            if note["type"].string == "toss" { notes.insert(txt, at: 0) } else { notes.append(txt) }
+        }
+        detail.infoNotes = notes.isEmpty ? nil : Array(notes.prefix(14))
+        // The chase, while it is live: the payload's own required rate / balls remaining when the
+        // latest commentary carries them, else computed from the innings linescore + ball limit.
+        if detail.game.state == .live, let bat = comp["competitors"].array.first(where: { c in c["linescores"].array.contains { $0["isBatting"].bool == true && $0["isCurrent"].int == 1 } }),
+           let cur = bat["linescores"].array.first(where: { $0["isCurrent"].int == 1 }), let target = cur["target"].int, target > 0 {
+            let runs = cur["runs"].int ?? 0
+            if runs < target {
+                var line: String? = nil
+                let latest = comp["commentaries"].dictionary.values.max { ($0["sequence"].int ?? 0) < ($1["sequence"].int ?? 0) }
+                if let inn = latest?["innings"], inn["target"].int == target, let rem = inn["remainingBalls"].int, let rrr = inn["requiredRunRate"].double {
+                    line = "Need \(target - runs) off \(rem) balls · req \(String(format: "%.2f", rrr))"
+                } else if let limit = cur["statistics"]["categories"].array.flatMap({ $0["stats"].array }).first(where: { $0["name"].string == "ballLimit" })?["displayValue"].string.flatMap(Int.init) {
+                    let ov = cur["overs"].double ?? 0
+                    let bowled = Int(ov) * 6 + Int((ov - Double(Int(ov))) * 10 + 0.5)
+                    let left = limit - bowled
+                    if left > 0 { line = "Need \(target - runs) off \(left) balls · req \(String(format: "%.2f", Double(target - runs) / (Double(left) / 6)))" }
+                }
+                detail.chaseLine = line
+            }
+        }
+    }
+
 
     // MARK: - Standings
 

@@ -323,6 +323,12 @@ public struct GameDetail: Codable, Hashable, Sendable {
     public var athleteNames: [String: String]? = nil
     /// nba-gaps: anything for the game-info card (officials, attendance, venue photo).
     public var hasGameInfo: Bool { officials?.isEmpty == false || attendance != nil || venueImage != nil }
+    /// cricket-gaps: player of the match (header status.featuredAthletes).
+    public var potm: String? = nil
+    /// cricket-gaps: the feed's match notes — the toss first, then powerplay / milestone / DRS notes.
+    public var infoNotes: [String]? = nil
+    /// cricket-gaps: the live chase equation ("Need 51 off 24 balls · req 12.75"), payload numbers only.
+    public var chaseLine: String? = nil
 }
 
 /// nba-gaps: one team's injury list from the game summary.
