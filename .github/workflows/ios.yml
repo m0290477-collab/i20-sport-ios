@@ -57,6 +57,15 @@ jobs:
           # release: `shots` carries the build number when it is not the default "1" (b25 release sends "25")
           BUILD_NUMBER: ${{ inputs.workflow == 'ios-release' && inputs.shots != '1' && inputs.shots || '' }}
         run: python3 Scripts/run_cm_workflow.py "${{ inputs.workflow }}"
+      - name: Compiler crash context
+        if: failure()
+        run: |
+          for L in /tmp/xcodebuild_logs/*.log; do
+            [ -f "$L" ] || continue
+            grep -n -E "Stack dump|PLEASE submit|While (running|evaluating|emitting|type-checking|silgen|SIL)|In function|error:|Assertion|Crash|signal" "$L" | head -60 || true
+            N=$(grep -n -m1 -E "Stack dump|PLEASE submit" "$L" | cut -d: -f1)
+            [ -n "$N" ] && sed -n "$((N>40?N-40:1)),$((N+80))p" "$L" | cut -c1-400
+          done || true
       - name: Publish to TestFlight
         if: inputs.workflow == 'ios-release'
         run: app-store-connect publish --path "$(ls build/ios/ipa/*.ipa | head -1)" --testflight
