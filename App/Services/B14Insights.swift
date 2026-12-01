@@ -508,7 +508,7 @@ struct MonthRecap: Hashable {
                     }
                 }
             }
-            if let best = total.max(by: { $0.value.0 < $1.value.0 }) {
+            if let best = total.max(by: { $0.value.0 < $1.value.0 || ($0.value.0 == $1.value.0 && $0.key > $1.key) }) {
                 top = best.key
                 switch stat {
                 case "points": topLine = L.f("Top scorer in %d games", best.value.1)
