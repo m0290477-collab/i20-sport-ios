@@ -2,6 +2,11 @@ import SwiftUI
 
 enum BoardKind: Hashable { case home, myTeams, league(String) }
 
+/// Narrowing step C: a Home section's identity and kind. The page computes membership (which of these exist,
+/// in order); HomeSectionView renders one, reading only its own section's boxes.
+enum HomeSectionKind: Equatable { case featured, mine, league(String) }
+struct HomeSectionRef: Identifiable { let id: String; let kind: HomeSectionKind }
+
 /// Home, My Teams and every league page share this screen (build 10: H3 glass card; league pages tinted).
 struct ScoreboardPage: View {
     @Environment(DataStore.self) private var store
@@ -87,13 +92,9 @@ struct ScoreboardPage: View {
                         // Build 14 (owner item 1): a followed team's match day opens on its big card.
                         // Build 15 (day switch 59 → 135 ms in b14): these cards come and go with the day WITHOUT the
                         // segment's animation (an animated removal re-laid the whole list out over several frames).
-                        Group {
-                            if let md = MatchDayPick.pick(store: store) { MatchDayCard(game: md.0, teamId: md.1).id("matchday-" + md.0.id).padding(.bottom, 10.5) }
-                            // Build 25 (owner IMG_9060): otherwise the biggest live / next game of the user's leagues.
-                            else if let f = FeaturedPick.pick(store: store) { MatchDayCard(game: f, teamId: "", featured: true).id("featured-" + f.id).padding(.bottom, 10.5) }
-                            // Build 18 (owner): no Your Players / My Teams cards on Home (both are in the ☰ menu).
-                        }
-                        .transaction { $0.animation = nil }
+                        // Narrowing step C: the pick lives in its own child view (HomeHeroView) — it reads the
+                        // followed teams' and home leagues' boxes, so a republish re-runs the pick, not this page.
+                        HomeHeroView().equatable()
                     }
                     if case .league(let k) = kind, LeagueCatalog.isResultsOnly(k) {
                         Label(L.s("Results only · final scores, no live updates"), systemImage: "flag.checkered")
@@ -279,7 +280,7 @@ struct ScoreboardPage: View {
         let order = store.prefs.homeLeagues
         dated = r.filter { LeagueCatalog.league($0.0) != nil }
             .sorted { (order.firstIndex(of: $0.0) ?? 999) < (order.firstIndex(of: $1.0) ?? 999) }
-            .map { ($0.0, sorted($0.1)) }
+            .map { ($0.0, Self.sortedGames($0.1)) }
         datedLoading = false
     }
 
@@ -301,7 +302,7 @@ struct ScoreboardPage: View {
             ForEach(Array(dated.enumerated()), id: \.element.0) { i, sec in
                 if i > 0 { H3CardBreak() }
                 H3LeagueHeader(leagueKey: sec.0, live: sec.1.filter(\.isLive).count, subtitle: Self.commonNote(sec.1)).h3LeagueHead(sec.0)
-                rows(sec.1, showLeague: false)
+                BoardRows(games: sec.1, showLeague: false, day: day)
             }
         }
     }
@@ -309,8 +310,9 @@ struct ScoreboardPage: View {
     // MARK: card body
 
     /// League sections in the user's order; games appear once (a followed team's game sits under its league;
-    /// only followed teams in leagues not on Home get a "My Teams" section).
-    private struct Section: Identifiable { let id: String; let games: [Game]; let mine: Bool; var featured = false }
+    /// only followed teams in leagues not on Home get a "My Teams" section). Narrowing step C: the page now
+    /// computes only section MEMBERSHIP (HomeSectionRef: which sections exist, in order); each section's games,
+    /// header and rows live in HomeSectionView, which reads only its own section's boxes.
 
     private var perfName: String {
         switch kind {
@@ -325,37 +327,36 @@ struct ScoreboardPage: View {
         return leagues.contains { !store.games($0, day).isEmpty } || !leagues.contains { store.isLoading($0, day) }
     }
 
-    private var homeSections: [Section] { PerfHooks.span("list.sections") { homeSectionsCore } }
-    private var homeSectionsCore: [Section] {
-        var out: [Section] = []
-        for k in store.prefs.homeLeagues where LeagueCatalog.league(k) != nil {
-            let g = sorted(store.games(k, day))
-            if !g.isEmpty { out.append(Section(id: k, games: g, mine: false)) }
-        }
+    private var homeSectionRefs: [HomeSectionRef] { PerfHooks.span("list.sections") { homeSectionRefsCore } }
+    private var homeSectionRefsCore: [HomeSectionRef] {
+        // Membership only — the same decisions the old homeSections made about which sections exist and in
+        // which order, but reading only emptiness and rivalry flags (never sorting, never building a row).
+        // Build 29 (item 10, owner rule): the day's golden games (great rivalries — El Clásico, derbies …) are
+        // pinned first on Home as their own section, so outside Upcoming a section survives only if it keeps a
+        // non-golden game, and the Featured section exists if any golden game exists. Upcoming spans several
+        // days, so there golden games lead their own day inside each list instead (no extraction).
         let shown = Set(store.prefs.homeLeagues)
         let extra = store.myTeamsGames(day).filter { !shown.contains($0.leagueKey) }
-        if !extra.isEmpty { out.insert(Section(id: "myteams", games: sorted(extra), mine: true), at: 0) }
-        // Build 29 (item 10, owner rule): the day's golden games (great rivalries — El Clásico, derbies …) are pinned
-        // first on Home, above My Teams and every league, in kick-off order, with their gold look. Each game still
-        // appears once. Upcoming spans several days, so there they lead their own day inside each list instead.
-        if day != .upcoming {
-            var seen = Set<String>()
-            let gold = out.flatMap(\.games).filter { Rivalry.of($0) != nil && seen.insert($0.id).inserted }.sorted { $0.date < $1.date }
-            if !gold.isEmpty {
-                let ids = Set(gold.map(\.id))
-                out = out.compactMap { s in
-                    let rest = s.games.filter { !ids.contains($0.id) }
-                    return rest.isEmpty ? nil : Section(id: s.id, games: rest, mine: s.mine)
-                }
-                out.insert(Section(id: "featured", games: gold, mine: false, featured: true), at: 0)
-            }
+        let goldActive = day != .upcoming
+        func survives(_ gs: [Game]) -> Bool { goldActive ? gs.contains { Rivalry.of($0) == nil } : !gs.isEmpty }
+        var anyGold = goldActive && extra.contains { Rivalry.of($0) != nil }
+        var leagues: [HomeSectionRef] = []
+        for k in store.prefs.homeLeagues where LeagueCatalog.league(k) != nil {
+            let g = store.games(k, day)
+            if goldActive && !anyGold && g.contains(where: { Rivalry.of($0) != nil }) { anyGold = true }
+            if survives(g) { leagues.append(HomeSectionRef(id: k, kind: .league(k))) }
         }
-        return out
+        var refs: [HomeSectionRef] = []
+        if survives(extra) { refs.append(HomeSectionRef(id: "myteams", kind: .mine)) }
+        refs += leagues
+        if anyGold { refs.insert(HomeSectionRef(id: "featured", kind: .featured), at: 0) }
+        return refs
     }
 
     /// Live first, then by time (finished games keep their order at the end of a live day).
-    private func sorted(_ g: [Game]) -> [Game] { PerfHooks.span("list.sort") { sortedCore(g) } }
-    private func sortedCore(_ g: [Game]) -> [Game] {
+    /// Static since narrowing step C: the section child views sort their own leagues' games.
+    static func sortedGames(_ g: [Game]) -> [Game] { PerfHooks.span("list.sort") { sortedGamesCore(g) } }
+    private static func sortedGamesCore(_ g: [Game]) -> [Game] {
         // Build 29 (item 10): golden games lead their own day (kick-off order among them); days keep their order.
         let gold = Set(g.lazy.filter { Rivalry.of($0) != nil }.map(\.id))
         let cal = Calendar.current
@@ -379,147 +380,24 @@ struct ScoreboardPage: View {
     private var cardBody: some View {
         switch kind {
         case .home:
-            let sections = homeSections
-            if sections.isEmpty {
+            let refs = homeSectionRefs
+            if refs.isEmpty {
                 H3CardTop()
-                stateBlock(leagues: store.prefs.homeLeagues + store.myTeamLeagues)
+                BoardStateView(leagues: store.prefs.homeLeagues + store.myTeamLeagues, day: day)
             } else {
                 // Build 19 (owner, IMG_8962): the day bar closes its own card; each league is its own card with a
                 // clear gap, its header on a lighter band. The last card is closed by the shared bottom piece.
-                ForEach(Array(sections.enumerated()), id: \.element.id) { i, sec in
+                // Narrowing step C: each section's header + rows are HomeSectionView, gated like the rows are.
+                ForEach(Array(refs.enumerated()), id: \.element.id) { i, ref in
                     if i > 0 { H3CardBreak() }
-                    if sec.featured {
-                        H3LeagueHeader(leagueKey: sec.games.first?.leagueKey ?? "", title: L.s("Featured"), live: sec.games.filter(\.isLive).count,
-                                       featured: true).h3LeagueHead("")
-                    } else if sec.mine {
-                        H3LeagueHeader(leagueKey: sec.games.first?.leagueKey ?? "", title: L.s("My Teams"), glyph: "star_on",
-                                       live: sec.games.filter(\.isLive).count).h3LeagueHead("")
-                    } else {
-                        H3LeagueHeader(leagueKey: sec.id, live: sec.games.filter(\.isLive).count,
-                                       subtitle: Self.commonNote(sec.games)).h3LeagueHead(sec.id)
-                    }
-                    rows(sec.games, showLeague: sec.mine || sec.featured)
+                    HomeSectionView(kind: ref.kind, day: day).equatable()
                 }
             }
         case .myTeams:
-            let mine = sorted(store.myTeamsGames(day))
-            H3CardTop()
-            if store.prefs.followedTeams.isEmpty {
-                EmptyCard(title: L.s("Follow Your Teams"),
-                          subtitle: L.s("Keep up with stats, scores, and more for your favorite teams."),
-                          buttonTitle: L.s("Choose Teams")) { router.go(.customize) }
-                    .padding(14.5).h3Segment(.middle)
-            } else if mine.isEmpty, day == .upcoming, !store.myTeamLeagues.contains(where: { store.isLoading($0, day) }) {
-                NextFixtures().padding(.horizontal, 14.5).h3Segment(.middle)
-            } else if mine.isEmpty, !store.myTeamLeagues.contains(where: { store.isLoading($0, day) }) {
-                // Build 10: never a bare "No Events Today" — each team's next game (with countdown) and last result.
-                VStack(spacing: 5.5) {
-                    Text(day.emptyText).font(.rounded(14, .semibold)).foregroundStyle(Theme.secondary)
-                        .frame(maxWidth: .infinity).padding(.top, 12.5)
-                    MyTeamsSummaryCard()
-                }
-                .h3Segment(.middle)
-            } else if mine.isEmpty {
-                stateBlock(leagues: store.myTeamLeagues)
-            } else {
-                rows(mine, showLeague: true)
-            }
+            MyTeamsBoardView(day: day).equatable()
         case .league(let k):
-            let g = sorted(store.games(k, day))
-            H3CardTop()
-            if g.isEmpty { stateBlock(leagues: [k]) } else { rows(g, showLeague: false) }
+            LeagueBoardView(leagueKey: k, day: day).equatable()
         }
-    }
-
-    @ViewBuilder
-    private func rows(_ games: [Game], showLeague: Bool) -> some View {
-        if games.count > 8, games.allSatisfy({ $0.sport == .tennis }) {
-            TennisGroupedList(games: games) { g, group in
-                Button { Haptics.select(); router.open(group, at: g) } label: { GameRow(game: g, showLeagueLabel: showLeague).equatable() }
-                    .buttonStyle(PressableRowStyle())
-                    .id("row-" + g.id)
-            }
-            .padding(.horizontal, 14.5)
-            .h3Segment(.middle)
-        } else {
-            // Build 27 (owner, after trying day sections): one continuous list again, no day headers or tints; every
-            // upcoming row carries its own date under the kick-off time, bigger and in red (H3GameRow.preSub).
-            ForEach(Array(games.enumerated()), id: \.element.id) { i, g in
-                VStack(spacing: 0) {
-                    if i > 0 { H3Divider() }
-                    Button { Haptics.select(); router.open(games, at: g) } label: { row(g, showLeague: showLeague) }
-                        .buttonStyle(PressableRowStyle())
-                        .modifier(RowStaggerIn(index: i, key: "\(day)|" + g.id))
-                        .gameTransitionSource(g.id, ns: gameNS)
-                        .rowMenu(enabled: !RowExp.noRowMenu) {
-                            if g.sport.isTeamSport {
-                                ForEach(g.competitors) { c in
-                                    Button { router.push(TeamRef(leagueKey: g.leagueKey, teamId: c.id)) } label: {
-                                        Label(c.name, systemImage: "shield.lefthalf.filled")
-                                    }
-                                }
-                            }
-                            Button { router.go(.league(g.leagueKey)) } label: {
-                                Label(LeagueCatalog.league(g.leagueKey)?.name(L.language) ?? "", systemImage: "trophy")
-                            }
-                            // Build 13 (owner addition 6): share the result as our own card image.
-                            if g.state == .post, !store.scoreHidden(g) {
-                                ShareLink(item: ScoreCardImage(game: g), preview: SharePreview(ShareCard.text(g, hidden: false), image: Image("BrandMark"))) {
-                                    Label(L.s("Share result"), systemImage: "square.and.arrow.up")
-                                }
-                            }
-                        }
-                        .goalHaptic(g, tick: g.state == .pre ? 0 : (store.scoreTick[g.id] ?? 0), on: store.prefs.goalHaptics)
-                }
-                // Build 14 (owner: rows ghosted / day switch fades): rows draw at full opacity at once, no rise-and-fade.
-                // Build 20 (owner: more life): only the very first list after launch rises in, staggered, once.
-                .launchStagger(i)
-                .h3Segment(.middle)
-                .id("row-" + g.id)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func row(_ g: Game, showLeague: Bool, dated: Bool = true) -> some View {
-        // Build 20 (owner 11:23): a great rivalry's row gets the champagne keyline, a slow glint and its name.
-        if let r = Rivalry.of(g) {
-            rowCore(g, showLeague: showLeague, dated: dated)
-                .padding(.top, 10).padding(.bottom, 2)
-                .rivalryGold(r, radius: 16)
-                .overlay(alignment: .top) { RivalryChip(rivalry: r).offset(y: -4.5) }
-                .padding(.horizontal, 5.5).padding(.vertical, 7)
-        } else {
-            rowCore(g, showLeague: showLeague, dated: dated)
-        }
-    }
-
-    @ViewBuilder
-    private func rowCore(_ g: Game, showLeague: Bool, dated: Bool = true) -> some View {
-        if g.sport.isTeamSport, g.competitors.count == 2 {
-            if B13Legacy.on { H3GameRow(game: g, showDay: day == .upcoming && dated, showLeague: showLeague) }
-            else { H3GameRow(game: g, showDay: day == .upcoming && dated, showLeague: showLeague).equatable() }
-        } else if g.sport == .racing, g.competitors.count > 2 {
-            H3GridBlock(game: g)
-        } else {
-            GameRow(game: g, showLeagueLabel: showLeague).equatable().padding(.horizontal, 16.5)
-        }
-    }
-
-    /// Never a blank card: skeletons while loading (capped), offline with a retry, or a plain empty line.
-    @ViewBuilder
-    private func stateBlock(leagues ls: [String]) -> some View {
-        Group {
-            if ls.contains(where: { store.isLoading($0, day) }) {
-                skeletonRows
-            } else if !ls.isEmpty, ls.allSatisfy({ store.hasFailed($0, day) }) {
-                OfflineCard { Task { await store.loadViews(leagues: ls, day: day, force: true) } }
-            } else {
-                emptyState
-            }
-        }
-        .padding(.horizontal, 14.5)
-        .h3Segment(.middle)
     }
 
     /// Build 13: the same extras as separate lazy children; standings tables one child each, rows lazy inside.
@@ -599,24 +477,6 @@ struct ScoreboardPage: View {
         return first
     }
 
-    private var skeletonRows: some View {
-        VStack(spacing: 0) {
-            ForEach(0..<4, id: \.self) { i in
-                if i > 0 { Rectangle().fill(Theme.hairline).frame(height: 1) }
-                SkeletonGameRow()
-            }
-        }
-    }
-
-    private var emptyState: some View {
-        VStack(spacing: 7.5) {
-            I20Icon("calendar", size: 19.5, weight: .semibold).foregroundStyle(Theme.tertiary)
-            Text(day.emptyText).font(.rounded(16, .semibold)).foregroundStyle(Theme.secondary)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 28.5)
-    }
-
     // MARK: first run
 
     private var welcome: some View {
@@ -637,6 +497,274 @@ struct ScoreboardPage: View {
         .frame(maxWidth: .infinity)
         .padding(21.5)
         .h3Segment(.single)
+    }
+}
+
+/// Narrowing step C: the row list of a board section, formerly ScoreboardPage.rows/row/rowCore — moved
+/// verbatim into its own view so a section view renders its rows without the page body. Tennis grouping,
+/// dividers, the context menu, the zoom source and the goal haptic are unchanged.
+private struct BoardRows: View {
+    @Environment(DataStore.self) private var store
+    @Environment(Router.self) private var router
+    @Environment(\.gameTransitionNS) private var gameNS
+    let games: [Game]
+    let showLeague: Bool
+    let day: DayTab
+
+    var body: some View {
+        if games.count > 8, games.allSatisfy({ $0.sport == .tennis }) {
+            TennisGroupedList(games: games) { g, group in
+                Button { Haptics.select(); router.open(group, at: g) } label: { GameRow(game: g, showLeagueLabel: showLeague).equatable() }
+                    .buttonStyle(PressableRowStyle())
+                    .id("row-" + g.id)
+            }
+            .padding(.horizontal, 14.5)
+            .h3Segment(.middle)
+        } else {
+            // Build 27 (owner, after trying day sections): one continuous list again, no day headers or tints; every
+            // upcoming row carries its own date under the kick-off time, bigger and in red (H3GameRow.preSub).
+            ForEach(Array(games.enumerated()), id: \.element.id) { i, g in
+                VStack(spacing: 0) {
+                    if i > 0 { H3Divider() }
+                    Button { Haptics.select(); router.open(games, at: g) } label: { row(g, showLeague: showLeague) }
+                        .buttonStyle(PressableRowStyle())
+                        .modifier(RowStaggerIn(index: i, key: "\(day)|" + g.id))
+                        .gameTransitionSource(g.id, ns: gameNS)
+                        .rowMenu(enabled: !RowExp.noRowMenu) {
+                            if g.sport.isTeamSport {
+                                ForEach(g.competitors) { c in
+                                    Button { router.push(TeamRef(leagueKey: g.leagueKey, teamId: c.id)) } label: {
+                                        Label(c.name, systemImage: "shield.lefthalf.filled")
+                                    }
+                                }
+                            }
+                            Button { router.go(.league(g.leagueKey)) } label: {
+                                Label(LeagueCatalog.league(g.leagueKey)?.name(L.language) ?? "", systemImage: "trophy")
+                            }
+                            // Build 13 (owner addition 6): share the result as our own card image.
+                            if g.state == .post, !store.scoreHidden(g) {
+                                ShareLink(item: ScoreCardImage(game: g), preview: SharePreview(ShareCard.text(g, hidden: false), image: Image("BrandMark"))) {
+                                    Label(L.s("Share result"), systemImage: "square.and.arrow.up")
+                                }
+                            }
+                        }
+                        .goalHaptic(g, tick: g.state == .pre ? 0 : (store.scoreTick[g.id] ?? 0), on: store.prefs.goalHaptics)
+                }
+                // Build 14 (owner: rows ghosted / day switch fades): rows draw at full opacity at once, no rise-and-fade.
+                // Build 20 (owner: more life): only the very first list after launch rises in, staggered, once.
+                .launchStagger(i)
+                .h3Segment(.middle)
+                .id("row-" + g.id)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func row(_ g: Game, showLeague: Bool, dated: Bool = true) -> some View {
+        // Build 20 (owner 11:23): a great rivalry's row gets the champagne keyline, a slow glint and its name.
+        if let r = Rivalry.of(g) {
+            rowCore(g, showLeague: showLeague, dated: dated)
+                .padding(.top, 10).padding(.bottom, 2)
+                .rivalryGold(r, radius: 16)
+                .overlay(alignment: .top) { RivalryChip(rivalry: r).offset(y: -4.5) }
+                .padding(.horizontal, 5.5).padding(.vertical, 7)
+        } else {
+            rowCore(g, showLeague: showLeague, dated: dated)
+        }
+    }
+
+    @ViewBuilder
+    private func rowCore(_ g: Game, showLeague: Bool, dated: Bool = true) -> some View {
+        if g.sport.isTeamSport, g.competitors.count == 2 {
+            if B13Legacy.on { H3GameRow(game: g, showDay: day == .upcoming && dated, showLeague: showLeague) }
+            else { H3GameRow(game: g, showDay: day == .upcoming && dated, showLeague: showLeague).equatable() }
+        } else if g.sport == .racing, g.competitors.count > 2 {
+            H3GridBlock(game: g)
+        } else {
+            GameRow(game: g, showLeagueLabel: showLeague).equatable().padding(.horizontal, 16.5)
+        }
+    }
+}
+
+/// Never a blank card: skeletons while loading (capped), offline with a retry, or a plain empty line.
+/// Formerly ScoreboardPage.stateBlock/skeletonRows/emptyState, moved verbatim in narrowing step C so the
+/// board child views share it.
+private struct BoardStateView: View {
+    @Environment(DataStore.self) private var store
+    let leagues: [String]
+    let day: DayTab
+
+    var body: some View {
+        Group {
+            if leagues.contains(where: { store.isLoading($0, day) }) {
+                skeletonRows
+            } else if !leagues.isEmpty, leagues.allSatisfy({ store.hasFailed($0, day) }) {
+                OfflineCard { Task { await store.loadViews(leagues: leagues, day: day, force: true) } }
+            } else {
+                emptyState
+            }
+        }
+        .padding(.horizontal, 14.5)
+        .h3Segment(.middle)
+    }
+
+    private var skeletonRows: some View {
+        VStack(spacing: 0) {
+            ForEach(0..<4, id: \.self) { i in
+                if i > 0 { Rectangle().fill(Theme.hairline).frame(height: 1) }
+                SkeletonGameRow()
+            }
+        }
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 7.5) {
+            I20Icon("calendar", size: 19.5, weight: .semibold).foregroundStyle(Theme.tertiary)
+            Text(day.emptyText).font(.rounded(16, .semibold)).foregroundStyle(Theme.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 28.5)
+    }
+}
+
+/// Narrowing step C: Home's hero card (build 14 match-day card / build 25 featured card). The pick reads the
+/// followed teams' and home leagues' boxes; as its own gated child it re-runs when those boxes change, not
+/// when anything else on the page does. It has no value inputs — the page only mounts it for Home / Today /
+/// no calendar pick — so the gate never serves a stale pick: the pick's own reads invalidate this node.
+private struct HomeHeroView: View, Equatable {
+    @Environment(DataStore.self) private var store
+
+    nonisolated static func == (a: HomeHeroView, b: HomeHeroView) -> Bool { true }
+
+    var body: some View {
+        Group {
+            if let md = MatchDayPick.pick(store: store) { MatchDayCard(game: md.0, teamId: md.1).id("matchday-" + md.0.id).padding(.bottom, 10.5) }
+            // Build 25 (owner IMG_9060): otherwise the biggest live / next game of the user's leagues.
+            else if let f = FeaturedPick.pick(store: store) { MatchDayCard(game: f, teamId: "", featured: true).id("featured-" + f.id).padding(.bottom, 10.5) }
+            // Build 18 (owner): no Your Players / My Teams cards on Home (both are in the ☰ menu).
+        }
+        .transaction { $0.animation = nil }
+    }
+}
+
+/// Narrowing step C: one Home section (header + rows), gated exactly like the rows (step B): == covers the
+/// value inputs (kind, day); every store read happens inside the body, so it invalidates this node directly
+/// and a parent-driven skip can never serve it stale. A league section reads ONLY its own league's box; the
+/// Featured and My Teams sections are cross-league by construction and read the boxes their content merges.
+private struct HomeSectionView: View, Equatable {
+    @Environment(DataStore.self) private var store
+    let kind: HomeSectionKind
+    let day: DayTab
+
+    nonisolated static func == (a: HomeSectionView, b: HomeSectionView) -> Bool {
+        MainActor.assumeIsolated { a.kind == b.kind && a.day == b.day }
+    }
+
+    var body: some View {
+        switch kind {
+        case .league(let k):
+            let all = ScoreboardPage.sortedGames(store.games(k, day))
+            // Build 29: outside Upcoming the golden games move to the Featured section (see goldGames).
+            let games = day == .upcoming ? all : all.filter { Rivalry.of($0) == nil }
+            Group {
+                H3LeagueHeader(leagueKey: k, live: games.filter(\.isLive).count,
+                               subtitle: ScoreboardPage.commonNote(games)).h3LeagueHead(k)
+                BoardRows(games: games, showLeague: false, day: day)
+            }
+        case .mine:
+            let all = ScoreboardPage.sortedGames(Self.extraGames(store: store, day: day))
+            // Build 29: outside Upcoming the golden games move to the Featured section (see goldGames).
+            let games = day == .upcoming ? all : all.filter { Rivalry.of($0) == nil }
+            Group {
+                H3LeagueHeader(leagueKey: games.first?.leagueKey ?? "", title: L.s("My Teams"), glyph: "star_on",
+                               live: games.filter(\.isLive).count).h3LeagueHead("")
+                BoardRows(games: games, showLeague: true, day: day)
+            }
+        case .featured:
+            let games = Self.goldGames(store: store, day: day)
+            Group {
+                H3LeagueHeader(leagueKey: games.first?.leagueKey ?? "", title: L.s("Featured"), live: games.filter(\.isLive).count,
+                               featured: true).h3LeagueHead("")
+                BoardRows(games: games, showLeague: true, day: day)
+            }
+        }
+    }
+
+    /// Followed teams' games in leagues not on Home (the "My Teams" section's content, as the page built it).
+    private static func extraGames(store: DataStore, day: DayTab) -> [Game] {
+        let shown = Set(store.prefs.homeLeagues)
+        return store.myTeamsGames(day).filter { !shown.contains($0.leagueKey) }
+    }
+
+    /// Build 29 (item 10, owner rule): the day's golden games (great rivalries — El Clásico, derbies …),
+    /// collected exactly as the page built them: sections in display order (My Teams extra first, then the
+    /// leagues in the user's order), each section's games sorted, each golden game once, in kick-off order.
+    private static func goldGames(store: DataStore, day: DayTab) -> [Game] {
+        var pool = ScoreboardPage.sortedGames(extraGames(store: store, day: day))
+        for k in store.prefs.homeLeagues where LeagueCatalog.league(k) != nil {
+            pool += ScoreboardPage.sortedGames(store.games(k, day))
+        }
+        var seen = Set<String>()
+        return pool.filter { Rivalry.of($0) != nil && seen.insert($0.id).inserted }.sorted { $0.date < $1.date }
+    }
+}
+
+/// Narrowing step C: the My Teams board (one merged list across the followed teams' leagues — a single
+/// cross-league surface by construction), as its own gated child of the page. Content unchanged.
+private struct MyTeamsBoardView: View, Equatable {
+    @Environment(DataStore.self) private var store
+    @Environment(Router.self) private var router
+    let day: DayTab
+
+    nonisolated static func == (a: MyTeamsBoardView, b: MyTeamsBoardView) -> Bool {
+        MainActor.assumeIsolated { a.day == b.day }
+    }
+
+    var body: some View {
+        let mine = ScoreboardPage.sortedGames(store.myTeamsGames(day))
+        Group {
+            H3CardTop()
+            if store.prefs.followedTeams.isEmpty {
+                EmptyCard(title: L.s("Follow Your Teams"),
+                          subtitle: L.s("Keep up with stats, scores, and more for your favorite teams."),
+                          buttonTitle: L.s("Choose Teams")) { router.go(.customize) }
+                    .padding(14.5).h3Segment(.middle)
+            } else if mine.isEmpty, day == .upcoming, !store.myTeamLeagues.contains(where: { store.isLoading($0, day) }) {
+                NextFixtures().padding(.horizontal, 14.5).h3Segment(.middle)
+            } else if mine.isEmpty, !store.myTeamLeagues.contains(where: { store.isLoading($0, day) }) {
+                // Build 10: never a bare "No Events Today" — each team's next game (with countdown) and last result.
+                VStack(spacing: 5.5) {
+                    Text(day.emptyText).font(.rounded(14, .semibold)).foregroundStyle(Theme.secondary)
+                        .frame(maxWidth: .infinity).padding(.top, 12.5)
+                    MyTeamsSummaryCard()
+                }
+                .h3Segment(.middle)
+            } else if mine.isEmpty {
+                BoardStateView(leagues: store.myTeamLeagues, day: day)
+            } else {
+                BoardRows(games: mine, showLeague: true, day: day)
+            }
+        }
+    }
+}
+
+/// Narrowing step C: a league page's games card, as its own gated child — it reads only its league's box
+/// (the page's extras were already separate lazy children, build 13). Content unchanged.
+private struct LeagueBoardView: View, Equatable {
+    @Environment(DataStore.self) private var store
+    let leagueKey: String
+    let day: DayTab
+
+    nonisolated static func == (a: LeagueBoardView, b: LeagueBoardView) -> Bool {
+        MainActor.assumeIsolated { a.leagueKey == b.leagueKey && a.day == b.day }
+    }
+
+    var body: some View {
+        let g = ScoreboardPage.sortedGames(store.games(leagueKey, day))
+        Group {
+            H3CardTop()
+            if g.isEmpty { BoardStateView(leagues: [leagueKey], day: day) } else { BoardRows(games: g, showLeague: false, day: day) }
+        }
     }
 }
 
