@@ -146,10 +146,14 @@ final class MediaStore {
         case .same: fetched[k] = Date(); if !answered.contains(k) && news[key] != nil { answered.insert(k) }; return
         case .fresh(let j):
             fetched[k] = Date()
+            // Bughunt6: a story's id IS its link, and the relay dedups by folded title, not by link — the same
+            // article arriving via two feeds with slightly different headlines would otherwise appear twice
+            // with the same id (a duplicate-id list row). First copy wins, order unchanged.
+            var seenLinks = Set<String>()
             let n = j["news"].array.compactMap { (x: J) -> MediaNews? in
                 guard let t = x["title"].string, let l = x["link"].url, l.scheme == "https" else { return nil }
                 return MediaNews(title: t, source: x["source"].string ?? "", link: l, published: Self.date(x["published"].string), thumb: x["thumb"].url)
-            }
+            }.filter { seenLinks.insert($0.id).inserted }
             if news[key] != n { news[key] = n }
             if !answered.contains(k) { answered.insert(k) }
         }
