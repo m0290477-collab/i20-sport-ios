@@ -975,12 +975,10 @@ const routes = {
   },
 };
 
-// ---------------------------------------------------------------- fan ratings, official highlight video, transfers, predict leagues
+// ---------------------------------------------------------------- fan ratings, official highlight video, transfers, predict
 const ratings = store('ratings', {});        // game -> { device: { playerId: 1..10 } }
-const plStore = store('pleagues', {});       // code -> { name, owner, at, members: { device: { nick, at } } }
 const preds = store('predictions', {});      // "league|eventId" -> { kickoff, picks: { device: [home, away] } }
 const results = store('results', {});       // "league|eventId" -> [home, away] (final scores)
-const nick = (s, max = 20) => String(s || '').normalize('NFC').replace(/[^\p{L}\p{N} _.\-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, max);
 const devOk = (d) => /^[A-Za-z0-9\-]{8,64}$/.test(d);
 
 // Official channels only (league + club accounts). Anything else, or a video that blocks embedding, is not offered.
@@ -1030,23 +1028,6 @@ async function resolveResults(keys) {
     } catch {}
   }
 }
-function boardOf(code) {
-  const lg = plStore.get()[code]; if (!lg) return null;
-  const res = results.get(); const rows = {};
-  for (const [dev, m] of Object.entries(lg.members)) rows[dev] = { nick: m.nick, points: 0, exact: 0, played: 0 };
-  for (const [k, pr] of Object.entries(preds.get())) {
-    const r = res[k]; if (!r) continue;
-    for (const [dev, p] of Object.entries(pr.picks)) {
-      const row = rows[dev]; if (!row) continue;
-      if ((pr.at?.[dev] || 0) < (lg.members[dev]?.at || 0) - 864e5) continue;   // picks before joining don't count
-      const pts = pointsFor(p, r); row.points += pts; row.played++; if (pts === 3) row.exact++;
-    }
-  }
-  return Object.entries(rows).map(([dev, r]) => ({ id: crypto.createHash('sha1').update(dev).digest('hex').slice(0, 10), ...r }))
-    .sort((a, b) => b.points - a.points || b.exact - a.exact || a.nick.localeCompare(b.nick));
-}
-function newCode() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c; do { c = Array.from(crypto.randomBytes(6), (b) => A[b % A.length]).join(''); } while (plStore.get()[c]); return c; }
-
 // ---------------------------------------------------------------- player search + squads (lineup builder), league status (menu)
 async function squadOf2(teamId) {
   return cached('sq:' + teamId, 6 * 3600000, async () => {
@@ -1262,41 +1243,6 @@ const extraRoutes = {
       send(res, 200, { transfers: list });
     } catch (e) { send(res, e.status || 502, { error: e.message }); }
   },
-  // Predict game: private leagues (anonymous nickname + invite code, no money).
-  'POST /pl/create': async (req, res) => {
-    const b = await readBody(req); const dev = clean(b.device, 64), nk = nick(b.nick), name = nick(b.name, 30);
-    if (!devOk(dev) || !nk || !name) return send(res, 400, { error: 'bad' });
-    if (!allow('plc:' + dev, 5, 3600000)) return send(res, 429, { error: 'slow down' });
-    const code = newCode(); plStore.get()[code] = { name, owner: dev, at: Date.now(), members: { [dev]: { nick: nk, at: Date.now() } } }; plStore.save();
-    send(res, 200, { code, name });
-  },
-  'POST /pl/join': async (req, res) => {
-    const b = await readBody(req); const dev = clean(b.device, 64), nk = nick(b.nick), code = clean(b.code, 8).toUpperCase();
-    if (!devOk(dev) || !nk || !/^[A-Z0-9]{6}$/.test(code)) return send(res, 400, { error: 'bad' });
-    if (!allow('plj:' + dev, 20, 3600000)) return send(res, 429, { error: 'slow down' });
-    const lg = plStore.get()[code]; if (!lg) return send(res, 404, { error: 'no such league' });
-    if (!lg.members[dev] && Object.keys(lg.members).length >= 50) return send(res, 409, { error: 'full' });
-    lg.members[dev] = { nick: nk, at: lg.members[dev]?.at || Date.now() }; plStore.save();
-    send(res, 200, { code, name: lg.name });
-  },
-  'POST /pl/leave': async (req, res) => {
-    const b = await readBody(req); const dev = clean(b.device, 64), code = clean(b.code, 8).toUpperCase();
-    const all = plStore.get(); const lg = all[code];
-    if (lg && lg.members[dev]) { delete lg.members[dev]; if (!Object.keys(lg.members).length) delete all[code]; plStore.save(); }
-    send(res, 200, { ok: true });
-  },
-  'GET /pl/mine': (req, res, url) => {
-    const dev = clean(url.searchParams.get('device'), 64);
-    const out = Object.entries(plStore.get()).filter(([, lg]) => lg.members[dev]).map(([code, lg]) => ({ code, name: lg.name, members: Object.keys(lg.members).length, nick: lg.members[dev].nick }));
-    send(res, 200, { leagues: out });
-  },
-  'GET /pl/board': async (req, res, url) => {
-    const code = clean(url.searchParams.get('code'), 8).toUpperCase(), dev = clean(url.searchParams.get('device'), 64);
-    const lg = plStore.get()[code]; if (!lg || !lg.members[dev]) return send(res, 404, { error: 'not a member' });
-    await resolveResults(Object.keys(preds.get()));
-    const me = crypto.createHash('sha1').update(dev).digest('hex').slice(0, 10);
-    send(res, 200, { code, name: lg.name, rows: boardOf(code), me });
-  },
   'POST /predict': async (req, res) => {
     const b = await readBody(req); const dev = clean(b.device, 64), league = clean(b.league, 40), id = clean(b.eventId, 20);
     const h = parseInt(b.home, 10), a = parseInt(b.away, 10); const ko = Date.parse(b.kickoff || '');
@@ -1308,6 +1254,7 @@ const extraRoutes = {
     send(res, 200, { ok: true });
   },
   'GET /predict': async (req, res, url) => {
+    await resolveResults(Object.keys(preds.get()));   // was triggered by the removed /pl/board; solo predict reads the same results store
     const dev = clean(url.searchParams.get('device'), 64);
     const keys = clean(url.searchParams.get('games'), 2000).split(',').filter(Boolean).slice(0, 80);
     const out = {}; const res2 = results.get();
