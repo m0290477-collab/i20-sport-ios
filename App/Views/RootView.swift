@@ -157,7 +157,7 @@ final class Router {
     var showMenu = false
     var gameSheet: GameSheetContext? {
         didSet {
-            if gameSheet == nil { sheetPath = NavigationPath() }
+            if gameSheet == nil { sheetPath = NavigationPath(); GamePageMemory.clearAll() }
             // Stutter fix (item 3): a highlight playing inside the game page (or on the page behind it) is torn down
             // the moment the card opens or starts closing, never carried through the slide.
             if (gameSheet == nil) != (oldValue == nil) {

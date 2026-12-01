@@ -533,6 +533,16 @@ enum DetailTab: String, Hashable {
     static var tabs: [String: DetailTab] = [:]
 }
 
+/// Item 6 (owner recording, build 28: back from a player / team / coach page reset the game to its first tab at the
+/// top). What the reader was looking at on each game page, per game id, for the life of the open card: the tab,
+/// each tab's scroll offset and the inner pickers (Box Score team, All / Key plays). Cleared when the card closes
+/// (a game opened again starts on Summary, as the owner asked in build 11) and when the user swipes to another game.
+@MainActor enum GamePageMemory {
+    struct Entry { var tab: DetailTab?; var y: [DetailTab: CGFloat] = [:]; var boxTeam: String?; var keyPlays: Bool? }
+    static var entries: [String: Entry] = [:]
+    static func clearAll() { if !entries.isEmpty { entries = [:] } }
+}
+
 struct GameDetailView: View {
     @Environment(DataStore.self) private var store
     let game: Game
@@ -597,6 +607,9 @@ struct GameDetailView: View {
     @State private var scrollPos = ScrollPosition(edge: .top)
     @State private var scrollMem = ScrollMemory()
     @State private var debugInfo: InfoRef?
+    /// Item 6: the page already landed on its first tab for this stay on show. A return from a pushed page (the
+    /// `.task` below restarts on every re-appear) must not land it on Summary again.
+    @State private var landed = false
     final class ScrollMemory { var y: CGFloat = 0; var saved: [DetailTab: CGFloat] = [:] }
 
     init(game: Game, isCurrent: Bool, topInset: CGFloat? = nil, bottomInset: CGFloat = 0, card: Bool = false) {
@@ -771,7 +784,10 @@ struct GameDetailView: View {
         .modifier(HideOnScrollDown(hidden: $tabsHidden, active: collapse >= 1))
         .gesture(pullGesture)
         .scrollPosition($scrollPos)
-        .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, v in scrollMem.y = v }
+        .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, v in
+            scrollMem.y = v
+            if isCurrent, landed { GamePageMemory.entries[game.id, default: .init()].y[tab] = v }
+        }
         .contentMargins(.top, barH, for: .scrollContent)
         .onScrollGeometryChange(for: CGFloat.self) { geo in
             // The compact bar stays fully transparent until the big header (score, crests, names) has scrolled
@@ -810,6 +826,7 @@ struct GameDetailView: View {
             tabsHidden = false
             if t != autoSet { autoTab = false }
             GameTabMemory.tabs[game.id] = t
+            if landed { GamePageMemory.entries[game.id, default: .init()].tab = t }
             // Tabs pin once the header has scrolled away; keep them pinned and restore the tab's own position.
             // Build 21: land exactly where the tabs pin, so the first card starts just under them (nothing hidden).
             let pinY = max(0, headerH + 12.5)
@@ -851,10 +868,32 @@ struct GameDetailView: View {
         .navigationDestination(item: $debugInfo) { InfoPage(ref: $0) }
         #endif
         .task(id: isCurrent) {
-            guard isCurrent else { return }
-            // Opening a game or swiping to a neighbour lands on Summary (the strip reveals its first pill).
-            autoTab = true
-            setSummary(tabs)
+            guard isCurrent else {
+                // Swiped away: coming back to this game lands on Summary again (build 11 rule).
+                landed = false
+                GamePageMemory.entries[game.id] = nil
+                return
+            }
+            if !landed {
+                landed = true
+                if let m = GamePageMemory.entries[game.id], let t = m.tab, tabs.contains(t) {
+                    // Item 6: the page was rebuilt while the card stayed open (e.g. under a pushed page): the same
+                    // tab and scroll offset as before, never Summary at the top.
+                    autoTab = false
+                    if tab != t { tab = t }
+                    if let y = m.y[t], y > 0 {
+                        Task { @MainActor in
+                            await Task.yield()
+                            withAnimation(nil) { scrollPos.scrollTo(y: y - contentInsetTop) }
+                        }
+                    }
+                } else {
+                    // Opening a game or swiping to a neighbour lands on Summary (the strip reveals its first pill).
+                    autoTab = true
+                    setSummary(tabs)
+                }
+            }
+            // A return from a pushed page keeps the tab, its scroll offset and the inner pickers as they were.
             #if DEBUG
             if let t = UserDefaults.standard.string(forKey: "tab"), let dt = DetailTab(rawValue: t), tabs.contains(dt) { tab = dt }
             #endif
@@ -1654,6 +1693,9 @@ struct PlaysTab: View {
                 }
             }
         }
+        // Item 6: All / Key plays stays as picked across a pushed page or a tab switch.
+        .onAppear { if let k = GamePageMemory.entries[game.id]?.keyPlays, k != keyOnly { keyOnly = k } }
+        .onChange(of: keyOnly) { _, v in GamePageMemory.entries[game.id, default: .init()].keyPlays = v }
     }
 
     struct PeriodGroup { let period: Int; let plays: [Play] }
@@ -1767,7 +1809,11 @@ struct BoxScoreTab: View {
             }
         }
         .environment(\.layoutDirection, .leftToRight)
-        .onAppear { if teamId.isEmpty { teamId = game.leftSide?.id ?? "" } }
+        .onAppear {
+            // Item 6: the team picked before a player page was pushed (or the tab switched) stays picked.
+            if teamId.isEmpty { teamId = GamePageMemory.entries[game.id]?.boxTeam ?? game.leftSide?.id ?? "" }
+        }
+        .onChange(of: teamId) { _, v in if !v.isEmpty { GamePageMemory.entries[game.id, default: .init()].boxTeam = v } }
     }
 }
 
