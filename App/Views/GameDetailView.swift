@@ -1754,7 +1754,21 @@ struct PlaysTab: View {
     var names: [String: String]? = nil
     @State private var keyOnly = false
     @State private var teamFilter: String = ""
+    @State private var playerFilter: String = ""
     @State private var showAll: Set<Int> = []
+
+    /// nba-gaps: players who appear in the feed (as any participant), for the player filter.
+    private var playerOptions: [(id: String, name: String)] {
+        guard let names else { return [] }
+        var seen = Set<String>()
+        var out: [(id: String, name: String)] = []
+        for p in plays {
+            for id in p.participantIds ?? [] where seen.insert(id).inserted {
+                if let n = names[id], !n.isEmpty { out.append((id, n)) }
+            }
+        }
+        return out.sorted { $0.name < $1.name }
+    }
 
     var body: some View {
         // Build 17 (device: game tab taps 150–270 ms): up to 120 play cards were built at once on every switch to
@@ -1767,8 +1781,29 @@ struct PlaysTab: View {
                     id.isEmpty ? L.s("Both teams") : (game.competitors.first { $0.id == id }?.abbreviation ?? "")
                 }
             }
+            // nba-gaps: one player's plays only (any participant role), from the same menu row.
+            if game.sport != .soccer, !playerOptions.isEmpty {
+                Menu {
+                    Button(L.s("All players")) { playerFilter = "" }
+                    ForEach(Array(playerOptions.enumerated()), id: \.offset) { _, o in
+                        Button(o.name) { playerFilter = o.id }
+                    }
+                } label: {
+                    HStack(spacing: 5.5) {
+                        Text(playerFilter.isEmpty ? L.s("All players") : (names?[playerFilter] ?? ""))
+                            .font(.rounded(13.5, .semibold)).lineLimit(1)
+                        Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .bold))
+                    }
+                    .foregroundStyle(DS.pearl)
+                    .padding(.horizontal, 11).padding(.vertical, 7)
+                    .background(Capsule().fill(Color.white.opacity(0.07)))
+                    .overlay(Capsule().strokeBorder(DS.hairline))
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
             let base0 = game.sport == .soccer ? PlayText.fillPeriods(plays.filter { !PlayText.isNoise($0) }) : plays.filter { !PlayText.isNoise($0) }
-            let base = teamFilter.isEmpty ? base0 : base0.filter { $0.teamId == teamFilter }
+            let baseP = playerFilter.isEmpty ? base0 : base0.filter { $0.participantIds?.contains(playerFilter) == true }
+            let base = teamFilter.isEmpty ? baseP : baseP.filter { $0.teamId == teamFilter }
             // Key Plays keep half time / full time as anchors (with the score) between the goals and cards.
             let list = keyOnly ? base.filter { game.sport == .soccer ? (PlayText.isKeyMoment($0, subs: true) || [.halfTime, .fullTime].contains(PlayText.kind($0))) : $0.isKey } : base
             if hidden {
