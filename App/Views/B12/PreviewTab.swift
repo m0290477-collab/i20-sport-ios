@@ -439,19 +439,7 @@ struct LeadersSheet: View {
                                     VStack(alignment: .leading, spacing: 5) {
                                         Text(L.s(cat)).font(.rounded(12.5, .heavy)).foregroundStyle(Theme.secondary)
                                         ForEach(ls.filter { $0.title == cat }) { l in
-                                            PlayerLink(ref: leaderRef(l)) {
-                                                HStack(spacing: 9) {
-                                                    CachedImage(urls: l.headshot.map { [$0] } ?? [], contentMode: .fill, fillAlignment: .top) {
-                                                        Text(String(l.name.prefix(1))).font(.rounded(13, .heavy)).foregroundStyle(DS.pearl.opacity(0.6))
-                                                            .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.white.opacity(0.08))
-                                                    }
-                                                    .frame(width: 30, height: 30).clipShape(Circle())
-                                                    Text(l.name).font(.rounded(14, .semibold)).lineLimit(1)
-                                                    Spacer(minLength: 4)
-                                                    Text(l.value).font(.num(13.5, .bold)).monospacedDigit().foregroundStyle(Theme.brand)
-                                                }
-                                                .contentShape(Rectangle())
-                                            }
+                                            LeaderSheetRow(leader: l, ref: leaderRef(l))
                                         }
                                     }
                                 }
@@ -481,5 +469,30 @@ extension LeadersSheet {
     func leaderRef(_ l: KeyLeader) -> PlayerRef? {
         guard let a = l.athleteId else { return nil }
         return PlayerRef(leagueKey: game.leagueKey, athleteId: a, name: l.name, photo: l.headshot)
+    }
+}
+
+/// One leader line in the All-leaders sheet, its own view so the sheet's builder stays type-checkable.
+private struct LeaderSheetRow: View {
+    let leader: KeyLeader
+    let ref: PlayerRef?
+    var body: some View {
+        PlayerLink(ref: ref) { row }
+    }
+    private var initial: some View {
+        let t: Text = Text(String(leader.name.prefix(1)))
+        return t.font(.rounded(13, .heavy)).foregroundStyle(DS.pearl.opacity(0.6))
+            .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.white.opacity(0.08))
+    }
+    private var photoURLs: [URL] { leader.headshot.map { [$0] } ?? [] }
+    private var row: some View {
+        HStack(spacing: 9) {
+            CachedImage(urls: photoURLs, contentMode: .fill, fillAlignment: .top) { initial }
+                .frame(width: 30, height: 30).clipShape(Circle())
+            Text(leader.name).font(.rounded(14, .semibold)).lineLimit(1)
+            Spacer(minLength: 4)
+            Text(leader.value).font(.num(13.5, .bold)).monospacedDigit().foregroundStyle(Theme.brand)
+        }
+        .contentShape(Rectangle())
     }
 }
