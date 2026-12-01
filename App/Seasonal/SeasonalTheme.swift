@@ -151,7 +151,7 @@ final class SeasonalStore {
     }
     @ObservationIgnored private var countedOpen: [String: Int] = [:]
     func noteBannerShown(_ t: SeasonalTheme) {
-        guard countedOpen[t.id] != openID else { return }
+        guard Self.preview == nil, countedOpen[t.id] != openID else { return }   // QA previews never use up the 3 opens
         countedOpen[t.id] = openID
         d.set(d.integer(forKey: "seasonal.seen." + t.id) + 1, forKey: "seasonal.seen." + t.id)
     }

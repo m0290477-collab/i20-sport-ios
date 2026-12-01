@@ -74,7 +74,7 @@ private struct WordmarkDecor: View {
     let reduce: Bool
     @State private var on = false
     private struct Spot { let s: CGFloat; let x: CGFloat; let y: CGFloat; let o: Double }
-    private static let flakes = [Spot(s: 0.34, x: 1.72, y: -0.28, o: 0.9), Spot(s: 0.24, x: 2.05, y: 0.16, o: 0.6), Spot(s: 0.28, x: -0.28, y: -0.12, o: 0.7)]
+    private static let flakes = [Spot(s: 0.34, x: 1.72, y: -0.28, o: 0.9), Spot(s: 0.24, x: 2.2, y: -0.4, o: 0.6), Spot(s: 0.28, x: -0.28, y: -0.12, o: 0.7)]
     private static let bursts = [Spot(s: 0.7, x: 0.15, y: -0.55, o: 0.95), Spot(s: 0.5, x: 1.05, y: -0.42, o: 0.8), Spot(s: 0.58, x: 1.75, y: -0.62, o: 0.9)]
 
     var body: some View {
@@ -83,7 +83,7 @@ private struct WordmarkDecor: View {
             case "santa":
                 SantaHat().frame(width: size * 0.62, height: size * 0.52)
                     .rotationEffect(.degrees(-16))
-                    .offset(x: -size * 0.16, y: -size * 0.34)
+                    .offset(x: -size * 0.16, y: -size * 0.29)
             case "sparkle":
                 ForEach(0..<3, id: \.self) { i in
                     let k = Self.flakes[i]
@@ -94,9 +94,9 @@ private struct WordmarkDecor: View {
                 }
             case "crescent":
                 Crescent().fill(LinearGradient(colors: [theme.glow, theme.primary], startPoint: .top, endPoint: .bottom))
-                    .frame(width: size * 0.42, height: size * 0.42)
+                    .frame(width: size * 0.5, height: size * 0.5)
                     .shadow(color: theme.primary.opacity(0.7), radius: size * 0.12)
-                    .offset(x: size * 1.42, y: -size * 0.3)
+                    .offset(x: size * 1.4, y: -size * 0.36)
                 LanternHanging(theme: theme, size: size, sway: on && !reduce)
                     .offset(x: -size * 0.5, y: -size * 0.22)
             case "fireworks":
@@ -177,7 +177,7 @@ private struct LanternHanging: View {
             Rectangle().fill(theme.primary.opacity(0.7)).frame(width: 0.8, height: size * 0.32)
             Lantern().fill(LinearGradient(colors: [theme.glow, theme.primary], startPoint: .top, endPoint: .bottom))
                 .overlay(Lantern().stroke(theme.primary.opacity(0.9), lineWidth: 0.6))
-                .frame(width: size * 0.3, height: size * 0.5)
+                .frame(width: size * 0.36, height: size * 0.6)
                 .shadow(color: theme.glow.opacity(0.8), radius: size * 0.14)
         }
         .rotationEffect(.degrees(sway ? 0 : 7), anchor: .top)
@@ -313,7 +313,7 @@ struct SeasonalParticles: View {
     var body: some View {
         if let t = store.theme, t.decor != "none", onHome, !reduce, !store.particlesDone || SeasonalStore.hold {
             let dur: Double = t.light ? 3.0 : 4.2
-            let field = ParticleField(kind: t.decor, count: t.light ? 16 : 30, seed: t.id.hashValue, colors: [t.primary, t.secondary, t.glow])
+            let field = ParticleField(kind: t.decor, count: t.decor == "lanterns" ? (t.light ? 8 : 14) : (t.light ? 16 : 30), seed: t.id.hashValue, colors: [t.primary, t.secondary, t.glow])
             let hold = SeasonalStore.hold
             let t0 = startDate
             TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { tl in
@@ -372,9 +372,9 @@ private struct ParticleField {
                 // Rise slowly from the lower half with a soft glow.
                 let y = (0.55 + p.y0 * 0.45) * H - lt * p.speed * 70
                 let x = p.x * W + sin(lt * 0.9 + p.phase) * 8
-                let w = 9 + p.size * 7, h = w * 1.6
+                let w = 6 + p.size * 4.5, h = w * 1.6
                 let rect = CGRect(x: x - w / 2, y: y - h / 2, width: w, height: h)
-                ctx.opacity = 0.32 * fade
+                ctx.opacity = 0.22 * fade
                 ctx.fill(Path(ellipseIn: rect.insetBy(dx: -w * 0.9, dy: -w * 0.6)), with: .color(colors[2]))
                 ctx.opacity = 0.9 * fade
                 ctx.fill(Lantern().path(in: rect), with: .linearGradient(Gradient(colors: [colors[2], colors[0]]), startPoint: CGPoint(x: rect.midX, y: rect.minY), endPoint: CGPoint(x: rect.midX, y: rect.maxY)))
