@@ -501,8 +501,16 @@ struct GameDetailView: View {
                     if let bc = b.competitors.first(where: { $0.id == d.competitors[i].id }) { d.competitors[i].score = bc.score }
                 }
                 d.period = b.period; d.clock = b.clock; d.clockSeconds = b.clockSeconds; d.fetchedAt = b.fetchedAt
-                d.statusDetail = b.statusDetail; d.shortDetail = b.shortDetail; d.state = b.state
+                d.statusDetail = b.statusDetail; d.shortDetail = b.shortDetail; d.state = b.state; d.statusName = b.statusName
+                if GameText.breakState(d) == nil { d.breakLeaders = nil }
                 return d
+            }
+            // Build 25: same score and period but the scoreboard already says break / play resumed (it runs ahead of
+            // the summary): take its status so the header never shows "Q2 0:00" with a live dot.
+            if let b = board, b.isLive, d.isLive, b.period == d.period, b.statusName != nil, b.statusName != d.statusName {
+                d.statusDetail = b.statusDetail; d.shortDetail = b.shortDetail; d.statusName = b.statusName
+                d.clock = b.clock; d.clockSeconds = b.clockSeconds; d.fetchedAt = b.fetchedAt
+                if GameText.breakState(d) == nil { d.breakLeaders = nil }
             }
             // Build 10: the summary header only has the minute text; the scoreboard's raw clock (seconds) is the
             // sharper anchor for the ticking mm:ss, so it is used whenever it describes the same period.
@@ -903,15 +911,18 @@ struct GameDetailView: View {
                             .padding(.horizontal, 5.5)
                             if g.isLive {
                                 // Build 10: the clock ticks mm:ss in front of you (45+1:12 in stoppage).
+                                // Build 25 (owner IMG_9061/62): a break says so ("Halftime", "End of Q3") on a steady amber dot.
+                                let paused = GameText.breakState(g) != nil
                                 HStack(spacing: 5.5) {
-                                    LiveDot(size: 5.5, breathing: true)
+                                    LiveDot(size: 5.5, breathing: !paused, paused: paused)
                                     LiveClockText(game: g, font: .num(14, .bold), color: DS.coralText)
                                     if let p = periodText {
                                         Text("· " + p).font(.num(14, .bold)).foregroundStyle(DS.coralText).lineLimit(1).minimumScaleFactor(0.7)
                                     }
                                 }
                                 .padding(.horizontal, 9.5).padding(.vertical, 4.0)
-                                .background(Capsule().fill(DS.coral.opacity(0.16)))
+                                .background(Capsule().fill((paused ? GameText.breakAmber : DS.coral).opacity(0.16)))
+                                BreakInfoLines(game: g)
                             } else {
                                 Text(GameText.status(g)).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(DS.mist)
                                     .lineLimit(1).minimumScaleFactor(0.6)
@@ -979,7 +990,7 @@ struct GameDetailView: View {
     /// "1st Half" / "2nd Half" under a live soccer minute.
     private var periodText: String? {
         guard g.isLive, g.sport == .soccer, let p = g.period else { return nil }
-        if GameText.status(g) == L.s("Half") { return nil }
+        if GameText.breakState(g) != nil || GameText.status(g) == L.s("Half") { return nil }
         switch p {
         case 1: return L.s("1st Half")
         case 2: return L.s("2nd Half")
@@ -1944,5 +1955,34 @@ struct OnCourtDot: View {
             .frame(width: size, height: size)
             .overlay(Circle().strokeBorder(Color.black.opacity(0.55), lineWidth: size > 8 ? 1.5 : 1))
             .accessibilityLabel(L.s("On court"))
+    }
+}
+
+
+/// Build 25 (owner IMG_9061/62): under the live clock — a "Timeout · Pelicans" chip while the latest play is a timeout,
+/// timeouts left per team when ESPN gives them, and at a break each team's top scorer so far. Real data only.
+struct BreakInfoLines: View {
+    let game: Game
+    var body: some View {
+        VStack(spacing: 4) {
+            if let t = GameText.timeoutLabel(game) {
+                HStack(spacing: 4) {
+                    Image(systemName: "pause.fill").font(.system(size: 9, weight: .bold))
+                    Text(t).font(.rounded(12, .bold)).lineLimit(1).minimumScaleFactor(0.7)
+                }
+                .foregroundStyle(.black)
+                .padding(.horizontal, 8).padding(.vertical, 3)
+                .background(Capsule().fill(GameText.breakAmber))
+            }
+            if let l = game.leftSide?.timeoutsLeft, let r = game.rightSide?.timeoutsLeft, game.sport != .soccer {
+                Text(L.f("Timeouts left %d – %d", l, r)).font(.rounded(11.5, .semibold)).foregroundStyle(DS.mist).lineLimit(1).minimumScaleFactor(0.7)
+            }
+            if GameText.breakState(game) != nil, let b = game.breakLeaders,
+               let l = game.leftSide.flatMap({ b[$0.id] }), let r = game.rightSide.flatMap({ b[$0.id] }) {
+                Text(l + "  ·  " + r).font(.rounded(11.5, .semibold)).foregroundStyle(DS.mist).lineLimit(1).minimumScaleFactor(0.6)
+                    .accessibilityLabel(L.f("Top scorers so far: %@, %@", l, r))
+            }
+        }
+        .environment(\.layoutDirection, .leftToRight)
     }
 }

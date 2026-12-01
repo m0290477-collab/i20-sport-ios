@@ -21,6 +21,7 @@ enum LiveClock {
     /// Whether this game shows a ticking clock.
     @MainActor static func ticks(_ g: Game) -> Bool {
         guard g.isLive, g.clockSeconds != nil, g.fetchedAt != nil else { return false }
+        if GameText.breakState(g) != nil { return false }   // b25: a break never ticks
         if g.sport == .soccer { return !isBreak(g) }
         if isCountdown(g.sport) { return running(g) }
         return false
@@ -28,6 +29,7 @@ enum LiveClock {
 
     static func isBreak(_ g: Game) -> Bool {
         let d = (g.shortDetail + " " + g.statusDetail).lowercased()
+        if GameText.breakState(g) != nil { return true }
         return d.contains("half") && !d.contains("1st half") && !d.contains("2nd half") || d.contains("ht") && d.count < 8
             || d.contains("end of") || d.contains("delay") || d.contains("intermission")
     }
@@ -50,6 +52,8 @@ enum LiveClock {
     /// Clock text at `now`: "67:12", "45+1:05", "Q3 4:12". Nil when the game has no usable clock.
     @MainActor static func text(_ g: Game, at now: Date) -> String? {
         guard g.isLive, let c = g.clockSeconds, let at = g.fetchedAt else { return nil }
+        // Build 25 (owner IMG_9061/62): a break shows its name ("Halftime", "End of Q3"), never "Q2 0:00".
+        if GameText.breakState(g) != nil { return nil }
         let drift = min(max(0, now.timeIntervalSince(at)), maxDrift)
         if g.sport == .soccer {
             if isBreak(g) { return nil }
@@ -91,6 +95,7 @@ struct LiveClockText: View {
     var font: Font = .num(13, .bold)
     var color: Color = DS.coralText
     var body: some View {
+        let color = GameText.breakState(game) != nil ? GameText.breakAmber : self.color
         if LiveClock.ticks(game) {
             Ticking(every: 1) { tickDate in
                 Text(LiveClock.text(game, at: tickDate) ?? GameText.status(game))
@@ -111,7 +116,7 @@ struct LiveClockPill: View {
     var size: CGFloat = 12.0
     var body: some View {
         HStack(spacing: size * 0.38) {
-            LiveDot(size: size * 0.5)
+            LiveDot(size: size * 0.5, paused: GameText.breakState(game) != nil)
             LiveClockText(game: game, font: .num(size / DS.k, .bold), color: DS.coralText)
         }
     }

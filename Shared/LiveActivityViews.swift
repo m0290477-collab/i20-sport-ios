@@ -62,6 +62,7 @@ struct LAClock: View {
 
     private var content: Text {
         let p = Self.period(state.status, league: league)
+        if state.isBreak { return Text(Self.compact(state.status, league: league)) }   // b25: never "Q2 0:00" at a break
         if let anchor = state.clockAnchor, state.isLive, !state.hidden {
             return Text(timerInterval: anchor...anchor.addingTimeInterval(4 * 3600), countsDown: false, showsHours: false)
         }
@@ -164,8 +165,9 @@ struct LAGameBody: View {
             LAPreGame(kickoff: ko).frame(minWidth: 110)
         } else if state.isLive && !state.hidden {
             HStack(spacing: 5) {
-                Circle().fill(Self.emerald).frame(width: 7, height: 7)
-                LAClock(state: state, size: 15, league: attrs.leagueKey).foregroundStyle(Self.mint)
+                // Build 25: a break (halftime, end of a period) is a steady amber dot, not the live green one.
+                Circle().fill(state.isBreak ? GameText.breakAmber : Self.emerald).frame(width: 7, height: 7)
+                LAClock(state: state, size: 15, league: attrs.leagueKey).foregroundStyle(state.isBreak ? GameText.breakAmber : Self.mint)
             }
             .padding(.horizontal, 9).frame(height: 26)
             .background(Capsule().fill(Self.emerald.opacity(0.16)))

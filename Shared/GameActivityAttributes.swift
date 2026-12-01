@@ -27,6 +27,12 @@ public struct GameActivityAttributes: ActivityAttributes {
         public var clockEnd: Date?
         /// Build 8: the most-reacted moment of the game ("GOAL · Salah 67'"), set by the relay from fans' reactions.
         public var hotMoment: String? = nil
+        /// Build 25: the game is live but at a break (halftime, end of a period, delay) — a steady amber dot, no clock.
+        public var paused: Bool? = nil
+        /// Build 25: "Timeout · Pelicans" while the latest play is a timeout.
+        public var timeout: String? = nil
+        /// Whether the Lock Screen should show the break look (the app's flag, else the status text for relay pushes).
+        public var isBreak: Bool { isLive && (paused ?? GameText.isBreakStatus(status)) }
 
         public init(awayScore: String, homeScore: String, status: String, isLive: Bool, isFinal: Bool,
                     lastPlay: String?, lastPlayTeamIsHome: Bool?, hidden: Bool, updatedAt: Date, clockAnchor: Date? = nil, clockEnd: Date? = nil) {

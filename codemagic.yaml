@@ -249,6 +249,21 @@ workflows:
               shoot w_widgets_ar 34 -screen widgets -lang ar
             fi
             if [ "$SHOTS" = "30" ]; then
+              # Build 25 QA: halftime / end-of-period / timeout parsing on recorded ESPN payloads (5 languages).
+              shoot b_breaktest 14 -screen home -breaktest YES
+              # Build 25 Legends: top 10 per sport (men + women), league lists, tappable source lines, 5 languages.
+              shoot g_legends 22 -screen legends
+              shoot g_legends_soccer 22 -screen legends -legendsport soccer
+              shoot g_legends_tennis_fr 22 -screen legends -legendsport tennis -lang fr
+              shoot g_legends_ath_ar 22 -screen legends -legendsport athletics -lang ar
+              shoot g_legends_gym_tr 22 -screen legends -legendsport gymnastics -lang tr
+              shoot g_legend_marta 22 -screen legend -legendshow marta
+              shoot g_legend_majed_ar 22 -screen legend -legendshow majed -lang ar
+              shoot g_legend_lebron_es 22 -screen legend -legendshow lebron -lang es
+              shoot g_league_ksa 28 -screen leaguepage -league soccer/ksa.1 -menuleagues 15 -menuteams 10 -scrolly 6000
+              shoot g_league_irq_ar 28 -screen leaguepage -league soccer/fm.524 -menuleagues 15 -menuteams 10 -scrolly 6000 -lang ar
+              shoot g_league_nhl 28 -screen leaguepage -league hockey/nhl -menuleagues 15 -menuteams 10 -scrolly 6000
+              shoot g_credits 20 -screen credits
               # Build 25 QA: videos back on match pages (NBA / EPL / LaLiga / NFL finished games, Summary + Stats),
               # team Videos (Real Madrid, Real Madrid Women UWCL, an NBA team) playing inline with -playseq, Home +
               # league highlight rows, live NBA box score on-court dots, Lock Screen 3-digit scores, compact DI, Home

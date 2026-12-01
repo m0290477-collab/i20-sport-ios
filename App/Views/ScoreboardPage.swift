@@ -524,6 +524,7 @@ struct ScoreboardPage: View {
                 .padding(.top, 12.5)
         }
         if CentreStore.supports(k) { LeagueLeadersCard(leagueKey: k).id("leaders").padding(.top, 12.5) }
+        LeagueLegendsSection(leagueKey: k).id("legends-" + k).padding(.top, 12.5)   // b25 (owner): Legends on every league page
     }
 
     @ViewBuilder
@@ -555,6 +556,7 @@ struct ScoreboardPage: View {
                     .id("standings")
             }
             if CentreStore.supports(k) { LeagueLeadersCard(leagueKey: k).id("leaders") }
+            LeagueLegendsSection(leagueKey: k).id("legends-" + k)   // b25 (owner): Legends on every league page
         }
         .padding(.top, 12.5)
     }

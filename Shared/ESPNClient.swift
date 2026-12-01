@@ -275,6 +275,9 @@ public struct ESPNClient: Sendable {
                 record: record, seed: seed, order: x["order"].int,
                 linescores: lines, isAthlete: isAthlete)
             if tbs.contains(where: { !$0.isEmpty }) { comp.tiebreaks = tbs }
+            // Build 25: timeouts left — the summary header's own count, else the scoreboard situation (NFL).
+            let side = x["homeAway"].string == "home" ? "homeTimeouts" : "awayTimeouts"
+            comp.timeoutsLeft = x["timeoutsRemaining"].int ?? c["situation"][side].int
             return comp
         }
         .sorted { ($0.homeAway == "away" ? 0 : 1, $0.order ?? 0) < ($1.homeAway == "away" ? 0 : 1, $1.order ?? 0) }
@@ -309,6 +312,7 @@ public struct ESPNClient: Sendable {
             situation: situation,
             clockSeconds: status["clock"].double ?? Self.clockSeconds(status["displayClock"].string, soccer: leagueKey.hasPrefix("soccer/")),
             fetchedAt: Date())
+        game.statusName = type["name"].string
         // Build 10: goals listed on the scoreboard (soccer), for the scorer lines on Home rows.
         if leagueKey.hasPrefix("soccer/") {
             let goals: [RowGoal] = c["details"].array.compactMap { d in
@@ -361,6 +365,48 @@ public struct ESPNClient: Sendable {
         return nil
     }
 
+    /// Build 25 (owner IMG_9061/62): timeouts and the break line, from the summary only (real data, never guessed).
+    ///  • timeouts left per team: header `timeoutsRemaining`, else the summary `situation` (NFL);
+    ///  • `timeoutBy`: the latest play (basketball/hockey `plays`, NFL current drive) is a timeout — its team, "" for official/TV;
+    ///  • `breakLeaders`: at a break (halftime / end of a period), each team's top scorer from the box score.
+    static func applyBreakInfo(_ game: inout Game, _ j: J) {
+        let sit = j["situation"]
+        for i in game.competitors.indices where game.competitors[i].timeoutsLeft == nil {
+            let key = game.competitors[i].homeAway == "home" ? "homeTimeouts" : "awayTimeouts"
+            if let n = sit[key].int { game.competitors[i].timeoutsLeft = n }
+        }
+        game.timeoutBy = nil
+        if game.isLive {
+            let plays = j["plays"].array
+            let last: J? = plays.last ?? j["drives"]["current"]["plays"].array.last
+            if let p = last {
+                let kind = ((p["type"]["text"].string ?? "") + " " + (p["shortDescription"].string ?? "")).lowercased()
+                if kind.contains("timeout") && !kind.contains("end") {
+                    let low = kind + " " + (p["text"].string ?? "").lowercased()
+                    let official = low.contains("official") || low.contains("tv timeout") || low.contains("media")
+                    game.timeoutBy = official ? "" : (p["team"]["id"].string ?? "")
+                }
+            }
+        }
+        game.breakLeaders = nil
+        guard GameText.breakState(game) != nil else { return }
+        var out: [String: String] = [:]
+        for t in j["boxscore"]["players"].array {
+            guard let tid = t["team"]["id"].string else { continue }
+            let block = t["statistics"][0]
+            let labels = block["labels"].array.compactMap(\.string)
+            guard let pi = labels.firstIndex(of: "PTS") ?? labels.firstIndex(of: "G") else { continue }
+            var best: (String, Int)? = nil
+            for a in block["athletes"].array {
+                let st = a["stats"].array.compactMap(\.string)
+                guard pi < st.count, let v = Int(st[pi]), v > 0 else { continue }
+                if best == nil || v > best!.1 { best = (a["athlete"]["shortName"].string ?? a["athlete"]["displayName"].string ?? "", v) }
+            }
+            if let b = best, !b.0.isEmpty { out[tid] = "\(b.0) \(b.1)" }
+        }
+        if !out.isEmpty { game.breakLeaders = out }
+    }
+
     public func summary(_ leagueKey: String, eventId: String, base: Game?, onlyIfChanged: Bool = false) async throws -> GameDetail {
         let j = try await getFast(leagueKey, "summary?event=\(eventId)", onlyIfChanged: onlyIfChanged)
         let header = j["header"]
@@ -371,6 +417,7 @@ public struct ESPNClient: Sendable {
             if game.note == nil { game.note = base.note }
             if game.situation == nil { game.situation = base.situation }
         }
+        Self.applyBreakInfo(&game, j)
         let homeId = game.home?.id, awayId = game.away?.id
 
         // Team stats (paired bars)

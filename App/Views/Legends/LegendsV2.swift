@@ -88,8 +88,10 @@ struct GradedPortrait: View {
             }
             .clipped()
             .task(id: legend.id + "#\(px)") {
-                guard let u = URL(string: legend.photo.url) else { return }
-                let p = max(480, min(2400, px))
+                // Build 25 (owner: light images): the Wikimedia thumbnail sized to this frame (× screen scale), not the
+                // 1200 px copy for every 70 pt list face; decoded off the main thread by the shared cache.
+                let p = max(120, min(1280, Int(need.rounded(.up))))
+                guard let u = legend.photo.url(forPixel: p) else { return }
                 if let hit = ImageCache.shared.cached(u, maxPixel: p) { img = hit; return }
                 if let x = await ImageCache.shared.image(u, maxPixel: p) { withAnimation(.easeInOut(duration: 0.2)) { img = x } }
             }
@@ -192,24 +194,14 @@ struct LegendsHomeView: View {
                 actions
                 EraTimeline(legends: store.all) { selectedLegend = $0 }
                 chips
-                // Build 24 (owner): no region / category chips — each sport's published top 5 (ties share a rank).
+                // Build 25 (owner): each sport's published top 10, men and women separately (all sports); a chosen
+                // sport also shows its league lists (Premier League, LaLiga, Saudi Pro League …).
                 ForEach(sports.filter { sport == nil || $0.id == sport }) { s in
-                    let list = store.ranked(sport: s.id)
-                    if !list.isEmpty {
+                    let lists = sport == nil ? store.sportLists(s.id) : store.sportLists(s.id) + store.lists.filter { $0.sport == s.id && !store.isSportLevel($0) }
+                    ForEach(lists) { list in
                         Section {
-                            VStack(alignment: .leading, spacing: 9) {
-                                // Build 24 (owner): exactly the published top 5, with the list it comes from.
-                                if let src = s.sourceLine {
-                                    Label { Text(src) } icon: { I20Icon("checkmark.seal.fill", size: 11, weight: .bold) }
-                                        .font(.rounded(12, .semibold)).foregroundStyle(HOF.gold.opacity(0.85)).lineLimit(2)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                        .accessibilityLabel(src)
-                                }
-                                ForEach(Array(list.enumerated()), id: \.element.id) { i, l in
-                                    Button { selectedLegend = l } label: { LegendListCard(legend: l, rank: l.rank ?? (i + 1)) }.buttonStyle(PressableRowStyle())
-                                }
-                            }
-                        } header: { sportHeader(s, count: list.count) }
+                            LegendListBlock(list: list) { selectedLegend = $0 }
+                        } header: { sportHeader(s, count: list.entries.count, suffix: store.isSportLevel(list) ? list.genderName : list.title) }
                     }
                 }
 
@@ -497,8 +489,8 @@ struct RivalryHalfPortrait: View {
             .frame(width: geo.size.width, height: h)
             .saturation(0.92)
             .task(id: legend.id) {
-                guard let u = URL(string: legend.photo.url) else { return }
-                let px = 1200
+                guard let u = legend.photo.url(forPixel: 960) else { return }   // b25: sized thumbnail, not the 1200 px copy
+                let px = 960
                 let img: UIImage?
                 if let hit = ImageCache.shared.cached(u, maxPixel: px) { img = hit } else { img = await ImageCache.shared.image(u, maxPixel: px) }
                 guard let img else { return }
@@ -668,11 +660,10 @@ struct LegendProfileView: View {
                     Text([l.countryName, l.positionText, l.eraText].compactMap { $0 }.joined(separator: "  ·  "))
                         .font(.rounded(15, .semibold)).foregroundStyle(.white.opacity(0.82)).lineLimit(1).minimumScaleFactor(0.8)
                 }
-                if let sp = store.sport(l.sport), let src = sp.sourceLine {
-                    // Build 24 (owner): where this legend's place comes from.
-                    Text((sp.ranked == false || l.rank == nil ? "" : "#\(l.rank!)  ·  ") + src)
-                        .font(.rounded(12.5, .bold)).foregroundStyle(HOF.gold).lineLimit(2).minimumScaleFactor(0.85)
-                        .fixedSize(horizontal: false, vertical: true)
+                // Build 25 (owner): every published list this legend is on, each line opening its article.
+                ForEach(store.lists.filter { $0.entries.contains { $0.id == l.id } }.prefix(4)) { list in
+                    let e = list.entries.first { $0.id == l.id }
+                    LegendSourceLine(list: list, prefix: (e?.rank).map { "#\($0) " + list.title + "  ·  " } ?? (list.title + "  ·  "))
                 }
             }
             .padding(.horizontal, 16.5).padding(.bottom, 5.5)
@@ -1565,4 +1556,73 @@ extension Array where Element == Legend {
 extension String {
     /// Stable (non-random) hash for daily ordering.
     var hashValue2: Int { unicodeScalars.reduce(5381) { ($0 &<< 5) &+ $0 &+ Int($1.value) } }
+}
+
+
+/// Build 25 (owner): the visible, tappable "Ranking: <magazine, year> · Stats: <site>" line — opens the article it came from.
+struct LegendSourceLine: View {
+    let list: LegendList
+    var prefix: String = ""
+    @Environment(\.openURL) private var openURL
+    var body: some View {
+        Button { if let u = list.sourceURL { openURL(u) } } label: {
+            Label { Text(prefix + list.sourceLine).underline(true, color: HOF.gold.opacity(0.4)) } icon: { I20Icon("checkmark.seal.fill", size: 11, weight: .bold) }
+                .font(.rounded(12, .semibold)).foregroundStyle(HOF.gold.opacity(0.9)).lineLimit(3)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(prefix + list.sourceLine)
+        .accessibilityHint(list.article)
+    }
+}
+
+/// Build 25: one published list — its source line, its note, then the legends in the article's order (ties share a rank).
+struct LegendListBlock: View {
+    let list: LegendList
+    var limit: Int = 10
+    var onPick: (Legend) -> Void
+    @Environment(LegendsStore.self) private var store
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            LegendSourceLine(list: list)
+            if let n = list.noteEn, !L.isArabic { Text(n).font(.rounded(11.5, .medium)).foregroundStyle(Theme.tertiary).fixedSize(horizontal: false, vertical: true) }
+            LazyVStack(alignment: .leading, spacing: 9) {
+                ForEach(Array((limit >= 10 ? store.members(list) : Array(store.members(list).prefix(limit))).enumerated()), id: \.element.0.id) { _, m in
+                    Button { onPick(m.0) } label: { LegendListCard(legend: m.0, rank: list.ranked ? m.1.rank : nil) }.buttonStyle(PressableRowStyle())
+                }
+            }
+        }
+    }
+}
+
+/// Build 25 (owner): a Legends section on every league page — the league's own list, else its sport's list.
+struct LeagueLegendsSection: View {
+    let leagueKey: String
+    @Environment(LegendsStore.self) private var store
+    @Environment(Router.self) private var router
+    @State private var expanded = false
+    var body: some View {
+        if let list = store.list(forLeague: leagueKey) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 8) {
+                    I20Icon(HOF.sportIcon(list.sport), size: 13, weight: .bold).foregroundStyle(HOF.gold)
+                        .frame(width: 27, height: 27).background(Circle().fill(HOF.goldSoft))
+                    Text(L.f("%@ legends", list.title)).font(.serif(20))
+                    Spacer()
+                }
+                LegendListBlock(list: list, limit: expanded ? 10 : 3) { router.push(DetailRoute.legend($0.id)) }
+                if !expanded && list.entries.count > 3 {
+                    Button { withAnimation(.easeOut(duration: 0.2)) { expanded = true } } label: {
+                        Text(L.f("Top %d", list.entries.count)).font(.rounded(13.5, .bold)).foregroundStyle(HOF.gold)
+                            .frame(maxWidth: .infinity).frame(height: 36)
+                            .background(Capsule().fill(HOF.goldSoft))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(14)
+            .background(CardBackground(radius: 19.5))
+        }
+    }
 }

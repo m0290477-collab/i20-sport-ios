@@ -49,6 +49,9 @@ public struct Competitor: Codable, Hashable, Sendable, Identifiable {
     public var flags: [URL]? = nil
     /// Tennis doubles: "Riera / Herrero".
     public var pairName: String? = nil
+    /// Build 25: timeouts this team has left, only when ESPN gives them (NBA/WNBA header `timeoutsRemaining`,
+    /// NFL/college `situation.homeTimeouts/awayTimeouts`).
+    public var timeoutsLeft: Int? = nil
 
     public init(id: String, name: String, shortName: String, abbreviation: String, logoURL: URL? = nil,
                 headshotURL: URL? = nil, colorHex: String? = nil, altColorHex: String? = nil, homeAway: String? = nil,
@@ -100,6 +103,13 @@ public struct Game: Codable, Hashable, Sendable, Identifiable {
     public var competition: String? = nil
     /// Build 20: red cards per team id (soccer scoreboard details).
     public var redCards: [String: Int]? = nil
+    /// Build 25 (owner IMG_9061/62): ESPN's status.type.name ("STATUS_HALFTIME", "STATUS_END_PERIOD", "STATUS_DELAYED" …),
+    /// so a break never shows as "Q2 0:00" with a live dot.
+    public var statusName: String? = nil
+    /// Build 25: the latest play is a timeout — the team id that called it, "" for an official / TV timeout. Nil otherwise.
+    public var timeoutBy: String? = nil
+    /// Build 25: at a break, each team's top scorer so far ("Z. Williamson 19"), by team id, from the box score.
+    public var breakLeaders: [String: String]? = nil
 
     public var home: Competitor? { competitors.first { $0.homeAway == "home" } ?? competitors.last }
     public var away: Competitor? { competitors.first { $0.homeAway == "away" } ?? competitors.first }

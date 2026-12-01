@@ -28,15 +28,17 @@ struct LiveGlowBorder: View {
     let right: Color
     var radius: CGFloat = 16
     var width: CGFloat = 1.5
+    /// Build 25: at a break the edge holds still (no breathing).
+    var paused: Bool = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var on = false
     var body: some View {
         RoundedRectangle(cornerRadius: radius, style: .continuous)
             .strokeBorder(LinearGradient(colors: [left, DS.coral, right], startPoint: .leading, endPoint: .trailing), lineWidth: width)
-            .opacity(reduceMotion ? 0.7 : (on ? 0.95 : 0.35))
-            .shadow(color: DS.coral.opacity(reduceMotion ? 0 : (on ? 0.35 : 0)), radius: 8)
+            .opacity(reduceMotion || paused ? 0.6 : (on ? 0.95 : 0.35))
+            .shadow(color: DS.coral.opacity(reduceMotion || paused ? 0 : (on ? 0.35 : 0)), radius: 8)
             .allowsHitTesting(false)
-            .onAppear { guard !reduceMotion else { return }; withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true)) { on = true } }
+            .onAppear { guard !reduceMotion, !paused else { return }; withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true)) { on = true } }
     }
 }
 
@@ -118,7 +120,7 @@ struct MatchDayCard: View {
                 }
             }
             .overlay {
-                if g.isLive { LiveGlowBorder(left: left, right: right, radius: 25.5) }
+                if g.isLive { LiveGlowBorder(left: left, right: right, radius: 25.5, paused: GameText.breakState(g) != nil).id(GameText.breakState(g) != nil) }
                 else { RoundedRectangle(cornerRadius: 25.5, style: .continuous).strokeBorder(Color.white.opacity(0.14), lineWidth: 1) }
             }
             .contentShape(RoundedRectangle(cornerRadius: 25.5, style: .continuous))

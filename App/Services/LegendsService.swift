@@ -10,6 +10,38 @@ struct LegendsFile: Codable {
     var matchups: [Matchup]
     /// Region chips (Europe, South America, Africa, Arab world, Asia, …). "World" = no filter. Optional: v1 files lack it.
     var regions: [LegendCategory]? = nil
+    /// Build 25 (owner): the published top 10s — one per sport and gender, plus one per league — exactly as the opened
+    /// magazine / outlet article gives them (LEGENDS_SOURCES.md).
+    var lists: [LegendList]? = nil
+}
+
+/// Build 25: one published list ("Ranking: FourFourTwo, 2026 · Stats: RSSSF").
+struct LegendList: Codable, Hashable, Identifiable {
+    struct Entry: Codable, Hashable { var id: String; var rank: Int?; var detailEn: String? = nil }
+    var id: String
+    var sport: String
+    var gender: String                    // men | women
+    var leagues: [String]                 // LeagueCatalog keys this list is the league list of; [] = sport level
+    var titleEn: String; var titleAr: String
+    var publication: String; var publicationAr: String? = nil
+    var year: Int
+    var date: String
+    var article: String
+    var url: String
+    var ranked: Bool
+    var noteEn: String? = nil
+    var fallbackEn: String? = nil
+    var statsSite: String? = nil
+    var entries: [Entry]
+    var title: String { L.isArabic ? titleAr : titleEn }
+    var genderName: String { gender == "women" ? L.s("Women") : L.s("Men") }
+    /// "Ranking: FourFourTwo, 2026 · Stats: NHL Stats" (unranked lists say "Selected, no order").
+    var sourceLine: String {
+        let pub = (L.isArabic ? (publicationAr ?? publication) : publication) + ", \(year)"
+        let head = ranked ? L.f("Ranking: %@", pub) : L.f("Selected, no order: %@", pub)
+        return statsSite.map { head + " · " + L.f("Stats: %@", $0) } ?? head
+    }
+    var sourceURL: URL? { URL(string: url) }
 }
 
 struct LegendSport: Codable, Hashable, Identifiable {
@@ -43,6 +75,21 @@ struct SourceRef: Codable, Hashable { var name: String; var url: String }
 
 struct LegendPhoto: Codable, Hashable {
     var url: String; var author: String; var license: String; var licenseUrl: String?; var page: String
+    /// Build 25: the original's width (Wikimedia), so a smaller standard thumbnail can be asked for.
+    var w: Int? = nil
+
+    /// Build 25 (owner: light images): the Wikimedia thumbnail at the smallest standard width that covers `px`
+    /// (120 … 1280), never wider than the original; non-thumb URLs come back unchanged.
+    func url(forPixel px: Int) -> URL? {
+        guard !url.isEmpty else { return nil }
+        let steps = [120, 250, 330, 500, 960, 1280]
+        let want = steps.first { $0 >= px } ?? 1280
+        guard url.contains("/thumb/"), let r = url.range(of: #"/\d+px-"#, options: .regularExpression) else { return URL(string: url) }
+        if let w, want >= w { return URL(string: url) }
+        var u = url; u.replaceSubrange(r, with: "/\(want)px-")
+        if let q = u.firstIndex(of: "?") { u = String(u[..<q]) }
+        return URL(string: u)
+    }
 }
 
 struct LegendStat: Codable, Hashable, Identifiable {
@@ -134,8 +181,10 @@ struct Legend: Codable, Hashable, Identifiable {
     var positionEn: String? = nil; var positionAr: String? = nil
     var signatureMoments: [SignatureMoment]? = nil
     var flagCode: String? = nil          // ESPN country code for the flag when the country is not in LegendExtras.flagCode
+    /// Build 25: the name in all 5 app languages (Wikidata labels; en/ar as curated).
+    var names: [String: String]? = nil
 
-    var name: String { L.isArabic ? nameAr : nameEn }
+    var name: String { names?[L.code] ?? (L.isArabic ? nameAr : nameEn) }
     var bio: String { L.isArabic ? bioAr : bioEn }
     var isLiving: Bool { died == nil }
 
@@ -185,13 +234,19 @@ final class LegendsStore {
 
     init() { load() }
 
+    /// Build 25: the file is ~750 KB (342 legends, 37 lists), so it is read and decoded off the main thread at launch.
     private func load() {
-        guard let url = Bundle.main.url(forResource: "legends", withExtension: "json"),
-              let data = try? Data(contentsOf: url),
-              let f = try? JSONDecoder().decode(LegendsFile.self, from: data) else { return }
-        file = f
-        legends = Dictionary(uniqueKeysWithValues: f.legends.map { ($0.id, $0) })
-        Task { await restoreCachedLive() }
+        Task.detached(priority: .utility) {
+            guard let url = Bundle.main.url(forResource: "legends", withExtension: "json"),
+                  let data = try? Data(contentsOf: url),
+                  let f = try? JSONDecoder().decode(LegendsFile.self, from: data) else { return }
+            let map = Dictionary(f.legends.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+            await MainActor.run {
+                self.file = f
+                self.legends = map
+            }
+            await self.restoreCachedLive()
+        }
     }
 
     var matchups: [Matchup] {
@@ -214,21 +269,45 @@ final class LegendsStore {
         if heroesOnly {
             guard !prefetchedHeroes else { return }
             prefetchedHeroes = true
-            ImageCache.warm(heroes.compactMap { URL(string: $0.photo.url) }, maxPixel: 1200)
+            ImageCache.warm(heroes.compactMap { $0.photo.url(forPixel: 960) }, maxPixel: 960)
             return
         }
         guard !prefetched else { return }
         prefetched = true
         for s in Set(all.map(\.sport)) { heroes += ranked(sport: s).prefix(3) }
         var seen = Set<String>()
-        let big = heroes.filter { seen.insert($0.id).inserted }.compactMap { URL(string: $0.photo.url) }
-        ImageCache.warm(big, maxPixel: 1200)
-        ImageCache.warm(all.compactMap { URL(string: $0.photo.url) }.filter { !big.contains($0) }, maxPixel: 480)
+        // Build 25 (owner: light images): heroes at 960 px, list faces at 330 px (a 70 pt card × 3), never the originals,
+        // and only the first legends of each list (the rest load as they scroll in).
+        let big = heroes.filter { seen.insert($0.id).inserted }.compactMap { $0.photo.url(forPixel: 960) }
+        ImageCache.warm(big, maxPixel: 960)
+        var seenURL = Set<URL>()
+        let firsts = (file?.lists ?? []).filter { isSportLevel($0) }.flatMap { $0.entries.prefix(4) }
+            .compactMap { legends[$0.id]?.photo.url(forPixel: 330) }.filter { seenURL.insert($0).inserted }
+        ImageCache.warm(firsts, maxPixel: 330)
     }
 
     // MARK: categories & regions (v2)
 
     var regions: [LegendCategory] { file?.regions ?? [] }
+
+    // MARK: Build 25 lists
+    var lists: [LegendList] { file?.lists ?? [] }
+    /// The sport-level lists of a sport (men first, then women).
+    func sportLists(_ sport: String) -> [LegendList] {
+        lists.filter { $0.sport == sport && isSportLevel($0) }.sorted { ($0.gender == "men" ? 0 : 1) < ($1.gender == "men" ? 0 : 1) }
+    }
+    /// Lists that are the sport's own (shown on the Legends home); the rest belong to league pages.
+    func isSportLevel(_ l: LegendList) -> Bool { l.leagues.isEmpty || Self.sportLevelIds.contains(l.id) }
+    static let sportLevelIds: Set<String> = ["soccer-men", "soccer-women", "nba", "wnba", "nfl", "nhl", "mlb", "tennis-men", "tennis-women", "f1", "mma", "golf-men", "golf-women"]
+    /// A league page's list: its own list, else the sport-level list of the same gender (women's leagues → women's list).
+    func list(forLeague key: String) -> LegendList? {
+        if let own = lists.first(where: { $0.leagues.contains(key) }) { return own }
+        let sport = String(key.split(separator: "/").first ?? "")
+        let women = key.contains("women") || key.contains(".w.") || key.hasSuffix("wnba") || key.hasSuffix("/lpga") || key.hasSuffix("/wta") || key.contains("nwsl") || key.contains("wchampions") || key.contains(".wwc")
+        let s = sportLists(sport)
+        return s.first { $0.gender == (women ? "women" : "men") } ?? (women ? nil : s.first)
+    }
+    func members(_ l: LegendList) -> [(Legend, LegendList.Entry)] { l.entries.compactMap { e in legends[e.id].map { ($0, e) } } }
 
     /// The sport's real categories that have at least one legend.
     func categories(for sport: String) -> [LegendCategory] {

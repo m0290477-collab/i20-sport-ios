@@ -284,14 +284,16 @@ enum GlyphMap {
 struct LiveDot: View {
     var size: CGFloat = 6.0
     var breathing: Bool = false
+    /// Build 25: live but at a break (halftime, end of a period): a steady amber dot, never breathing.
+    var paused: Bool = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var low = false
     var body: some View {
-        Circle().fill(DS.coral)
+        Circle().fill(paused ? GameText.breakAmber : DS.coral)
             .frame(width: size, height: size)
-            .opacity(low ? 0.55 : 1)
+            .opacity(low && !paused ? 0.55 : 1)
             .onAppear {
-                guard breathing, !reduceMotion, !Heat.constrained, B14Heat.legacy else { return }   // build 14 (heat): no endless animations
+                guard breathing, !paused, !reduceMotion, !Heat.constrained, B14Heat.legacy else { return }   // build 14 (heat): no endless animations
                 withAnimation(.easeInOut(duration: 1.2).repeatForever(autoreverses: true)) { low = true }
             }
     }

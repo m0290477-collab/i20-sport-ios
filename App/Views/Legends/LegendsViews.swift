@@ -127,12 +127,12 @@ struct CreditsView: View {
                 // Build 24 (owner): the published lists the Legends come from.
                 Text(L.s("Legends rankings")).font(.rounded(17, .heavy)).padding(.top, 19.5).padding(.bottom, 7.5).padding(.horizontal, 3.5)
                 VStack(alignment: .leading, spacing: 0) {
-                    ForEach(Array((store.file?.sports ?? []).filter { $0.source != nil }.enumerated()), id: \.element.id) { i, sp in
+                    // Build 25: every published list, each line opening the article it came from.
+                    ForEach(Array(store.lists.enumerated()), id: \.element.id) { i, list in
                         if i > 0 { Rectangle().fill(Theme.hairline).frame(height: 1) }
                         VStack(alignment: .leading, spacing: 3.0) {
-                            Text(sp.name).font(.rounded(16, .semibold))
-                            Text(sp.sourceLine ?? "").font(.rounded(13, .medium)).foregroundStyle(Theme.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
+                            Text((store.sport(list.sport)?.name ?? list.sport) + " · " + (store.isSportLevel(list) ? list.genderName : list.title)).font(.rounded(16, .semibold))
+                            LegendSourceLine(list: list)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.vertical, 9)

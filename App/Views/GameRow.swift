@@ -40,7 +40,7 @@ struct GameRow: View {
         .padding(.vertical, 9)
         .frame(minHeight: 55.5)
         // Build 25 (owner IMG_9060): a live game breathes in its two team colours.
-        .background { if game.isLive { LiveGlowBorder(left: Self.color(game.leftSide), right: Self.color(game.rightSide), radius: 14, width: 1.2).padding(.horizontal, -8.5).padding(.vertical, 2) } }
+        .background { if game.isLive { LiveGlowBorder(left: Self.color(game.leftSide), right: Self.color(game.rightSide), radius: 14, width: 1.2, paused: GameText.breakState(game) != nil).id(GameText.breakState(game) != nil).padding(.horizontal, -8.5).padding(.vertical, 2) } }
         .goalFlash(game, left: Self.color(game.leftSide), right: Self.color(game.rightSide))
         .contentShape(Rectangle())
         // Build 24 (accessibility): one VoiceOver sentence per row in the app language.

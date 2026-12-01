@@ -43,6 +43,9 @@ final class LiveActivityManager {
 
     func state(for g: Game, hidden: Bool, lastPlay: Play? = nil) -> GameActivityAttributes.ContentState {
         var st = baseState(for: g, hidden: hidden, lastPlay: lastPlay)
+        st.paused = GameText.breakState(g) != nil   // b25: halftime / end of a period → steady amber, no clock
+        st.timeout = GameText.timeoutLabel(g)
+        if st.paused == true { st.clockEnd = nil; st.clockAnchor = nil }
         return st
     }
 
@@ -60,7 +63,7 @@ final class LiveActivityManager {
     /// counts down to the moment it reaches 0:00. A clock that did not move is treated as stopped.
     private var lastClock: [String: Double] = [:]
     private func clockEnd(_ g: Game) -> Date? {
-        guard g.isLive, [.basketball, .football, .hockey].contains(g.sport), let secs = g.clockSeconds else { return nil }
+        guard g.isLive, GameText.breakState(g) == nil, [.basketball, .football, .hockey].contains(g.sport), let secs = g.clockSeconds else { return nil }
         defer { lastClock[g.id] = secs }
         guard let prev = lastClock[g.id], prev != secs, secs > 0 else { return nil }
         return (g.fetchedAt ?? Date()).addingTimeInterval(secs)
@@ -68,7 +71,7 @@ final class LiveActivityManager {
 
     /// When a soccer clock is running, the date at which it read 0:00 (so the widget can tick it).
     static func clockAnchor(_ g: Game) -> Date? {
-        guard g.isLive, g.sport == .soccer, let secs = g.clockSeconds, secs > 0,
+        guard g.isLive, GameText.breakState(g) == nil, g.sport == .soccer, let secs = g.clockSeconds, secs > 0,
               GameText.status(g) != L.s("Half") else { return nil }
         let low = g.shortDetail.lowercased()
         if low.contains("ht") || low.contains("half") || low.contains("ft") { return nil }

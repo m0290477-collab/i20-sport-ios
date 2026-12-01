@@ -45,6 +45,7 @@ struct I20SportApp: App {
                     Task.detached(priority: .utility) { await TeamNamesLoader.refresh() }
                     AppIcons.resetRemoved()
                     #if DEBUG
+                    BreakSelfTest.run()
                     if let screen = ScreenRouter.requested, screen != "liveactivity", screen != "widgets" {
                         await ScreenRouter.apply(screen, store: store, router: router)
                         return

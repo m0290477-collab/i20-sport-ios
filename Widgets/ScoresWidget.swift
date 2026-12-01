@@ -168,7 +168,7 @@ struct CompactGame: View {
             line(game.leftSide)
             line(game.rightSide)
             Text(game.state == .pre ? GameText.dayTime(game.date) : GameText.status(game)).lineLimit(1).minimumScaleFactor(0.5)
-                .font(.system(size: 9, weight: .semibold)).foregroundStyle(game.isLive ? Color(red: 1, green: 0.322, blue: 0.278) : .secondary)
+                .font(.system(size: 9, weight: .semibold)).foregroundStyle(game.isLive ? (GameText.breakState(game) != nil ? GameText.breakAmber : Color(red: 1, green: 0.322, blue: 0.278)) : .secondary)
                 .frame(maxWidth: .infinity, alignment: .leading).lineLimit(1)
         }
     }
@@ -202,7 +202,7 @@ struct SmallGame: View {
             } else {
                 (hidden ? Text("– · –") : GameText.toneScore(game, hidden: false, sep: " – ", base: .primary))
                     .font(.system(size: 26, weight: .heavy)).fontWidth(.condensed).monospacedDigit()
-                Text(GameText.status(game)).font(.caption2).foregroundStyle(game.isLive ? Color(red: 1, green: 0.322, blue: 0.278) : .secondary).lineLimit(1).minimumScaleFactor(0.5)
+                Text(GameText.status(game)).font(.caption2).foregroundStyle(game.isLive ? (GameText.breakState(game) != nil ? GameText.breakAmber : Color(red: 1, green: 0.322, blue: 0.278)) : .secondary).lineLimit(1).minimumScaleFactor(0.5)
             }
         }
         .widgetURL(deepLink(game))
