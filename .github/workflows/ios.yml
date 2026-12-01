@@ -23,7 +23,7 @@ jobs:
   build:
     # Only the owner can dispatch; never run for anyone else even if triggers change.
     if: github.actor == 'm0290477-collab'
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 80
     steps:
       - uses: actions/checkout@v4
@@ -45,7 +45,7 @@ jobs:
           PY
       - name: Xcode
         run: |
-          X=$(ls -d /Applications/Xcode_2*.app | grep -vi beta | sort -V | tail -1)
+          X=$(ls -d /Applications/Xcode_26*.app | grep -vi beta | sort -V | tail -1)
           sudo xcode-select -s "$X"; xcodebuild -version
           command -v xcpretty >/dev/null || sudo gem install xcpretty --no-document
           command -v xcodegen >/dev/null || brew install xcodegen
