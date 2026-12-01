@@ -293,7 +293,10 @@ struct LiveDot: View {
             .frame(width: size, height: size)
             .opacity(low && !paused ? 0.55 : 1)
             .onAppear {
-                guard breathing, !paused, !reduceMotion, !Heat.constrained, B14Heat.legacy else { return }   // build 14 (heat): no endless animations
+                // Owner decision: the dot breathes in Release too — the build-14 `-legacyheat` DEBUG switch no
+                // longer gates it. The heat gate stays: no endless animation while hot or in Low Power (the same
+                // gate MatchDayCard's breathing edge uses).
+                guard breathing, !paused, !reduceMotion, !Heat.constrained else { return }
                 withAnimation(.easeInOut(duration: 1.2).repeatForever(autoreverses: true)) { low = true }
             }
     }
