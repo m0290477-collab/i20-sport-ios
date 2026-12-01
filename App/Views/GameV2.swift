@@ -221,6 +221,82 @@ struct AttackZonesCard: View {
     }
 }
 
+/// Soccer gaps #11: ready-made stat facts about this match, each with its side's crest when it belongs to one.
+struct InsightsCard: View {
+    let game: Game
+    let insights: [MCInsight]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            V2CardHeader(symbol: "lightbulb.fill", tint: Theme.gold, title: L.s("Insights"))
+            ForEach(Array(insights.enumerated()), id: \.offset) { _, x in
+                HStack(alignment: .top, spacing: 8) {
+                    if let h = x.home, let team = h ? game.home : game.away {
+                        TeamLogo(url: team.logoURL, size: 17.5, fallbackText: team.abbreviation).padding(.top, 1)
+                    } else {
+                        Circle().fill(Theme.gold.opacity(0.7)).frame(width: 6, height: 6).padding(.top, 6).padding(.horizontal, 5.5)
+                    }
+                    Text(x.text).font(.rounded(14.5, .medium)).lineLimit(3).fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                }
+            }
+        }
+        .environment(\.layoutDirection, .leftToRight)
+        .card()
+    }
+}
+
+/// Soccer gaps #20: the three best-rated players per side in this match, plus each club's season top scorer.
+struct TopPlayersCard: View {
+    let game: Game
+    let mc: MatchCenterData
+    let homeColor: Color
+    let awayColor: Color
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12.5) {
+            V2CardHeader(symbol: "star.fill", tint: Theme.gold, title: L.s("Top players"))
+            side(game.home, players: mc.topPlayersHome, scorer: mc.topScorerHome, color: homeColor)
+            Rectangle().fill(Theme.hairline).frame(height: 1)
+            side(game.away, players: mc.topPlayersAway, scorer: mc.topScorerAway, color: awayColor)
+        }
+        .environment(\.layoutDirection, .leftToRight)
+        .card()
+    }
+    @ViewBuilder private func side(_ team: Competitor?, players: [MCTopPlayer], scorer: MCTopScorer?, color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 7.5) {
+                if let team { TeamLogo(url: team.logoURL, size: 19.5, fallbackText: team.abbreviation) }
+                Text(team?.shortName ?? "").font(.rounded(15.5, .heavy)).lineLimit(1)
+            }
+            ForEach(players) { p in
+                PlayerLink(ref: PlayerRef(leagueKey: game.leagueKey, athleteId: "fm" + p.id, name: p.name, fmId: p.id)) {
+                    HStack(spacing: 9) {
+                        PlayerFaceAsync(name: p.name, number: "", color: color, size: 30.5, photoId: p.id)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(p.name).font(.rounded(15, .bold)).lineLimit(1)
+                            if let pos = p.pos { Text(pos).font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary).lineLimit(1) }
+                        }
+                        Spacer(minLength: 6)
+                        if let r = p.rating { RatingBadge(rating: r).scaleEffect(1.3) }
+                    }
+                    .contentShape(Rectangle())
+                }
+            }
+            if let sc = scorer {
+                PlayerLink(ref: sc.id.map { PlayerRef(leagueKey: game.leagueKey, athleteId: "fm" + $0, name: sc.name, fmId: $0) }) {
+                    HStack(spacing: 7.5) {
+                        I20Icon("target", size: 13.5, weight: .bold).foregroundStyle(Theme.brand)
+                        Text(L.s("Top scorer")).font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary)
+                        Text(sc.name).font(.rounded(14.5, .bold)).lineLimit(1)
+                        Spacer(minLength: 6)
+                        Text(L.f("%d goals · %d assists · %d apps", sc.goals, sc.assists, sc.apps)).font(.rounded(12.5, .semibold)).foregroundStyle(Theme.secondary).lineLimit(1).minimumScaleFactor(0.75)
+                    }
+                    .contentShape(Rectangle())
+                }
+            }
+        }
+    }
+}
+
 // MARK: - Event list
 
 struct EventsListCard: View {

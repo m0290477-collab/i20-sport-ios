@@ -1440,6 +1440,8 @@ extension GameDetailView {
             // Build 14 (owner item 3): "First win vs X since 2019", the winner's run.
             if g.state == .post, !hiddenNow, g.sport.isTeamSport, g.competitors.count == 2 { ResultFactsCard(game: g, detail: detail, mc: mc) }
             if g.state == .post, !hiddenNow, let m = mc { PlayerOfMatchCard(game: g, mc: m) }
+            if !hiddenNow, let m = mc, !m.topPlayersHome.isEmpty || !m.topPlayersAway.isEmpty { TopPlayersCard(game: g, mc: m, homeColor: homeColor, awayColor: awayColor) }
+            if !hiddenNow, let m = mc, !m.insights.isEmpty { InsightsCard(game: g, insights: m.insights) }
             // Build 18 (owner): the goal replay lives here (the Replay tab is gone).
             if !hiddenNow, g.state != .pre, let m = mc, let hid = m.home?.id {
                 let goals = m.shots.filter { $0.isGoal }.sorted { ($0.minute, $0.added ?? 0) < ($1.minute, $1.added ?? 0) }

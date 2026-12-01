@@ -860,6 +860,9 @@ function trimMatch(j) {
   const rstat = (t) => (ref?.stats || []).find((x) => x.type === t) || null;
   const statRows = (g) => (g.stats || []).filter((x) => x.type !== 'title' && Array.isArray(x.stats)).map((x) => ({ key: x.key, title: x.title, home: String(x.stats?.[0] ?? ''), away: String(x.stats?.[1] ?? '') }));
   const form = (mf.teamForm || []).map((arr) => (arr || []).slice(0, 5).map((f) => f.resultString));
+  // Soccer gaps #20: one side's season top scorer line (name + goals / assists / appearances).
+  const topScorerOf = (p) => p ? { id: p.playerId ?? null, name: p.fullName || '', goals: p.stats?.goals ?? 0, assists: p.stats?.goalAssist ?? 0, apps: p.stats?.gamesPlayed ?? 0 } : null;
+  const topPlayerOf = (p) => ({ id: p.playerId ?? null, name: p.name?.fullName || '', rating: typeof p.playerRating === 'number' ? p.playerRating : null, pos: p.positionLabel?.label || null });
   // Soccer gaps #16: substitution reasons live on the lineup players' own substitution events, keyed by player + type + minute.
   const subReasons = {};
   for (const t of [lu.homeTeam, lu.awayTeam]) for (const p of [...(t?.starters || []), ...(t?.subs || [])])
@@ -924,6 +927,12 @@ function trimMatch(j) {
       windDir: w.windDirectionCardinal || null, precip: typeof w.precipitation === 'number' ? w.precipitation : null, cloud: typeof w.cloudCover === 'number' ? w.cloudCover : null } : null,
     playerStats,
     periods: { fh: periodStats(c.stats?.Periods?.FirstHalf), sh: periodStats(c.stats?.Periods?.SecondHalf) },
+    // Soccer gaps #11: ready-made stat facts (text only, capped).
+    insights: (mf.insights || []).filter((x) => x && x.text).slice(0, 6).map((x) => ({ text: x.text,
+      home: x.teamId == null ? null : String(x.teamId) === String(lu.homeTeam?.id), playerId: x.playerId ?? null })),
+    // Soccer gaps #20: top-3 rated per side + each club's season top scorer.
+    topPlayers: { home: (mf.topPlayers?.homeTopPlayers || []).slice(0, 3).map(topPlayerOf), away: (mf.topPlayers?.awayTopPlayers || []).slice(0, 3).map(topPlayerOf) },
+    topScorers: { home: topScorerOf(mf.topScorers?.homePlayer), away: topScorerOf(mf.topScorers?.awayPlayer) },
     zones: c.attackingZones ? { home: zoneLine(c.attackingZones.home), away: zoneLine(c.attackingZones.away) } : null,
   };
 }

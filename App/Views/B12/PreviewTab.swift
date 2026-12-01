@@ -40,6 +40,7 @@ struct PreviewTab: View, Equatable {
             // Build 14 (owner items 2 + 3): what each side plays for + the runs they bring in.
             if game.sport.isTeamSport, game.competitors.count == 2 { StakesCard(game: game, detail: detail) }
             KeyPlayersCard(game: game, mc: mc, detail: detail, homeColor: homeColor, awayColor: awayColor)
+            if let m = mc, !m.insights.isEmpty { InsightsCard(game: game, insights: m.insights) }
             if game.sport == .soccer, let m = mc, let h = m.home, let a = m.away, h.starters.contains(where: { $0.x != nil }) {
                 VStack(alignment: .leading, spacing: 9) {
                     V2CardHeader(symbol: "person.3.fill", tint: DS.mint,

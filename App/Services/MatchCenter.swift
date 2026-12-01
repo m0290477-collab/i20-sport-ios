@@ -41,6 +41,11 @@ struct MCPlayerStatGroup: Hashable, Identifiable { var id: String { key }; let k
 struct MCPeriodStats: Hashable { let topStats: [MCStat]; let statGroups: [MCStatGroup] }
 struct MCZoneLine: Hashable { let all: [Int]; let fh: [Int]; let sh: [Int] }
 struct MCAttackZones: Hashable { let home: MCZoneLine?; let away: MCZoneLine? }
+/// Soccer gaps #20: a top-rated player of this match, and a club's season top scorer line.
+struct MCTopPlayer: Hashable, Identifiable { let id: String; let name: String; let rating: Double?; let pos: String? }
+struct MCTopScorer: Hashable { let id: String?; let name: String; let goals: Int; let assists: Int; let apps: Int }
+/// Soccer gaps #11: one ready-made stat fact; `home` says which side it belongs to (nil = neutral).
+struct MCInsight: Hashable { let text: String; let home: Bool?; let playerId: String? }
 struct MCMeeting: Hashable, Identifiable { var id: String { (date?.description ?? "") + home + away }; let date: Date?; let home: String; let away: String; let score: String; let league: String? }
 struct MCReferee: Hashable { let name: String; let country: String?; let matches: Int?; let yellows: Double?; let yellowsAvg: Double?; let yellowsFill: Double?
     let fouls: Double?; let foulsAvg: Double?; let foulsFill: Double?; let reds: Int?; let penalties: Int? }
@@ -74,6 +79,11 @@ struct MatchCenterData: Hashable {
     var playerStats: [String: [MCPlayerStatGroup]] = [:]
     var periodStats: [String: MCPeriodStats] = [:]
     var attackZones: MCAttackZones? = nil
+    var insights: [MCInsight] = []
+    var topPlayersHome: [MCTopPlayer] = []
+    var topPlayersAway: [MCTopPlayer] = []
+    var topScorerHome: MCTopScorer? = nil
+    var topScorerAway: MCTopScorer? = nil
     var matchId: String? = nil
     static func == (a: Self, b: Self) -> Bool { a.potmName == b.potmName && a.shots == b.shots && a.topStats == b.topStats && a.events == b.events && a.statGroups == b.statGroups && a.momentum.count == b.momentum.count && a.playerStats == b.playerStats && a.periodStats == b.periodStats && a.attackZones == b.attackZones }
     func hash(into h: inout Hasher) { h.combine(potmName); h.combine(shots.count); h.combine(events.count) }
@@ -182,6 +192,16 @@ final class MatchCenterStore {
             return MCZoneLine(all: z["all"].array.compactMap(\.int), fh: z["fh"].array.compactMap(\.int), sh: z["sh"].array.compactMap(\.int))
         }
         let attackZones: MCAttackZones? = j["zones"].exists ? MCAttackZones(home: zoneLine(j["zones"]["home"]), away: zoneLine(j["zones"]["away"])) : nil
+        func topPlayers(_ a: J) -> [MCTopPlayer] {
+            a.array.compactMap { (p: J) -> MCTopPlayer? in
+                guard let id = p["id"].string, let n = p["name"].string, !n.isEmpty else { return nil }
+                return MCTopPlayer(id: id, name: n, rating: p["rating"].double, pos: p["pos"].string)
+            }
+        }
+        func topScorer(_ p: J) -> MCTopScorer? {
+            guard p.exists, let n = p["name"].string, !n.isEmpty else { return nil }
+            return MCTopScorer(id: p["id"].string, name: n, goals: p["goals"].int ?? 0, assists: p["assists"].int ?? 0, apps: p["apps"].int ?? 0)
+        }
         let playerStats: [String: [MCPlayerStatGroup]] = j["playerStats"].dict.mapValues { (p: J) -> [MCPlayerStatGroup] in
             p.array.map { (g: J) -> MCPlayerStatGroup in
                 MCPlayerStatGroup(key: g["key"].string ?? "", title: g["title"].string ?? "", rows: g["rows"].array.map { (r: J) -> MCPlayerStat in
@@ -238,7 +258,13 @@ final class MatchCenterStore {
             homeCoach: j["coaches"]["home"].string, awayCoach: j["coaches"]["away"].string,
             homeCoachInfo: coach(j["coachInfo"]["home"]), awayCoachInfo: coach(j["coachInfo"]["away"]),
             homeSquad: squad(j["squadInfo"]["home"]), awaySquad: squad(j["squadInfo"]["away"]),
-            playerStats: playerStats, periodStats: periodStats, attackZones: attackZones)
+            playerStats: playerStats, periodStats: periodStats, attackZones: attackZones,
+            insights: j["insights"].array.compactMap { (x: J) -> MCInsight? in
+                guard let t = x["text"].string, !t.isEmpty else { return nil }
+                return MCInsight(text: t, home: x["home"].bool, playerId: x["playerId"].string)
+            },
+            topPlayersHome: topPlayers(j["topPlayers"]["home"]), topPlayersAway: topPlayers(j["topPlayers"]["away"]),
+            topScorerHome: topScorer(j["topScorers"]["home"]), topScorerAway: topScorer(j["topScorers"]["away"]))
     }
 }
 
