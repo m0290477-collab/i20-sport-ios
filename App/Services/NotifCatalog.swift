@@ -70,6 +70,41 @@ enum NotifCatalog {
                 e("baseball.close", "Close late", "8th inning or later, within 1 run", "flame.fill", red, "i20_crowd.caf"),
                 e("baseball.final", "Final", "Final score", "flag.checkered", grey, "i20_crowd.caf"),
             ]),
+            NotifSport(id: "cricket", title: L.s("Cricket"), badge: "BBL", tint: orange, events: [
+                e("cricket.start", "Match start", "First ball", "play.circle.fill", orange, "i20_kickoff.caf"),
+                e("cricket.wicket", "Wicket", "A batter is out", "xmark.circle.fill", red, "i20_chime.caf"),
+                e("cricket.milestone", "Milestone", "Every 50 team runs", "chart.bar.fill", gold, "i20_chime.caf"),
+                e("cricket.final", "Final", "Result and final score", "flag.checkered", grey, "i20_full.caf"),
+            ]),
+            NotifSport(id: "rugby", title: L.s("Rugby Union"), badge: "6N", tint: green, events: [
+                e("rugby.start", "Match start", "Kick-off", "play.circle.fill", green, "i20_kickoff.caf"),
+                e("rugby.try", "Try", "Scorer and score", "figure.rugby", green, "i20_chime.caf"),
+                e("rugby.final", "Final", "Final score", "flag.checkered", grey, "i20_full.caf"),
+            ]),
+            NotifSport(id: "rugby-league", title: L.s("Rugby League"), badge: "NRL", tint: blue, events: [
+                e("rugby-league.start", "Match start", "Kick-off", "play.circle.fill", blue, "i20_kickoff.caf"),
+                e("rugby-league.try", "Try", "Scorer and score", "figure.rugby", green, "i20_chime.caf"),
+                e("rugby-league.final", "Final", "Final score", "flag.checkered", grey, "i20_full.caf"),
+            ]),
+            NotifSport(id: "australian-football", title: L.s("Aussie Rules"), badge: "AFL", tint: orange, events: [
+                e("australian-football.start", "Match start", "First bounce", "play.circle.fill", orange, "i20_kickoff.caf"),
+                e("australian-football.goal", "Goal", "Six points, scorer when known", "figure.australian.football", green, "i20_chime.caf"),
+                e("australian-football.behind", "Behind", "One point", "arrow.up.forward.circle.fill", grey, "i20_chime.caf"),
+                e("australian-football.final", "Final", "Final score", "flag.checkered", grey, "i20_full.caf"),
+            ]),
+            NotifSport(id: "lacrosse", title: L.s("Lacrosse"), badge: "PLL", tint: blue, events: [
+                e("lacrosse.start", "Game start", "Face-off", "play.circle.fill", blue, "i20_kickoff.caf"),
+                e("lacrosse.goal", "Goal", "Score after the goal", "target", green, "i20_chime.caf"),
+                e("lacrosse.final", "Final", "Final score", "flag.checkered", grey, "i20_full.caf"),
+            ]),
+            NotifSport(id: "volleyball", title: L.s("Volleyball"), badge: "NCAA", tint: gold, events: [
+                e("volleyball.start", "Match start", "First serve", "play.circle.fill", gold, "i20_kickoff.caf"),
+                e("volleyball.final", "Final", "Final score", "flag.checkered", grey, "i20_full.caf"),
+            ]),
+            NotifSport(id: "golf", title: L.s("Golf"), badge: "PGA", tint: green, events: [
+                e("golf.start", "Tournament start", "First tee time", "flag.fill", green, "i20_kickoff.caf"),
+                e("golf.finish", "Finish", "Winner", "flag.checkered", grey, "i20_full.caf"),
+            ]),
             NotifSport(id: "tennis", title: L.s("Tennis"), badge: "🎾︎", tint: gold, events: [
                 e("tennis.match", "Match won", "Winner and score", "trophy.fill", gold, "i20_pop.caf"),
             ]),

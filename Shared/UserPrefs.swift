@@ -72,6 +72,9 @@ public struct UserPrefs: Codable, Equatable, Sendable {
     /// One-time decode migration: stored sets from before the second-half whistle kind existed gain it
     /// once (it defaults on); the flag is stored with the prefs, so turning the kind off stays off.
     public var secondHalfKindAdded: Bool = false
+    /// Rest-gaps: the seven sports that gained alert kinds later (cricket, rugby, AFL, lacrosse,
+    /// volleyball, golf) join a stored alertKinds set exactly once, like secondhalf did.
+    public var restSportsKindsAdded: Bool = false
     /// Legacy (build ≤ 7) per-event sound picks. No longer used or sent: every event has its own fixed sound.
     public var alertSounds: [String: String] = [:]
     /// Alert sounds: "on" = each event's own i20 sound, "default" = the standard iOS sound, "off" = silent banners.
@@ -86,7 +89,12 @@ public struct UserPrefs: Codable, Equatable, Sendable {
         "basketball.start", "basketball.close", "basketball.final",
         "football.td", "football.fg", "football.turnover", "football.final",
         "hockey.goal", "hockey.final", "baseball.hr", "baseball.close", "baseball.final",
-        "tennis.match", "racing.start", "racing.finish", "mma.start", "mma.result", "boxing.start", "boxing.result"]
+        "tennis.match", "racing.start", "racing.finish", "mma.start", "mma.result", "boxing.start", "boxing.result",
+        "cricket.start", "cricket.wicket", "cricket.milestone", "cricket.final",
+        "rugby.start", "rugby.try", "rugby.final", "rugby-league.start", "rugby-league.try", "rugby-league.final",
+        "australian-football.start", "australian-football.goal", "australian-football.behind", "australian-football.final",
+        "lacrosse.start", "lacrosse.goal", "lacrosse.final", "volleyball.start", "volleyball.final",
+        "golf.start", "golf.finish"]
     /// Short effect sounds inside the app (goal, red card, …) while a game page is open.
     public var inAppSounds: Bool = true
     /// Bell subscriptions: one game, a whole league, or a team, each with its own events.
@@ -156,7 +164,7 @@ public struct UserPrefs: Codable, Equatable, Sendable {
     enum CodingKeys: String, CodingKey {
         case followedLeagues, followedTeams, language, spoilerTeams, spoilerAll,
              liveActivityTeams, liveActivityLeagues, goalHaptics, onboarded,
-             matchAlerts, alertKinds, secondHalfKindAdded, quietHours, quietStart, quietEnd, onlyTeams, alertSubs, mutedTeams,
+             matchAlerts, alertKinds, secondHalfKindAdded, restSportsKindsAdded, quietHours, quietStart, quietEnd, onlyTeams, alertSubs, mutedTeams,
              leagueOrder, menuHidden, followedPlayers, playerAlertKinds, matchDay, onboardingVersion, soundMode,
              lineupAlerts, kickoffReminder, newsAlerts, videoAlerts, mediaAlerts, mutedLeagues, mutedPlayers, notifOnboarded
     }
@@ -182,6 +190,15 @@ public struct UserPrefs: Codable, Equatable, Sendable {
         // The second-half whistle kind arrived later and defaults on: a stored set gains it exactly once.
         secondHalfKindAdded = try c.decodeIfPresent(Bool.self, forKey: .secondHalfKindAdded) ?? d.secondHalfKindAdded
         if !secondHalfKindAdded { alertKinds.insert("soccer.secondhalf"); secondHalfKindAdded = true }
+        restSportsKindsAdded = try c.decodeIfPresent(Bool.self, forKey: .restSportsKindsAdded) ?? d.restSportsKindsAdded
+        if !restSportsKindsAdded {
+            alertKinds.formUnion(["cricket.start", "cricket.wicket", "cricket.milestone", "cricket.final",
+                "rugby.start", "rugby.try", "rugby.final", "rugby-league.start", "rugby-league.try", "rugby-league.final",
+                "australian-football.start", "australian-football.goal", "australian-football.behind", "australian-football.final",
+                "lacrosse.start", "lacrosse.goal", "lacrosse.final", "volleyball.start", "volleyball.final",
+                "golf.start", "golf.finish"])
+            restSportsKindsAdded = true
+        }
         alertSounds = try c.decodeIfPresent([String: String].self, forKey: .alertSounds) ?? d.alertSounds
         quietHours = try c.decodeIfPresent(Bool.self, forKey: .quietHours) ?? d.quietHours
         quietStart = try c.decodeIfPresent(Int.self, forKey: .quietStart) ?? d.quietStart
