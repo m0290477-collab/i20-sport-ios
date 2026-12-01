@@ -3,15 +3,15 @@
 const LANGS = ['en', 'ar', 'tr', 'fr', 'es', 'de', 'pt'];
 const LANG = (x) => { const c = String(x || '').toLowerCase().slice(0, 2); return LANGS.includes(c) ? c : 'en'; };
 const TITLE_EXTRA = {
-  tr: { goal: 'GOL', red: 'KIRMIZI KART', var: 'VAR', kickoff: 'BAŞLAMA', halftime: 'DEVRE ARASI', fulltime: 'MAÇ SONU', start: 'BAŞLADI', lead: 'LİDERLİK DEĞİŞTİ',
+  tr: { goal: 'GOL', red: 'KIRMIZI KART', var: 'VAR', kickoff: 'BAŞLAMA', halftime: 'DEVRE ARASI', secondhalf: 'İKİNCİ YARI', fulltime: 'MAÇ SONU', start: 'BAŞLADI', lead: 'LİDERLİK DEĞİŞTİ',
     close: 'ÇEKİŞMELİ MAÇ', final: 'BİTTİ', td: 'TOUCHDOWN', fg: 'FIELD GOAL', turnover: 'TOP KAYBI', hr: 'HOME RUN', match: 'MAÇ KAZANILDI', finish: 'BİTİŞ', result: 'SONUÇ' },
-  fr: { goal: 'BUT', red: 'CARTON ROUGE', var: 'VAR', kickoff: "COUP D'ENVOI", halftime: 'MI-TEMPS', fulltime: 'FIN DU MATCH', start: "C'EST PARTI", lead: 'CHANGEMENT EN TÊTE',
+  fr: { goal: 'BUT', red: 'CARTON ROUGE', var: 'VAR', kickoff: "COUP D'ENVOI", halftime: 'MI-TEMPS', secondhalf: 'SECONDE PÉRIODE', fulltime: 'FIN DU MATCH', start: "C'EST PARTI", lead: 'CHANGEMENT EN TÊTE',
     close: 'MATCH SERRÉ', final: 'TERMINÉ', td: 'TOUCHDOWN', fg: 'FIELD GOAL', turnover: 'PERTE DE BALLE', hr: 'HOME RUN', match: 'MATCH GAGNÉ', finish: 'ARRIVÉE', result: 'RÉSULTAT' },
-  es: { goal: 'GOL', red: 'TARJETA ROJA', var: 'VAR', kickoff: 'INICIO', halftime: 'DESCANSO', fulltime: 'FINAL', start: 'EN JUEGO', lead: 'CAMBIO DE LÍDER',
+  es: { goal: 'GOL', red: 'TARJETA ROJA', var: 'VAR', kickoff: 'INICIO', halftime: 'DESCANSO', secondhalf: 'SEGUNDO TIEMPO', fulltime: 'FINAL', start: 'EN JUEGO', lead: 'CAMBIO DE LÍDER',
     close: 'PARTIDO IGUALADO', final: 'FINAL', td: 'TOUCHDOWN', fg: 'FIELD GOAL', turnover: 'PÉRDIDA', hr: 'JONRÓN', match: 'PARTIDO GANADO', finish: 'LLEGADA', result: 'RESULTADO' },
-  de: { goal: 'TOR', red: 'ROTE KARTE', var: 'VAR', kickoff: 'ANPFIFF', halftime: 'HALBZEIT', fulltime: 'ABPFIFF', start: 'LÄUFT', lead: 'FÜHRUNGSWECHSEL',
+  de: { goal: 'TOR', red: 'ROTE KARTE', var: 'VAR', kickoff: 'ANPFIFF', halftime: 'HALBZEIT', secondhalf: 'ZWEITE HALBZEIT', fulltime: 'ABPFIFF', start: 'LÄUFT', lead: 'FÜHRUNGSWECHSEL',
     close: 'ENGES SPIEL', final: 'ENDE', td: 'TOUCHDOWN', fg: 'FIELD GOAL', turnover: 'BALLVERLUST', hr: 'HOME RUN', match: 'MATCH GEWONNEN', finish: 'ZIEL', result: 'ERGEBNIS' },
-  pt: { goal: 'GOL', red: 'CARTÃO VERMELHO', var: 'VAR', kickoff: 'INÍCIO', halftime: 'INTERVALO', fulltime: 'FIM DE JOGO', start: 'COMEÇOU', lead: 'VIRADA NA LIDERANÇA',
+  pt: { goal: 'GOL', red: 'CARTÃO VERMELHO', var: 'VAR', kickoff: 'INÍCIO', halftime: 'INTERVALO', secondhalf: 'SEGUNDO TEMPO', fulltime: 'FIM DE JOGO', start: 'COMEÇOU', lead: 'VIRADA NA LIDERANÇA',
     close: 'JOGO APERTADO', final: 'FIM', td: 'TOUCHDOWN', fg: 'FIELD GOAL', turnover: 'PERDA DE POSSE', hr: 'HOME RUN', match: 'PARTIDA VENCIDA', finish: 'CHEGADA', result: 'RESULTADO' },
 };
 const T = {

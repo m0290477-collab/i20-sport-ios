@@ -186,7 +186,7 @@ function sig(e) { const u = unitsOf('x/x', e)[0]; return u ? sigOf(snapOf(u)) : 
 
 // Event catalogue. Only kinds the free scoreboard reports reliably are produced (see README).
 const KINDS = {
-  soccer: ['goal', 'red', 'var', 'kickoff', 'halftime', 'fulltime'],
+  soccer: ['goal', 'red', 'var', 'kickoff', 'halftime', 'secondhalf', 'fulltime'],
   basketball: ['start', 'lead', 'close', 'final'],
   football: ['td', 'fg', 'turnover', 'final'],
   hockey: ['goal', 'final'],
@@ -253,6 +253,10 @@ function unitEvents(sport, p, n, flags, c) {
       for (let k = p.reds + 1; k <= n.reds; k++) out.push(['red', undefined, { count: k }]);
       for (let k = p.vars + 1; k <= n.vars; k++) out.push(['var', undefined, { count: k }]);
       if (/HALFTIME/.test(n.name) && !/HALFTIME/.test(p.name)) out.push(['halftime']);
+      // The second-half whistle: the status LEAVES the halftime name (STATUS_HALFTIME) back to in-play
+      // with the period at 2. A game first seen already in its second half has no halftime snapshot
+      // before it, so it never fires — same cold-baseline rule as every other kind.
+      if (/HALFTIME/.test(p.name) && n.state === 'in' && n.period === 2) out.push(['secondhalf']);
       if (ended) out.push(['fulltime']);
       // B3 outage case: the relay holds a pre-match snapshot but missed the whole live window
       // (outage, or the league was unwanted meanwhile) — the goals above and full time are derived
@@ -412,7 +416,7 @@ function apnsPush(token, payload, headers, what = '') {
 const SOUNDS = ['i20_goal.caf', 'i20_red.caf', 'i20_var.caf', 'i20_kickoff.caf', 'i20_half.caf', 'i20_full.caf', 'i20_chime.caf', 'i20_bell.caf',
   'i20_swish.caf', 'i20_buzzer.caf', 'i20_crowd.caf', 'i20_kick.caf', 'i20_puck.caf', 'i20_bat.caf', 'i20_pop.caf', 'i20_engine.caf'];
 const EVENT_SOUND = {
-  'soccer.goal': 'i20_goal.caf', 'soccer.red': 'i20_red.caf', 'soccer.var': 'i20_var.caf', 'soccer.kickoff': 'i20_kickoff.caf', 'soccer.halftime': 'i20_half.caf', 'soccer.fulltime': 'i20_full.caf',
+  'soccer.goal': 'i20_goal.caf', 'soccer.red': 'i20_red.caf', 'soccer.var': 'i20_var.caf', 'soccer.kickoff': 'i20_kickoff.caf', 'soccer.halftime': 'i20_half.caf', 'soccer.secondhalf': 'i20_kickoff.caf', 'soccer.fulltime': 'i20_full.caf',
   'basketball.start': 'i20_kickoff.caf', 'basketball.lead': 'i20_swish.caf', 'basketball.close': 'i20_swish.caf', 'basketball.final': 'i20_buzzer.caf',
   'football.td': 'i20_crowd.caf', 'football.fg': 'i20_kick.caf', 'football.turnover': 'i20_kickoff.caf', 'football.final': 'i20_buzzer.caf',
   'hockey.goal': 'i20_puck.caf', 'hockey.final': 'i20_buzzer.caf',
@@ -424,7 +428,7 @@ const PLAYER_SOUND = { goal: 'i20_goal.caf', card: 'i20_red.caf', rating: 'i20_c
 const LEGACY_SOUNDS = ['i20_goal.caf', 'i20_red.caf', 'i20_var.caf', 'i20_kickoff.caf', 'i20_half.caf', 'i20_full.caf',
   'i20_chime.caf', 'i20_bell.caf', 'i20_ping.caf', 'i20_pop.caf', 'i20_rise.caf', 'i20_crowd.caf', 'i20_drum.caf', 'i20_airhorn.caf', 'i20_swish.caf', 'i20_alert.caf'];
 const LEGACY_DEFAULT = {
-  'soccer.goal': 'i20_goal.caf', 'soccer.red': 'i20_red.caf', 'soccer.var': 'i20_var.caf', 'soccer.kickoff': 'i20_kickoff.caf', 'soccer.halftime': 'i20_half.caf', 'soccer.fulltime': 'i20_full.caf',
+  'soccer.goal': 'i20_goal.caf', 'soccer.red': 'i20_red.caf', 'soccer.var': 'i20_var.caf', 'soccer.kickoff': 'i20_kickoff.caf', 'soccer.halftime': 'i20_half.caf', 'soccer.secondhalf': 'i20_kickoff.caf', 'soccer.fulltime': 'i20_full.caf',
   'basketball.start': 'i20_kickoff.caf', 'basketball.lead': 'i20_var.caf', 'basketball.close': 'i20_red.caf', 'basketball.final': 'i20_full.caf',
   'football.td': 'i20_goal.caf', 'football.fg': 'i20_var.caf', 'football.turnover': 'i20_red.caf', 'football.final': 'i20_full.caf',
   'hockey.goal': 'i20_goal.caf', 'hockey.final': 'i20_full.caf', 'baseball.hr': 'i20_goal.caf', 'baseball.close': 'i20_red.caf', 'baseball.final': 'i20_full.caf',
@@ -440,9 +444,9 @@ function soundFor(d, key, fixed) {
   return LEGACY_SOUNDS.includes(pick) ? pick : (LEGACY_DEFAULT[key] || fixed || 'default');
 }
 const TITLE = {
-  en: { goal: 'GOAL', red: 'RED CARD', var: 'VAR', kickoff: 'KICK-OFF', halftime: 'HALF-TIME', fulltime: 'FULL-TIME', start: 'UNDERWAY', lead: 'LEAD CHANGE',
+  en: { goal: 'GOAL', red: 'RED CARD', var: 'VAR', kickoff: 'KICK-OFF', halftime: 'HALF-TIME', secondhalf: 'SECOND HALF', fulltime: 'FULL-TIME', start: 'UNDERWAY', lead: 'LEAD CHANGE',
     close: 'CLOSE GAME', final: 'FINAL', td: 'TOUCHDOWN', fg: 'FIELD GOAL', turnover: 'TURNOVER', hr: 'HOME RUN', match: 'MATCH WON', finish: 'FINISH', result: 'RESULT' },
-  ar: { goal: 'هدف', red: 'بطاقة حمراء', var: 'فار', kickoff: 'انطلاق المباراة', halftime: 'نهاية الشوط الأول', fulltime: 'نهاية المباراة', start: 'بدأت', lead: 'تغيّر المتقدّم',
+  ar: { goal: 'هدف', red: 'بطاقة حمراء', var: 'فار', kickoff: 'انطلاق المباراة', halftime: 'نهاية الشوط الأول', secondhalf: 'بداية الشوط الثاني', fulltime: 'نهاية المباراة', start: 'بدأت', lead: 'تغيّر المتقدّم',
     close: 'مباراة متقاربة', final: 'النهاية', td: 'تاتش داون', fg: 'فيلد غول', turnover: 'فقدان الكرة', hr: 'هوم رن', match: 'فوز بالمباراة', finish: 'خط النهاية', result: 'النتيجة' },
 };
 const I18N = require('./b24i18n'); Object.assign(TITLE, I18N.TITLE_EXTRA);
@@ -459,6 +463,8 @@ function alertText(league, u, kind, meta) {
   const scEv = (x) => meta?.after ? String(meta.after[comp.indexOf(x)] ?? '') : sc(x);
   let line = INDIVIDUAL.test(league) ? (sport === 'racing' ? (u.e.shortName || u.e.name || '') + (c.type?.abbreviation ? ' · ' + c.type.abbreviation : '') : `${nameOf(comp[0])} vs ${nameOf(comp[1])}`)
     : `${nameOf(l)} ${scEv(l)}–${scEv(r)} ${nameOf(r)}`;
+  // The second-half whistle announces the restart only — no score in its text, so it can never spoil.
+  if (kind === 'secondhalf') line = `${nameOf(l)} vs ${nameOf(r)}`;
   let who = '';
   const clock = (d) => d?.clock?.displayValue;
   if (kind === 'goal' && sport === 'soccer') { if (meta?.who !== undefined) who = meta.who; else { const d = lastDetail(c, (x) => x.scoringPlay); if (d) who = [d.athletesInvolved?.[0]?.displayName, clock(d)].filter(Boolean).join(' '); } }
@@ -529,7 +535,11 @@ function onMatchEvent(league, u, kind, side, meta) {
     if (spoilerHidden(d, teams)) continue;   // notif-fix B1: the title carries the score — never push a hidden game (bell subs included: this gate is past subFor)
     const lang = I18N.LANG(d.lang);
     const title = `${(TITLE[lang] || TITLE.en)[kind] || kind.toUpperCase()} · ${line}`;
-    const chosen = soundFor(d, key);
+    let chosen = soundFor(d, key);
+    // The two whistle moments (kick-off + second-half restart) sound like a real referee whistle on
+    // builds that bundle whistle.caf and flagged it at registration. soundMode stays untouched: an
+    // explicit 'off' (silent banners) still wins, and unflagged devices keep exactly today's sound.
+    if (d.whistleSound === true && d.soundMode !== 'off' && (key === 'soccer.kickoff' || key === 'soccer.secondhalf')) chosen = 'whistle.caf';
     apnsPush(tok, { aps: { alert: { title, body: who || line }, ...(chosen ? { sound: chosen } : {}), 'thread-id': e.id, 'interruption-level': ['goal', 'red', 'td', 'hr'].includes(kind) ? 'time-sensitive' : 'active' },
       kind, key, league, eventId: e.id }, { 'apns-topic': APNS.topic, 'apns-push-type': 'alert', 'apns-priority': '10', 'apns-collapse-id': (u.id + kind + (meta?.after ? ':' + meta.after.join('-') : meta?.count != null ? ':' + meta.count : '')).slice(0, 60) }, 'alert ' + key + ' ' + e.id);
   }
@@ -903,6 +913,9 @@ const routes = {
       // refuse to push a score this device hides. Absent from old apps → false / [] → nothing is hidden.
       spoilerAll: b.spoilerAll === true,
       spoilerTeams: (Array.isArray(b.spoilerTeams) ? b.spoilerTeams : []).map((t) => clean(t)).slice(0, 80),
+      // Whistle builds bundle whistle.caf (a real referee-whistle blast) and say so here; only those
+      // devices get it named as the sound of the two whistle moments (see onMatchEvent). Absent = false.
+      whistleSound: b.whistleSound === true,
       // Build 8: followed players (alerts for their goals, red cards and full-time rating) and Match Day.
       device: clean(b.device, 64), matchDay: b.matchDay === true, lineups: b.lineups === true,
       players: (Array.isArray(b.players) ? b.players : []).slice(0, 40).map((x) => ({ id: clean(x && x.id, 20), name: clean(x && x.name, 60), team: clean(x && x.team, 60) })).filter((x) => x.name),
