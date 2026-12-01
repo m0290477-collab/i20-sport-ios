@@ -682,6 +682,7 @@ struct MatchInfoCard: View {
     let weather: MCWeather?
     /// Soccer gaps #8: the TV channel (parsed into Game.broadcast all along, never rendered until now).
     var broadcast: String? = nil
+    var officials: [MCOfficial] = []
     var body: some View {
         VStack(alignment: .leading, spacing: 10.5) {
             V2CardHeader(symbol: "info.circle.fill", tint: Theme.secondary, title: L.s("Match info"))
@@ -697,8 +698,24 @@ struct MatchInfoCard: View {
                 if let r = info.round, !r.isEmpty { tile(L.s("Round"), r, "") }
                 if let b = broadcast, !b.isEmpty { tile(L.s("TV"), b, "") }
             }
+            officialsBlock
         }
         .card()
+    }
+    /// Soccer gaps #7: the full crew under the info grid (Premier League matches; absent elsewhere).
+    @ViewBuilder private var officialsBlock: some View {
+        if !officials.isEmpty {
+            Rectangle().fill(Theme.hairline).frame(height: 1).padding(.top, 3.5)
+            Text(L.s("Match officials")).font(.rounded(13, .heavy)).foregroundStyle(Theme.tertiary)
+                .textCase(.uppercase).frame(maxWidth: .infinity, alignment: .leading)
+            ForEach(officials) { o in
+                HStack(spacing: 8) {
+                    Text(L.s(o.role)).font(.rounded(14, .medium)).foregroundStyle(Theme.secondary).lineLimit(1)
+                    Spacer(minLength: 6)
+                    Text(o.name).font(.rounded(14.5, .bold)).lineLimit(1)
+                }
+            }
+        }
     }
     private func tile(_ t: String, _ v: String, _ s: String) -> some View {
         VStack(alignment: .leading, spacing: 3.0) {

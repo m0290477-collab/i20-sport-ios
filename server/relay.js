@@ -925,7 +925,7 @@ function trimMatch(j) {
     info: {
       venue: ib.Stadium?.name || null, city: ib.Stadium?.city || null, capacity: ib.Stadium?.capacity || null, attendance: ib.Attendance || null,
       country: ib.Stadium?.country || null, surface: ib.Stadium?.surface || null, lat: ib.Stadium?.lat ?? null, lon: ib.Stadium?.long ?? null,
-      kickoff: fmDate(ib['Match Date']?.utcTime), round: ib.Tournament?.round || null,
+      kickoff: fmDate(ib['Match Date']?.utcTime), round: ib.Tournament?.round || null, leagueId: ib.Tournament?.id ?? ib.Tournament?.parentLeagueId ?? null,
       referee: ref ? { name: ref.text, country: ref.country || null, matches: rstat('matches')?.value ?? null,
         yellows: rstat('yellowCards')?.value ?? null, yellowsAvg: rstat('yellowCards')?.average ?? null, yellowsFill: rstat('yellowCards')?.fillPercentage ?? null,
         fouls: rstat('fouls')?.value ?? null, foulsAvg: rstat('fouls')?.average ?? null, foulsFill: rstat('fouls')?.fillPercentage ?? null,
@@ -1035,6 +1035,29 @@ async function teamCentre(key, name) {
     ...(trData['Players out'] || []).filter((x) => !x.contractExtension).slice(0, 40).map((x) => trOf(x, 'out')),
   ];
   return { teamId: String(id), trophies, transfers, last10, upcoming, injured, topScorer: top ? { id: String(top.id), name: top.name, goals: top.goals || 0, assists: top.assists || 0 } : null, players, tablePos: posOf(id) };
+}
+
+// Soccer gaps #7: the full officials crew (referee, assistants, fourth official, VAR + assistant) for a
+// Premier League match, from the league's own public feed — matched by kick-off date + both club names,
+// then read off the fixture itself. Cached a day; any failure leaves the field out entirely.
+async function plOfficials(v) {
+  const date = String(v.info?.kickoff || '').slice(0, 10);
+  const home = v.home?.name, away = v.away?.name;
+  if (!/^\d{4}-\d\d-\d\d$/.test(date) || !home || !away) return null;
+  try {
+    return await cached('crew:' + date + ':' + home + ':' + away, 24 * 3600e3, async () => {
+      const list = await fetchJSON(`https://footballapi.pulselive.com/football/fixtures?comps=1&compCodeForApi=PL&startDate=${date}&endDate=${date}&pageSize=30&page=0`, 10000, UA_MC);
+      const fx = (list.content || []).find((f) => {
+        const names = (f.teams || []).map((t) => t.team?.name || '');
+        return names.some((n) => sim(n, home) > 0.8) && names.some((n) => sim(n, away) > 0.8);
+      });
+      if (!fx) return null;
+      const full = await fetchJSON(`https://footballapi.pulselive.com/football/fixtures/${fx.id}`, 10000, UA_MC);
+      const roles = { MAIN: 'Referee', FOURTH_OFFICIAL: 'Fourth official', VAR: 'VAR', ASSISTANT_VAR: 'Assistant VAR' };
+      const crew = (full.matchOfficials || []).map((o) => ({ role: roles[o.role] || 'Assistant referee', name: o.name?.display || '' })).filter((o) => o.name);
+      return crew.length ? crew : null;
+    });
+  } catch { return null; }
 }
 
 // ---------------------------------------------------------------- routes
@@ -1168,7 +1191,11 @@ const routes = {
   'GET /mc/match': async (req, res, url) => {
     const id = clean(url.searchParams.get('id'), 12); const live = url.searchParams.get('live') === '1';
     if (!/^\d+$/.test(id)) return send(res, 400, { error: 'bad id' });
-    try { const v = await cached('m:' + id, live ? 15000 : 600000, async () => trimMatch(await fetchJSON(`${FM}/matchDetails?matchId=${id}`, 8000, UA_MC))); send(res, 200, v); }
+    try { let v = await cached('m:' + id, live ? 15000 : 600000, async () => trimMatch(await fetchJSON(`${FM}/matchDetails?matchId=${id}`, 8000, UA_MC)));
+      // Soccer gaps #7: Premier League matches gain the full officials crew (the league's own public
+      // feed); every other league keeps the referee-only card — a crew is never invented.
+      if (v && v.info?.leagueId === 47 && !v.officials) { const crew = await plOfficials(v); if (crew) v = { ...v, officials: crew }; }
+      send(res, 200, v); }
     catch (e) { send(res, e.status || 502, { error: e.message }); }
   },
 };

@@ -1404,7 +1404,7 @@ struct GameDetailView: View {
                 } else {
                     StatsTab(game: g, detail: detail, awayColor: awayColor, homeColor: homeColor, offline: store.isOffline)
                 }
-                if let i = mc?.info { MatchInfoCard(info: i, weather: mc?.weather, broadcast: g.broadcast) }
+                if let i = mc?.info { MatchInfoCard(info: i, weather: mc?.weather, broadcast: g.broadcast, officials: mc?.officials ?? []) }
                 // nba-gaps: the shot chart from the plays' own coordinates (basketball, once the game starts).
                 if g.sport == .basketball, g.state != .pre, !hidden, let d = detail {
                     BasketballShotChartCard(game: g, plays: d.plays, awayColor: awayColor, homeColor: homeColor)
