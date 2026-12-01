@@ -634,17 +634,37 @@ struct WinProbLine: View, Equatable {
     let values: [Double]
     let awayColor: Color
     let homeColor: Color
+    /// nfl-gaps: the tie share per point (football feeds only) — drawn as a soft band around the curve
+    /// and named in the header when it is a real chance.
+    var tieValues: [Double]? = nil
     var body: some View {
         let last = values.last ?? 0.5
         let home = Int((last * 100).rounded())
+        let tiePct = Int(((tieValues?.last ?? 0) * 100).rounded())
         VStack(alignment: .leading, spacing: 7.5) {
-            Text(L.s("Win probability")).font(.rounded(13, .heavy)).foregroundStyle(Theme.secondary)
+            HStack(spacing: 7) {
+                Text(L.s("Win probability")).font(.rounded(13, .heavy)).foregroundStyle(Theme.secondary)
+                if tiePct > 0 { Text(L.f("Tie %d%%", tiePct)).font(.rounded(12, .bold)).foregroundStyle(Theme.tertiary) }
+            }
             HStack(spacing: 9) {
-                Text("\(game.away?.abbreviation ?? "") \(100 - home)%").foregroundStyle(DS.pearl)
+                Text("\(game.away?.abbreviation ?? "") \(100 - home - tiePct)%").foregroundStyle(DS.pearl)
                     .frame(minWidth: 55.5, alignment: .leading)
                 Canvas { ctx, size in
                     guard values.count > 1 else { return }
                     let mid = size.height / 2
+                    func y(_ v: Double) -> CGFloat { size.height * CGFloat(1 - min(max(v, 0), 1)) }
+                    if let ties = tieValues, ties.count == values.count, ties.contains(where: { $0 > 0.002 }) {
+                        var band = Path()
+                        for (i, v) in values.enumerated() {
+                            let p = CGPoint(x: size.width * CGFloat(i) / CGFloat(values.count - 1), y: y(v + ties[i] / 2))
+                            if i == 0 { band.move(to: p) } else { band.addLine(to: p) }
+                        }
+                        for (i, v) in values.enumerated().reversed() {
+                            band.addLine(to: CGPoint(x: size.width * CGFloat(i) / CGFloat(values.count - 1), y: y(v - ties[i] / 2)))
+                        }
+                        band.closeSubpath()
+                        ctx.fill(band, with: .color(.white.opacity(0.16)))
+                    }
                     var line = Path()
                     for (i, v) in values.enumerated() {
                         let p = CGPoint(x: size.width * CGFloat(i) / CGFloat(values.count - 1), y: size.height * CGFloat(1 - min(max(v, 0), 1)))

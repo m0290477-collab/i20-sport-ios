@@ -866,6 +866,22 @@ public struct ESPNClient: Sendable {
         if !scoringList.isEmpty { detail.scoringSummary = scoringList }
         // nfl-gaps: venue surface for the game-info card (the basketball round's card covers the rest).
         detail.venueGrass = j["gameInfo"]["venue"]["grass"].bool
+        // nfl-gaps: win probability with the tie share and the play each sample followed (the [Double]
+        // series the chart already uses stays as it is).
+        let wpPts: [WinProbPoint] = j["winprobability"].array.compactMap { w in
+            guard let h = w["homeWinPercentage"].double else { return nil }
+            return WinProbPoint(home: h, tie: w["tiePercentage"].double ?? 0, playId: w["playId"].string)
+        }
+        if !wpPts.isEmpty { detail.winProbPoints = wpPts }
+        // nfl-gaps: every broadcast outlet the summary lists (name + station), not just the first.
+        let bcasts: [String] = j["broadcasts"].array.compactMap { b in
+            let names = b["names"].array.compactMap { $0.string }
+            let base = names.first ?? b["media"]["shortName"].string ?? b["name"].string
+            guard let base, !base.isEmpty else { return nil }
+            if let st = b["station"].string, !st.isEmpty, !base.contains(st) { return "\(base) · \(st)" }
+            return base
+        }
+        if !bcasts.isEmpty { detail.broadcastNames = bcasts }
         return detail
     }
 

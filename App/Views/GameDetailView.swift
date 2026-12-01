@@ -1388,8 +1388,10 @@ struct GameDetailView: View {
                 // nfl-gaps: the feed's scoring summary, once the game has started.
                 if g.sport != .soccer, g.state != .pre, !hidden, let ss = detail?.scoringSummary, !ss.isEmpty { ScoringSummaryCard(game: g, plays: ss) }
                 // Build 18 (owner): win probability as one compact line inside Stats (was its own Win % tab).
+                // nfl-gaps: the tie share rides along when the feed's points carry it.
                 if g.sport != .soccer, let wp = detail?.winProbability, wp.count > 2, !hidden {
-                    WinProbLine(game: g, values: wp, awayColor: awayColor, homeColor: homeColor).equatable()
+                    let ties = detail?.winProbPoints.flatMap { pts in pts.count == wp.count ? pts.map(\.tie) : nil }
+                    WinProbLine(game: g, values: wp, awayColor: awayColor, homeColor: homeColor, tieValues: ties).equatable()
                 }
                 if let m = mc, !hidden, !m.topStats.isEmpty {
                     if !m.periodStats.isEmpty {
@@ -1419,6 +1421,9 @@ struct GameDetailView: View {
                     KeyPlayersCard(game: g, mc: nil, detail: d, homeColor: homeColor, awayColor: awayColor)
                 }
                 if let m = mc { MatchPeopleCard(game: g, mc: m) }
+                // nfl-gaps: every broadcast outlet the summary lists leads the news surface (the recap
+                // itself is the basketball round's RecapCard in the News tab).
+                if g.sport != .soccer, !hidden, let bs = detail?.broadcastNames, !bs.isEmpty { BroadcastCard(names: bs) }
                 if g.sport != .soccer { NewsCard(leagueKey: g.leagueKey, names: [g.home?.name, g.away?.name].compactMap { $0 }) }
             }
             .highlightsPoll(g)   // b25: videos asked for even while no card shows
@@ -1981,6 +1986,24 @@ struct PlaysTab: View {
         return PlayerRef(leagueKey: game.leagueKey, athleteId: id, name: n, photo: photo,
                          tint: team.map { Color(hex: TeamColor.usable($0.colorHex, $0.altColorHex)) },
                          team: team?.displayName, teamLogo: team?.logoURL)
+    }
+}
+
+// MARK: - Broadcasts (nfl-gaps)
+
+/// Every broadcast outlet the summary lists for the game (name + station) — the scoreboard path
+/// kept only the first name.
+struct BroadcastCard: View {
+    let names: [String]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            V2CardHeader(symbol: "tv.fill", tint: DS.violet, title: L.s("Broadcast"))
+            ForEach(names, id: \.self) { b in
+                Text(b).font(.rounded(14, .semibold)).foregroundStyle(.white.opacity(0.88))
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
     }
 }
 
