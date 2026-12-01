@@ -359,7 +359,7 @@ struct LiveSituationCard: View {
     }
     private var rows: [(String, String)] {
         [(L.s("Batter"), situation.batter), (L.s("Pitcher"), situation.pitcher),
-         (L.s("On deck"), situation.onDeck), (L.s("In the hole"), situation.inHole)].compactMap { ($0.0, $0.1) }
+         (L.s("On deck"), situation.onDeck), (L.s("In the hole"), situation.inHole)].compactMap { t in t.1.map { (t.0, $0) } }
     }
 }
 

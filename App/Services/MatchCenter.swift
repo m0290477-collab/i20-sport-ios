@@ -284,14 +284,14 @@ final class MatchCenterStore {
             topPlayersHome: topPlayers(j["topPlayers"]["home"]), topPlayersAway: topPlayers(j["topPlayers"]["away"]),
             topScorerHome: topScorer(j["topScorers"]["home"]), topScorerAway: topScorer(j["topScorers"]["away"]),
             pendingVAR: j["pendingVAR"].bool ?? false,
-            officials: j["officials"].array.compactMap { (o: J) -> MCOfficial? in
-                guard let n = o["name"].string, !n.isEmpty else { return nil }
-                return MCOfficial(role: o["role"].string ?? "", name: n)
-            },
             shootout: j["shootout"].array.enumerated().map { (pair: (offset: Int, element: J)) -> MCShootoutKick in
                 let e = pair.element
                 return MCShootoutKick(id: pair.offset, player: e["player"].string, isHome: e["isHome"].bool ?? false,
                                       scored: e["scored"].bool ?? false, penHome: e["penScore"][0].int, penAway: e["penScore"][1].int)
+            },
+            officials: j["officials"].array.compactMap { (o: J) -> MCOfficial? in
+                guard let n = o["name"].string, !n.isEmpty else { return nil }
+                return MCOfficial(role: o["role"].string ?? "", name: n)
             })
     }
 }

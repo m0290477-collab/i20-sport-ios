@@ -11,7 +11,7 @@ import Foundation
 struct NHLStarLine: Identifiable { let id: Int; let name: String; let meta: String; let headshot: URL? }
 struct NHLGoalClip: Identifiable { let id: String; let label: String; let url: URL }
 struct NHLGoalieLine: Identifiable { let id: String; let name: String; let decision: String; let line: String; let splits: String }
-struct NHLShiftLine: Identifiable { let id: Int; let name: String; let team: String; let shifts: Int; let toi: Int; let segments: [(Double, Double)] }
+struct NHLShiftLine: Identifiable { let id: Int; let name: String; let team: String; var shifts: Int; var toi: Int; var segments: [(Double, Double)] }
 struct NHLExtras {
     var stars: [NHLStarLine] = []
     var clips: [NHLGoalClip] = []

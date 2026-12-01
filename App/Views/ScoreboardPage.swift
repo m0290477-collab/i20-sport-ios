@@ -288,7 +288,13 @@ struct ScoreboardPage: View {
     private var datedBody: some View {
         if datedLoading && dated.isEmpty || dated.isEmpty { H3CardTop() }
         if datedLoading && dated.isEmpty {
-            skeletonRows.padding(.horizontal, 14.5).h3Segment(.middle)
+            VStack(spacing: 0) {
+                ForEach(0..<4, id: \.self) { i in
+                    if i > 0 { Rectangle().fill(Theme.hairline).frame(height: 1) }
+                    SkeletonGameRow()
+                }
+            }
+            .padding(.horizontal, 14.5).h3Segment(.middle)
         } else if dated.isEmpty {
             VStack(spacing: 7.5) {
                 I20Icon("calendar", size: 19.5, weight: .semibold).foregroundStyle(Theme.tertiary)

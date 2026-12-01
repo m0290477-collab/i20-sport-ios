@@ -439,7 +439,7 @@ struct LeadersSheet: View {
                                     VStack(alignment: .leading, spacing: 5) {
                                         Text(L.s(cat)).font(.rounded(12.5, .heavy)).foregroundStyle(Theme.secondary)
                                         ForEach(ls.filter { $0.title == cat }) { l in
-                                            PlayerLink(ref: l.athleteId.map { PlayerRef(leagueKey: game.leagueKey, athleteId: $0, name: l.name, photo: l.headshot) }) {
+                                            PlayerLink(ref: leaderRef(l)) {
                                                 HStack(spacing: 9) {
                                                     CachedImage(urls: l.headshot.map { [$0] } ?? [], contentMode: .fill, fillAlignment: .top) {
                                                         Text(String(l.name.prefix(1))).font(.rounded(13, .heavy)).foregroundStyle(DS.pearl.opacity(0.6))
@@ -473,5 +473,13 @@ struct LeadersSheet: View {
             }
         }
         .presentationBackground(DS.s2)
+    }
+}
+
+extension LeadersSheet {
+    /// Split out of the leaders row so the type checker does not time out on the nested builder.
+    func leaderRef(_ l: KeyLeader) -> PlayerRef? {
+        guard let a = l.athleteId else { return nil }
+        return PlayerRef(leagueKey: game.leagueKey, athleteId: a, name: l.name, photo: l.headshot)
     }
 }

@@ -2071,7 +2071,7 @@ struct BroadcastCard: View {
     let names: [String]
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            V2CardHeader(symbol: "tv.fill", tint: DS.violet, title: L.s("Broadcast"))
+            V2CardHeader(symbol: "tv.fill", tint: DS.lilac, title: L.s("Broadcast"))
             ForEach(names, id: \.self) { b in
                 Text(b).font(.rounded(14, .semibold)).foregroundStyle(.white.opacity(0.88))
             }
@@ -2798,7 +2798,7 @@ struct GameInfoCard: View {
             }
             .task(id: game.id) {
                 guard wx == nil, game.leagueKey.hasPrefix("football/"), let city = detail.venueCity, !city.isEmpty else { return }
-                wx = await WeatherService.forecast(game, lat: nil, lon: nil, city: city)
+                wx = await WeatherService.shared.forecast(game, lat: nil, lon: nil, city: city)
             }
             if let offs = detail.officials, !offs.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
