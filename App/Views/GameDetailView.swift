@@ -1175,6 +1175,9 @@ struct GameDetailView: View {
     private var pullGesture: PullToClose {
         PullToClose(enabled: topInset != nil, atTop: { [scrollMem] in scrollMem.y <= 2 }) { y in
             let m = card ? motion : nil
+            // Audit 24: once the close has begun the card keeps its pulled offset and slides out from there (no
+            // spring-back stacked on the cover's own slide-down).
+            if let m, m.closing { return }
             if let m, (y > 0) != m.pulling {
                 m.pulling = y > 0
                 if y > 0 { YTPlayerModel.pauseActive() }   // item 3: the user started dismissing
