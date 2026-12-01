@@ -172,7 +172,7 @@ struct HomeHighlightsCard: View {
         let ls = Array(leagues.prefix(6))
         let list = Self.merged(ls, media)
         Group {
-            if !list.isEmpty { VideoListCard(title: L.s("Highlights"), videos: Array(list.prefix(5))).padding(.top, 10.5) }
+            if !list.isEmpty { VideoListCard(title: L.s("Highlights"), videos: Array(list.prefix(5)), qaSeq: false).padding(.top, 10.5) }
         }
         .task(id: ls.joined(separator: ",")) {
             while !Task.isCancelled {

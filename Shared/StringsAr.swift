@@ -1514,6 +1514,10 @@ extension L {
         "Tap here to jump to your teams, a league, news and more": "اضغط هنا حتى تروح لفرقك أو دوري أو الأخبار وغيرها",
         "Check out %@'s matches": "شوف مباريات %@",
         "Direct access to your team from the home page": "وصول مباشر لفريقك من الصفحة الرئيسية",
+        "Loading video": "جارٍ تحميل الفيديو",
+        "This video can't play here": "لا يمكن تشغيل هذا الفيديو هنا",
+        "Watch on YouTube": "شاهده على يوتيوب",
+        "Now playing": "قيد التشغيل",
         // b22-end
     ]
 }

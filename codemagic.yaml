@@ -214,6 +214,34 @@ workflows:
               shoot c_02_coach_ar 24 -screen home -coach YES -menuleagues 5 -menuteams 10 -lang ar
               shoot c_03_coach_one_team 24 -screen home -coach YES -menuleagues 5 -menuteams 1
               shoot c_04_coach_one_team_ar 24 -screen home -coach YES -menuleagues 5 -menuteams 1 -lang ar
+              # Build 22 video fix: each page plays its first 3 videos in a row in one session (-playseq), 3 frames each;
+              # two of them also as a screen recording (.mp4).
+              shootseq() {
+                local NAME="$1" REC="$2"; shift 2
+                xcrun simctl terminate "$UDID" com.i20i.sport || true
+                xcrun simctl launch --stderr="$OUT/${P}stderr_$NAME.log" "$UDID" com.i20i.sport -playseq YES "$@" || echo "LAUNCH FAILED $P$NAME" >> "$OUT/errors.txt"
+                local RP=""
+                if [ "$REC" = "rec" ]; then xcrun simctl io "$UDID" recordVideo --codec h264 --force "$OUT/$P$NAME.mp4" > /dev/null 2>&1 & RP=$!; fi
+                sleep 21; xcrun simctl io "$UDID" screenshot "$OUT/$P${NAME}_1.png" || true
+                sleep 10; xcrun simctl io "$UDID" screenshot "$OUT/$P${NAME}_2.png" || true
+                sleep 10; xcrun simctl io "$UDID" screenshot "$OUT/$P${NAME}_3.png" || true
+                if [ -n "$RP" ]; then kill -INT $RP || true; wait $RP || true; fi
+              }
+              shootseq v_01_ita_summary rec -screen game -league soccer/ita.1 -prefer post -tab facts
+              shootseq v_02_eng_match no -screen game -league soccer/eng.1 -prefer post -tab highlights
+              shootseq v_03_esp_match no -screen game -league soccer/esp.1 -prefer post -tab highlights
+              shootseq v_04_ucl_match no -screen game -league soccer/uefa.champions -prefer post -tab highlights
+              shootseq v_05_ita_match no -screen game -league soccer/ita.1 -prefer post -tab highlights
+              shootseq v_06_nba_match no -screen game -league basketball/nba -prefer post -tab highlights
+              shootseq v_07_nfl_match no -screen game -league football/nfl -prefer post -tab highlights
+              shootseq v_08_eng_team no -screen team -teamleague soccer/eng.1 -teamid 359 -teamtab videos
+              shootseq v_09_esp_team no -screen team -teamleague soccer/esp.1 -teamid 86 -teamtab videos
+              shootseq v_10_ucl_team no -screen team -teamleague soccer/uefa.champions -teamid 83 -teamtab videos
+              shootseq v_11_ita_team no -screen team -teamleague soccer/ita.1 -teamid 110 -teamtab videos
+              shootseq v_12_nba_team no -screen team -teamleague basketball/nba -teamid 13 -teamtab videos
+              shootseq v_13_nfl_team no -screen team -teamleague football/nfl -teamid 12 -teamtab videos
+              shootseq v_14_ita_summary_ar rec -screen game -league soccer/ita.1 -prefer post -tab facts -lang ar
+              shootseq v_15_eng_team_ar no -screen team -teamleague soccer/eng.1 -teamid 359 -teamtab videos -lang ar
               shoot q_04_eng_game 30 -screen game -league soccer/eng.1 -prefer post -tab facts
               shoot q_06_eng_team 30 -screen team -teamleague soccer/eng.1 -teamid 359 -teamtab news
               shoot q_07_esp_game 30 -screen game -league soccer/esp.1 -prefer post -tab facts

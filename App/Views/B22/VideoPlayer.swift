@@ -1,0 +1,342 @@
+import SwiftUI
+import WebKit
+import AVFoundation
+
+// MARK: - Build 22 video player (owner bug report on build 21: "the video doesn't play, and tapping another video
+// changes it in an ugly way")
+//
+// Why build 21 failed:
+//  • The embed page created YouTube's player without autoplay, so the first tap only swapped our thumbnail for
+//    YouTube's own (a second play button), and with no audio session set the app stayed in the default
+//    `soloAmbient` category — with the ringer switch on silent the video ran without sound.
+//  • Any player error (embedding disabled by the channel = 101/150, removed = 100, referrer / config = 152/153,
+//    API not loaded = "load") silently BLOCKED the video: it vanished from the list, the card re-laid-out under
+//    the finger and the next video jumped into the slot.
+//  • Tapping another video moved it to the top slot, rebuilt the slot (`.id`) with a brand-new WKWebView and the
+//    list below reshuffled (the tapped row left, the old one came back) — the "ugly" change.
+// Now: one WKWebView per card, created on the first play and kept; another video is loaded into the same player
+// (`loadVideoById`) under a cross-fading thumbnail + spinner until it really plays; the 16:9 slot and the list
+// never change size or order (the current row is marked "Now playing"); the player autoplays, inline, with the
+// `.playback` audio session; an error shows "Watch on YouTube" (YouTube app / Safari) in the slot instead of a dead
+// player or a vanishing row. The relay's https embed page stays the document (allowed origin + referrer for
+// YouTube); our script takes over its player set-up (autoplay, enablejsapi, origin) before the API loads.
+
+@MainActor
+@Observable
+final class YTPlayerModel {
+    enum Phase: Equatable { case idle, loading, playing, paused, ended, failed(String) }
+    var phase: Phase = .idle
+    /// The video the slot shows (thumbnail / player).
+    private(set) var videoId: String?
+    /// The webview exists (first play happened).
+    private(set) var started = false
+    @ObservationIgnored weak var web: WKWebView?
+    @ObservationIgnored var ready = false
+    @ObservationIgnored private var watchdog: Task<Void, Never>?
+
+    func play(_ id: String) {
+        AudioSessionForVideo.activate()
+        let switching = videoId != nil && videoId != id
+        videoId = id
+        phase = .loading
+        if !started { started = true }   // the representable loads the page with this id
+        else if let web, ready {
+            // Same player: the next video replaces the current one (no second webview, no reload).
+            web.evaluateJavaScript("window.__i24load && window.__i24load('\\(id)')") { _, _ in }
+        } else if let web { YTWebView.load(web, id) }
+        _ = switching
+        armWatchdog()
+    }
+
+    /// Thumbnail only (no player yet) — e.g. the first video of a list before any tap.
+    func show(_ id: String) { if !started { videoId = id } }
+
+    func stop() {
+        web?.evaluateJavaScript("window.__i24stop && window.__i24stop()") { _, _ in }
+        watchdog?.cancel()
+    }
+
+    func message(_ m: String) {
+        if m == "ready" {
+            ready = true
+            // Autoplay on the user's tap: start it from here too (covers the embed page's own player).
+            web?.evaluateJavaScript("window.__i24play && window.__i24play()") { _, _ in }
+            return
+        }
+        if m.hasPrefix("error") {
+            watchdog?.cancel()
+            phase = .failed(String(m.dropFirst(6)))
+            return
+        }
+        guard m.hasPrefix("state:"), let n = Int(m.dropFirst(6)) else { return }
+        switch n {
+        case 1: phase = .playing; watchdog?.cancel()
+        case 2: if phase == .playing { phase = .paused }
+        case 0: phase = .ended
+        default: break   // -1 unstarted, 3 buffering, 5 cued: keep the cover + spinner until it plays
+        }
+    }
+
+    /// No "playing" within 12 s (autoplay refused, slow network): lift the cover so YouTube's own play button shows.
+    private func armWatchdog() {
+        watchdog?.cancel()
+        watchdog = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(12))
+            guard let self, !Task.isCancelled, self.phase == .loading else { return }
+            self.phase = .paused
+        }
+    }
+}
+
+enum AudioSessionForVideo {
+    /// Video sound plays even with the ringer switch on silent (like YouTube / Safari).
+    @MainActor static func activate() {
+        let s = AVAudioSession.sharedInstance()
+        try? s.setCategory(.playback, mode: .moviePlayback, options: [])
+        try? s.setActive(true)
+    }
+    @MainActor static func release() {
+        try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
+        try? AVAudioSession.sharedInstance().setCategory(.ambient)
+    }
+}
+
+/// The YouTube player (one WKWebView). Loads the relay's https embed page; our user script replaces its player
+/// set-up with autoplay + JS control.
+struct YTWebView: UIViewRepresentable {
+    let model: YTPlayerModel
+
+    static func url(_ id: String) -> URL? {
+        var c = URLComponents(url: RelayClient.shared.base.appendingPathComponent("embed"), resolvingAgainstBaseURL: false)
+        c?.queryItems = [URLQueryItem(name: "v", value: id)]
+        return c?.url
+    }
+    static func load(_ w: WKWebView, _ id: String) { if let u = url(id) { w.load(URLRequest(url: u)) } }
+
+    private static let script = """
+    (function(){
+      function post(m){try{window.webkit.messageHandlers.i20.postMessage(m)}catch(e){}}
+      var vid=(new URLSearchParams(location.search)).get('v');
+      window.__i24p=null;
+      window.onYouTubeIframeAPIReady=function(){
+        window.__i24p=new YT.Player('p',{host:'https://www.youtube-nocookie.com',videoId:vid,
+          playerVars:{playsinline:1,autoplay:1,rel:0,modestbranding:1,enablejsapi:1,fs:1,origin:location.origin},
+          events:{onReady:function(e){post('ready');try{e.target.playVideo()}catch(x){}},
+                  onError:function(e){post('error:'+e.data)},
+                  onStateChange:function(e){post('state:'+e.data)}}});
+      };
+      // The page's own player (if the API won the race) still takes commands through its iframe (enablejsapi).
+      function cmd(f,a){var i=document.querySelector('iframe');if(i&&i.contentWindow){i.contentWindow.postMessage(JSON.stringify({event:'command',func:f,args:a||[]}),'*');return true}return false}
+      window.__i24play=function(){try{if(window.__i24p&&window.__i24p.playVideo){window.__i24p.playVideo()}else{cmd('playVideo')}}catch(e){}};
+      window.__i24load=function(id){
+        if(window.__i24p&&window.__i24p.loadVideoById){window.__i24p.loadVideoById({videoId:id});}
+        else if(!cmd('loadVideoById',[id])){location.replace(location.pathname+'?v='+encodeURIComponent(id));}
+      };
+      window.__i24stop=function(){try{if(window.__i24p&&window.__i24p.stopVideo){window.__i24p.stopVideo()}else{cmd('stopVideo')}}catch(e){}};
+    })();
+    """
+
+    func makeCoordinator() -> Coordinator { Coordinator(model: model) }
+    func makeUIView(context: Context) -> WKWebView {
+        let cfg = WKWebViewConfiguration()
+        cfg.allowsInlineMediaPlayback = true
+        cfg.allowsPictureInPictureMediaPlayback = true
+        cfg.mediaTypesRequiringUserActionForPlayback = []
+        cfg.websiteDataStore = .nonPersistent()
+        cfg.userContentController.add(context.coordinator, name: "i20")
+        cfg.userContentController.addUserScript(WKUserScript(source: Self.script, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        let w = WKWebView(frame: .zero, configuration: cfg)
+        w.isOpaque = false; w.backgroundColor = .black; w.scrollView.isScrollEnabled = false
+        w.scrollView.contentInsetAdjustmentBehavior = .never
+        w.navigationDelegate = context.coordinator; w.uiDelegate = context.coordinator
+        model.web = w
+        if let id = model.videoId { Self.load(w, id) }
+        return w
+    }
+    func updateUIView(_ uiView: WKWebView, context: Context) {}
+    static func dismantleUIView(_ uiView: WKWebView, coordinator: Coordinator) {
+        uiView.evaluateJavaScript("window.__i24stop && window.__i24stop()") { _, _ in }
+        uiView.configuration.userContentController.removeScriptMessageHandler(forName: "i20")
+        uiView.configuration.userContentController.removeAllUserScripts()
+        uiView.stopLoading()
+        uiView.loadHTMLString("", baseURL: nil)
+        Task { @MainActor in AudioSessionForVideo.release() }
+    }
+
+    final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
+        let model: YTPlayerModel
+        init(model: YTPlayerModel) { self.model = model }
+        func userContentController(_ u: WKUserContentController, didReceive message: WKScriptMessage) {
+            guard let s = message.body as? String else { return }
+            Task { @MainActor in self.model.message(s) }
+        }
+        private static let allowed = ["srv.irqus.com", "i24i.com", "youtube.com", "youtube-nocookie.com", "ytimg.com", "googlevideo.com", "google.com", "gstatic.com", "doubleclick.net", "googleapis.com"]
+        func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+            guard let url = a.request.url else { return decisionHandler(.cancel) }
+            let host = url.host ?? ""
+            if url.scheme == "about" || url.scheme == "data" { return decisionHandler(.allow) }
+            let ok = Self.allowed.contains { host == $0 || host.hasSuffix("." + $0) }
+            let main = a.targetFrame?.isMainFrame ?? true
+            // Our embed page is the only top document; the player's own frames load inside it. A tap that would
+            // leave the player (YouTube logo, "Watch on YouTube", title) opens YouTube / Safari instead.
+            if main && host != "i24i.com" && host != "srv.irqus.com" {
+                if a.navigationType == .linkActivated, ok { Task { @MainActor in UIApplication.shared.open(url) } }
+                return decisionHandler(.cancel)
+            }
+            decisionHandler(ok ? .allow : .cancel)
+        }
+        func webView(_ w: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+            if let url = a.request.url, url.scheme == "https" { Task { @MainActor in UIApplication.shared.open(url) } }
+            return nil
+        }
+        func webView(_ w: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { Task { @MainActor in self.model.message("error:net") } }
+        func webView(_ w: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+            if (error as NSError).code == NSURLErrorCancelled { return }
+            Task { @MainActor in self.model.message("error:net") }
+        }
+    }
+}
+
+/// The fixed 16:9 slot: thumbnail + play button before the first tap; then the one player, covered by the current
+/// video's thumbnail + spinner until it plays (cross-fade); on an error, "Watch on YouTube".
+struct VideoSlot: View {
+    let video: MediaVideo
+    let model: YTPlayerModel
+    let onPlay: () -> Void
+
+    var body: some View {
+        let covered: Bool = {
+            switch model.phase { case .idle, .loading, .failed: return true; default: return false }
+        }()
+        ZStack {
+            Color.black
+            if model.started { YTWebView(model: model) }
+            if covered || !model.started {
+                ZStack {
+                    CachedImage(urls: video.thumb.map { [$0] } ?? [], contentMode: .fill) { Rectangle().fill(Color.white.opacity(0.06)) }
+                        .id(video.id)
+                        .transition(.opacity)
+                    switch model.phase {
+                    case .loading:
+                        Color.black.opacity(0.25)
+                        ProgressView().controlSize(.large).tint(.white).accessibilityLabel(L.s("Loading video"))
+                    case .failed:
+                        Color.black.opacity(0.62)
+                        VStack(spacing: 10) {
+                            Text(L.s("This video can't play here")).font(.rounded(15, .semibold)).foregroundStyle(.white)
+                            Button { openOnYouTube() } label: {
+                                HStack(spacing: 7) {
+                                    Image(systemName: "play.rectangle.fill").font(.system(size: 15, weight: .bold))
+                                    Text(L.s("Watch on YouTube")).font(.rounded(15, .bold))
+                                }
+                                .foregroundStyle(.black).padding(.horizontal, 16).frame(height: 40)
+                                .background(Capsule().fill(Color.white))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    default:
+                        Button { Haptics.select(); onPlay() } label: {
+                            Circle().fill(Color.black.opacity(0.55)).frame(width: 54, height: 54)
+                                .overlay(Image(systemName: "play.fill").font(.system(size: 21.5, weight: .bold)).foregroundStyle(.white).offset(x: 2))
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(L.f("Play %@", video.title))
+                    }
+                }
+                .transition(.opacity)
+                .allowsHitTesting(model.phase != .loading)
+            }
+        }
+        .aspectRatio(16 / 9, contentMode: .fit)
+        .frame(maxWidth: .infinity)
+        .clipShape(RoundedRectangle(cornerRadius: 12.5, style: .continuous))
+        .animation(.easeInOut(duration: 0.22), value: model.phase)
+        .animation(.easeInOut(duration: 0.22), value: video.id)
+    }
+
+    private func openOnYouTube() {
+        if let u = URL(string: "https://www.youtube.com/watch?v=\(video.id)") { UIApplication.shared.open(u) }
+    }
+}
+
+/// A card of videos: the slot on top (one player), the current title (always two lines tall), then every video in
+/// a fixed order with the current one marked — tapping a row plays it in the same player; nothing moves.
+struct VideoListCard: View {
+    let title: String
+    let videos: [MediaVideo]
+    /// QA `-playseq`: Home's highlights card never takes part (it sits behind game / team pages).
+    var qaSeq: Bool = true
+    @State private var model = YTPlayerModel()
+    @State private var current: MediaVideo?
+
+    var body: some View {
+        let cur = current ?? videos[0]
+        VStack(alignment: .leading, spacing: 10.5) {
+            V2CardHeader(symbol: "play.rectangle.fill", tint: DS.coral, title: title)
+            VideoSlot(video: cur, model: model) { model.play(cur.id) }
+            Text(cur.title).font(.rounded(15, .semibold)).foregroundStyle(DS.pearl)
+                .lineLimit(2, reservesSpace: true)
+                .animation(nil, value: cur.id)
+            if videos.count > 1 {
+                ForEach(videos) { v in
+                    let on = v.id == cur.id
+                    Button {
+                        guard !on else { return }
+                        Haptics.select()
+                        current = v
+                        model.play(v.id)
+                    } label: {
+                        HStack(spacing: 9) {
+                            CachedImage(urls: v.thumb.map { [$0] } ?? [], contentMode: .fill) { Rectangle().fill(Color.white.opacity(0.06)) }
+                                .frame(width: 86.5, height: 48.5).clipShape(RoundedRectangle(cornerRadius: 7.5, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 7.5, style: .continuous).strokeBorder(on ? DS.coral : .clear, lineWidth: 2))
+                                .overlay(Image(systemName: on ? "waveform" : "play.fill").font(.system(size: 12.0, weight: .bold)).foregroundStyle(.white))
+                            VStack(alignment: .leading, spacing: 2) {
+                                if on { Text(L.s("Now playing")).font(.rounded(11.5, .heavy)).foregroundStyle(DS.coral) }
+                                Text(v.title).font(.rounded(14, .medium)).foregroundStyle(DS.pearl).lineLimit(2).multilineTextAlignment(.leading)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .frame(height: 52)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressableRowStyle())
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+        .onDisappear { model.stop() }
+        #if DEBUG
+        // QA (`-playseq YES`): the first card on screen plays its first three videos in a row, 10 s apart.
+        .task {
+            guard qaSeq, UserDefaults.standard.bool(forKey: "playseq"), !PlaySeq.claimed else { return }
+            PlaySeq.claimed = true
+            try? await Task.sleep(for: .seconds(4))
+            for v in videos.prefix(3) {
+                current = v; model.play(v.id)
+                try? await Task.sleep(for: .seconds(10))
+            }
+        }
+        #endif
+    }
+}
+
+#if DEBUG
+@MainActor enum PlaySeq { static var claimed = false }
+#endif
+
+/// Build 21 name kept for the push-alert player sheet: autoplays one video in the same slot.
+struct YouTubeEmbed: View {
+    let videoId: String
+    @State private var model = YTPlayerModel()
+    var body: some View {
+        VideoSlot(video: MediaVideo(id: videoId, title: "", channel: nil, published: nil, thumb: URL(string: "https://i.ytimg.com/vi/\(videoId)/hqdefault.jpg")),
+                  model: model) { model.play(videoId) }
+            .onAppear { model.play(videoId) }
+            .onDisappear { model.stop() }
+    }
+}
