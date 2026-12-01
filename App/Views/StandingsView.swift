@@ -27,15 +27,15 @@ struct StandingsSection: View {
     }
 
     /// One-table leagues get our own title ("LaLiga Table") instead of the feed's long name.
-    private static func titled(_ t: StandingsTable, leagueKey: String, single: Bool) -> StandingsTable {
+    @MainActor private static func titled(_ t: StandingsTable, leagueKey: String, single: Bool) -> StandingsTable {
         guard single, let n = LeagueCatalog.league(leagueKey)?.name(L.language) else { return t }
         var c = t; c.name = L.f("%@ Table", n); return c
     }
 
     /// Build 29 (hang hunt #2 item 10): the live-adjusted, titled table is built once per (table, live scores,
     /// language) and reused by every body pass (league page and game page), instead of rebuilt on each one.
-    private static var memo: [String: (sig: Int, out: StandingsTable)] = [:]
-    private static func memoTable(_ t: StandingsTable, live: [Game], leagueKey: String, single: Bool) -> StandingsTable {
+    @MainActor private static var memo: [String: (sig: Int, out: StandingsTable)] = [:]
+    @MainActor private static func memoTable(_ t: StandingsTable, live: [Game], leagueKey: String, single: Bool) -> StandingsTable {
         var h = Hasher()
         h.combine(t); h.combine(single); h.combine(L.language)
         for g in live { h.combine(g.id); h.combine(g.competitors.map { $0.score ?? "" }); h.combine(g.state) }
