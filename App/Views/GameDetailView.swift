@@ -1438,6 +1438,9 @@ struct GameDetailView: View {
                             if let ls = d.liveSituation, g.isLive { LiveSituationCard(situation: ls) }
                         }
                         if RecordSplitsCard.hasContent(g) { RecordSplitsCard(game: g) }
+                        // Rest-gaps (Category B): the official league feeds, NHL + MLB only.
+                        if g.leagueKey == "hockey/nhl" { NHLExtrasSection(game: g) }
+                        if g.leagueKey == "baseball/mlb" { MLBExtrasSection(game: g) }
                     }
                 }
                 if let i = mc?.info { MatchInfoCard(info: i, weather: mc?.weather, broadcast: g.broadcast, officials: mc?.officials ?? []) }

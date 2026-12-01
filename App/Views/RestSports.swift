@@ -574,3 +574,184 @@ struct FightLogCard: View {
         .card()
     }
 }
+
+// MARK: - Official-feed extras (Category B: NHL gamecenter / MLB live feed, via OfficialExtras)
+
+/// Loads the NHL extras for an NHL game and renders what arrived: three stars, goalie decisions
+/// with strength splits, goal replays, the shift chart (ice time per player) and the recap.
+struct NHLExtrasSection: View {
+    let game: Game
+    @State private var extras: NHLExtras? = nil
+    @State private var tried = false
+    var body: some View {
+        Group {
+            if let x = extras {
+                VStack(spacing: 12.5) {
+                    if !x.stars.isEmpty {
+                        VStack(alignment: .leading, spacing: 9) {
+                            V2CardHeader(symbol: "star.fill", tint: Theme.gold, title: L.s("Three stars"))
+                            ForEach(Array(x.stars.enumerated()), id: \.offset) { i, s in
+                                HStack(spacing: 9) {
+                                    Text("\(i + 1)").font(.num(15, .heavy)).foregroundStyle(Theme.gold).frame(width: 16)
+                                    BoxHeadshot(url: s.headshot, jersey: nil, color: Color.white.opacity(0.15))
+                                    Text(s.name).font(.rounded(15, .semibold))
+                                    Spacer(minLength: 6)
+                                    Text(s.meta).font(.rounded(12.5, .medium)).foregroundStyle(Theme.tertiary)
+                                }
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .card()
+                    }
+                    if !x.goalies.isEmpty {
+                        VStack(alignment: .leading, spacing: 9) {
+                            V2CardHeader(symbol: "shield.fill", tint: Theme.secondary, title: L.s("Goaltenders"))
+                            ForEach(x.goalies) { g in
+                                VStack(alignment: .leading, spacing: 1.5) {
+                                    HStack(spacing: 7) {
+                                        Text(g.name).font(.rounded(15, .semibold))
+                                        if !g.decision.isEmpty {
+                                            Text(g.decision).font(.rounded(11.5, .heavy)).foregroundStyle(.black)
+                                                .padding(.horizontal, 6).padding(.vertical, 2)
+                                                .background(Capsule().fill(g.decision == "W" ? DS.mint : Theme.live))
+                                        }
+                                        Spacer(minLength: 6)
+                                        Text(g.line).font(.num(12.5, .medium)).foregroundStyle(Theme.secondary)
+                                    }
+                                    Text(g.splits).font(.num(11.5, .regular)).foregroundStyle(Theme.tertiary)
+                                }
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .card()
+                    }
+                    if !x.clips.isEmpty || x.recapURL != nil {
+                        VStack(alignment: .leading, spacing: 9) {
+                            V2CardHeader(symbol: "play.rectangle.fill", tint: Theme.secondary, title: L.s("Goal replays"))
+                            ForEach(x.clips) { c in
+                                Link(destination: c.url) {
+                                    HStack(spacing: 8) {
+                                        Image(systemName: "play.circle.fill").foregroundStyle(Theme.brand)
+                                        Text(c.label).font(.rounded(14.5, .medium)).foregroundStyle(.white)
+                                        Spacer(minLength: 0)
+                                    }
+                                }
+                            }
+                            if let r = x.recapURL {
+                                Link(destination: r) {
+                                    HStack(spacing: 8) {
+                                        Image(systemName: "film.fill").foregroundStyle(Theme.gold)
+                                        Text(L.s("3-minute recap")).font(.rounded(14.5, .semibold)).foregroundStyle(.white)
+                                        Spacer(minLength: 0)
+                                    }
+                                }
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .card()
+                    }
+                    if !x.shifts.isEmpty { ShiftChartCard(lines: x.shifts) }
+                }
+            }
+        }
+        .task {
+            if !tried { tried = true; extras = await OfficialExtras.nhlGame(game) }
+        }
+    }
+}
+
+/// Ice time per player from the shift chart: one bar per skater, length = time on ice,
+/// ticks = the shifts themselves on the game clock.
+struct ShiftChartCard: View {
+    let lines: [NHLShiftLine]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            V2CardHeader(symbol: "chart.bar.xaxis", tint: Theme.secondary, title: L.s("Ice time"))
+            ForEach(lines.prefix(24)) { l in
+                HStack(spacing: 8) {
+                    Text(l.name).font(.rounded(12.5, .medium)).lineLimit(1).frame(width: 118, alignment: .leading)
+                    GeometryReader { geo in
+                        ZStack(alignment: .leading) {
+                            RoundedRectangle(cornerRadius: 2.5).fill(Color.white.opacity(0.07))
+                            ForEach(Array(l.segments.enumerated()), id: \.offset) { _, seg in
+                                let total: Double = 3900
+                                RoundedRectangle(cornerRadius: 1.5).fill(DS.sky.opacity(0.75))
+                                    .frame(width: max(2, (seg.1 - seg.0) / total * geo.size.width))
+                                    .offset(x: seg.0 / total * geo.size.width)
+                            }
+                        }
+                    }
+                    .frame(height: 11)
+                    Text("\(l.toi / 60):\(String(format: "%02d", l.toi % 60))").font(.num(11.5, .semibold)).monospacedDigit().foregroundStyle(Theme.secondary).frame(width: 34, alignment: .trailing)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+    }
+}
+
+/// Loads the MLB extras for an MLB game: decisions, weather, Statcast lines, the defensive
+/// alignment and the official box notes.
+struct MLBExtrasSection: View {
+    let game: Game
+    @State private var extras: MLBExtras? = nil
+    @State private var tried = false
+    var body: some View {
+        Group {
+            if let x = extras {
+                VStack(spacing: 12.5) {
+                    if !x.decisions.isEmpty || x.weather != nil || !x.statcast.isEmpty {
+                        VStack(alignment: .leading, spacing: 8) {
+                            V2CardHeader(symbol: "baseball.fill", tint: Theme.secondary, title: L.s("From the official feed"))
+                            ForEach(Array(x.decisions.enumerated()), id: \.offset) { _, d in
+                                Text(d).font(.rounded(14.5, .semibold))
+                            }
+                            if let w = x.weather { Text(w).font(.rounded(13.5, .medium)).foregroundStyle(Theme.secondary) }
+                            ForEach(Array(x.statcast.enumerated()), id: \.offset) { _, s in
+                                Text(s).font(.num(13.5, .medium)).foregroundStyle(Theme.secondary)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .card()
+                    }
+                    if !x.defense.isEmpty {
+                        VStack(alignment: .leading, spacing: 8) {
+                            V2CardHeader(symbol: "diamond.fill", tint: Theme.secondary, title: L.s("Defense"))
+                            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 7.5) {
+                                ForEach(Array(x.defense.enumerated()), id: \.offset) { _, d in
+                                    VStack(spacing: 1) {
+                                        Text(d.0).font(.rounded(11, .heavy)).foregroundStyle(Theme.tertiary)
+                                        Text(d.1).font(.rounded(13, .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                                    }
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 6)
+                                    .background(RoundedRectangle(cornerRadius: 9).fill(Color.white.opacity(0.05)))
+                                }
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .card()
+                    }
+                    if !x.notes.isEmpty {
+                        VStack(alignment: .leading, spacing: 7.5) {
+                            V2CardHeader(symbol: "note.text", tint: Theme.secondary, title: L.s("Game notes"))
+                            ForEach(Array(x.notes.enumerated()), id: \.offset) { _, n in
+                                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                    Text(n.0).font(.rounded(12.5, .bold)).foregroundStyle(Theme.tertiary).frame(width: 104, alignment: .leading)
+                                    Text(n.1).font(.rounded(13, .regular)).foregroundStyle(.white.opacity(0.85)).fixedSize(horizontal: false, vertical: true)
+                                    Spacer(minLength: 0)
+                                }
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .card()
+                    }
+                }
+            }
+        }
+        .task {
+            if !tried { tried = true; extras = await OfficialExtras.mlbGame(game) }
+        }
+    }
+}
