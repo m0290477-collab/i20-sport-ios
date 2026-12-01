@@ -804,6 +804,10 @@ public struct ESPNClient: Sendable {
     }
 
     /// Column choice per sport, matching the reference layout (spec §11).
+    /// Rest-gaps: the tail sports stop getting a bare W/L — each league's table shows the columns its
+    /// own payload carries (cricket PT + NRR, rugby bonus points + form, the AFL ladder's TP + PER,
+    /// lacrosse PF/PA/DIFF, racing's championship PTS). Keys are payload abbreviations; the header
+    /// rename at the end of standingsTables turns PL/PER/TP into the displayed P/%/PTS.
     static func columns(for leagueKey: String) -> [String] {
         switch leagueKey.split(separator: "/").first {
         case "soccer": return leagueKey == "soccer/usa.1" ? ["GP", "W", "L", "T", "GD", "PTS"] : ["GP", "W", "D", "L", "GD", "P"]
@@ -811,6 +815,12 @@ public struct ESPNClient: Sendable {
         case "hockey": return ["GP", "W", "L", "OTL", "PTS"]
         case "football": return ["W", "L", "T", "PCT"]
         case "baseball": return ["W", "L", "PCT", "GB"]
+        case "cricket": return ["M", "W", "L", "T", "N/R", "NRR", "PT"]
+        case "rugby", "rugby-league": return ["GP", "W", "D", "L", "F", "A", "PD", "BP", "PTS", "FORM"]
+        case "australian-football": return ["PL", "W", "L", "D", "F", "A", "PER", "TP"]
+        case "lacrosse": return ["W", "L", "PCT", "PF", "PA", "DIFF"]
+        case "volleyball": return ["W", "L", "PCT", "GB"]
+        case "racing": return ["PTS"]
         default: return ["W", "L"]
         }
     }
@@ -828,12 +838,20 @@ public struct ESPNClient: Sendable {
                     // Soccer "T" (ties) is reported as "D" by ESPN; MLS shows it as T.
                     stats[ab] = s["displayValue"].string ?? s["value"].string
                     if ab == "D" { stats["T"] = stats["T"] ?? stats["D"] }
-                    if ab == "P" { stats["PTS"] = stats["PTS"] ?? stats["P"] }
+                    // AFL is the exception: its "P" is games played and its points are "TP" — aliasing
+                    // P to PTS there would print the played count as points (the ladder bug).
+                    if ab == "P" && !leagueKey.hasPrefix("australian-football") { stats["PTS"] = stats["PTS"] ?? stats["P"] }
+                    if s["name"].string == "gamesPlayed" && leagueKey.hasPrefix("australian-football") { stats["PL"] = s["displayValue"].string }
                     if ab == "OTL" || s["name"].string == "otLosses" { stats["OTL"] = s["displayValue"].string }
+                    // Form: a dedicated FORM stat (AFL carries a whole season — keep the last five) or
+                    // the W/L/D string hiding in the "overall" stat (rugby union + league).
+                    if ab == "FORM", let v = stats[ab] { stats["FORM"] = String(v.suffix(5)) }
+                    if s["name"].string == "overall", let v = s["displayValue"].string, !v.isEmpty, v.allSatisfy({ "WLD".contains($0) }) { stats["FORM"] = String(v.suffix(5)) }
                 }
-                let team = e["team"]
+                // Racing standings entries are athletes, not teams.
+                let team = e["team"].exists ? e["team"] : e["athlete"]
                 let name = team["shortDisplayName"].string ?? team["displayName"].string ?? team.string ?? ""
-                let rank = Int(stats["R"] ?? "") ?? e["note"]["rank"].int ?? (i + 1)
+                let rank = Int(stats["R"] ?? stats["RK"] ?? "") ?? e["note"]["rank"].int ?? (i + 1)
                 let noteColor = e["note"]["color"].string?.replacingOccurrences(of: "##", with: "#")
                 let noteName = e["note"]["description"].string
                 if let c = noteColor, let n = noteName {
@@ -843,7 +861,7 @@ public struct ESPNClient: Sendable {
                     teamId: team["id"].string ?? e["id"].string ?? "\(i)",
                     rank: rank, name: name,
                     abbreviation: team["abbreviation"].string ?? String(name.prefix(3)).uppercased(),
-                    logoURL: team["logos"][0]["href"].url ?? e["logo"][0]["href"].url ?? Self.badgeFallback(name: name, leagueKey: leagueKey),
+                    logoURL: team["logos"][0]["href"].url ?? team["flag"]["href"].url ?? e["logo"][0]["href"].url ?? Self.badgeFallback(name: name, leagueKey: leagueKey),
                     values: wanted.map { stats[$0] ?? "–" },
                     zoneColorHex: noteColor, zoneName: noteName,
                     clincher: stats["CLINCH"].flatMap { $0.isEmpty || $0 == "-" ? nil : $0 })
@@ -854,7 +872,9 @@ public struct ESPNClient: Sendable {
                 // US leagues: ESPN lists entries in no useful order; sort by seed, then points, then win%.
                 let seeds = entries.map { e in e["stats"].array.first { $0["abbreviation"].string == "SEED" }?["value"].double }
                 let keyed = zip(rows, seeds).map { ($0, $1) }
-                let ptsIdx = wanted.firstIndex(of: "PTS"), pctIdx = wanted.firstIndex(of: "PCT")
+                // Points hide under different keys per sport: PTS, TP (AFL), PT (cricket).
+                let ptsIdx = wanted.firstIndex(of: "PTS") ?? wanted.firstIndex(of: "TP") ?? wanted.firstIndex(of: "PT")
+                let pctIdx = wanted.firstIndex(of: "PCT")
                 func num(_ r: StandingsRow, _ i: Int?) -> Double { i.flatMap { Double(r.values[$0]) } ?? 0 }
                 rows = keyed.sorted { a, b in
                     if let sa = a.1, let sb = b.1, sa != sb { return sa < sb }
@@ -865,7 +885,7 @@ public struct ESPNClient: Sendable {
             }
             let name = g["name"].string ?? g["header"].string ?? (embedded ? "Standings" : "Table \(idx + 1)")
             return StandingsTable(id: "\(leagueKey)#\(idx)#\(name)", name: name,
-                                  columns: wanted.map { $0 == "P" ? "PTS" : $0 }, rows: rows,
+                                  columns: wanted.map { $0 == "P" ? "PTS" : $0 == "PL" ? "P" : $0 == "PER" ? "%" : $0 == "TP" ? "PTS" : $0 }, rows: rows,
                                   zones: zones.values.sorted { ($0.ranks.min() ?? 0) < ($1.ranks.min() ?? 0) })
         }
     }

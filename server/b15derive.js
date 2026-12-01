@@ -81,6 +81,13 @@ function make({ UA, log, PORT, dataDir = '/data', FACE = process.env.FACE_URL ||
       case 'hockey': return ['GP', 'W', 'L', 'OTL', 'PTS'];
       case 'football': return ['W', 'L', 'T', 'PCT'];
       case 'baseball': return ['W', 'L', 'PCT', 'GB'];
+      // Rest-gaps: same per-sport sets as the app's ESPNClient.columns (the two builders must agree).
+      case 'cricket': return ['M', 'W', 'L', 'T', 'N/R', 'NRR', 'PT'];
+      case 'rugby': case 'rugby-league': return ['GP', 'W', 'D', 'L', 'F', 'A', 'PD', 'BP', 'PTS', 'FORM'];
+      case 'australian-football': return ['PL', 'W', 'L', 'D', 'F', 'A', 'PER', 'TP'];
+      case 'lacrosse': return ['W', 'L', 'PCT', 'PF', 'PA', 'DIFF'];
+      case 'volleyball': return ['W', 'L', 'PCT', 'GB'];
+      case 'racing': return ['PTS'];
       default: return ['W', 'L'];
     }
   }
@@ -103,24 +110,28 @@ function make({ UA, log, PORT, dataDir = '/data', FACE = process.env.FACE_URL ||
           const ab = s.abbreviation || s.shortDisplayName || s.name || '';
           st[ab] = s.displayValue ?? (s.value != null ? String(s.value) : undefined);
           if (ab === 'D') st.T = st.T ?? st.D;
-          if (ab === 'P') st.PTS = st.PTS ?? st.P;
+          if (ab === 'P' && !league.startsWith('australian-football')) st.PTS = st.PTS ?? st.P;   // AFL: P is played, points are TP
+          if (s.name === 'gamesPlayed' && league.startsWith('australian-football')) st.PL = s.displayValue;
           if (ab === 'OTL' || s.name === 'otLosses') st.OTL = s.displayValue;
+          if (ab === 'FORM' && st.FORM) st.FORM = String(st.FORM).slice(-5);
+          if (s.name === 'overall' && s.displayValue && /^[WLD]+$/.test(s.displayValue)) st.FORM = String(s.displayValue).slice(-5);
         }
-        const t = e.team || {};
+        const t = e.team || e.athlete || {};
         const name = t.shortDisplayName || t.displayName || (typeof t === 'string' ? t : '') || '';
-        const rank = parseInt(st.R, 10) || e.note?.rank || (i + 1);
+        const rank = parseInt(st.R ?? st.RK, 10) || e.note?.rank || (i + 1);
         const color = e.note?.color ? String(e.note.color).replace('##', '#') : null;
         const zn = e.note?.description || null;
         if (color && zn) { if (!zones.has(zn)) zones.set(zn, { name: zn, colorHex: color, ranks: [] }); zones.get(zn).ranks.push(rank); }
         const cl = st.CLINCH; const seed = (e.stats || []).find((s) => s.abbreviation === 'SEED')?.value;
         return { teamId: String(t.id || e.id || i), rank, name, abbreviation: t.abbreviation || name.slice(0, 3).toUpperCase(),
-          logoURL: t.logos?.[0]?.href || e.logo?.[0]?.href || badge(name, league) || undefined,
+          logoURL: t.logos?.[0]?.href || t.flag?.href || e.logo?.[0]?.href || badge(name, league) || undefined,
           values: wanted.map((k) => st[k] ?? '–'), zoneColorHex: color || undefined, zoneName: zn || undefined,
           clincher: cl && cl !== '-' ? cl : undefined, _seed: typeof seed === 'number' ? seed : null };
       });
       if (league.startsWith('soccer')) rows.sort((a, b) => a.rank - b.rank);
       else {
-        const pI = wanted.indexOf('PTS'), cI = wanted.indexOf('PCT');
+        let pI = wanted.indexOf('PTS'); if (pI < 0) pI = wanted.indexOf('TP'); if (pI < 0) pI = wanted.indexOf('PT');
+        const cI = wanted.indexOf('PCT');
         const n = (r, i) => (i < 0 ? 0 : num(r.values[i]));
         rows.sort((a, b) => {
           if (a._seed != null && b._seed != null && a._seed !== b._seed) return a._seed - b._seed;
@@ -131,7 +142,7 @@ function make({ UA, log, PORT, dataDir = '/data', FACE = process.env.FACE_URL ||
       }
       rows.forEach((r) => { delete r._seed; });
       const name = g.name || g.header || 'Table ' + (idx + 1);
-      out.push({ id: `${league}#${idx}#${name}`, name, columns: wanted.map((c) => (c === 'P' ? 'PTS' : c)), rows,
+      out.push({ id: `${league}#${idx}#${name}`, name, columns: wanted.map((c) => (c === 'P' ? 'PTS' : c === 'PL' ? 'P' : c === 'PER' ? '%' : c === 'TP' ? 'PTS' : c)), rows,
         zones: [...zones.values()].sort((a, b) => Math.min(...a.ranks) - Math.min(...b.ranks)) });
     });
     return out;

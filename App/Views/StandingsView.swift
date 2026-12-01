@@ -121,6 +121,11 @@ struct StandingsCard: View, Equatable {
     static func width(_ column: String) -> CGFloat {
         switch column {
         case "PCT": return 42
+        case "FORM": return 54
+        case "%": return 46
+        case "NRR": return 40
+        case "PD", "DIFF": return 38
+        case "F", "A", "PF", "PA": return 32
         case "GD", "GB": return 34
         case "GP", "MP", "PL": return 36   // build 9: "GP" and 2-3 digit counts were clipped at 28 pt
         case "PTS", "P": return 32
