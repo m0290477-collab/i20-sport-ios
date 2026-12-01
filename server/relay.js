@@ -509,7 +509,6 @@ function onActivityUpdate(league, e, prev, now) {
     status: st.type?.shortDetail || '', isLive: state === 'in', isFinal: state === 'post', lastPlay: lp?.text || null,
     lastPlayTeamIsHome: lp?.team?.id ? String(lp.team.id) === String(home.id || home.team?.id) : null, hidden: false,
     updatedAt: nowS - REF };
-  { const hot = b8.hotLabel(league, e.id); if (hot) content.hotMoment = hot; }
   if (soccerRunning) content.clockAnchor = nowS - REF - st.clock;
   if (cdRunning) content.clockEnd = nowS - REF + now.clock;
   const hard = [content.awayScore, content.homeScore, st.period || 0, state, name].join('|');
@@ -1317,11 +1316,9 @@ const extraRoutes = {
   },
 };
 Object.assign(routes, extraRoutes);
-const b8 = require('./b8');
 const badgeCache = new Map();
 const pidx = require('./pindex').make({ fetchJSON, UA: UA_MC, FM, flagOf, cache, dataDir: DATA, log });
 const fmsb = require('./fmsb').make({ fetchJSON, UA: UA_MC, fmDate, cached });
-Object.assign(routes, b8.routes({ send, readBody, clean, allow, store, log, broadcast }));
 
 // ---------------------------------------------------------------- build 8: followed players + Match Day
 const normName = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z ]/g, '').trim();
