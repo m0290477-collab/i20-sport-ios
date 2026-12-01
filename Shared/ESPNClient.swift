@@ -849,6 +849,17 @@ public struct ESPNClient: Sendable {
         let driveList = j["drives"]["previous"].array.map(driveInfo)
         if !driveList.isEmpty { detail.drives = driveList }
         if j["drives"]["current"].exists { detail.currentDrive = driveInfo(j["drives"]["current"]) }
+        // nfl-gaps: the feed's own scoring summary, in the order the scores happened.
+        let scoringList: [ScoringPlayInfo] = j["scoringPlays"].array.map { s in
+            ScoringPlayInfo(id: s["id"].string ?? UUID().uuidString,
+                            teamId: s["team"]["id"].string,
+                            text: s["text"].string ?? "",
+                            typeText: s["type"]["text"].string,
+                            clock: s["clock"]["displayValue"].string ?? "",
+                            period: s["period"]["number"].int,
+                            awayScore: s["awayScore"].int, homeScore: s["homeScore"].int)
+        }
+        if !scoringList.isEmpty { detail.scoringSummary = scoringList }
         return detail
     }
 

@@ -1385,6 +1385,8 @@ struct GameDetailView: View {
                 // Build 14: US sports open on Stats (no Summary tab): the result facts sit on top.
                 if g.sport != .soccer, g.state == .post, !hidden, g.sport.isTeamSport, g.competitors.count == 2 { ResultFactsCard(game: g, detail: detail, mc: mc) }
                 if g.sport == .cricket, !hidden, let d = detail, d.potm != nil || d.chaseLine != nil || !(d.infoNotes ?? []).isEmpty { CricketInfoCard(detail: d) }
+                // nfl-gaps: the feed's scoring summary, once the game has started.
+                if g.sport != .soccer, g.state != .pre, !hidden, let ss = detail?.scoringSummary, !ss.isEmpty { ScoringSummaryCard(game: g, plays: ss) }
                 // Build 18 (owner): win probability as one compact line inside Stats (was its own Win % tab).
                 if g.sport != .soccer, let wp = detail?.winProbability, wp.count > 2, !hidden {
                     WinProbLine(game: g, values: wp, awayColor: awayColor, homeColor: homeColor).equatable()
@@ -1979,6 +1981,43 @@ struct PlaysTab: View {
         return PlayerRef(leagueKey: game.leagueKey, athleteId: id, name: n, photo: photo,
                          tint: team.map { Color(hex: TeamColor.usable($0.colorHex, $0.altColorHex)) },
                          team: team?.displayName, teamLogo: team?.logoURL)
+    }
+}
+
+// MARK: - Scoring summary (nfl-gaps)
+
+/// The scoring summary official game pages lead with — every score play in order, with the PAT / 2-pt
+/// detail in the feed's own text and the score after it.
+struct ScoringSummaryCard: View {
+    let game: Game
+    let plays: [ScoringPlayInfo]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10.5) {
+            V2CardHeader(symbol: "list.number", tint: DS.amber, title: L.s("Scoring summary"))
+            ForEach(plays) { p in
+                let team = game.competitors.first { $0.id == p.teamId }
+                HStack(alignment: .top, spacing: 9) {
+                    VStack(spacing: 1) {
+                        Text(p.clock).font(.num(12.5, .bold)).monospacedDigit().foregroundStyle(Theme.secondary)
+                        if let n = p.period { Text(PlaysTab.periodTitle(n, game: game)).font(.rounded(10.5, .semibold)).foregroundStyle(Theme.tertiary) }
+                    }
+                    .frame(width: 44, alignment: .leading)
+                    TeamLogo(url: team?.logoURL, size: 17, fallbackText: team?.abbreviation ?? "")
+                    VStack(alignment: .leading, spacing: 1.5) {
+                        if let t = p.typeText { Text(L.s(t)).font(.rounded(12, .bold)).foregroundStyle(Theme.secondary).lineLimit(1) }
+                        Text(p.text).font(.rounded(13.5, .medium)).fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 4)
+                    if let a = p.awayScore, let h = p.homeScore {
+                        Text(game.homeFirst ? "\(h) – \(a)" : "\(a) – \(h)")
+                            .font(.num(13.5, .heavy)).monospacedDigit().foregroundStyle(Theme.brand)
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .environment(\.layoutDirection, .leftToRight)
+        .card()
     }
 }
 
