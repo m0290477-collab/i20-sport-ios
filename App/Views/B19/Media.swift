@@ -113,6 +113,9 @@ final class MediaStore {
         case .failed: markFailed(k, ttl: ttl); return
         case .same: fetched[k] = Date(); if !answered.contains(k) && videos[key] != nil { answered.insert(k) }; return
         case .fresh(let j):
+            // b25c: the relay answers within ~7.5 s; `pending` = its cold lookup is still running and found nothing
+            // yet — keep the skeleton and ask again on the next poll (not an empty "no videos" answer).
+            if j["pending"].bool == true && j["videos"].array.isEmpty { markFailed(k, ttl: ttl); return }
             fetched[k] = Date()
             let v = j["videos"].array.compactMap { (x: J) -> MediaVideo? in
                 guard let id = x["videoId"].string, let t = x["title"].string else { return nil }

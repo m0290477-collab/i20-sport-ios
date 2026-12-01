@@ -172,6 +172,13 @@ enum ScreenRouter {
             let all: [MainSection] = [.home, .myTeams, .search, .legends, .play, .predict, .quiz, .myXI, .myPlayers,
                                       .customize, .widgets, .alerts, .settings, .news]
             router.go(all.first { String(describing: $0) == n } ?? .home)
+            // b25c speed table: `-openarticle YES` opens the first headline of the News screen in the in-app browser.
+            if UserDefaults.standard.bool(forKey: "openarticle") {
+                for _ in 0..<80 {
+                    if let l = MediaStore.shared.news.values.first(where: { !$0.isEmpty })?.first?.link { InAppBrowser.open(l); break }
+                    try? await Task.sleep(for: .milliseconds(100))
+                }
+            }
         case "menuslow":
             // Pill → panel morph frames: opens the menu with a slow (6 s) spring after 4 s.
             try? await Task.sleep(for: .seconds(4))
@@ -316,6 +323,11 @@ struct LAPreviewScreen: View {
         if UserDefaults.standard.bool(forKey: "laclock"), g.sport != .soccer {
             st.isLive = true; st.clockEnd = Date().addingTimeInterval(g.clockSeconds ?? 754)
             if !st.status.contains(" - ") { st.status = "12:34 - 2nd" }
+        }
+        // b25c QA (`-latimeout YES`, debug layout check): draw the Lock Screen timeout chip for this game's home side.
+        if UserDefaults.standard.bool(forKey: "latimeout"), g.sport != .soccer {
+            st.isLive = true; st.paused = false; st.clockEnd = nil
+            st.timeout = L.f("Timeout · %@", TeamNames.display(home.name))
         }
         state = st
         attrs = a

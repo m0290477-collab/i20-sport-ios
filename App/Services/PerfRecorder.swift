@@ -334,6 +334,9 @@ enum PerfNav {
     }
 
     static func content(_ route: String) {
+        #if DEBUG
+        SpeedProbe.content(route)
+        #endif
         guard PerfHooks.on, var p = pending, matches(p.route, route), p.content == nil else { return }
         p.content = CACurrentMediaTime(); pending = p
         if p.frame != nil {

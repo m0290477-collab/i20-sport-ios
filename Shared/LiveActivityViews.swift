@@ -148,7 +148,19 @@ struct LAGameBody: View {
                 if !pre { score(sides.right.score).opacity(tones.1.opacity) }
                 team(sides.right, star: .trailing).opacity(tones.1.opacity)
             }
-            if let p = state.lastPlay, !state.hidden, !p.isEmpty, state.isLive {
+            // Build 25c: the app's amber "Timeout · Pelicans" chip on the Lock Screen too (under the score row).
+            if let t = timeoutText {
+                HStack(spacing: 4) {
+                    Image(systemName: "pause.fill").font(.system(size: 9, weight: .bold))
+                    Text(t).font(.system(size: 12.5, weight: .bold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.7)
+                }
+                .foregroundStyle(.black)
+                .padding(.horizontal, 9).padding(.vertical, 3)
+                .background(Capsule().fill(GameText.breakAmber))
+                .frame(maxWidth: .infinity)
+                .accessibilityElement(children: .combine)
+            }
+            if let p = state.lastPlay, !state.hidden, !p.isEmpty, state.isLive, !(timeoutText != nil && Self.isTimeoutPlay(p)) {
                 HStack(alignment: .center, spacing: 7) {
                     Capsule().fill(state.lastPlayTeamIsHome == nil ? Color.white.opacity(0.45)
                                    : Color(hex: state.lastPlayTeamIsHome == true ? attrs.homeColorHex : attrs.awayColorHex)).frame(width: 3, height: 14)
@@ -158,6 +170,23 @@ struct LAGameBody: View {
             }
         }
         .environment(\.layoutDirection, .leftToRight)
+    }
+
+    /// Build 25c: the timeout chip's text — the app's label when it set one, else (relay pushes while the app is
+    /// closed) read from the latest play itself: a timeout play with a team → "Timeout · <team>", without → official.
+    var timeoutText: String? {
+        guard state.isLive, !state.isBreak, !state.hidden, !attrs.leagueKey.hasPrefix("soccer") else { return nil }
+        if let t = state.timeout, !t.isEmpty { return t }
+        guard let p = state.lastPlay, Self.isTimeoutPlay(p) else { return nil }
+        if let home = state.lastPlayTeamIsHome {
+            let side = laSides(attrs, state); let s = side.left.isHome == home ? side.left : side.right
+            return L.f("Timeout · %@", s.name.isEmpty ? s.abbr : s.name)
+        }
+        return L.s("Official timeout")
+    }
+    static func isTimeoutPlay(_ p: String) -> Bool {
+        let l = p.lowercased()
+        return l.contains("timeout") || l.contains("time out") || l.contains("time-out")
     }
 
     @ViewBuilder private func center(pre: Bool) -> some View {

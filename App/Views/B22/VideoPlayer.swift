@@ -34,7 +34,18 @@ final class YTPlayerModel {
     @ObservationIgnored var ready = false
     @ObservationIgnored private var watchdog: Task<Void, Never>?
 
+    /// Build 25c (owner: light media): one player in the whole app. Starting this one tears down any other card's
+    /// player (its WKWebView is removed; that card goes back to its thumbnail).
+    private static weak var active: YTPlayerModel?
+    func release() {
+        stop()
+        started = false; ready = false
+        if case .idle = phase {} else { phase = .idle }
+    }
+
     func play(_ id: String) {
+        if let other = Self.active, other !== self { other.release() }
+        Self.active = self
         AudioSessionForVideo.activate()
         let switching = videoId != nil && videoId != id
         videoId = id
@@ -222,7 +233,8 @@ struct VideoSlot: View {
             if model.started { YTWebView(model: model) }
             if covered || !model.started {
                 ZStack {
-                    CachedImage(urls: video.thumb.map { [$0] } ?? [], contentMode: .fill) { Rectangle().fill(Color.white.opacity(0.06)) }
+                    CachedImage(urls: VideoThumbs.urls(video.thumb, points: VideoThumbs.slotPoints), contentMode: .fill,
+                                maxPixel: VideoThumbs.px(VideoThumbs.slotPoints)) { Rectangle().fill(Color.white.opacity(0.06)) }
                         .id(video.id)
                         .transition(.opacity)
                     switch model.phase {
@@ -329,7 +341,8 @@ struct VideoListCard: View {
                         if v.embed && !media.noEmbed.contains(v.id) { model.play(v.id) } else { model.stop(); model.markNoEmbed(v.id) }
                     } label: {
                         HStack(spacing: 9) {
-                            CachedImage(urls: v.thumb.map { [$0] } ?? [], contentMode: .fill) { Rectangle().fill(Color.white.opacity(0.06)) }
+                            CachedImage(urls: VideoThumbs.urls(v.thumb, points: 86.5), contentMode: .fill,
+                                        maxPixel: VideoThumbs.px(86.5)) { Rectangle().fill(Color.white.opacity(0.06)) }
                                 .frame(width: 86.5, height: 48.5).clipShape(RoundedRectangle(cornerRadius: 7.5, style: .continuous))
                                 .overlay(RoundedRectangle(cornerRadius: 7.5, style: .continuous).strokeBorder(on ? DS.coral : .clear, lineWidth: 2))
                                 .overlay(Image(systemName: on ? "waveform" : "play.fill").font(.system(size: 12.0, weight: .bold)).foregroundStyle(.white))
@@ -349,7 +362,10 @@ struct VideoListCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()
-        .onDisappear { model.stop() }
+        .onDisappear { model.release() }
+        .onChange(of: input.prefix(6).map(\.id), initial: true) { _, _ in
+            VideoThumbs.warm(input.prefix(6).map(\.thumb), slotFirst: current == nil)
+        }
         #if DEBUG
         // QA (`-playseq YES`): the first card on screen plays its first three videos in a row, 10 s apart.
         .task {
@@ -377,7 +393,7 @@ struct YouTubeEmbed: View {
         VideoSlot(video: MediaVideo(id: videoId, title: "", channel: nil, published: nil, thumb: URL(string: "https://i.ytimg.com/vi/\(videoId)/hqdefault.jpg")),
                   model: model) { model.play(videoId) }
             .onAppear { model.play(videoId) }
-            .onDisappear { model.stop() }
+            .onDisappear { model.release() }
     }
 }
 
@@ -457,6 +473,51 @@ struct YouTubeEmbed: View {
         func webView(_ w: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
             if Self.allowed(a.request.url) { w.load(a.request) }
             return nil
+        }
+    }
+}
+
+
+/// Build 25c (owner: light media app-wide): YouTube thumbnails come from our relay (`/x/thumb`, 16:9, JPEG) at the
+/// width they are drawn (points × screen scale, in the relay's buckets 160 … 640), with YouTube's own copy only as the
+/// fallback. A list row (86 pt) gets a ~6 KB 320 px picture instead of the 480 × 360 hqdefault (~20–40 KB, letterboxed).
+enum VideoThumbs {
+    nonisolated static let buckets = [160, 240, 320, 480, 640]
+    @MainActor static var slotPoints: CGFloat {
+        let w = (UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.screen.bounds.width }.first ?? 402)
+        return max(200, w - 32)
+    }
+    @MainActor static var scale: CGFloat { UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.screen.scale }.first ?? 3 }
+    @MainActor static func px(_ points: CGFloat) -> Int {
+        let want = Int((points * scale).rounded(.up))
+        return buckets.first { $0 >= want } ?? 640
+    }
+    nonisolated static func relayURL(_ t: URL, px: Int) -> URL? {
+        guard t.host == "i.ytimg.com", t.path.hasPrefix("/vi") else { return nil }
+        var allowed = CharacterSet.alphanumerics; allowed.insert(charactersIn: "-._~")
+        guard let q = t.absoluteString.addingPercentEncoding(withAllowedCharacters: allowed) else { return nil }
+        let w = buckets.first { $0 >= px } ?? 640
+        return URL(string: RelayHost.primary + "x/thumb?ar=16x9&w=\(w)&u=" + q)
+    }
+    @MainActor static func urls(_ thumb: URL?, points: CGFloat) -> [URL] {
+        guard let t = thumb else { return [] }
+        if B25Legacy.on { return [t] }
+        guard let r = relayURL(t, px: px(points)) else { return [t] }
+        return [r, t]
+    }
+    /// Decode-ahead of a card's first thumbnails (the slot picture + the row pictures), utility priority.
+    @MainActor static func warm(_ thumbs: [URL?], slotFirst: Bool) {
+        guard !B25Legacy.on else { return }
+        let rowPx = px(86.5), slotPx = px(slotPoints)
+        var jobs: [([URL], Int)] = []
+        for (i, t) in thumbs.enumerated() {
+            if i == 0 && slotFirst { jobs.append((urls(t, points: slotPoints), slotPx)) }
+            jobs.append((urls(t, points: 86.5), rowPx))
+        }
+        let todo = jobs.filter { j in !j.0.isEmpty && !j.0.contains { ImageCache.shared.cached($0, maxPixel: j.1) != nil } }
+        guard !todo.isEmpty else { return }
+        Task.detached(priority: .utility) {
+            for (l, p) in todo { for u in l { if await ImageCache.shared.image(u, maxPixel: p) != nil { break } } }
         }
     }
 }

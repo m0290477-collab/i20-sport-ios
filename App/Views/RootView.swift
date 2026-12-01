@@ -426,6 +426,7 @@ struct RootView: View {
             LaunchGate.shared.coldLaunch(store: store)
             #if DEBUG
             PerfProbe.firstFrame()
+            SpeedProbe.firstFrame()
             #endif
         }
         // Build 14 (audit): no extra haptic on every section switch (the tap that caused it already ticked).

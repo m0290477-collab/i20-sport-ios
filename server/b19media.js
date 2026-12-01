@@ -751,13 +751,26 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null, onThumb = 
   }, 10 * 60000).catch(() => []);
   /// Build 25: team Videos = (1) highlights of its recent finished games, (2) the club / broadcaster uploads naming it.
   /// (ESPN's own clips are not used: ESPN-hosted mp4s, not an official embed, and geo-locked away from the US.)
-  async function teamVideos(league, team, teamId, lname) {
-    const games = await recentGames(league, teamId);
-    const per = await Promise.all(games.map((g) => videosCached(league, g.home, g.away, g.date, '', lname).catch(() => [])));
-    const rest = await videosCached(league, '', '', '', team, lname).catch(() => []);
+  /// Build 25c (owner: team videos sat on a skeleton for up to ~90 s on a cold lookup — YouTube search pages, club
+  /// channel discovery and oEmbed checks one after another): the answer waits at most ~7.5 s. Every lookup keeps
+  /// running and is cached (videosCached / recentGames), so the next poll (the app asks every ~5 s) gets the rest.
+  /// `pending: true` = some lookups were still running and nothing was found yet (the app keeps its skeleton).
+  async function teamVideos(league, team, teamId, lname, budget = 7500) {
+    const t0 = Date.now();
+    const games = await within(recentGames(league, teamId), 2500);
+    const done = [];
+    const ps = [...games.map((g) => videosCached(league, g.home, g.away, g.date, '', lname)), videosCached(league, '', '', '', team, lname)]
+      .map((p, i) => p.catch(() => []).then((v) => { done[i] = v; return v; }));
+    await Promise.race([Promise.all(ps), new Promise((r) => setTimeout(r, Math.max(1500, budget - (Date.now() - t0))))]);
+    const settled = done.filter(Boolean).length;
     const seen = new Set(); const out = [];
-    for (const v of [...per.flat(), ...rest]) if (!seen.has(v.videoId)) { seen.add(v.videoId); out.push(v); }
-    return out.slice(0, 8);
+    for (const v of done.filter(Boolean).flat()) if (!seen.has(v.videoId)) { seen.add(v.videoId); out.push(v); }
+    stats.teamVideos = stats.teamVideos || { asked: 0, partial: 0, slowestMs: 0 };
+    stats.teamVideos.asked++; if (settled < ps.length) stats.teamVideos.partial++;
+    stats.teamVideos.slowestMs = Math.max(stats.teamVideos.slowestMs, Date.now() - t0);
+    const list = out.slice(0, 8);
+    list.pending = settled < ps.length;
+    return list;
   }
   const videosCached = (league, home, away, kickoff, team, lname = '') => {
     const ko = Date.parse(kickoff || ''); const done = Number.isFinite(ko) && Date.now() - ko > 6 * 3600000;
@@ -964,10 +977,13 @@ setTimeout(function(){if(!window.YT||!YT.Player)post('error:load')},8000);
         const home = canon(q(url, 'home'), lg), away = canon(q(url, 'away'), lg), team = canon(q(url, 'team'), lg);
         // no game / team: the league's latest official uploads (same as /x/videos/latest?league=)
         const lname = q(url, 'lname', 60), teamId = q(url, 'teamId', 10);
-        const v = home && away ? await videosCached(lg, home, away, q(url, 'kickoff', 30), '', lname)
+        // b25c: a game's cold lookup waits at most ~7.5 s too (it keeps running and is cached for the next poll)
+        const pend = () => Object.assign([], { pending: true });
+        const v = home && away ? await Promise.race([videosCached(lg, home, away, q(url, 'kickoff', 30), '', lname).catch(() => []), new Promise((r) => setTimeout(() => r(pend()), 7500))])
           : team ? await teamVideos(lg, team, teamId, lname)
           : (await cached('vl:' + lg, 60000, () => latestVideos(lg, 20), 30000, gen.yt)).map(({ videoId, title, published, channel, thumb }) => ({ videoId, title, published, channel, thumb }));
-        json(res, 200, { videos: decorate(v, !!((home && away) || team)) }, 'public, max-age=15');
+        const pending = !!(v && v.pending && !v.length);
+        json(res, 200, pending ? { videos: [], pending: true } : { videos: decorate(v, !!((home && away) || team)) }, pending ? 'no-store' : 'public, max-age=15');
       } catch (e) { log('b20m videos', e.message); json(res, 200, { videos: [] }, 'no-store'); }
     },
     'GET /x/news': async (req, res, url) => {

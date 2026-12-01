@@ -1,6 +1,10 @@
 'use strict';
 // Build 25 (owner IMG_9052: news pictures appear late): small news thumbnails from our own server.
-//   GET /x/thumb?u=<publisher image url>&w=160|240|320  → JPEG, w px wide, 3:2 cover crop, Cache-Control 30 days
+//   GET /x/thumb?u=<publisher image url>&w=160|240|320|480|640[&ar=16x9]  → JPEG, w px wide, 3:2 (or 16:9) cover crop,
+//   Cache-Control 30 days.
+// Build 25c (owner: light media app-wide): YouTube video thumbnails too — only https://i.ytimg.com/vi/<11-char id>/…
+// (any of YouTube's own sizes; the best source for the asked width is picked: mqdefault 320 px for small rows,
+// sddefault 640 px for the player slot, hqdefault as the fallback; the 4:3 letterbox bars are cropped by the 16:9 crop).
 // Only pictures our own news lists handed out are served (b19media notes every thumb it publishes), so this is not
 // an open image proxy. The resize runs in the face sidecar (OpenCV, POST /resize); if it is down the original bytes
 // are served (still from our disk cache). Thumbnails of every new headline are made ahead, 2 at a time.
@@ -9,30 +13,41 @@ const fs = require('fs'); const path = require('path'); const crypto = require('
 function make({ dataDir, log, isKnown, FACE = process.env.FACE_URL || 'http://face:8791', UA = 'Mozilla/5.0 i24-relay' }) {
   const dir = path.join(dataDir, 'thumb');
   try { fs.mkdirSync(dir, { recursive: true }); } catch (e) { log('thumb dir', e.message); }
-  const W = new Set([160, 240, 320]);
-  const key = (u, w) => crypto.createHash('sha1').update(u).digest('hex') + '_' + w;
+  const W = new Set([160, 240, 320, 480, 640]);
+  const YT = /^https:\/\/i\.ytimg\.com\/vi(?:_webp)?\/([A-Za-z0-9_-]{11})\/[a-z0-9]+\.(?:jpg|webp)$/;
+  /// YouTube sources for a width, best first (each one tried until one answers).
+  const ytSources = (id, w) => (w <= 320 ? ['mqdefault', 'hqdefault'] : ['sddefault', 'hqdefault']).map((n) => `https://i.ytimg.com/vi/${id}/${n}.jpg`);
+  const key = (u, w, ar = '') => crypto.createHash('sha1').update(u).digest('hex') + '_' + w + (ar ? '_' + ar : '');
   const running = new Map(); const miss = new Map();
-  const stats = { served: 0, made: 0, fromDisk: 0, resizeFail: 0, upFail: 0, prewarmed: 0 };
+  const stats = { served: 0, made: 0, fromDisk: 0, resizeFail: 0, upFail: 0, prewarmed: 0, yt: 0 };
   let active = 0; const q = [];
   const slot = () => new Promise((ok) => { if (active < 3) { active++; ok(); } else q.push(ok); });
   const free = () => { const n = q.shift(); if (n) n(); else active--; };
   const sniff = (b) => (b[0] === 0xff && b[1] === 0xd8) || (b[0] === 0x89 && b[1] === 0x50) || (b.slice(0, 4).toString() === 'RIFF' && b.slice(8, 12).toString() === 'WEBP') || b.slice(0, 3).toString() === 'GIF';
 
-  async function make1(u, w) {
-    const f = path.join(dir, key(u, w));
+  async function make1(u, w, ar = '') {
+    const k = key(u, w, ar);
+    const f = path.join(dir, k);
     if (fs.existsSync(f)) { stats.fromDisk++; return f; }
     if ((miss.get(u) || 0) > Date.now()) return null;
-    const k = key(u, w);
+    const h = ar === '16x9' ? Math.round(w * 9 / 16) : Math.round(w * 2 / 3);
+    const ym = u.match(YT);
     if (!running.has(k)) running.set(k, (async () => {
       await slot();
       try {
-        const r = await fetch(u, { headers: { 'User-Agent': UA, Accept: 'image/*' }, signal: AbortSignal.timeout(9000) });
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        const buf = Buffer.from(await r.arrayBuffer());
-        if (buf.length < 200 || buf.length > 8e6 || !sniff(buf)) throw new Error('not an image');
+        let buf = null;
+        for (const src of ym ? ytSources(ym[1], w) : [u]) {
+          const r = await fetch(src, { headers: { 'User-Agent': UA, Accept: 'image/*' }, signal: AbortSignal.timeout(ym ? 5000 : 9000) }).catch(() => null);
+          if (!r || !r.ok) continue;
+          const b = Buffer.from(await r.arrayBuffer());
+          if (b.length < 200 || b.length > 8e6 || !sniff(b)) continue;
+          buf = b; break;
+        }
+        if (!buf) throw new Error('no image');
+        if (ym) stats.yt++;
         let out = buf;
         try {
-          const rr = await fetch(`${FACE}/resize?w=${w}&h=${Math.round(w * 2 / 3)}`, { method: 'POST', body: buf, signal: AbortSignal.timeout(6000) });
+          const rr = await fetch(`${FACE}/resize?w=${w}&h=${h}`, { method: 'POST', body: buf, signal: AbortSignal.timeout(6000) });
           if (rr.ok) { const b = Buffer.from(await rr.arrayBuffer()); if (b.length > 200) out = b; } else stats.resizeFail++;
         } catch { stats.resizeFail++; }
         const tmp = f + '.tmp' + process.pid; fs.writeFileSync(tmp, out); fs.renameSync(tmp, f); stats.made++;
@@ -60,8 +75,10 @@ function make({ dataDir, log, isKnown, FACE = process.env.FACE_URL || 'http://fa
   const routes = {
     'GET /x/thumb': async (req, res, url) => {
       const u = url.searchParams.get('u') || ''; const w = parseInt(url.searchParams.get('w'), 10) || 240;
-      if (!/^https:\/\//.test(u) || u.length > 900 || !W.has(w) || !isKnown(u)) { res.writeHead(400, { 'Cache-Control': 'max-age=600' }); return res.end(); }
-      const f = await make1(u, w);
+      const ar = url.searchParams.get('ar') === '16x9' ? '16x9' : '';
+      // publisher pictures: only ones our news lists handed out; YouTube: only i.ytimg.com/vi/<id>/… (not an open proxy)
+      if (!/^https:\/\//.test(u) || u.length > 900 || !W.has(w) || !(YT.test(u) || isKnown(u))) { res.writeHead(400, { 'Cache-Control': 'max-age=600' }); return res.end(); }
+      const f = await make1(u, w, ar);
       if (!f) { res.writeHead(404, { 'Cache-Control': 'max-age=300' }); return res.end(); }
       const b = fs.readFileSync(f); stats.served++;
       const jpg = b[0] === 0xff && b[1] === 0xd8;
