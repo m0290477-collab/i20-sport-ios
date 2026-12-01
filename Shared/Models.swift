@@ -413,6 +413,19 @@ public struct GameDetail: Codable, Hashable, Sendable {
     public var chaseLine: String? = nil
     /// afl-gaps: the last-ten-scores timeline (team ids in order) from the summary's lastTen.
     public var momentum: [String]? = nil
+    // (Injuries / officials / attendance / broadcasts: the basketball round's TeamInjuries /
+    // GameOfficial / attendance / broadcastNames models cover them — rest-gaps reuses those.)
+    /// Rest-gaps (hockey): who is on the ice now, team id -> player names (live summaries carry `onIce`).
+    public var onIce: [String: [String]]? = nil
+    /// Rest-gaps (baseball): team stats in the feed's own groups (Batting / Pitching / Fielding) — the flat
+    /// `teamStats` pairing breaks on this shape (it produced four phantom rows), so grouped sports use this.
+    public var statGroups: [TeamStatGroup]? = nil
+    /// Rest-gaps (baseball): probable starting pitchers with their season line, pre-game.
+    public var probables: [ProbablePitcher]? = nil
+    /// Rest-gaps (baseball): batting orders from `rosters` (starters in bat order + bench), per team.
+    public var battingOrders: [BattingOrder]? = nil
+    /// Rest-gaps (baseball): the live situation with names — batter, pitcher, on-deck from the summary.
+    public var liveSituation: LiveSituation? = nil
 }
 
 /// nfl-gaps: one drive from the summary's `drives` — the chart row (start spot, plays/yards/time, result).
@@ -505,19 +518,6 @@ public struct GameOdds: Codable, Hashable, Sendable {
     public var overUnder: Double? = nil
     public var awayMoneyLine: Int? = nil
     public var homeMoneyLine: Int? = nil
-    // (Injuries / officials / attendance / broadcasts: the basketball round's TeamInjuries /
-    // GameOfficial / attendance / broadcastNames models cover them — rest-gaps reuses those.)
-    /// Rest-gaps (hockey): who is on the ice now, team id -> player names (live summaries carry `onIce`).
-    public var onIce: [String: [String]]? = nil
-    /// Rest-gaps (baseball): team stats in the feed's own groups (Batting / Pitching / Fielding) — the flat
-    /// `teamStats` pairing breaks on this shape (it produced four phantom rows), so grouped sports use this.
-    public var statGroups: [TeamStatGroup]? = nil
-    /// Rest-gaps (baseball): probable starting pitchers with their season line, pre-game.
-    public var probables: [ProbablePitcher]? = nil
-    /// Rest-gaps (baseball): batting orders from `rosters` (starters in bat order + bench), per team.
-    public var battingOrders: [BattingOrder]? = nil
-    /// Rest-gaps (baseball): the live situation with names — batter, pitcher, on-deck from the summary.
-    public var liveSituation: LiveSituation? = nil
 }
 
 

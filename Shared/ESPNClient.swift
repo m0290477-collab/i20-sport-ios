@@ -665,7 +665,8 @@ public struct ESPNClient: Sendable {
                 if let pt = p["pitchType"]["text"].string {
                     x.pitch = [pt, p["pitchVelocity"].int.map { "\($0) mph" }].compactMap { $0 }.joined(separator: " · ")
                 }
-                if let rc = p["resultCount"], rc.exists {
+                let rc = p["resultCount"]
+                if rc.exists {
                     x.count = "\(rc["balls"].int ?? 0)-\(rc["strikes"].int ?? 0)"
                 }
             }
@@ -1184,7 +1185,7 @@ public struct ESPNClient: Sendable {
         }
         var box: [BoxScoreTable] = []
         if let qrows = quali?["rows"].array, !qrows.isEmpty {
-            box.append(BoxScoreTable(id: "f1quali", teamId: game.eventId, title: "Qualifying", labels: ["Q1", "Q2", "Q3"],
+            box.append(BoxScoreTable(teamId: game.eventId, title: "Qualifying", labels: ["Q1", "Q2", "Q3"],
                                      rows: qrows.map { r in BoxScoreRow(id: r["code"].string ?? (r["name"].string ?? ""), name: r["name"].string ?? "",
                                                                         values: [r["q1"].string ?? "", r["q2"].string ?? "", r["q3"].string ?? ""]) }))
         }
@@ -1218,7 +1219,7 @@ public struct ESPNClient: Sendable {
                                                 fo > 0 ? "\(r["foW"].int ?? 0)-\(r["foL"].int ?? 0)" : "–",
                                                 (r["saves"].int ?? 0) > 0 ? String(r["saves"].int ?? 0) : "–"])
                 }
-                if !rs.isEmpty { tables.append(BoxScoreTable(id: "pll\(code)", teamId: tid, title: "Box score", labels: ["PTS", "G", "2PT", "A", "SH", "GB", "FO", "SV"], rows: rs)) }
+                if !rs.isEmpty { tables.append(BoxScoreTable(teamId: tid, title: "Box score", labels: ["PTS", "G", "2PT", "A", "SH", "GB", "FO", "SV"], rows: rs)) }
             }
             if !tables.isEmpty { detail.boxScore = tables }
         }
@@ -1462,7 +1463,7 @@ public struct ESPNClient: Sendable {
                     return BoxScoreRow(id: a["athlete"]["id"].string ?? name, name: name, values: vals)
                 }
                 if !rows.isEmpty {
-                    detail.boxScore.append(BoxScoreTable(id: "rps\(tid)", teamId: tid, title: "Player stats", labels: cols.map(\.label), rows: rows))
+                    detail.boxScore.append(BoxScoreTable(teamId: tid, title: "Player stats", labels: cols.map(\.label), rows: rows))
                 }
             }
         }
