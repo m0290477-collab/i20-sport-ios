@@ -210,6 +210,10 @@ workflows:
               shoot o_01_onb_notifications 20 -screen onboarding -onbstep 3
               shoot o_02_onb_notifications_ar 20 -screen onboarding -onbstep 3 -lang ar
               shoot o_03_onb_notifications_denied 20 -screen onboarding -onbstep 3 -notifdenied YES
+              shoot c_01_coach_en 24 -screen home -coach YES -menuleagues 5 -menuteams 10
+              shoot c_02_coach_ar 24 -screen home -coach YES -menuleagues 5 -menuteams 10 -lang ar
+              shoot c_03_coach_one_team 24 -screen home -coach YES -menuleagues 5 -menuteams 1
+              shoot c_04_coach_one_team_ar 24 -screen home -coach YES -menuleagues 5 -menuteams 1 -lang ar
               shoot q_04_eng_game 30 -screen game -league soccer/eng.1 -prefer post -tab facts
               shoot q_06_eng_team 30 -screen team -teamleague soccer/eng.1 -teamid 359 -teamtab news
               shoot q_07_esp_game 30 -screen game -league soccer/esp.1 -prefer post -tab facts

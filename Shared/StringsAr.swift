@@ -1510,6 +1510,10 @@ extension L {
         "Choose what you want for your favourites": "اختر ما تريده لمفضلاتك",
         "You can change this later in Settings": "يمكنك تغيير ذلك لاحقًا من الإعدادات",
         "Turn on in Settings": "فعّلها من الإعدادات",
+        "Switch what you see": "بدّل الشاشة",
+        "Tap here to jump to your teams, a league, news and more": "اضغط هنا حتى تروح لفرقك أو دوري أو الأخبار وغيرها",
+        "Check out %@'s matches": "شوف مباريات %@",
+        "Direct access to your team from the home page": "وصول مباشر لفريقك من الصفحة الرئيسية",
         // b22-end
     ]
 }

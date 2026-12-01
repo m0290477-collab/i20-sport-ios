@@ -27,6 +27,8 @@ enum MenuPanel {
 /// Drawn over the whole main shell. Only the pill (closed) or the panel + a tap-to-close catcher (open) take touches.
 struct MenuMorphLayer: View {
     @Environment(Router.self) private var router
+    @Environment(DataStore.self) private var store
+    @State private var coach = PillCoach.shared
     let rect: CGRect
     let size: CGSize
     @Namespace private var ns
@@ -46,11 +48,21 @@ struct MenuMorphLayer: View {
             morph(open: open, maxH: maxH)
                 .padding(.top, rect.minY)
                 .padding(.trailing, MainHeader.sidePad)
+            // Build 22: one-time coach mark under the pill (first Home view after onboarding).
+            if !open && coach.visible && router.main == .home && !router.showOnboarding {
+                PillCoachBubble(arrowInset: rect.width / 2) { coach.dismiss() }
+                    .frame(width: min(size.width - 2 * MainHeader.sidePad, 340))
+                    .padding(.top, rect.maxY + 4)
+                    .padding(.trailing, MainHeader.sidePad)
+                    .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .topTrailing)))
+            }
         }
         .frame(width: size.width, height: size.height, alignment: .topTrailing)
+        .onChange(of: coachReady, initial: true) { _, ready in if ready { coach.homeShown() } }
     }
 
     private var tint: Color { router.main.palette.glowColor }
+    private var coachReady: Bool { router.main == .home && !router.showOnboarding && store.prefs.onboarded && store.prefs.notifOnboarded && router.gameSheet == nil }
 
     @ViewBuilder private func morph(open: Bool, maxH: CGFloat) -> some View {
         let shape = RoundedRectangle(cornerRadius: MenuPanel.radius, style: .continuous)
@@ -93,6 +105,7 @@ struct MenuMorphLayer: View {
 
     private var pill: some View {
         Button {
+            coach.dismiss()   // build 22: tapping the pill also retires its coach mark
             withAnimation(router.showMenu ? MenuMotion.close : MenuMotion.open) { router.showMenu.toggle() }
         } label: {
             SectionPillLabel()

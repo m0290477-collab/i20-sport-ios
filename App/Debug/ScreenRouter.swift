@@ -21,6 +21,7 @@ enum ScreenRouter {
             return
         }
         p.onboarded = true
+        p.notifOnboarded = true   // build 22: screens skip the one-time Notifications step
         if screen == "upgrade" {
             // Upgrading user (onboarded on an older build): onboarding v2 opens once at step 1, pre-filled, with Skip.
             if p.followedLeagues.isEmpty { p.followedLeagues = LeagueCatalog.defaultFollowed }
@@ -276,6 +277,7 @@ struct LAPreviewScreen: View {
         var p = store.prefs
         if p.followedLeagues.isEmpty { p.followedLeagues = LeagueCatalog.defaultFollowed }
         p.onboarded = true
+        p.notifOnboarded = true   // build 22: screens skip the one-time Notifications step
         store.prefs = p
         var pool: [Game] = []
         let only = UserDefaults.standard.string(forKey: "league")
