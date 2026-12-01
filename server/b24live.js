@@ -9,7 +9,9 @@
 //   hockey/nhl: pp { teamId: "PP" | "EN" | "PP EN" }   (NHL's public score feed, matched by team abbreviation)
 'use strict';
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/';
-const OK = /^(soccer\/[\w.]+|football\/(nfl|college-football|ufl)|baseball\/mlb|basketball\/(nba|wnba|mens-college-basketball|womens-college-basketball)|hockey\/nhl)$/;
+// Rest-gaps: baseball/college-baseball joins — its scoreboard situation carries the same
+// count / outs / bases / half fields as MLB, so the baseball branch below serves it unchanged.
+const OK = /^(soccer\/[\w.]+|football\/(nfl|college-football|ufl)|baseball\/(mlb|college-baseball)|basketball\/(nba|wnba|mens-college-basketball|womens-college-basketball)|hockey\/nhl)$/;
 // ESPN → NHL abbreviations where they differ.
 const NHL_ABBR = { LA: 'LAK', NJ: 'NJD', SJ: 'SJS', TB: 'TBL', UTAH: 'UTA', WSH: 'WSH', MON: 'MTL', NAS: 'NSH' };
 
