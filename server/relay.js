@@ -201,7 +201,43 @@ const DEFAULT_OFF = new Set(['soccer.halftime', 'basketball.lead']);
 const DEFAULT_KINDS = ALL_KINDS.filter((k) => !DEFAULT_OFF.has(k));
 const sportOf = (league) => league.split('/')[0];
 
-function unitEvents(sport, p, n, flags) {
+// Notif-fix B3: one event per goal in the score delta, not one per poll — two goals first reported
+// in the same snapshot used to merge into a single push naming only the last scorer. Each event
+// carries meta.after, the running score right after that goal; onMatchEvent keys its dedup and the
+// APNs collapse id on it, so every goal alerts (and keeps its own banner) while a re-poll of the
+// same snapshot still dedups exactly as before. When the feed's scoring details line up with the
+// score (their count is the final goal total and their sides reproduce the delta), they give the
+// true order and — for soccer — each scorer's name. Otherwise the fallback is side-grouped running
+// scores, earlier goals carry no name (never invent one) and the last goal keeps today's naming.
+function goalEvents(p, n, c, names) {
+  const up = n.score.map((v, i) => Math.max(0, v - (p.score[i] || 0)));
+  const total = up.reduce((a, b) => a + b, 0);
+  if (!total) return [];
+  const run = [...p.score];
+  const out = [];
+  const det = (c?.details || []).filter((d) => d.scoringPlay);
+  if (det.length === (n.score[0] || 0) + (n.score[1] || 0)) {
+    const fresh = det.slice(det.length - total);
+    const ids = n.ids || [];
+    const cnt = [0, 0]; let ok = fresh.length === total;
+    for (const d of fresh) { const i = ids.indexOf(String(d.team?.id ?? '')); if (i < 0 || i > 1) { ok = false; break; } cnt[i]++; }
+    if (ok && cnt[0] === up[0] && cnt[1] === (up[1] || 0)) {
+      for (const d of fresh) {
+        const i = ids.indexOf(String(d.team.id));
+        run[i]++;
+        const meta = { after: [...run] };
+        if (names) meta.who = [d.athletesInvolved?.[0]?.displayName, d.clock?.displayValue].filter(Boolean).join(' ');
+        out.push(['goal', i, meta]);
+      }
+      return out;
+    }
+  }
+  for (let i = 0; i < n.score.length; i++) for (let k = 0; k < up[i]; k++) { run[i]++; out.push(['goal', i, { after: [...run] }]); }
+  if (names) for (let j = 0; j < out.length - 1; j++) out[j][2].who = '';
+  return out;
+}
+
+function unitEvents(sport, p, n, flags, c) {
   const out = [];
   const up = n.score.map((v, i) => v - (p.score[i] || 0));
   const scored = up.findIndex((d) => d > 0);
@@ -211,11 +247,18 @@ function unitEvents(sport, p, n, flags) {
   switch (sport) {
     case 'soccer':
       if (started) out.push(['kickoff']);
-      if (scored >= 0) out.push(['goal', scored]);
-      if (n.reds > p.reds) out.push(['red']);
-      if (n.vars > p.vars) out.push(['var']);
+      out.push(...goalEvents(p, n, c, true));
+      // B3: per-count emission for cards/reviews too — meta.count is the running total after that
+      // one, so each dedups (and banners) separately instead of merging into the last.
+      for (let k = p.reds + 1; k <= n.reds; k++) out.push(['red', undefined, { count: k }]);
+      for (let k = p.vars + 1; k <= n.vars; k++) out.push(['var', undefined, { count: k }]);
       if (/HALFTIME/.test(n.name) && !/HALFTIME/.test(p.name)) out.push(['halftime']);
       if (ended) out.push(['fulltime']);
+      // B3 outage case: the relay holds a pre-match snapshot but missed the whole live window
+      // (outage, or the league was unwanted meanwhile) — the goals above and full time are derived
+      // from the final state. A game the relay never saw has no prev snapshot and stays silent,
+      // so a restart can never spam a baseline of finished games.
+      else if (p.state === 'pre' && n.state === 'post' && !/POSTPONED|CANCEL/.test(n.name)) out.push(['fulltime']);
       break;
     case 'basketball': {
       if (started) out.push(['start']);
@@ -232,7 +275,7 @@ function unitEvents(sport, p, n, flags) {
       if (ended) out.push(['final']);
       break;
     case 'hockey':
-      if (scored >= 0 && n.state === 'in') out.push(['goal', scored]);
+      if (n.state === 'in') out.push(...goalEvents(p, n, c, false));
       if (ended) out.push(['final']);
       break;
     case 'baseball':
@@ -276,7 +319,7 @@ async function pollLeague(league) {
         if (now.state === 'in') live = true;
         if (prev && prev.sig !== now.sig) {
           changed.add(e.id);
-          for (const [kind, side] of unitEvents(sportOf(league), prev, now, now.flags)) onMatchEvent(league, u, kind, side);
+          for (const [kind, side, meta] of unitEvents(sportOf(league), prev, now, now.flags, u.c)) onMatchEvent(league, u, kind, side, meta);
           if (prev.state === 'in' && now.state === 'post' && !INDIVIDUAL.test(league)) endGameSubs(league, e.id);
         }
         if (!INDIVIDUAL.test(league) && hasActivity(league, e.id)) onActivityUpdate(league, e, prev, now);
@@ -405,19 +448,24 @@ const TITLE = {
 const I18N = require('./b24i18n'); Object.assign(TITLE, I18N.TITLE_EXTRA);
 function nameOf(x) { return x?.team?.shortDisplayName || x?.team?.displayName || x?.athlete?.shortName || x?.athlete?.displayName || ''; }
 function lastDetail(c, pred) { const d = (c.details || []).filter(pred); return d[d.length - 1]; }
-function alertText(league, u, kind) {
+function alertText(league, u, kind, meta) {
   const c = u.c || {}; const comp = c.competitors || []; const sport = sportOf(league);
   const homeFirst = sport === 'soccer';
   const home = comp.find((x) => x.homeAway === 'home') || comp[0] || {}, away = comp.find((x) => x.homeAway === 'away') || comp[1] || {};
   const [l, r] = homeFirst ? [home, away] : [away, home];
   const sc = (x) => x.score?.displayValue ?? x.score ?? '';
+  // Notif-fix B3: one goal out of several in a poll shows the score right after THAT goal
+  // (meta.after is in competitors order, like snapOf's score), not the final score.
+  const scEv = (x) => meta?.after ? String(meta.after[comp.indexOf(x)] ?? '') : sc(x);
   let line = INDIVIDUAL.test(league) ? (sport === 'racing' ? (u.e.shortName || u.e.name || '') + (c.type?.abbreviation ? ' · ' + c.type.abbreviation : '') : `${nameOf(comp[0])} vs ${nameOf(comp[1])}`)
-    : `${nameOf(l)} ${sc(l)}–${sc(r)} ${nameOf(r)}`;
+    : `${nameOf(l)} ${scEv(l)}–${scEv(r)} ${nameOf(r)}`;
   let who = '';
   const clock = (d) => d?.clock?.displayValue;
-  if (kind === 'goal' && sport === 'soccer') { const d = lastDetail(c, (x) => x.scoringPlay); if (d) who = [d.athletesInvolved?.[0]?.displayName, clock(d)].filter(Boolean).join(' '); }
-  if (kind === 'red') { const d = lastDetail(c, (x) => x.redCard); if (d) who = [d.athletesInvolved?.[0]?.displayName, clock(d)].filter(Boolean).join(' '); }
-  if (kind === 'var') { const d = lastDetail(c, (x) => /VAR|offside/i.test(x.type?.text || '')); if (d) who = [d.type?.text, clock(d)].filter(Boolean).join(' · '); }
+  if (kind === 'goal' && sport === 'soccer') { if (meta?.who !== undefined) who = meta.who; else { const d = lastDetail(c, (x) => x.scoringPlay); if (d) who = [d.athletesInvolved?.[0]?.displayName, clock(d)].filter(Boolean).join(' '); } }
+  // B3: meta.count picks THIS card/review out of the details (their count is the snapshot's red/var
+  // count by construction), so two in one poll name their own players instead of both naming the last.
+  if (kind === 'red') { const ds = (c.details || []).filter((x) => x.redCard); const d = (meta?.count ? ds[meta.count - 1] : null) || lastDetail(c, (x) => x.redCard); if (d) who = [d.athletesInvolved?.[0]?.displayName, clock(d)].filter(Boolean).join(' '); }
+  if (kind === 'var') { const ds = (c.details || []).filter((x) => /VAR|offside/i.test(x.type?.text || '')); const d = (meta?.count ? ds[meta.count - 1] : null) || lastDetail(c, (x) => /VAR|offside/i.test(x.type?.text || '')); if (d) who = [d.type?.text, clock(d)].filter(Boolean).join(' · '); }
   if (['td', 'fg', 'turnover', 'hr'].includes(kind)) who = c.situation?.lastPlay?.text || '';
   if (kind === 'match' || kind === 'result' || kind === 'finish') { const w = comp.find((x) => x.winner); if (w) who = nameOf(w) + (kind === 'finish' ? ' wins' : ' wins'); }
   if (kind === 'close') who = c.status?.type?.shortDetail || '';
@@ -440,14 +488,20 @@ function spoilerHidden(d, teams) {
   return teams.some((t) => st.includes(t));
 }
 const sentAlerts = new Map(); // dedupe "unit:kind:state" for 10 min
-function onMatchEvent(league, u, kind) {
+function onMatchEvent(league, u, kind, side, meta) {
   const c = u.c || {}; const e = u.e; const sport = sportOf(league); const key = sport + '.' + kind;
   const snap = snapOf(u);
-  const dk = `${u.id}:${kind}:${snap.score.join('-')}:${snap.reds}:${snap.vars}:${snap.lpId}`;
+  // Notif-fix B3: per-event dedup — a goal keys on the score right after it, a red/var on its
+  // running count, so each event in a multi-goal/card poll dedups on its own. A single-event poll
+  // keys exactly as before (the running state IS the final state), so nothing re-alerts.
+  const evScore = meta?.after ? meta.after.join('-') : snap.score.join('-');
+  const evReds = kind === 'red' && meta?.count != null ? meta.count : snap.reds;
+  const evVars = kind === 'var' && meta?.count != null ? meta.count : snap.vars;
+  const dk = `${u.id}:${kind}:${evScore}:${evReds}:${evVars}:${snap.lpId}`;
   if (sentAlerts.has(dk)) return;
   sentAlerts.set(dk, Date.now());
   for (const [k, t] of sentAlerts) if (Date.now() - t > 600000) sentAlerts.delete(k);
-  const { line, who } = alertText(league, u, kind);
+  const { line, who } = alertText(league, u, kind, meta);
   // `kind` keeps the soccer names the app already understands (goal, red, var…); `key` is the full sport.kind.
   broadcast({ type: 'event', kind, key, league, eventId: e.id, text: line, who }, (cl) => cl.leagues.has(league));
   const teams = (c.competitors || []).map((x) => league + '#' + (x.id || x.team?.id));
@@ -477,7 +531,7 @@ function onMatchEvent(league, u, kind) {
     const title = `${(TITLE[lang] || TITLE.en)[kind] || kind.toUpperCase()} · ${line}`;
     const chosen = soundFor(d, key);
     apnsPush(tok, { aps: { alert: { title, body: who || line }, ...(chosen ? { sound: chosen } : {}), 'thread-id': e.id, 'interruption-level': ['goal', 'red', 'td', 'hr'].includes(kind) ? 'time-sensitive' : 'active' },
-      kind, key, league, eventId: e.id }, { 'apns-topic': APNS.topic, 'apns-push-type': 'alert', 'apns-priority': '10', 'apns-collapse-id': (u.id + kind).slice(0, 60) }, 'alert ' + key + ' ' + e.id);
+      kind, key, league, eventId: e.id }, { 'apns-topic': APNS.topic, 'apns-push-type': 'alert', 'apns-priority': '10', 'apns-collapse-id': (u.id + kind + (meta?.after ? ':' + meta.after.join('-') : meta?.count != null ? ':' + meta.count : '')).slice(0, 60) }, 'alert ' + key + ' ' + e.id);
   }
   if (['fulltime', 'final', 'finish', 'result', 'match'].includes(kind) && !INDIVIDUAL.test(league)) endGameSubs(league, e.id);
   if (sport === 'soccer' && ['goal', 'red', 'fulltime'].includes(kind)) playerAlerts(league, u, kind).catch((x) => log('player alerts', x.message));
