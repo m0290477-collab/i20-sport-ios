@@ -8,9 +8,13 @@ import SwiftUI
 
 enum PP {
     static func get(_ path: String, _ q: [String: String]) async -> J? {
-        for attempt in 0..<3 {
+        // Perf-rocket: two attempts, not three. RelayClient.get already retries a busy (503) relay up to 4 times
+        // with its own back-off inside each attempt, so a third outer attempt only stretched the failure path of
+        // every people page (player / team / coach) by another relay round trip plus a 1.2 s sleep; the success
+        // path is unchanged.
+        for attempt in 0..<2 {
             if let j = await RelayClient.shared.get(path, q, timeout: 10), j.exists, j["error"].string == nil { return j }
-            try? await Task.sleep(for: .milliseconds(attempt == 0 ? 500 : 1200))
+            if attempt == 0 { try? await Task.sleep(for: .milliseconds(500)) }
         }
         return nil
     }
