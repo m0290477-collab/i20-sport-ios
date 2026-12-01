@@ -18,6 +18,9 @@ struct FMTeamPage: View {
     let ref: FMTeamRef
     @State private var j: J?
     @State private var failed = false
+    /// Perf-rocket3: one shared formatter for the games lists (the MCDate pattern — set up once, never
+    /// mutated after). Every row used to allocate a fresh ISO8601DateFormatter on each body pass.
+    nonisolated(unsafe) private static let isoDate = ISO8601DateFormatter()
 
     init(ref: FMTeamRef) {
         self.ref = ref
@@ -126,7 +129,7 @@ struct FMTeamPage: View {
                 VStack(spacing: 0) {
                     ForEach(Array(list.enumerated()), id: \.offset) { i, g in
                         if i > 0 { Rectangle().fill(Theme.hairline).frame(height: 1) }
-                        let date = g["date"].string.flatMap { ISO8601DateFormatter().date(from: $0) }
+                        let date = g["date"].string.flatMap { Self.isoDate.date(from: $0) }
                         let oppId = g["opponentId"].string ?? ""
                         let row = HStack(spacing: 10.5) {
                             TeamLogo(url: g["opponentCrest"].url, size: 24, fallbackText: String((g["opponent"].string ?? "").prefix(3)))
