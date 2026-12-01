@@ -18,21 +18,43 @@ struct StandingsSection: View {
         VStack(spacing: 12.5) {
             let live = store.games(leagueKey, .today).filter(\.isLive)
             ForEach(list) { t in
-                StandingsCard(table: titled(LiveTable.adjust(t, live: live, leagueKey: leagueKey), single: list.count == 1), leagueKey: leagueKey, highlight: highlight,
+                StandingsCard(table: Self.memoTable(t, live: live, leagueKey: leagueKey, single: list.count == 1), leagueKey: leagueKey, highlight: highlight,
                               pushTeams: pushTeams, isLive: !live.isEmpty && leagueKey.hasPrefix("soccer"), teamColors: teamColors, lazyRows: lazy)
+                    .equatable()
             }
         }
         .task(id: leagueKey) { if tables == nil { await store.loadStandings(leagueKey) } }
     }
 
     /// One-table leagues get our own title ("LaLiga Table") instead of the feed's long name.
-    private func titled(_ t: StandingsTable, single: Bool) -> StandingsTable {
+    private static func titled(_ t: StandingsTable, leagueKey: String, single: Bool) -> StandingsTable {
         guard single, let n = LeagueCatalog.league(leagueKey)?.name(L.language) else { return t }
         var c = t; c.name = L.f("%@ Table", n); return c
     }
+
+    /// Build 29 (hang hunt #2 item 10): the live-adjusted, titled table is built once per (table, live scores,
+    /// language) and reused by every body pass (league page and game page), instead of rebuilt on each one.
+    private static var memo: [String: (sig: Int, out: StandingsTable)] = [:]
+    private static func memoTable(_ t: StandingsTable, live: [Game], leagueKey: String, single: Bool) -> StandingsTable {
+        var h = Hasher()
+        h.combine(t); h.combine(single); h.combine(L.language)
+        for g in live { h.combine(g.id); h.combine(g.competitors.map { $0.score ?? "" }); h.combine(g.state) }
+        let sig = h.finalize()
+        let k = leagueKey + "|" + t.id
+        if let m = memo[k], m.sig == sig { return m.out }
+        let out = titled(LiveTable.adjust(t, live: live, leagueKey: leagueKey), leagueKey: leagueKey, single: single)
+        if memo.count > 120 { memo.removeAll() }
+        memo[k] = (sig, out)
+        return out
+    }
 }
 
-struct StandingsCard: View {
+struct StandingsCard: View, Equatable {
+    /// Build 29: an unchanged table is not re-rendered when the page around it updates.
+    nonisolated static func == (a: Self, b: Self) -> Bool {
+        a.table == b.table && a.leagueKey == b.leagueKey && a.highlight == b.highlight && a.pushTeams == b.pushTeams
+            && a.isLive == b.isLive && a.teamColors == b.teamColors && a.lazyRows == b.lazyRows
+    }
     @Environment(Router.self) private var router
     let table: StandingsTable
     let leagueKey: String
