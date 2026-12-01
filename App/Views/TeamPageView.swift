@@ -18,6 +18,7 @@ struct TeamPageView: View {
     @State private var compFilter: String?
     /// Build 20: the tab bar has reached the top (pinned): the back button moves into it.
     @State private var pinned = false
+    @State private var barHidden = false
     @State private var headerH: CGFloat = 300
 
     enum TeamSection: Hashable {
@@ -161,13 +162,19 @@ struct TeamPageView: View {
                         PillTabs(items: sections, selection: $section) { $0.title }
                     }
                     .padding(.vertical, 4.5)
-                    .pinnedTopBar()
+                    .pinnedTopBarSolid()
                     .animation(DS.Motion.move, value: pinned)
+                    // Build 24 (owner IMG_9038): flush under the status bar, out of the way while reading down.
+                    .offset(y: pinned && barHidden ? -64 : 0)
+                    .opacity(pinned && barHidden ? 0 : 1)
+                    .animation(.easeOut(duration: 0.2), value: barHidden)
                 }
             }
             .padding(.bottom, 36)
         }
         .onScrollGeometryChange(for: Bool.self) { g in g.contentOffset.y + g.contentInsets.top > headerH - 4 } action: { _, v in if pinned != v { pinned = v } }
+        .modifier(HideOnScrollDown(hidden: $barHidden, active: pinned))
+        .overlay(alignment: .top) { StatusBarShield(on: pinned) }
         // Build 20 (owner): swipe left / right on the page switches the tabs (the underline follows).
         .gesture(HSwipe { dir in
             guard let i = sections.firstIndex(of: section) else { return }

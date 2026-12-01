@@ -65,6 +65,58 @@ struct MenuMorphLayer: View {
     private var coachReady: Bool { router.main == .home && !router.showOnboarding && store.prefs.onboarded && store.prefs.notifOnboarded && router.gameSheet == nil }
 
     @ViewBuilder private func morph(open: Bool, maxH: CGFloat) -> some View {
+        if B24Legacy.on { legacyMorph(open: open, maxH: maxH) } else { b24Menu(open: open, maxH: maxH) }
+    }
+
+    /// Build 24 (owner rec 16:59): the pill is ONE persistent view (never removed / re-inserted, no glass morph), so
+    /// its label is always the screen on show and nothing detaches or flies; the panel opens over it from the top
+    /// trailing corner with a short scale + fade and closes with a fade.
+    @ViewBuilder private func b24Menu(open: Bool, maxH: CGFloat) -> some View {
+        let shape = RoundedRectangle(cornerRadius: MenuPanel.radius, style: .continuous)
+        ZStack(alignment: .topTrailing) {
+            pillB24
+                .opacity(open ? 0 : 1)
+                .allowsHitTesting(!open)
+            if open {
+                Group {
+                    if #available(iOS 26.0, *) {
+                        C5Menu(maxHeight: maxH)
+                            .frame(width: MenuPanel.width(size.width))
+                            .clipShape(shape)
+                            .glassEffect(.regular.tint(tint.opacity(0.12)), in: shape)
+                    } else {
+                        C5Menu(maxHeight: maxH)
+                            .frame(width: MenuPanel.width(size.width))
+                            .background(shape.fill(tint.opacity(0.08)))
+                            .background(shape.fill(.ultraThinMaterial))
+                            .overlay(shape.strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5).allowsHitTesting(false))
+                            .clipShape(shape)
+                    }
+                }
+                .transition(.asymmetric(insertion: .scale(scale: 0.92, anchor: .topTrailing).combined(with: .opacity),
+                                        removal: .opacity))
+            }
+        }
+    }
+
+    /// The live pill: sized by its own label (hugging, capped at ~55 % of the screen), section passed in explicitly so
+    /// the text and the width change in the same frame as the screen.
+    private var pillB24: some View {
+        let s = router.main
+        return Button {
+            coach.dismiss()
+            withAnimation(router.showMenu ? MenuMotion.close : MenuMotion.open) { router.showMenu.toggle() }
+        } label: {
+            HugCapLayout(cap: MenuPanel.pillCap(size.width)) { SectionPillLabel(section: s) }
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .modifier(PillGlass(tint: tint))
+        .animation(.spring(response: 0.3, dampingFraction: 0.9), value: s)
+        .accessibilityLabel(L.f("Menu, %@", SectionPillLabel.title(s)))
+    }
+
+    @ViewBuilder private func legacyMorph(open: Bool, maxH: CGFloat) -> some View {
         let shape = RoundedRectangle(cornerRadius: MenuPanel.radius, style: .continuous)
         if #available(iOS 26.0, *) {
             GlassEffectContainer(spacing: 24) {
@@ -119,11 +171,25 @@ struct MenuMorphLayer: View {
     }
 }
 
+/// Pill glass (build 24): iOS 26 glass capsule, older systems material; no glassEffectID morph.
+struct PillGlass: ViewModifier {
+    let tint: Color
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content.glassEffect(.regular.tint(tint.opacity(0.45)).interactive(), in: Capsule())
+        } else {
+            content.background(Capsule().fill(tint.opacity(0.22))).background(Capsule().fill(.ultraThinMaterial))
+                .overlay(Capsule().stroke(Color.white.opacity(0.12), lineWidth: 1))
+        }
+    }
+}
+
 /// The pill's face: section icon + name + chevron (same in the header placeholder and the live pill).
 struct SectionPillLabel: View {
     @Environment(Router.self) private var router
+    var section: MainSection? = nil
     var body: some View {
-        let s = router.main
+        let s = section ?? router.main
         HStack(spacing: 7.5) {
             Group {
                 if case .league(let k) = s {
@@ -136,7 +202,8 @@ struct SectionPillLabel: View {
             }
             .fixedSize()
             // Build 22: full name when it fits under the pill's cap, else the short name, then "…".
-            FitName(full: s.title, short: Self.title(s), font: .system(size: 14.5, weight: .bold))
+            // Build 24 (owner): the pill always shows the short name (PL, LaLiga, UCL, NBA …), never a truncated long one.
+            Text(Self.title(s)).font(.system(size: 14.5, weight: .bold)).lineLimit(1).minimumScaleFactor(0.75)
                 .layoutPriority(1)
             Glyph(name: "down", size: 12.5).opacity(0.8).fixedSize()
         }
@@ -147,7 +214,7 @@ struct SectionPillLabel: View {
 
     /// The short name of what is on screen (fallback when the full name does not fit the pill's cap).
     static func title(_ s: MainSection) -> String {
-        if case .league(let k) = s, let d = LeagueCatalog.league(k) { return d.menuName(L.language) }
+        if case .league(let k) = s, let d = LeagueCatalog.league(k) { return d.pillName(L.language) }
         return s.title
     }
 }

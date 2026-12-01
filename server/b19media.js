@@ -836,7 +836,41 @@ setTimeout(function(){if(!window.YT||!YT.Player)post('error:load')},8000);
 </script></body></html>`;
 
   const canon = (name, league) => { if (!name) return name; const t = TA.resolve(name, league); return t ? t.display : name; };
+  // Build 24 (owner IMG_9036): phones report embeds that refuse to play (101/150/152/153 …). Server-side playability
+  // checks are refused from the VPS (YouTube answers "unavailable" to datacenter IPs), so real phones are the truth.
+  // Reported videos go out with embed:false (the app opens YouTube's watch page in-app) and a match / team list puts
+  // the embeddable copies first. Kept 14 days in /data/unplayable.json.
+  const UNP_FILE = dataDir && path.join(dataDir, 'unplayable.json');
+  const unplay = new Map();
+  try { if (UNP_FILE && fs.existsSync(UNP_FILE)) for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(UNP_FILE, 'utf8')))) unplay.set(k, v); } catch {}
+  let unpTimer = null;
+  const saveUnp = () => { if (!UNP_FILE || unpTimer) return; unpTimer = setTimeout(() => { unpTimer = null; const now = Date.now();
+    for (const [k, v] of unplay) if (now - v.at > 14 * 864e5) unplay.delete(k);
+    try { fs.writeFileSync(UNP_FILE + '.tmp', JSON.stringify(Object.fromEntries(unplay))); fs.renameSync(UNP_FILE + '.tmp', UNP_FILE); } catch (e) { log('b24 unplayable save', e.message); } }, 5000); };
+  const isUnp = (id) => { const u = unplay.get(id); return !!(u && Date.now() - u.at < 14 * 864e5); };
+  const decorate = (list, sortOk) => {
+    const out = list.map((x) => (isUnp(x.videoId) ? { ...x, embed: false } : x));
+    if (sortOk) out.sort((a, b) => (a.embed === false) - (b.embed === false));   // stable: keeps the relevance order otherwise
+    return out;
+  };
+  stats.unplayable = () => unplay.size;
   const routes = {
+    'POST /x/videos/unplayable': (req, res) => {
+      let n = 0; const chunks = [];
+      req.on('data', (c) => { n += c.length; if (n < 2000) chunks.push(c); });
+      req.on('end', () => {
+        try {
+          const b = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+          const id = String(b.v || ''); const code = String(b.code || '').slice(0, 12); const cc = String(b.cc || '').replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase();
+          if (!/^[\w-]{6,20}$/.test(id) || code === 'net') return json(res, 400, { ok: false }, 'no-store');
+          const u = unplay.get(id) || { codes: [], cc: [], n: 0, at: 0 };
+          if (!u.codes.includes(code)) u.codes.push(code); if (cc && !u.cc.includes(cc)) u.cc.push(cc);
+          u.n++; u.at = Date.now(); unplay.set(id, u); saveUnp();
+          json(res, 200, { ok: true }, 'no-store');
+        } catch { json(res, 400, { ok: false }, 'no-store'); }
+      });
+    },
+    'GET /x/videos/unplayable': (req, res) => json(res, 200, { count: unplay.size, items: Object.fromEntries(unplay) }, 'no-store'),
     'GET /x/videos': async (req, res, url) => {
       try {
         const lg = q(url, 'league', 40);
@@ -845,7 +879,7 @@ setTimeout(function(){if(!window.YT||!YT.Player)post('error:load')},8000);
         // no game / team: the league's latest official uploads (same as /x/videos/latest?league=)
         const v = (home && away) || team ? await videosCached(lg, home, away, q(url, 'kickoff', 30), team)
           : (await cached('vl:' + lg, 60000, () => latestVideos(lg, 20), 30000, gen.yt)).map(({ videoId, title, published, channel, thumb }) => ({ videoId, title, published, channel, thumb }));
-        json(res, 200, { videos: v }, 'public, max-age=15');
+        json(res, 200, { videos: decorate(v, !!((home && away) || team)) }, 'public, max-age=15');
       } catch (e) { log('b20m videos', e.message); json(res, 200, { videos: [] }, 'no-store'); }
     },
     'GET /x/news': async (req, res, url) => {

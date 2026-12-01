@@ -156,6 +156,18 @@ struct OpenMyTeamsIntent: AppIntent {
     }
 }
 
+struct MyTeamLiveControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "i24.control.myteamlive") {
+            ControlWidgetButton(action: OpenMyTeamLiveIntent()) {
+                Label("My team live", systemImage: "dot.radiowaves.left.and.right")
+            }
+        }
+        .displayName("My team live")
+        .description("Open your team's live game.")
+    }
+}
+
 struct ScoreControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "i20.control.myteams") {

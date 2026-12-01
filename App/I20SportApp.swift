@@ -125,6 +125,21 @@ struct I20SportApp: App {
         case "league":
             if let k = q["key"] { router.page = store.prefs.followedLeagues.contains(k) ? .league(k) : .home }
         case "myteams": router.page = .myTeams
+        // Build 24: Control Center control / Action button / Siri — "Open my team's live game": the first followed
+        // team that is live now, else one that plays today, else My Teams.
+        case "myteamlive":
+            Task { @MainActor in
+                let teams = store.prefs.followedTeams
+                var today: (Game, [Game])?
+                for t in teams {
+                    if store.games(t.leagueKey, .today).isEmpty { await store.loadScoreboard(t.leagueKey, .today) }
+                    let list = store.games(t.leagueKey, .today)
+                    guard let g = list.first(where: { $0.competitors.contains { $0.id == t.teamId } }) else { continue }
+                    if g.state == .live { router.open(list, at: g); return }
+                    if today == nil { today = (g, list) }
+                }
+                if let (g, list) = today { router.open(list, at: g) } else { router.page = .myTeams }
+            }
         // Build 22: news / video push alerts.
         case "news":
             if let u = q["url"].flatMap(URL.init(string:)) {

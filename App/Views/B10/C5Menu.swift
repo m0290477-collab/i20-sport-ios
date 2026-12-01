@@ -101,7 +101,7 @@ struct C5Menu: View {
             .init(id: "teams", symbol: "star.fill", label: L.s("My Teams"), selected: router.main == .myTeams) { router.go(.myTeams) },
             .init(id: "legends", symbol: "medal", label: L.s("Legends"), selected: router.main == .legends) { router.go(.legends) },
             .init(id: "news", symbol: "newspaper", label: L.s("News"), selected: router.main == .news) { router.go(.news) },
-            .init(id: "games", symbol: "gamecontroller", label: L.isArabic ? "الألعاب" : "Games", selected: playOn) { router.go(.play) },
+            .init(id: "games", symbol: "gamecontroller", label: L.pick(en: "Games", ar: "الألعاب", tr: "Oyunlar", fr: "Jeux", es: "Juegos", de: "Spiele", pt: "Jogos"), selected: playOn) { router.go(.play) },
             .init(id: "settings", symbol: "gearshape.fill", label: L.s("Settings"), selected: router.main == .settings) { router.go(.settings) },
             .init(id: "edit", symbol: "pencil", label: L.s("Edit"), selected: router.main == .customize) { router.go(.customize) },
         ])

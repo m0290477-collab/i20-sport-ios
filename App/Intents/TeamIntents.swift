@@ -108,5 +108,8 @@ struct I20Shortcuts: AppShortcutsProvider {
                     phrases: ["\(\.$team) score in \(.applicationName)", "What's the \(\.$team) score in \(.applicationName)",
                               "Score of \(\.$team) in \(.applicationName)"],
                     shortTitle: "Score", systemImageName: "sportscourt")
+        AppShortcut(intent: OpenMyTeamLiveIntent(),
+                    phrases: ["Open my team's live game in \(.applicationName)", "My team live in \(.applicationName)"],
+                    shortTitle: "My team live", systemImageName: "dot.radiowaves.left.and.right")
     }
 }

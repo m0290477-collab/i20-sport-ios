@@ -194,7 +194,7 @@ struct SettingsView: View {
     }
 
     private var languageName: String {
-        switch store.prefs.language { case .system: L.s("System"); case .english: "English"; case .arabic: "العربية" }
+        (store.prefs.language == .system ? L.s("System") : store.prefs.language.nativeName)
     }
 
     private func row(_ icon: String, _ tint: Color, _ title: String, _ value: String?, chevron: Bool = false) -> some View {
@@ -276,7 +276,7 @@ struct LanguageSheet: View {
         VStack(spacing: 12.5) {
             DrawerTitle(title: L.s("Language"))
             GroupCard {
-                ForEach(Array([AppLanguage.system, .english, .arabic].enumerated()), id: \.offset) { i, lang in
+                ForEach(Array(([AppLanguage.system] + AppLanguage.choices).enumerated()), id: \.offset) { i, lang in
                     if i > 0 { RowDivider() }
                     Button {
                         store.prefs.language = lang
@@ -304,8 +304,8 @@ struct LanguageSheet: View {
         }
         .preferredColorScheme(.dark)
     }
-    private func name(_ l: AppLanguage) -> String { switch l { case .system: L.s("System"); case .english: "English"; case .arabic: "العربية" } }
-    private func flag(_ l: AppLanguage) -> String { switch l { case .system: "📱"; case .english: "🇬🇧"; case .arabic: "🇮🇶" } }
+    private func name(_ l: AppLanguage) -> String { l == .system ? L.s("System") : l.nativeName }
+    private func flag(_ l: AppLanguage) -> String { l.flag }
 }
 
 /// Alternate app icons (our own colourways of the i20 icon).

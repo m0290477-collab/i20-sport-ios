@@ -1,0 +1,3 @@
+"CFBundleDisplayName" = "i24 Sports";
+"NSPhotoLibraryAddUsageDescription" = "Save score cards to your photo library.";
+"NSCalendarsWriteOnlyAccessUsageDescription" = "Add your team's fixtures to your calendar.";

@@ -9,7 +9,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .scores: L.s("Home")      // build 9: the Scores section is called Home
         case .legends: L.s("Legends")
-        case .play: (L.isArabic ? "العب" : "Play")
+        case .play: L.pick(en: "Play", ar: "العب", tr: "Oyna", fr: "Jouer", es: "Jugar", de: "Spielen", pt: "Jogar")
         }
     }
     var glyph: String { self == .scores ? "home" : rawValue }

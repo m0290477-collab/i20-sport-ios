@@ -414,6 +414,16 @@ extension View {
         }
     }
 
+    /// Build 24 (owner IMG_9038 "annoying bar"): a pinned section-header bar with a solid backdrop and a hairline,
+    /// no fade-out tail over the rows below; the status-bar strip above it is covered by `StatusBarShield`.
+    func pinnedTopBarSolid() -> some View {
+        background {
+            DS.night.opacity(0.97)
+                .overlay(alignment: .bottom) { Rectangle().fill(Color.white.opacity(0.08)).frame(height: 0.5) }
+                .allowsHitTesting(false)
+        }
+    }
+
     /// Backdrop for controls pinned under a scrolling list (safeAreaInset bottom): fades in above the controls and is
     /// solid behind them, so the last row never sits under the search field or button.
     func pinnedBottomBar() -> some View {
@@ -424,6 +434,33 @@ extension View {
                 .padding(.top, -26)
                 .ignoresSafeArea(edges: .bottom)
                 .allowsHitTesting(false)
+        }
+    }
+}
+
+/// Build 24: covers the status-bar strip of a scrolling page once content scrolls under it (nothing shows above a
+/// pinned bar). A 1-pt strip at the safe-area top that extends into the status bar.
+struct StatusBarShield: View {
+    var on: Bool
+    var body: some View {
+        DS.night.opacity(on ? 0.97 : 0)
+            .frame(height: 1)
+            .frame(maxWidth: .infinity)
+            .ignoresSafeArea(edges: .top)
+            .allowsHitTesting(false)
+            .animation(.easeOut(duration: 0.15), value: on)
+    }
+}
+
+/// Build 24: Safari / LiveScore-style pinned bar — hides while scrolling down, comes back on any scroll up.
+struct HideOnScrollDown: ViewModifier {
+    @Binding var hidden: Bool
+    var active: Bool
+    func body(content: Content) -> some View {
+        content.onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { old, new in
+            let d = new - old
+            if !active || new < 40 { if hidden { hidden = false }; return }
+            if d > 7, !hidden { hidden = true } else if d < -5, hidden { hidden = false }
         }
     }
 }

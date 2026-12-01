@@ -457,11 +457,12 @@ struct MainShellScreen: View {
                         .opacity(router.main == .home ? 1 : 0)
                         .allowsHitTesting(router.main == .home)
                         .accessibilityHidden(router.main != .home)
-                    if let k = shownLeague {
+                    // Build 24 (owner: switching is heavy): the last 4 league pages stay alive (LRU), so going back
+                    // and forth between leagues never rebuilds a page. `-legacy24` keeps only the last one, as before.
+                    ForEach(keptLeagues, id: \.self) { k in
                         let on = router.main == .league(k)
                         ScoreboardPage(kind: .league(k))
                             .environment(\.i20Main, true)
-                            .id("league-" + k)
                             .opacity(on ? 1 : 0)
                             .allowsHitTesting(on)
                             .accessibilityHidden(!on)
@@ -485,7 +486,14 @@ struct MainShellScreen: View {
                 .transition(B11Legacy.on ? .opacity : .identity)
             }
         }
-        .onChange(of: router.main, initial: true) { _, m in if case .league(let k) = m, keptLeague != k { keptLeague = k } }
+        .onChange(of: router.main, initial: true) { _, m in
+            guard case .league(let k) = m else { return }
+            if keptLeague != k { keptLeague = k }
+            var l = keptLeagues.filter { $0 != k }; l.append(k)
+            let cap = B24Legacy.on ? 1 : 4
+            if l.count > cap { l.removeFirst(l.count - cap) }
+            if l != keptLeagues { keptLeagues = l }
+        }
         .animation(B11Legacy.on ? .easeInOut(duration: 0.22) : nil, value: contentID)
         // Build 21: the pill and the menu are one piece of glass drawn over the shell (morph out of / back into the pill).
         .overlayPreferenceValue(PillAnchorKey.self) { a in
@@ -504,6 +512,7 @@ struct MainShellScreen: View {
     }
 
     @State private var keptLeague: String?
+    @State private var keptLeagues: [String] = []
     private var shownLeague: String? { if case .league(let k) = router.main { return k }; return keptLeague }
     private var isKept: Bool {
         switch router.main {

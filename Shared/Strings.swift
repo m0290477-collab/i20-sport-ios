@@ -8,10 +8,31 @@ public enum L {
 
     public static var isArabic: Bool { language.resolved == .arabic }
 
-    /// The Arabic table (Shared/StringsAr.swift).
+    /// Right-to-left layout (Arabic only).
+    public static var isRTL: Bool { isArabic }
+    /// The app language's ISO code ("en", "ar", "tr", "fr", "es", "de", "pt").
+    public static var code: String { language.code }
+
+    /// One table per language (Shared/StringsAr.swift, Shared/Strings24.swift). English is the key itself; a key a
+    /// table lacks falls back to English.
     public static func s(_ key: String) -> String {
-        guard isArabic else { return key }
-        return ar[key] ?? key
+        switch language.resolved {
+        case .arabic: return ar[key] ?? key
+        case .turkish: return trT[key] ?? key
+        case .french: return frT[key] ?? key
+        case .spanish: return esT[key] ?? key
+        case .german: return deT[key] ?? key
+        case .portuguese: return ptT[key] ?? key
+        default: return key
+        }
+    }
+
+    /// A short string that differs by language but is not a shared table key (menu labels that need their own word).
+    public static func pick(en: String, ar: String, tr: String, fr: String, es: String, de: String, pt: String) -> String {
+        switch language.resolved {
+        case .arabic: ar; case .turkish: tr; case .french: fr; case .spanish: es; case .german: de; case .portuguese: pt
+        default: en
+        }
     }
 
     /// Format with arguments: L.f("%d games", 3)

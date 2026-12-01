@@ -458,9 +458,13 @@ struct BasesView: View {
 struct PageChrome: ViewModifier {
     @Environment(\.dismiss) private var dismiss
     var icon: String = "chevron.backward"
+    @State private var scrolled = false
     func body(content: Content) -> some View {
         content
             .toolbar(.hidden, for: .navigationBar)
+            // Build 24 (owner IMG_9038): nothing scrolls visibly under the status bar.
+            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 8 } action: { _, v in if scrolled != v { scrolled = v } }
+            .overlay(alignment: .top) { StatusBarShield(on: scrolled) }
             .overlay(alignment: .topLeading) {
                 CircleIconButton(systemImage: icon, size: 39.5) { dismiss() }
                     .padding(.leading, 12.5).padding(.top, 5.5)

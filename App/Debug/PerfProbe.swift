@@ -40,6 +40,18 @@ enum B14Heat {
 }
 
 /// Build 15: `-legacy15 YES` (debug only) runs build 14's section switch (screens torn down and rebuilt) for an A/B.
+/// Build 24 before/after switch: `-legacy24 YES` restores the build-22/23 pill glass morph, the single kept league
+/// page and the full-strength section colour, so one binary measures both.
+enum B24Legacy {
+    @MainActor static var on: Bool {
+        #if DEBUG
+        UserDefaults.standard.bool(forKey: "legacy24")
+        #else
+        false
+        #endif
+    }
+}
+
 enum B15Keep {
     @MainActor static var on: Bool {
         #if DEBUG
@@ -129,6 +141,41 @@ enum PerfProbe {
             CATransaction.commit()
         }
     }
+    /// Build 24 harness (owner: switching is heavy): `-perf YES -switchcycle N` opens the menu and picks
+    /// Home → PL → LaLiga → UCL → NBA → Search → Home, N rounds. Prints, per switch, the time to the next committed
+    /// frame (`PERF sw_<to>_r<r>_ms`) and the hitches in the 700 ms after it (`PERF swh_<to>_r<r>`); totals at the end.
+    static func switchCycle(store: DataStore, router: Router) async {
+        let rounds = UserDefaults.standard.integer(forKey: "switchcycle")
+        let t0 = Date()
+        while Date().timeIntervalSince(t0) < 15 {
+            if store.prefs.homeLeagues.contains(where: { !store.games($0, .today).isEmpty || !store.games($0, .yesterday).isEmpty }) && !LaunchGate.shared.visible { break }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        try? await Task.sleep(for: .seconds(3))
+        let steps: [(String, MainSection)] = [("pl", .league("soccer/eng.1")), ("laliga", .league("soccer/esp.1")), ("ucl", .league("soccer/uefa.champions")),
+                                              ("nba", .league("basketball/nba")), ("search", .search), ("home", .home)]
+        var total = 0.0, totalH = 0, n = 0
+        for r in 0..<rounds {
+            for (name, sec) in steps {
+                withAnimation(MenuMotion.open) { router.showMenu = true }
+                try? await Task.sleep(for: .milliseconds(600))
+                let mon = FrameMonitor(); mon.start()
+                let a = CACurrentMediaTime()
+                router.go(sec)
+                await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
+                    DispatchQueue.main.async { CATransaction.begin(); CATransaction.setCompletionBlock { c.resume() }; CATransaction.commit() }
+                }
+                let ms = (CACurrentMediaTime() - a) * 1000
+                try? await Task.sleep(for: .milliseconds(700))
+                let (_, h) = mon.stop()
+                print("PERF sw_\(name)_r\(r)_ms=\(Int(ms.rounded())) swh_\(name)_r\(r)=\(h) pill=\(SectionPillLabel.title(router.main))\(B24Legacy.on ? " legacy24" : "")"); fflush(stdout)
+                total += ms; totalH += h; n += 1
+                try? await Task.sleep(for: .milliseconds(500))
+            }
+        }
+        print("PERF sw_avg_ms=\(Int((total / Double(max(n, 1))).rounded())) sw_hitches=\(totalH) sw_n=\(n)\(B24Legacy.on ? " legacy24" : "")"); fflush(stdout)
+    }
+
     static func firstFrame() {
         guard enabled else { return }
         Task { @MainActor in report("launch_first_frame_ms", processStartMs()) }
@@ -138,6 +185,7 @@ enum PerfProbe {
     static func run(store: DataStore, router: Router) async {
         guard enabled else { return }
         if UserDefaults.standard.bool(forKey: "perfnhl") { await nhlOnly(store: store, router: router); return }
+        if UserDefaults.standard.integer(forKey: "switchcycle") > 0 { await switchCycle(store: store, router: router); return }
         // Home ready: the first followed league shows games (snapshot or network) and the gate is gone.
         let t0 = Date()
         while Date().timeIntervalSince(t0) < 15 {

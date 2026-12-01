@@ -1,0 +1,3 @@
+"CFBundleDisplayName" = "i24 Sports";
+"NSPhotoLibraryAddUsageDescription" = "Skor kartlarını fotoğraf arşivine kaydet.";
+"NSCalendarsWriteOnlyAccessUsageDescription" = "Takımının maçlarını takvimine ekle.";

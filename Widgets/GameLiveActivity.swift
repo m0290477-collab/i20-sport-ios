@@ -45,6 +45,7 @@ struct I20WidgetsBundle: WidgetBundle {
         StandByScoreWidget()
         GameLiveActivity()
         ScoreControl()
+        MyTeamLiveControl()
         MyTeamWidget()
         TodayWidget()
         TableWidget()

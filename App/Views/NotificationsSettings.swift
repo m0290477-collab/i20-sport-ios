@@ -354,7 +354,7 @@ struct TestPushRow: View {
         }
         UIApplication.shared.registerForRemoteNotifications()
         guard let token = AppGroup.defaults.string(forKey: "i20.apnsToken") else { return (L.s("This phone isn't registered for alerts yet. Try again in a moment."), "exclamationmark.triangle.fill") }
-        let j = await RelayClient.shared.post("test/push", ["token": token, "sound": sound, "lang": L.isArabic ? "ar" : "en"])
+        let j = await RelayClient.shared.post("test/push", ["token": token, "sound": sound, "lang": L.code])
         if j?["ok"].bool == true { return (L.s("Test sent. It should arrive in a few seconds."), "checkmark.circle.fill") }
         return (L.s("The test couldn't be sent. Try again later."), "exclamationmark.triangle.fill")
     }

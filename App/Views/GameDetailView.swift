@@ -887,7 +887,9 @@ struct GameDetailView: View {
                                     .lineLimit(1).minimumScaleFactor(0.6)
                             }
                         }
-                        if let sub = GameText.subStatus(g) {
+                        if let x = LiveExtrasStore.shared.of(g), CentreLiveLine.has(x, g) {
+                            CentreLiveLine(game: g, x: x).scaleEffect(1.2)
+                        } else if let sub = GameText.subStatus(g) {
                             Text(sub).font(.system(size: 12.0, weight: .medium)).foregroundStyle(DS.slate).lineLimit(1).minimumScaleFactor(0.7)
                         }
                         if g.isLive, g.sport == .baseball, let s = g.situation { BasesView(s: s) }
@@ -899,6 +901,8 @@ struct GameDetailView: View {
                 .environment(\.layoutDirection, .leftToRight)
                 .heroEntrance()   // build 9: crests + score settle in from the row's scale
                 scorersLine
+                // Build 24: the last play, one line (every sport), from the relay's live extras.
+                if g.isLive { LastPlayLine(game: g).padding(.horizontal, 10.5) }
             } else {
                 Text(g.eventName ?? g.name).font(.rounded(24, .heavy)).multilineTextAlignment(.center)
                 Text(g.state == .pre ? GameText.dayTime(g.date) : GameText.status(g)).font(.rounded(17, .bold)).foregroundStyle(.white.opacity(0.8))

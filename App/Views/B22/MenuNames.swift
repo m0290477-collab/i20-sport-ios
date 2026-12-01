@@ -73,6 +73,20 @@ extension LeagueDef {
         "volleyball/womens-college-volleyball": ("NCAA W Volleyball", "طائرة الجامعات (س)"),
     ]
 
+    /// Build 24 (owner): the header pill's own short names for the big competitions; others use the menu short name.
+    static let pillShort: [String: (String, String)] = [
+        "soccer/eng.1": ("PL", "الإنجليزي"), "soccer/esp.1": ("LaLiga", "الليغا"), "soccer/uefa.champions": ("UCL", "الأبطال"),
+        "soccer/ita.1": ("Serie A", "الإيطالي"), "soccer/ger.1": ("Bundesliga", "البوندسليغا"), "soccer/fra.1": ("Ligue 1", "الفرنسي"),
+        "soccer/uefa.europa": ("UEL", "الدوري الأوروبي"), "soccer/uefa.europa.conf": ("UECL", "دوري المؤتمر"),
+        "soccer/usa.1": ("MLS", "MLS"), "soccer/ksa.1": ("Saudi Pro", "الدوري السعودي"), "soccer/eng.2": ("Championship", "التشامبيونشيب"),
+        "soccer/fifa.world": ("World Cup", "كأس العالم"), "soccer/afc.champions": ("ACL Elite", "أبطال آسيا"),
+        "soccer/conmebol.libertadores": ("Libertadores", "ليبرتادوريس"), "soccer/ned.1": ("Eredivisie", "الهولندي"), "soccer/por.1": ("Liga Portugal", "البرتغالي"),
+    ]
+    func pillName(_ lang: AppLanguage) -> String {
+        if let m = Self.pillShort[key] { return lang == .arabic ? m.1 : m.0 }
+        return menuName(lang)
+    }
+
     /// The short name for a menu row or the pill (fallback when the full name does not fit).
     func menuName(_ lang: AppLanguage) -> String {
         if let m = Self.menuShort[key] { return lang == .arabic ? m.1 : m.0 }

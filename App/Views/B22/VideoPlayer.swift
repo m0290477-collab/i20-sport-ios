@@ -221,21 +221,18 @@ struct VideoSlot: View {
                         Color.black.opacity(0.25)
                         ProgressView().controlSize(.large).tint(.white).accessibilityLabel(L.s("Loading video"))
                     case .failed:
-                        Color.black.opacity(0.62)
-                        VStack(spacing: 10) {
-                            Text(L.s("This video can't play here")).font(.rounded(15, .semibold)).foregroundStyle(.white)
-                            Button { openOnYouTube() } label: {
-                                HStack(spacing: 7) {
-                                    Image(systemName: "play.rectangle.fill").font(.system(size: 15, weight: .bold))
-                                    Text(L.s("Watch on YouTube")).font(.rounded(15, .bold))
-                                }
-                                .foregroundStyle(.black).padding(.horizontal, 16).frame(height: 40)
-                                .background(Capsule().fill(Color.white))
-                            }
-                            .buttonStyle(.plain)
+                        // Build 24 (owner IMG_9036): no "can't play here" — the channel only blocks its embed, so the
+                        // same video plays on YouTube's own watch page inside the app (full-screen sheet).
+                        Button { Haptics.select(); YouTubeWatch.open(video.id) } label: {
+                            Circle().fill(Color.black.opacity(0.55)).frame(width: 54, height: 54)
+                                .overlay(Image(systemName: "play.fill").font(.system(size: 21.5, weight: .bold)).foregroundStyle(.white).offset(x: 2))
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                .contentShape(Rectangle())
                         }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(L.f("Play %@", video.title))
                     default:
-                        Button { Haptics.select(); onPlay() } label: {
+                        Button { Haptics.select(); if video.embed { onPlay() } else { YouTubeWatch.open(video.id) } } label: {
                             Circle().fill(Color.black.opacity(0.55)).frame(width: 54, height: 54)
                                 .overlay(Image(systemName: "play.fill").font(.system(size: 21.5, weight: .bold)).foregroundStyle(.white).offset(x: 2))
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -254,6 +251,13 @@ struct VideoSlot: View {
         .clipShape(RoundedRectangle(cornerRadius: 12.5, style: .continuous))
         .animation(.easeInOut(duration: 0.22), value: model.phase)
         .animation(.easeInOut(duration: 0.22), value: video.id)
+        .onChange(of: model.phase) { _, ph in
+            // The tap that started it gets the video: an embed error opens the in-app watch page right away.
+            if case .failed(let code) = ph {
+                MediaStore.shared.reportUnplayable(video.id, code: code)
+                if code != "net" { YouTubeWatch.open(video.id) }
+            }
+        }
     }
 
     private func openOnYouTube() {
@@ -286,7 +290,7 @@ struct VideoListCard: View {
                         guard !on else { return }
                         Haptics.select()
                         current = v
-                        model.play(v.id)
+                        if v.embed { model.play(v.id) } else { model.stop(); model.show(v.id); YouTubeWatch.open(v.id) }
                     } label: {
                         HStack(spacing: 9) {
                             CachedImage(urls: v.thumb.map { [$0] } ?? [], contentMode: .fill) { Rectangle().fill(Color.white.opacity(0.06)) }
@@ -338,5 +342,85 @@ struct YouTubeEmbed: View {
                   model: model) { model.play(videoId) }
             .onAppear { model.play(videoId) }
             .onDisappear { model.stop() }
+    }
+}
+
+
+// MARK: - Build 24: YouTube watch page inside the app
+
+/// A channel that blocks its embed (error 101 / 150 / 152 / 153) still plays on YouTube's own mobile watch page.
+/// It opens full screen inside the app (WKWebView, inline playback, autoplay on the user's tap); only YouTube and
+/// Google sign-in / consent pages may load, every other link and the YouTube-app hand-off are cancelled, so the user
+/// never leaves the app. Close (top corner) or swipe down returns to the card.
+@MainActor enum YouTubeWatch {
+    static func open(_ id: String) {
+        guard let u = URL(string: "https://m.youtube.com/watch?v=\(id)&autoplay=1&playsinline=1") else { return }
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        guard var top = scenes.flatMap(\.windows).first(where: \.isKeyWindow)?.rootViewController else { return }
+        while let p = top.presentedViewController { if p is WatchController { return }; top = p }
+        let vc = WatchController(url: u)
+        vc.modalPresentationStyle = .pageSheet
+        if let sheet = vc.sheetPresentationController { sheet.detents = [.large()]; sheet.prefersGrabberVisible = true }
+        AudioSessionForVideo.activate()
+        top.present(vc, animated: true)
+    }
+
+    final class WatchController: UIViewController, WKNavigationDelegate, WKUIDelegate {
+        let url: URL
+        private var web: WKWebView!
+        init(url: URL) { self.url = url; super.init(nibName: nil, bundle: nil) }
+        required init?(coder: NSCoder) { fatalError() }
+        override func viewDidLoad() {
+            super.viewDidLoad()
+            view.backgroundColor = .black
+            let c = WKWebViewConfiguration()
+            c.allowsInlineMediaPlayback = true
+            c.mediaTypesRequiringUserActionForPlayback = []
+            c.allowsPictureInPictureMediaPlayback = true
+            web = WKWebView(frame: .zero, configuration: c)
+            web.navigationDelegate = self
+            web.uiDelegate = self
+            web.isOpaque = false
+            web.backgroundColor = .black
+            web.translatesAutoresizingMaskIntoConstraints = false
+            view.addSubview(web)
+            let close = UIButton(type: .system)
+            close.setImage(UIImage(systemName: "xmark", withConfiguration: UIImage.SymbolConfiguration(pointSize: 15, weight: .bold)), for: .normal)
+            close.tintColor = .white
+            close.backgroundColor = UIColor.black.withAlphaComponent(0.55)
+            close.layer.cornerRadius = 18
+            close.accessibilityLabel = L.s("Close")
+            close.translatesAutoresizingMaskIntoConstraints = false
+            close.addAction(UIAction { [weak self] _ in self?.dismiss(animated: true) }, for: .touchUpInside)
+            view.addSubview(close)
+            NSLayoutConstraint.activate([
+                web.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 8),
+                web.leadingAnchor.constraint(equalTo: view.leadingAnchor), web.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+                web.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+                close.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 14),
+                close.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -14),
+                close.widthAnchor.constraint(equalToConstant: 36), close.heightAnchor.constraint(equalToConstant: 36),
+            ])
+            web.load(URLRequest(url: url))
+        }
+        override func viewDidDisappear(_ animated: Bool) {
+            super.viewDidDisappear(animated)
+            if isBeingDismissed || presentingViewController == nil { web?.loadHTMLString("", baseURL: nil) }
+        }
+        static func allowed(_ u: URL?) -> Bool {
+            guard let u, let scheme = u.scheme?.lowercased() else { return false }
+            if scheme == "about" || scheme == "blob" || scheme == "data" { return true }
+            guard scheme == "https", let h = u.host?.lowercased() else { return false }
+            return ["youtube.com", "youtu.be", "google.com", "gstatic.com", "googlevideo.com", "ytimg.com", "youtube-nocookie.com"]
+                .contains { h == $0 || h.hasSuffix("." + $0) }
+        }
+        func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+            // Never hand off to the YouTube app or another site: the user stays in i24 Sports.
+            decisionHandler(Self.allowed(a.request.url) ? .allow : .cancel)
+        }
+        func webView(_ w: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+            if Self.allowed(a.request.url) { w.load(a.request) }
+            return nil
+        }
     }
 }

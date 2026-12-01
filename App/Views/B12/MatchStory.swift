@@ -25,7 +25,8 @@ enum MatchStory {
         #if DEBUG
         if UserDefaults.standard.bool(forKey: "storydemo") { return true }
         #endif
-        return L.isArabic ? modelArabic : modelEnglish
+        // Build 24: the on-device model writes English and Arabic only; other languages use the template story.
+        switch L.language.resolved { case .arabic: return modelArabic; case .english: return modelEnglish; default: return false }
     }
     private(set) static var modelOn = false
     private(set) static var modelEnglish = false
@@ -50,7 +51,7 @@ enum MatchStory {
         }
     }
 
-    private static func key(_ g: Game) -> String { g.id + "|" + (L.isArabic ? "ar" : "en") + "|" + (g.leftSide?.score ?? "") + "-" + (g.rightSide?.score ?? "") }
+    private static func key(_ g: Game) -> String { g.id + "|" + L.code + "|" + (g.leftSide?.score ?? "") + "-" + (g.rightSide?.score ?? "") }
 
     static func cached(_ g: Game) -> [String]? { memory[key(g)] ?? disk[key(g)] }
 

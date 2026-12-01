@@ -275,14 +275,14 @@ struct TeamTransfersSection: View {
 
     private static let dateFmt: DateFormatter = {
         let f = DateFormatter()
-        f.locale = L.isArabic ? Locale(identifier: "ar_IQ") : Locale(identifier: "en_GB")
+        f.locale = L.isArabic ? Locale(identifier: "ar_IQ") : (L.language.resolved == .english ? Locale(identifier: "en_GB") : L.language.locale)
         f.setLocalizedDateFormatFromTemplate("dMMMyyyy")
         return f
     }()
     static func fullDate(_ d: Date) -> String { dateFmt.string(from: d) }
     static func year(_ y: Int) -> String {
         let f = NumberFormatter(); f.usesGroupingSeparator = false
-        f.locale = L.isArabic ? Locale(identifier: "ar_IQ") : Locale(identifier: "en_GB")
+        f.locale = L.isArabic ? Locale(identifier: "ar_IQ") : (L.language.resolved == .english ? Locale(identifier: "en_GB") : L.language.locale)
         return f.string(from: NSNumber(value: y)) ?? String(y)
     }
     /// "Brighton & Hove Albion" -> "Brighton": the first word(s) up to 14 characters, never the suffixes.

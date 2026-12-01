@@ -404,6 +404,7 @@ const TITLE = {
   ar: { goal: 'هدف', red: 'بطاقة حمراء', var: 'فار', kickoff: 'انطلاق المباراة', halftime: 'نهاية الشوط الأول', fulltime: 'نهاية المباراة', start: 'بدأت', lead: 'تغيّر المتقدّم',
     close: 'مباراة متقاربة', final: 'النهاية', td: 'تاتش داون', fg: 'فيلد غول', turnover: 'فقدان الكرة', hr: 'هوم رن', match: 'فوز بالمباراة', finish: 'خط النهاية', result: 'النتيجة' },
 };
+const I18N = require('./b24i18n'); Object.assign(TITLE, I18N.TITLE_EXTRA);
 function nameOf(x) { return x?.team?.shortDisplayName || x?.team?.displayName || x?.athlete?.shortName || x?.athlete?.displayName || ''; }
 function lastDetail(c, pred) { const d = (c.details || []).filter(pred); return d[d.length - 1]; }
 function alertText(league, u, kind) {
@@ -462,8 +463,8 @@ function onMatchEvent(league, u, kind) {
     }
     if (!kinds.includes(key) && !(sport === 'soccer' && kinds.includes(kind))) continue;
     if (inQuiet(d)) continue;
-    const lang = d.lang === 'ar' ? 'ar' : 'en';
-    const title = `${TITLE[lang][kind] || kind.toUpperCase()} · ${line}`;
+    const lang = I18N.LANG(d.lang);
+    const title = `${(TITLE[lang] || TITLE.en)[kind] || kind.toUpperCase()} · ${line}`;
     const chosen = soundFor(d, key);
     apnsPush(tok, { aps: { alert: { title, body: who || line }, ...(chosen ? { sound: chosen } : {}), 'thread-id': e.id, 'interruption-level': ['goal', 'red', 'td', 'hr'].includes(kind) ? 'time-sensitive' : 'active' },
       kind, key, league, eventId: e.id }, { 'apns-topic': APNS.topic, 'apns-push-type': 'alert', 'apns-priority': '10', 'apns-collapse-id': (u.id + kind).slice(0, 60) }, 'alert ' + key + ' ' + e.id);
@@ -859,7 +860,7 @@ const routes = {
     tokens.get().devices[tok] = { teams: (Array.isArray(b.teams) ? b.teams : []).map((t) => clean(t)).slice(0, 80),
       leagues: (Array.isArray(b.leagues) ? b.leagues : []).map((t) => clean(t, 40)).slice(0, 40),
       events: evs, sounds, soundMode, quiet: q, master: b.master !== false,
-      muted: (Array.isArray(b.muted) ? b.muted : []).map((t) => clean(t)).slice(0, 80), onlyTeams: b.onlyTeams !== false, lang: b.lang === 'ar' ? 'ar' : 'en', at: Date.now(),
+      muted: (Array.isArray(b.muted) ? b.muted : []).map((t) => clean(t)).slice(0, 80), onlyTeams: b.onlyTeams !== false, lang: I18N.LANG(b.lang), at: Date.now(),
       // Build 8: followed players (alerts for their goals, red cards and full-time rating) and Match Day.
       device: clean(b.device, 64), matchDay: b.matchDay === true, lineups: b.lineups === true,
       players: (Array.isArray(b.players) ? b.players : []).slice(0, 40).map((x) => ({ id: clean(x && x.id, 20), name: clean(x && x.name, 60), team: clean(x && x.team, 60) })).filter((x) => x.name),
@@ -899,8 +900,8 @@ const routes = {
     if (!/^[0-9a-f]{32,200}$/.test(tok)) return send(res, 400, { error: 'bad token' });
     if (!allow('test:' + tok, 5, 60000)) return send(res, 429, { error: 'slow down' });
     const sound = SOUNDS.includes(b.sound) || LEGACY_SOUNDS.includes(b.sound) || b.sound === 'default' ? b.sound : b.sound === 'none' ? undefined : 'i20_goal.caf';
-    const ar = b.lang === 'ar';
-    const r = await apnsPush(tok, { aps: { alert: { title: ar ? 'تنبيه تجريبي · i24 Sports' : 'Test alert · i24 Sports', body: ar ? 'التنبيهات تعمل على هذا الهاتف.' : 'Alerts work on this phone.' },
+    const lg = I18N.LANG(b.lang);
+    const r = await apnsPush(tok, { aps: { alert: { title: I18N.t('testTitle', lg), body: I18N.t('testBody', lg) },
       ...(sound ? { sound } : {}), 'interruption-level': 'active' }, kind: 'test' }, { 'apns-topic': APNS.topic, 'apns-push-type': 'alert', 'apns-priority': '10' }, 'test');
     send(res, r.status === 200 ? 200 : 502, { ok: r.status === 200, status: r.status, reason: r.reason || null });
   },
@@ -1348,8 +1349,8 @@ async function playerAlerts(league, u, kind) {
       if ((d.mutedPlayers || []).includes(p.id)) continue;   // build 22: that player's Scores switch is off
       const dk = `${tok}|${u.id}|${h.kind}|${p.name}|${h.clock || ''}`; if (playerSent.has(dk)) continue; playerSent.set(dk, Date.now());
       const ar = d.lang === 'ar';
-      const title = h.kind === 'goal' ? (ar ? `هدف · ${p.name}` : `GOAL · ${p.name}`) : h.kind === 'card' ? (ar ? `بطاقة حمراء · ${p.name}` : `RED CARD · ${p.name}`)
-        : (ar ? `تقييم ${p.name}: ${h.rating}` : `${p.name} rated ${h.rating}`);
+      const title = h.kind === 'goal' ? I18N.t('goal', d.lang, { n: p.name }) : h.kind === 'card' ? I18N.t('card', d.lang, { n: p.name })
+        : I18N.t('rated', d.lang, { n: p.name, r: h.rating });
       apnsPush(tok, { aps: { alert: { title, body: [line, h.clock].filter(Boolean).join(' · ') }, ...(() => { const snd = d.soundMode ? soundFor(d, 'player.' + h.kind, PLAYER_SOUND[h.kind]) : PLAYER_SOUND[h.kind]; return snd ? { sound: snd } : {}; })(),
         'thread-id': u.e.id, 'interruption-level': h.kind === 'rating' ? 'passive' : 'time-sensitive' }, kind: 'player.' + h.kind, league, eventId: u.e.id },
         { 'apns-topic': APNS.topic, 'apns-push-type': 'alert', 'apns-priority': h.kind === 'rating' ? '5' : '10' }, 'player ' + h.kind + ' ' + u.e.id);
@@ -1395,7 +1396,7 @@ function matchDayCheck(league, e) {
     const content = { awayScore: '', homeScore: '', status: '', isLive: false, isFinal: false, lastPlay: null, lastPlayTeamIsHome: null, hidden: false, updatedAt: nowS - REF };
     const who = `${home.team?.shortDisplayName || ''} – ${away.team?.shortDisplayName || ''}`;
     apnsPush(starts[d.device].token, { aps: { timestamp: Math.floor(nowS), event: 'start', 'content-state': content, 'attributes-type': 'GameActivityAttributes', attributes,
-      'stale-date': Math.floor(ko / 1000) + 4 * 3600, alert: { title: ar ? 'يوم المباراة' : 'Match Day', body: ar ? `${who} بعد ساعة تقريباً` : `${who} in about an hour` } } },
+      'stale-date': Math.floor(ko / 1000) + 4 * 3600, alert: { title: I18N.t('matchDay', d.lang), body: I18N.t('inHour', d.lang, { w: who }) } } },
       { 'apns-topic': APNS.topic + '.push-type.liveactivity', 'apns-push-type': 'liveactivity', 'apns-priority': '10' }, 'matchday ' + league.split('/')[1] + ' ' + e.id);
     log('matchday start', d.device.slice(0, 6), league, e.id);
   }
@@ -1435,7 +1436,7 @@ async function lineupsCheck(league, e) {
     if (inQuiet(d)) continue;
     sent[tok + '|' + e.id] = Date.now();
     const ar = d.lang === 'ar';
-    apnsPush(tok, { aps: { alert: { title: ar ? 'التشكيلات صدرت' : 'Line-ups are out', body: ar ? `${who} · تبدأ بعد ${Math.round(mins)} دقيقة` : `${who} · kick-off in ${Math.round(mins)} min` }, sound: 'default', 'thread-id': String(e.id) },
+    apnsPush(tok, { aps: { alert: { title: I18N.t('lineups', d.lang), body: I18N.t('koIn', d.lang, { w: who, m: Math.round(mins) }) }, sound: 'default', 'thread-id': String(e.id) },
       kind: 'lineups', league, eventId: String(e.id) }, { 'apns-topic': APNS.topic, 'apns-push-type': 'alert', 'apns-priority': '10', 'apns-collapse-id': ('lu' + e.id).slice(0, 60) }, 'lineups ' + e.id);
   }
   for (const [k, t] of Object.entries(sent)) if (Date.now() - t > 3 * 864e5) delete sent[k];
@@ -1472,6 +1473,9 @@ const b22push = require('./b22push').make({ apnsPush, apnsEnabled, APNS, tokens,
 Object.assign(routes, b22push.routes);
 const b19media = require('./b19media').make({ log, broadcast: (m, f) => { broadcast(m, f); try { b22push.onMedia(m); } catch (e) { log('b22push', e.message); } }, dataDir: DATA });   // build 19: official highlight videos + headlines (fast poll + WebSub + /events push since 2026-11-30)
 Object.assign(routes, b19media.routes);
+// Build 24: live-row extras (down & distance, timeouts, bonus, count/bases, red cards, power play, last play).
+const b24live = require('./b24live').make({ log });
+Object.assign(routes, b24live.routes);
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');

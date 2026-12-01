@@ -37,7 +37,7 @@ struct WidgetGalleryScreen: View {
         .preferredColorScheme(.dark)
         .task {
             var p = store.prefs
-            p.language = UserDefaults.standard.string(forKey: "lang") == "ar" ? .arabic : .english
+            p.language = AppLanguage.from(code: UserDefaults.standard.string(forKey: "lang"))
             p.onboarded = true
             if p.followedLeagues.isEmpty { p.followedLeagues = LeagueCatalog.defaultFollowed }
             if p.followedTeams.isEmpty {

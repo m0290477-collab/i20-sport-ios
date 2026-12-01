@@ -13,7 +13,7 @@ enum ScreenRouter {
 
     static func apply(_ screen: String, store: DataStore, router: Router) async {
         var p = store.prefs
-        if UserDefaults.standard.string(forKey: "lang") == "ar" { p.language = .arabic } else { p.language = .english }
+        p.language = AppLanguage.from(code: UserDefaults.standard.string(forKey: "lang"))
         if screen == "onboarding" {
             p.onboarded = false
             store.prefs = p

@@ -15,6 +15,8 @@ struct MediaVideo: Identifiable, Hashable {
     let channel: String?
     let published: Date?
     let thumb: URL?
+    /// Build 24: false when phones reported the channel blocks its embed — plays on the in-app watch page instead.
+    var embed: Bool = true
 }
 
 struct MediaNews: Identifiable, Hashable {
@@ -50,6 +52,14 @@ final class MediaStore {
     static func teamKey(_ league: String, _ team: String) -> String { "t|" + league + "|" + team }
 
     func blockVideo(_ id: String) { blocked.insert(id) }
+    /// Build 24: tell the relay this video's embed failed on a real phone (error code + region), once per video, so
+    /// other phones get the embeddable copy first.
+    @ObservationIgnored private var reported = Set<String>()
+    func reportUnplayable(_ id: String, code: String) {
+        guard reported.insert(id).inserted else { return }
+        let cc = Locale.current.region?.identifier ?? ""
+        Task { _ = await RelayClient.shared.post("x/videos/unplayable", ["v": id, "code": code, "cc": cc]) }
+    }
 
     /// Build 20 (owner 11:49): news and videos come from our own site first (https://i24i.com/srv/x/…), then the old
     /// relay host on the same path, silently. ETag per URL: an unchanged list answers 304 and nothing redraws.
@@ -103,7 +113,8 @@ final class MediaStore {
             fetched[k] = Date()
             let v = j["videos"].array.compactMap { (x: J) -> MediaVideo? in
                 guard let id = x["videoId"].string, let t = x["title"].string else { return nil }
-                return MediaVideo(id: id, title: t, channel: x["channel"].string, published: Self.date(x["published"].string), thumb: x["thumb"].url)
+                return MediaVideo(id: id, title: t, channel: x["channel"].string, published: Self.date(x["published"].string), thumb: x["thumb"].url,
+                                  embed: x["embed"].bool != false)
             }
             if videos[key] != v { videos[key] = v }
             if !answered.contains(k) { answered.insert(k) }

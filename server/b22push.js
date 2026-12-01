@@ -102,7 +102,7 @@ function make({ apnsPush, apnsEnabled, APNS, tokens, inQuiet, aliases, send, rea
   function payload(d, t, it, more) {
     const ar = d.lang === 'ar';
     let body = String(it.title || '').slice(0, 180);
-    if (more > 0) body += ar ? ` · +${more} أخرى` : ` · +${more} more`;
+    if (more > 0) body += require('./b24i18n').t('more', d.lang, { k: more });
     const aps = { alert: { title: t.name, ...(it.type === 'news' && it.source ? { subtitle: it.source } : {}), body }, sound: 'default',
       'thread-id': 'media-' + t.id, 'interruption-level': 'active' };
     if (it.image) aps['mutable-content'] = 1;

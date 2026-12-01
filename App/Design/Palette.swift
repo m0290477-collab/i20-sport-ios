@@ -93,12 +93,28 @@ struct SectionBackdrop: View {
                 .id(palette.id)
                 .transition(.opacity)
         }
-        .animation(UIAccessibility.isReduceMotionEnabled ? nil : .easeInOut(duration: 0.35), value: palette.id)
+        .animation(UIAccessibility.isReduceMotionEnabled ? nil : .easeInOut(duration: B24Legacy.on ? 0.35 : 0.18), value: palette.id)
         .ignoresSafeArea()
         .allowsHitTesting(false)
     }
 
-    private func layer(_ p: Palette) -> some View {
+    @ViewBuilder private func layer(_ p: Palette) -> some View {
+        if B24Legacy.on { legacyLayer(p) } else { subtleLayer(p) }
+    }
+
+    /// Build 24 (owner: the whole background floods with each league's colour): a calm, mostly-night page with a
+    /// soft top glow of the section colour; one gradient + one glow, cheap to cross-fade.
+    private func subtleLayer(_ p: Palette) -> some View {
+        ZStack {
+            LinearGradient(colors: [Color(hex: HexMix.mix("0C1013", p.glow, 0.22)), Color(hex: HexMix.mix("0C1013", p.base, 0.55)), DS.night],
+                           startPoint: .top, endPoint: .center)
+            RadialGradient(colors: [p.glowColor.opacity(0.30), p.glowColor.opacity(0.0)],
+                           center: UnitPoint(x: 0.15, y: 0), startRadius: 0, endRadius: 420)
+        }
+        .drawingGroup()
+    }
+
+    private func legacyLayer(_ p: Palette) -> some View {
         ZStack {
             LinearGradient(colors: [Color(hex: HexMix.mix(p.base, p.glow, 0.25)), p.baseColor, Color(hex: HexMix.mix(p.base, "0C1013", 0.4))],
                            startPoint: .top, endPoint: .bottom)

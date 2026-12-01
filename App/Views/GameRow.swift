@@ -41,6 +41,26 @@ struct GameRow: View {
         .frame(minHeight: 55.5)
         .goalFlash(game, left: Self.color(game.leftSide), right: Self.color(game.rightSide))
         .contentShape(Rectangle())
+        // Build 24 (accessibility): one VoiceOver sentence per row in the app language.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(GameRow.voice(game, hidden: hidden))
+        .accessibilityAddTraits(.isButton)
+        .task(id: game.state == .live ? game.leagueKey : "") {
+            if game.state == .live { await LiveExtrasStore.shared.watch([game.leagueKey]) }
+        }
+    }
+
+    private var liveX: LiveX? { game.state == .live ? LiveExtrasStore.shared.of(game) : nil }
+
+    /// "Arsenal 2, Chelsea 1, 76'" · "Lakers vs Celtics, 7:30 PM" · score hidden in spoiler mode.
+    static func voice(_ g: Game, hidden: Bool) -> String {
+        let l = g.leftSide, r = g.rightSide
+        let ln = l?.displayName ?? "", rn = r?.displayName ?? ""
+        if g.state == .pre || g.state == .postponed {
+            return L.f("%@ vs %@, %@", ln, rn, g.state == .pre ? GameText.dayTime(g.date) : GameText.status(g))
+        }
+        if hidden { return L.f("%@ vs %@, %@", ln, rn, L.s("Score hidden")) }
+        return L.f("%@ %@, %@ %@, %@", ln, l?.score ?? "0", rn, r?.score ?? "0", GameText.status(g))
     }
 
     static func color(_ c: Competitor?) -> Color { Color(hex: TeamColor.usable(c?.colorHex, c?.altColorHex)) }
@@ -75,6 +95,10 @@ struct GameRow: View {
                 if !leading { crest }
                 VStack(alignment: leading ? .trailing : .leading, spacing: 1) {
                     name
+                    // Build 24: live extras (possession, timeouts, bonus, red cards, PP) in the room under the name.
+                    if let x = liveX, TeamLiveExtras.has(x, game, c) {
+                        TeamLiveExtras(game: game, team: c, x: x, leading: leading)
+                    }
                     if let record, !record.isEmpty {
                         Text(record).font(.num(11.5, .medium)).foregroundStyle(DS.slate).monospacedDigit().lineLimit(1)
                     }
@@ -113,7 +137,9 @@ struct GameRow: View {
                 }
             }
             if game.isLive, game.sport == .baseball, let s = game.situation { BasesView(s: s) }
-            if let sub = GameText.subStatus(game) {
+            if let x = liveX, CentreLiveLine.has(x, game) {
+                CentreLiveLine(game: game, x: x)
+            } else if let sub = GameText.subStatus(game) {
                 Text(sub).font(.system(size: 10.0, weight: .medium)).foregroundStyle(Theme.tertiary).lineLimit(1).minimumScaleFactor(0.7)
             }
         }

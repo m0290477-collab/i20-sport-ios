@@ -199,7 +199,7 @@ enum MatchAlerts {
             "leagues": p.followedLeagues, "onlyTeams": p.onlyTeams,
             // Each event's sound is fixed (relay EVENT_SOUND); only the one switch is sent.
             "events": Array(p.alertKinds), "soundMode": SoundMode.systemDefault.rawValue,
-            "device": RelayClient.shared.deviceId, "lang": L.isArabic ? "ar" : "en",
+            "device": RelayClient.shared.deviceId, "lang": L.code,
             "muted": Array(p.mutedTeams),
             // Build 8: followed players (their goals, red cards, full-time rating) and Match Day.
             "players": players,

@@ -56,7 +56,7 @@ struct PolicyView: View {
     ]
 
     private var items: [(String, String)] {
-        switch kind { case .privacy: L.isArabic ? Self.privacyAr : Self.privacyEn; case .terms: L.isArabic ? Self.termsAr : Self.termsEn }
+        switch kind { case .privacy: Self.privacy(L.language); case .terms: Self.terms(L.language) }
     }
     private var title: String { kind == .privacy ? L.s("Privacy Policy") : L.s("Terms of Use") }
 
