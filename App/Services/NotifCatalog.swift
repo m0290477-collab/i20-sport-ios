@@ -49,11 +49,39 @@ enum NotifCatalog {
                 e("soccer.secondhalf", "Second half", "When the second half kicks off", "play.circle.fill", grey, "whistle.caf"),
                 e("soccer.fulltime", "Full-time", "Final score", "flag.checkered", grey, "i20_full.caf"),
             ]),
+            NotifSport(id: "cricket", title: L.s("Cricket"), badge: "BBL", tint: orange, events: [
+                e("cricket.start", "Match start", "First ball", "play.circle.fill", orange, "i20_kickoff.caf"),
+                e("cricket.wicket", "Wicket", "A batter is out", "xmark.circle.fill", red, "i20_chime.caf"),
+                e("cricket.milestone", "Milestone", "Every 50 team runs", "chart.bar.fill", gold, "i20_chime.caf"),
+                e("cricket.final", "Final", "Result and final score", "flag.checkered", grey, "i20_full.caf"),
+            ]),
             NotifSport(id: "basketball", title: L.s("Basketball"), badge: "NBA", tint: red, events: [
                 e("basketball.start", "Game start", "Tip-off", "play.circle.fill", red, "i20_kickoff.caf"),
                 e("basketball.lead", "Lead change", "Every time the lead flips", "arrow.left.arrow.right", orange, "i20_swish.caf"),
                 e("basketball.close", "Close game", "Within 5 pts · last 5 min", "flame.fill", red, "i20_swish.caf"),
                 e("basketball.final", "Final", "Final score", "flag.checkered", grey, "i20_buzzer.caf"),
+            ]),
+            NotifSport(id: "tennis", title: L.s("Tennis"), badge: "🎾︎", tint: gold, events: [
+                e("tennis.set", "Set won", "A set is decided", "square.stack.fill", gold, "i20_pop.caf"),
+                e("tennis.match", "Match won", "Winner and score", "trophy.fill", gold, "i20_pop.caf"),
+            ]),
+            NotifSport(id: "volleyball", title: L.s("Volleyball"), badge: "NCAA", tint: gold, events: [
+                e("volleyball.start", "Match start", "First serve", "play.circle.fill", gold, "i20_kickoff.caf"),
+                e("volleyball.final", "Final", "Final score", "flag.checkered", grey, "i20_full.caf"),
+            ]),
+            NotifSport(id: "baseball", title: L.s("Baseball"), badge: "MLB", tint: blue, events: [
+                e("baseball.hr", "Home run", "Batter and score", "baseball.fill", green, "i20_bat.caf"),
+                e("baseball.close", "Close late", "8th inning or later, within 1 run", "flame.fill", red, "i20_crowd.caf"),
+                e("baseball.final", "Final", "Final score", "flag.checkered", grey, "i20_crowd.caf"),
+            ]),
+            NotifSport(id: "rugby", title: L.s("Rugby Union"), badge: "6N", tint: green, events: [
+                e("rugby.start", "Match start", "Kick-off", "play.circle.fill", green, "i20_kickoff.caf"),
+                e("rugby.try", "Try", "Scorer and score", "figure.rugby", green, "i20_chime.caf"),
+                e("rugby.final", "Final", "Final score", "flag.checkered", grey, "i20_full.caf"),
+            ]),
+            NotifSport(id: "golf", title: L.s("Golf"), badge: "PGA", tint: green, events: [
+                e("golf.start", "Tournament start", "First tee time", "flag.fill", green, "i20_kickoff.caf"),
+                e("golf.finish", "Finish", "Winner", "flag.checkered", grey, "i20_full.caf"),
             ]),
             NotifSport(id: "football", title: L.s("Football"), badge: "NFL", tint: blue, events: [
                 e("football.td", "Touchdown", "Scoring play and score", "football.fill", green, "i20_crowd.caf"),
@@ -65,21 +93,13 @@ enum NotifCatalog {
                 e("hockey.goal", "Goal", "Score after the goal", "hockey.puck.fill", green, "i20_puck.caf"),
                 e("hockey.final", "Final", "Final score", "flag.checkered", grey, "i20_buzzer.caf"),
             ]),
-            NotifSport(id: "baseball", title: L.s("Baseball"), badge: "MLB", tint: blue, events: [
-                e("baseball.hr", "Home run", "Batter and score", "baseball.fill", green, "i20_bat.caf"),
-                e("baseball.close", "Close late", "8th inning or later, within 1 run", "flame.fill", red, "i20_crowd.caf"),
-                e("baseball.final", "Final", "Final score", "flag.checkered", grey, "i20_crowd.caf"),
+            NotifSport(id: "racing", title: L.s("Formula 1"), badge: "F1", tint: red, events: [
+                e("racing.start", "Session start", "Lights out", "flag.fill", red, "i20_engine.caf"),
+                e("racing.finish", "Finish", "Winner", "flag.checkered", grey, "i20_engine.caf"),
             ]),
-            NotifSport(id: "cricket", title: L.s("Cricket"), badge: "BBL", tint: orange, events: [
-                e("cricket.start", "Match start", "First ball", "play.circle.fill", orange, "i20_kickoff.caf"),
-                e("cricket.wicket", "Wicket", "A batter is out", "xmark.circle.fill", red, "i20_chime.caf"),
-                e("cricket.milestone", "Milestone", "Every 50 team runs", "chart.bar.fill", gold, "i20_chime.caf"),
-                e("cricket.final", "Final", "Result and final score", "flag.checkered", grey, "i20_full.caf"),
-            ]),
-            NotifSport(id: "rugby", title: L.s("Rugby Union"), badge: "6N", tint: green, events: [
-                e("rugby.start", "Match start", "Kick-off", "play.circle.fill", green, "i20_kickoff.caf"),
-                e("rugby.try", "Try", "Scorer and score", "figure.rugby", green, "i20_chime.caf"),
-                e("rugby.final", "Final", "Final score", "flag.checkered", grey, "i20_full.caf"),
+            NotifSport(id: "mma", title: L.s("UFC"), badge: "UFC", tint: red, events: [
+                e("mma.start", "Fight start", "Walkouts are done", "figure.boxing", red, "i20_bell.caf"),
+                e("mma.result", "Result", "Winner", "trophy.fill", gold, "i20_bell.caf"),
             ]),
             NotifSport(id: "rugby-league", title: L.s("Rugby League"), badge: "NRL", tint: blue, events: [
                 e("rugby-league.start", "Match start", "Kick-off", "play.circle.fill", blue, "i20_kickoff.caf"),
@@ -96,26 +116,6 @@ enum NotifCatalog {
                 e("lacrosse.start", "Game start", "Face-off", "play.circle.fill", blue, "i20_kickoff.caf"),
                 e("lacrosse.goal", "Goal", "Score after the goal", "target", green, "i20_chime.caf"),
                 e("lacrosse.final", "Final", "Final score", "flag.checkered", grey, "i20_full.caf"),
-            ]),
-            NotifSport(id: "volleyball", title: L.s("Volleyball"), badge: "NCAA", tint: gold, events: [
-                e("volleyball.start", "Match start", "First serve", "play.circle.fill", gold, "i20_kickoff.caf"),
-                e("volleyball.final", "Final", "Final score", "flag.checkered", grey, "i20_full.caf"),
-            ]),
-            NotifSport(id: "golf", title: L.s("Golf"), badge: "PGA", tint: green, events: [
-                e("golf.start", "Tournament start", "First tee time", "flag.fill", green, "i20_kickoff.caf"),
-                e("golf.finish", "Finish", "Winner", "flag.checkered", grey, "i20_full.caf"),
-            ]),
-            NotifSport(id: "tennis", title: L.s("Tennis"), badge: "🎾︎", tint: gold, events: [
-                e("tennis.set", "Set won", "A set is decided", "square.stack.fill", gold, "i20_pop.caf"),
-                e("tennis.match", "Match won", "Winner and score", "trophy.fill", gold, "i20_pop.caf"),
-            ]),
-            NotifSport(id: "racing", title: L.s("Formula 1"), badge: "F1", tint: red, events: [
-                e("racing.start", "Session start", "Lights out", "flag.fill", red, "i20_engine.caf"),
-                e("racing.finish", "Finish", "Winner", "flag.checkered", grey, "i20_engine.caf"),
-            ]),
-            NotifSport(id: "mma", title: L.s("UFC"), badge: "UFC", tint: red, events: [
-                e("mma.start", "Fight start", "Walkouts are done", "figure.boxing", red, "i20_bell.caf"),
-                e("mma.result", "Result", "Winner", "trophy.fill", gold, "i20_bell.caf"),
             ]),
             NotifSport(id: "boxing", title: L.s("Boxing"), badge: "🥊︎", tint: red, events: [
                 e("boxing.start", "Fight start", "Opening bell", "figure.boxing", red, "i20_bell.caf"),
