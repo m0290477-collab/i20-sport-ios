@@ -600,6 +600,8 @@ struct GameDetailView: View {
     /// Build 17 (device: body.game 1096 evaluations, game · scroll 9% dropped): the two scroll-driven values live in
     /// their own observable box, read only by the small modifiers that fade the header and the compact bar, so a
     /// scroll no longer re-evaluates the whole page (header + every card of the tab) up to 40 times.
+    /// Soccer gaps #2: Stats tab period (0 = full match, 1 = first half, 2 = second half).
+    @State private var mcPeriod = 0
     @State private var hs = GameHeaderScroll()
     @State private var tabsHidden = false
     private var collapse: CGFloat { hs.collapse }
@@ -1369,13 +1371,17 @@ struct GameDetailView: View {
                     WinProbLine(game: g, values: wp, awayColor: awayColor, homeColor: homeColor).equatable()
                 }
                 if let m = mc, !hidden, !m.topStats.isEmpty {
-                    MatchStatsCard(game: g, mc: m, homeColor: DS.pearl.opacity(0.85), awayColor: DS.sky)   // v3: pearl vs sky, team colour stays in the header halo
+                    if !m.periodStats.isEmpty {
+                        Segmented(items: [0, 1, 2], selection: $mcPeriod) { p in p == 1 ? L.s("1st half") : p == 2 ? L.s("2nd half") : L.s("Full match") }
+                    }
+                    MatchStatsCard(game: g, mc: m, homeColor: DS.pearl.opacity(0.85), awayColor: DS.sky, topStats: mcPeriod == 0 ? nil : m.periodStats[mcPeriod == 1 ? "fh" : "sh"]?.topStats)   // v3: pearl vs sky, team colour stays in the header halo
                     if !m.momentum.isEmpty { MomentumCanvasCard(points: m.momentum, homeColor: homeColor, awayColor: awayColor).equatable() }
                     if !m.shots.isEmpty, let hid = m.home?.id {
                         XGRaceCard(shots: m.shots, homeId: hid, homeName: g.home?.shortName ?? "", awayName: g.away?.shortName ?? "", homeColor: homeColor, awayColor: awayColor).equatable()
                         ShotMapCanvasCard(shots: m.shots, homeId: hid, homeName: g.home?.shortName ?? "", awayName: g.away?.shortName ?? "", homeColor: homeColor, awayColor: awayColor).equatable()
                     }
-                    if !m.statGroups.isEmpty { StatGroupsCard(groups: m.statGroups, homeColor: homeColor, awayColor: awayColor) }
+                    if !m.statGroups.isEmpty { StatGroupsCard(groups: mcPeriod == 0 ? m.statGroups : (m.periodStats[mcPeriod == 1 ? "fh" : "sh"]?.statGroups ?? m.statGroups), homeColor: homeColor, awayColor: awayColor) }
+                    if let z = m.attackZones { AttackZonesCard(game: g, zones: z, period: mcPeriod, homeColor: homeColor, awayColor: awayColor) }
                     if !m.playerStats.isEmpty { PlayerStatsCard(game: g, mc: m, homeColor: homeColor, awayColor: awayColor) }
                 } else {
                     StatsTab(game: g, detail: detail, awayColor: awayColor, homeColor: homeColor, offline: store.isOffline)

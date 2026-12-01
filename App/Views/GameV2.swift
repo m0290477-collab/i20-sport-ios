@@ -31,8 +31,10 @@ struct MatchStatsCard: View {
     let mc: MatchCenterData
     let homeColor: Color
     let awayColor: Color
+    /// Soccer gaps #2: the selected period's top stats (nil = the full-match set).
+    var topStats: [MCStat]? = nil
     var body: some View {
-        let stats = mc.topStats
+        let stats = topStats ?? mc.topStats
         let poss = stats.first { $0.key.lowercased().contains("possesion") || $0.key.lowercased().contains("possession") }
         let xg = stats.first { $0.key == "expected_goals" }
         let big = stats.first { $0.key == "big_chance" }
@@ -175,6 +177,47 @@ struct PlayerStatsCard: View {
         }
         .environment(\.layoutDirection, .leftToRight)
         .card()
+    }
+}
+
+/// Soccer gaps #4: attacking thirds — where each side's attacks went (left / centre / right), for the
+/// period the Stats tab has selected. Proportional bar + the three percentages.
+struct AttackZonesCard: View {
+    let game: Game
+    let zones: MCAttackZones
+    let period: Int
+    let homeColor: Color
+    let awayColor: Color
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12.5) {
+            V2CardHeader(symbol: "arrow.left.and.right", tint: Color(red: 1, green: 0.62, blue: 0.2), title: L.s("Attacking zones"))
+            if let z = zones.home { row(game.home?.shortName ?? "", values: pick(z), color: homeColor) }
+            if let z = zones.away { row(game.away?.shortName ?? "", values: pick(z), color: awayColor) }
+        }
+        .environment(\.layoutDirection, .leftToRight)
+        .card()
+    }
+    private func pick(_ z: MCZoneLine) -> [Int] { period == 1 ? z.fh : period == 2 ? z.sh : z.all }
+    @ViewBuilder private func row(_ name: String, values: [Int], color: Color) -> some View {
+        if values.count == 3 {
+            VStack(alignment: .leading, spacing: 5.5) {
+                HStack {
+                    Text(name).font(.rounded(15, .bold)).lineLimit(1)
+                    Spacer()
+                    Text(L.f("Left %d%% · Centre %d%% · Right %d%%", values[0], values[1], values[2]))
+                        .font(.rounded(12.5, .semibold)).foregroundStyle(Theme.secondary).lineLimit(1).minimumScaleFactor(0.8)
+                }
+                GeometryReader { g in
+                    let total = Double(max(values.reduce(0, +), 1))
+                    HStack(spacing: 3.0) {
+                        Capsule().fill(color).frame(width: max(8, (g.size.width - 6) * Double(values[0]) / total))
+                        Capsule().fill(color.opacity(0.55)).frame(width: max(8, (g.size.width - 6) * Double(values[1]) / total))
+                        Capsule().fill(color.opacity(0.8))
+                    }
+                }
+                .frame(height: 13.5)
+            }
+        }
     }
 }
 

@@ -783,6 +783,15 @@ function trimMatch(j) {
     value: typeof p.marketValue === 'number' && p.marketValue > 0 ? p.marketValue : null, pos: positionOf(p.usualPlayingPositionId ?? p.positionId),
     events: (p.performance?.events || []).map((e) => e.type), subs: (p.performance?.substitutionEvents || []).map((s) => ({ time: s.time, type: s.type })) }; }
   const groups = c.stats?.Periods?.All?.stats || [];
+  // Soccer gaps #2: the same shaping for the FirstHalf / SecondHalf splits (the Stats tab's period selector).
+  const periodStats = (per) => {
+    const gs = per?.stats || [];
+    const t = gs.find((x) => x.key === 'top_stats');
+    return { topStats: (t?.stats || []).map((x) => ({ key: x.key, title: x.title, home: String(x.stats?.[0] ?? ''), away: String(x.stats?.[1] ?? '') })),
+      statGroups: gs.filter((g) => g.key !== 'top_stats').map((g) => ({ key: g.key, title: g.title, rows: statRows(g) })).filter((g) => g.rows.length) };
+  };
+  // Soccer gaps #4: attacking thirds (left / centre / right %), total + per half.
+  const zoneLine = (z) => z ? { all: [z.total?.left ?? 0, z.total?.center ?? 0, z.total?.right ?? 0], fh: [z.firstHalf?.left ?? 0, z.firstHalf?.center ?? 0, z.firstHalf?.right ?? 0], sh: [z.secondHalf?.left ?? 0, z.secondHalf?.center ?? 0, z.secondHalf?.right ?? 0] } : null;
   const top = groups.find((s) => s.key === 'top_stats');
   const ib = mf.infoBox || {};
   const ref = ib.Referee || null;
@@ -843,6 +852,8 @@ function trimMatch(j) {
     },
     weather: w && typeof w.temperature === 'number' ? { temp: w.temperature, desc: w.description || null, humidity: w.relativeHumidity ?? null, wind: w.windSpeed ?? null } : null,
     playerStats,
+    periods: { fh: periodStats(c.stats?.Periods?.FirstHalf), sh: periodStats(c.stats?.Periods?.SecondHalf) },
+    zones: c.attackingZones ? { home: zoneLine(c.attackingZones.home), away: zoneLine(c.attackingZones.away) } : null,
   };
 }
 

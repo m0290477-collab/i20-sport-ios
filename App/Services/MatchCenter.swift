@@ -28,6 +28,10 @@ struct MCStatGroup: Hashable, Identifiable { var id: String { key }; let key: St
 /// Soccer gaps #1: one player's match stat sheet (the relay formats the values: "20/30", "11.18 km", "30.1 km/h").
 struct MCPlayerStat: Hashable, Identifiable { var id: String { key }; let key: String; let label: String; let value: String }
 struct MCPlayerStatGroup: Hashable, Identifiable { var id: String { key }; let key: String; let title: String; let rows: [MCPlayerStat] }
+/// Soccer gaps #2/#4: one period's team stats, and one side's attacking thirds (left/centre/right %).
+struct MCPeriodStats: Hashable { let topStats: [MCStat]; let statGroups: [MCStatGroup] }
+struct MCZoneLine: Hashable { let all: [Int]; let fh: [Int]; let sh: [Int] }
+struct MCAttackZones: Hashable { let home: MCZoneLine?; let away: MCZoneLine? }
 struct MCMeeting: Hashable, Identifiable { var id: String { (date?.description ?? "") + home + away }; let date: Date?; let home: String; let away: String; let score: String; let league: String? }
 struct MCReferee: Hashable { let name: String; let country: String?; let matches: Int?; let yellows: Double?; let yellowsAvg: Double?; let yellowsFill: Double?
     let fouls: Double?; let foulsAvg: Double?; let foulsFill: Double?; let reds: Int?; let penalties: Int? }
@@ -55,8 +59,10 @@ struct MatchCenterData: Hashable {
     var homeSquad: MCSquadInfo? = nil
     var awaySquad: MCSquadInfo? = nil
     var playerStats: [String: [MCPlayerStatGroup]] = [:]
+    var periodStats: [String: MCPeriodStats] = [:]
+    var attackZones: MCAttackZones? = nil
     var matchId: String? = nil
-    static func == (a: Self, b: Self) -> Bool { a.potmName == b.potmName && a.shots == b.shots && a.topStats == b.topStats && a.events == b.events && a.statGroups == b.statGroups && a.momentum.count == b.momentum.count && a.playerStats == b.playerStats }
+    static func == (a: Self, b: Self) -> Bool { a.potmName == b.potmName && a.shots == b.shots && a.topStats == b.topStats && a.events == b.events && a.statGroups == b.statGroups && a.momentum.count == b.momentum.count && a.playerStats == b.playerStats && a.periodStats == b.periodStats && a.attackZones == b.attackZones }
     func hash(into h: inout Hasher) { h.combine(potmName); h.combine(shots.count); h.combine(events.count) }
 
     func xg(isHome: Bool) -> Double {
@@ -145,6 +151,22 @@ final class MatchCenterStore {
             return MCMeeting(date: d, home: m["home"].string ?? "", away: m["away"].string ?? "", score: m["score"].string ?? "", league: m["league"].string)
         }
         let form: [[String]] = j["form"].array.map { (f: J) -> [String] in f.array.compactMap { $0.string } }
+        func period(_ p: J) -> MCPeriodStats {
+            MCPeriodStats(topStats: p["topStats"].array.map { MCStat(key: $0["key"].string ?? "", title: $0["title"].string ?? "", home: $0["home"].string ?? "", away: $0["away"].string ?? "") },
+                          statGroups: p["statGroups"].array.map { (g: J) -> MCStatGroup in
+                              MCStatGroup(key: g["key"].string ?? "", title: g["title"].string ?? "", rows: g["rows"].array.map { (r: J) -> MCStat in
+                                  MCStat(key: r["key"].string ?? "", title: r["title"].string ?? "", home: r["home"].string ?? "", away: r["away"].string ?? "")
+                              })
+                          })
+        }
+        var periodStats: [String: MCPeriodStats] = [:]
+        if j["periods"]["fh"].exists { periodStats["fh"] = period(j["periods"]["fh"]) }
+        if j["periods"]["sh"].exists { periodStats["sh"] = period(j["periods"]["sh"]) }
+        func zoneLine(_ z: J) -> MCZoneLine? {
+            guard z.exists else { return nil }
+            return MCZoneLine(all: z["all"].array.compactMap(\.int), fh: z["fh"].array.compactMap(\.int), sh: z["sh"].array.compactMap(\.int))
+        }
+        let attackZones: MCAttackZones? = j["zones"].exists ? MCAttackZones(home: zoneLine(j["zones"]["home"]), away: zoneLine(j["zones"]["away"])) : nil
         let playerStats: [String: [MCPlayerStatGroup]] = j["playerStats"].dict.mapValues { (p: J) -> [MCPlayerStatGroup] in
             p.array.map { (g: J) -> MCPlayerStatGroup in
                 MCPlayerStatGroup(key: g["key"].string ?? "", title: g["title"].string ?? "", rows: g["rows"].array.map { (r: J) -> MCPlayerStat in
@@ -197,7 +219,7 @@ final class MatchCenterStore {
             homeCoach: j["coaches"]["home"].string, awayCoach: j["coaches"]["away"].string,
             homeCoachInfo: coach(j["coachInfo"]["home"]), awayCoachInfo: coach(j["coachInfo"]["away"]),
             homeSquad: squad(j["squadInfo"]["home"]), awaySquad: squad(j["squadInfo"]["away"]),
-            playerStats: playerStats)
+            playerStats: playerStats, periodStats: periodStats, attackZones: attackZones)
     }
 }
 
