@@ -105,6 +105,7 @@ struct GoalReplayCard: View {
         default: break
         }
         parts.append(L.f("xG %@", String(format: "%.2f", s.xg)))
+        if let xgot = s.xgot { parts.append(L.f("xGOT %@", String(format: "%.2f", xgot))) }
         if let a = events.first(where: { $0.type == "Goal" && $0.minute == s.minute && ($0.player.map { $0.contains(surname(s.player)) } ?? false) })?.assist {
             parts.append(L.f("assist %@", a))
         }

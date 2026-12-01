@@ -1378,7 +1378,7 @@ struct GameDetailView: View {
                     if !m.momentum.isEmpty { MomentumCanvasCard(points: m.momentum, homeColor: homeColor, awayColor: awayColor).equatable() }
                     if !m.shots.isEmpty, let hid = m.home?.id {
                         XGRaceCard(shots: m.shots, homeId: hid, homeName: g.home?.shortName ?? "", awayName: g.away?.shortName ?? "", homeColor: homeColor, awayColor: awayColor).equatable()
-                        ShotMapCanvasCard(shots: m.shots, homeId: hid, homeName: g.home?.shortName ?? "", awayName: g.away?.shortName ?? "", homeColor: homeColor, awayColor: awayColor).equatable()
+                        ShotMapCard(shots: m.shots, homeId: hid, homeName: g.home?.shortName ?? "", awayName: g.away?.shortName ?? "", homeColor: homeColor, awayColor: awayColor)
                     }
                     if !m.statGroups.isEmpty { StatGroupsCard(groups: mcPeriod == 0 ? m.statGroups : (m.periodStats[mcPeriod == 1 ? "fh" : "sh"]?.statGroups ?? m.statGroups), homeColor: homeColor, awayColor: awayColor) }
                     if let z = m.attackZones { AttackZonesCard(game: g, zones: z, period: mcPeriod, homeColor: homeColor, awayColor: awayColor) }

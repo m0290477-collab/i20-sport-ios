@@ -12,6 +12,8 @@ struct MCShot: Hashable, Identifiable {
     var id: String { "\(teamId)|\(minute)|\(added ?? 0)|\(player)|\(x)|\(y)" }
     let teamId: String; let player: String; let x: Double; let y: Double; let minute: Int; let xg: Double; let type: String; let onTarget: Bool
     var added: Int? = nil; var situation: String? = nil; var shotType: String? = nil; var goalY: Double? = nil; var goalZ: Double? = nil; var ownGoal = false; var playerId: String? = nil
+    /// Soccer gaps #6: xG on target, the block point for blocked shots, saved-off-line, the keeper, the half.
+    var xgot: Double? = nil; var blocked = false; var blockX: Double? = nil; var blockY: Double? = nil; var savedOffLine = false; var keeperId: String? = nil; var period: String? = nil
     var isGoal: Bool { type == "Goal" }
 }
 struct MCCoach: Hashable { let id: String?; let name: String; let age: Int?; let country: String?; var flag: String? = nil }
@@ -210,7 +212,9 @@ final class MatchCenterStore {
                 return MCShot(teamId: s["teamId"].string ?? "", player: s["player"].string ?? "", x: x, y: y, minute: s["min"].int ?? 0,
                               xg: s["xg"].double ?? 0, type: s["type"].string ?? "", onTarget: s["onTarget"].bool ?? false,
                               added: s["added"].int, situation: s["situation"].string, shotType: s["shotType"].string,
-                              goalY: s["gy"].double, goalZ: s["gz"].double, ownGoal: s["own"].bool ?? false, playerId: s["playerId"].string)
+                              goalY: s["gy"].double, goalZ: s["gz"].double, ownGoal: s["own"].bool ?? false, playerId: s["playerId"].string,
+                              xgot: s["xgot"].double, blocked: s["blocked"].bool ?? false, blockX: s["bx"].double, blockY: s["by"].double,
+                              savedOffLine: s["offLine"].bool ?? false, keeperId: s["keeperId"].string, period: s["period"].string)
             },
             topStats: j["topStats"].array.map { MCStat(key: $0["key"].string ?? "", title: $0["title"].string ?? "", home: $0["home"].string ?? "", away: $0["away"].string ?? "") },
             events: events,

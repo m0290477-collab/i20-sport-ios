@@ -422,9 +422,12 @@ struct ShotMapCanvasCard: View, Equatable {
                 ctx.stroke(PitchMarkingsH().path(in: r), with: .color(.white.opacity(0.22)), lineWidth: 1)
                 for s in shots {
                     let home = s.teamId == homeId
+                    // Soccer gaps #6: a blocked shot is plotted where it was blocked, not where it was struck.
+                    let px = s.blocked ? (s.blockX ?? s.x) : s.x
+                    let py = s.blocked ? (s.blockY ?? s.y) : s.y
                     // Home attacks right, away attacks left.
-                    let x = home ? s.x / 105 : 1 - s.x / 105
-                    let y = home ? s.y / 68 : 1 - s.y / 68
+                    let x = home ? px / 105 : 1 - px / 105
+                    let y = home ? py / 68 : 1 - py / 68
                     let d = 7 + 26 * min(s.xg, 1)
                     let c = CGRect(x: x * size.width - d / 2, y: y * size.height - d / 2, width: d, height: d)
                     let color = home ? homeColor : awayColor
@@ -443,6 +446,35 @@ struct ShotMapCanvasCard: View, Equatable {
         }
         .environment(\.layoutDirection, .leftToRight)
         .card()
+    }
+}
+
+/// Soccer gaps #6: the shot map with its half filter (All / 1st / 2nd) — the relay has always forwarded
+/// each shot's period; the model never read it until now.
+struct ShotMapCard: View {
+    let shots: [MCShot]
+    let homeId: String
+    let homeName: String
+    let awayName: String
+    let homeColor: Color
+    let awayColor: Color
+    @State private var period = 0
+    var body: some View {
+        let filtered = period == 0 ? shots : shots.filter { $0.period == (period == 1 ? "FirstHalf" : "SecondHalf") }
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 5.5) {
+                ForEach(0..<3, id: \.self) { p in
+                    Button { withAnimation(Theme.ease) { period = p } } label: {
+                        Text(p == 1 ? L.s("1st half") : p == 2 ? L.s("2nd half") : L.s("All")).font(.rounded(13, .heavy)).padding(.horizontal, 10.5).frame(height: 28.5)
+                            .foregroundStyle(period == p ? Color.black : .white)
+                            .background(Capsule().fill(period == p ? Color.white : Color.white.opacity(0.10)))
+                    }
+                    .buttonStyle(.plain)
+                }
+                Spacer()
+            }
+            ShotMapCanvasCard(shots: filtered, homeId: homeId, homeName: homeName, awayName: awayName, homeColor: homeColor, awayColor: awayColor).equatable()
+        }
     }
 }
 
