@@ -31,12 +31,16 @@ enum PlayerService {
     static let web = "https://site.web.api.espn.com/apis/common/v3/sports"
 
     static func load(_ ref: PlayerRef) async -> PlayerProfile? {
+        guard let p = await loadCore(ref) else { return nil }
+        return await loadDetails(ref, p)
+    }
+
+    /// Profile split, stage 1: the bio answer alone. Every hero fact lives in it (name, shirt, position,
+    /// team + logo + colour, nationality, age, height, hand, experience, draft, headshot, injury), so the
+    /// page's first paint waits for this one answer instead of all four (≈510 KB in total).
+    static func loadCore(_ ref: PlayerRef) async -> PlayerProfile? {
         let base = "\(web)/\(ref.leagueKey)/athletes/\(ref.athleteId)"
-        async let bioJ = fetch(base)
-        async let ovJ = fetch(base + "/overview")
-        async let glJ = fetch(base + "/gamelog")
-        async let spJ = fetch(base + "/splits")
-        guard let bio = await bioJ else { return nil }
+        guard let bio = await fetch(base) else { return nil }
         let a = bio["athlete"]
         var p = PlayerProfile(name: a["displayName"].string ?? ref.name)
         p.jersey = a["jersey"].string; p.position = a["position"]["displayName"].string
@@ -59,6 +63,18 @@ enum PlayerService {
             p.injury = [inj["status"].string.map { L.s($0) }, part].compactMap { $0 }.joined(separator: " · ")
             p.injuryReturn = ESPNDate.parse(inj["details"]["returnDate"].string).map(GameText.shortDate)
         }
+        return p
+    }
+
+    /// Profile split, stage 2: the three detail answers (overview → season line + awards, gamelog,
+    /// splits) filled into the stage-1 profile. Each stays optional, exactly as in the one-step load:
+    /// a missing answer simply leaves its sections out.
+    static func loadDetails(_ ref: PlayerRef, _ core: PlayerProfile) async -> PlayerProfile {
+        let base = "\(web)/\(ref.leagueKey)/athletes/\(ref.athleteId)"
+        async let ovJ = fetch(base + "/overview")
+        async let glJ = fetch(base + "/gamelog")
+        async let spJ = fetch(base + "/splits")
+        var p = core
         if let ov = await ovJ {
             let s = ov["statistics"]
             p.seasons = StatTable(labels: s["labels"].array.compactMap(\.string),
