@@ -1376,6 +1376,7 @@ struct GameDetailView: View {
                         ShotMapCanvasCard(shots: m.shots, homeId: hid, homeName: g.home?.shortName ?? "", awayName: g.away?.shortName ?? "", homeColor: homeColor, awayColor: awayColor).equatable()
                     }
                     if !m.statGroups.isEmpty { StatGroupsCard(groups: m.statGroups, homeColor: homeColor, awayColor: awayColor) }
+                    if !m.playerStats.isEmpty { PlayerStatsCard(game: g, mc: m, homeColor: homeColor, awayColor: awayColor) }
                 } else {
                     StatsTab(game: g, detail: detail, awayColor: awayColor, homeColor: homeColor, offline: store.isOffline)
                 }

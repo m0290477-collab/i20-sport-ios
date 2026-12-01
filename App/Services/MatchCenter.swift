@@ -25,6 +25,9 @@ struct MCEvent: Hashable, Identifiable {
     var isRed: Bool { card == "Red" || card == "YellowRed" }
 }
 struct MCStatGroup: Hashable, Identifiable { var id: String { key }; let key: String; let title: String; let rows: [MCStat] }
+/// Soccer gaps #1: one player's match stat sheet (the relay formats the values: "20/30", "11.18 km", "30.1 km/h").
+struct MCPlayerStat: Hashable, Identifiable { var id: String { key }; let key: String; let label: String; let value: String }
+struct MCPlayerStatGroup: Hashable, Identifiable { var id: String { key }; let key: String; let title: String; let rows: [MCPlayerStat] }
 struct MCMeeting: Hashable, Identifiable { var id: String { (date?.description ?? "") + home + away }; let date: Date?; let home: String; let away: String; let score: String; let league: String? }
 struct MCReferee: Hashable { let name: String; let country: String?; let matches: Int?; let yellows: Double?; let yellowsAvg: Double?; let yellowsFill: Double?
     let fouls: Double?; let foulsAvg: Double?; let foulsFill: Double?; let reds: Int?; let penalties: Int? }
@@ -51,8 +54,9 @@ struct MatchCenterData: Hashable {
     var awayCoachInfo: MCCoach? = nil
     var homeSquad: MCSquadInfo? = nil
     var awaySquad: MCSquadInfo? = nil
+    var playerStats: [String: [MCPlayerStatGroup]] = [:]
     var matchId: String? = nil
-    static func == (a: Self, b: Self) -> Bool { a.potmName == b.potmName && a.shots == b.shots && a.topStats == b.topStats && a.events == b.events && a.statGroups == b.statGroups && a.momentum.count == b.momentum.count }
+    static func == (a: Self, b: Self) -> Bool { a.potmName == b.potmName && a.shots == b.shots && a.topStats == b.topStats && a.events == b.events && a.statGroups == b.statGroups && a.momentum.count == b.momentum.count && a.playerStats == b.playerStats }
     func hash(into h: inout Hasher) { h.combine(potmName); h.combine(shots.count); h.combine(events.count) }
 
     func xg(isHome: Bool) -> Double {
@@ -141,6 +145,13 @@ final class MatchCenterStore {
             return MCMeeting(date: d, home: m["home"].string ?? "", away: m["away"].string ?? "", score: m["score"].string ?? "", league: m["league"].string)
         }
         let form: [[String]] = j["form"].array.map { (f: J) -> [String] in f.array.compactMap { $0.string } }
+        let playerStats: [String: [MCPlayerStatGroup]] = j["playerStats"].dict.mapValues { (p: J) -> [MCPlayerStatGroup] in
+            p.array.map { (g: J) -> MCPlayerStatGroup in
+                MCPlayerStatGroup(key: g["key"].string ?? "", title: g["title"].string ?? "", rows: g["rows"].array.map { (r: J) -> MCPlayerStat in
+                    MCPlayerStat(key: r["key"].string ?? "", label: r["label"].string ?? "", value: r["value"].string ?? "")
+                })
+            }
+        }
         let ri = j["info"]["referee"]
         var referee: MCReferee? = nil
         if let n = ri["name"].string {
@@ -185,7 +196,8 @@ final class MatchCenterStore {
             statGroups: statGroups, h2hMatches: meetings, form: form, info: info, weather: weather,
             homeCoach: j["coaches"]["home"].string, awayCoach: j["coaches"]["away"].string,
             homeCoachInfo: coach(j["coachInfo"]["home"]), awayCoachInfo: coach(j["coachInfo"]["away"]),
-            homeSquad: squad(j["squadInfo"]["home"]), awaySquad: squad(j["squadInfo"]["away"]))
+            homeSquad: squad(j["squadInfo"]["home"]), awaySquad: squad(j["squadInfo"]["away"]),
+            playerStats: playerStats)
     }
 }
 

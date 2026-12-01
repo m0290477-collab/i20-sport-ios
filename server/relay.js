@@ -789,6 +789,29 @@ function trimMatch(j) {
   const rstat = (t) => (ref?.stats || []).find((x) => x.type === t) || null;
   const statRows = (g) => (g.stats || []).filter((x) => x.type !== 'title' && Array.isArray(x.stats)).map((x) => ({ key: x.key, title: x.title, home: String(x.stats?.[0] ?? ''), away: String(x.stats?.[1] ?? '') }));
   const form = (mf.teamForm || []).map((arr) => (arr || []).slice(0, 5).map((f) => f.resultString));
+  // Soccer gaps #1: the per-player match stat sheet (5 groups, ~30 stats per player) — values formatted here
+  // (fractions as "20/30", distance in km, speed in km/h); entries with no value or no key never ship.
+  const fmtStat = (e) => {
+    const st = e && e.stat; if (!st || st.value == null || typeof st.value === 'boolean') return null;
+    const v = st.value;
+    switch (st.type) {
+      case 'integer': case 'fantasyPoints': return String(Math.round(v));
+      case 'double': return String(Math.round(v * 100) / 100);
+      case 'speed': return (Math.round(v * 10) / 10) + ' km/h';
+      case 'distance': case 'distanceWithPercentage': return (Math.round(v / 10) / 100) + ' km';
+      case 'fractionWithPercentage': return st.total != null ? v + '/' + st.total : String(v);
+      default: return String(v);
+    }
+  };
+  const playerStats = {};
+  for (const [pid, p] of Object.entries(c.playerStats || {})) {
+    const groups = (p.stats || []).map((g) => ({ key: g.key, title: g.title, rows: Object.entries(g.stats || {}).map(([label, e]) => {
+      const value = e && e.key ? fmtStat(e) : null;
+      // The rating row's source label names the provider — never ship it (the UI shows no source names).
+      return value == null ? null : { key: e.key, label: e.key === 'rating_title' ? 'Rating' : label, value };
+    }).filter(Boolean) })).filter((g) => g.rows.length);
+    if (groups.length) playerStats[pid] = groups;
+  }
   const w = c.weather || null;
   return {
     potm: mf.playerOfTheMatch ? { id: mf.playerOfTheMatch.id, name: mf.playerOfTheMatch.name?.fullName, rating: mf.playerOfTheMatch.rating?.num } : null,
@@ -819,6 +842,7 @@ function trimMatch(j) {
         reds: rstat('redCards')?.value ?? null, penalties: rstat('penalties')?.value ?? null } : null,
     },
     weather: w && typeof w.temperature === 'number' ? { temp: w.temperature, desc: w.description || null, humidity: w.relativeHumidity ?? null, wind: w.windSpeed ?? null } : null,
+    playerStats,
   };
 }
 

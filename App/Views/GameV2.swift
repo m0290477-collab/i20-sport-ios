@@ -122,6 +122,62 @@ struct StatGroupsCard: View {
     }
 }
 
+/// Soccer gaps #1: every player's full match stat sheet (groups as the data sends them), one team at a
+/// time; a row expands in place. Players without a sheet (unused subs on some feeds) are left out.
+struct PlayerStatsCard: View {
+    let game: Game
+    let mc: MatchCenterData
+    let homeColor: Color
+    let awayColor: Color
+    @State private var showHome = true
+    @State private var open: String?
+    var body: some View {
+        let side = showHome ? mc.home : mc.away
+        let color = showHome ? homeColor : awayColor
+        let players = ((side?.starters ?? []) + (side?.subs ?? [])).filter { !(mc.playerStats[$0.id] ?? []).isEmpty }
+        VStack(alignment: .leading, spacing: 10.5) {
+            V2CardHeader(symbol: "person.text.rectangle", tint: DS.mint, title: L.s("Player stats"))
+            Segmented(items: game.homeFirst ? [true, false] : [false, true], selection: $showHome) { isHome in
+                isHome ? (game.home?.abbreviation ?? "") : (game.away?.abbreviation ?? "")
+            }
+            ForEach(players) { p in
+                Button { withAnimation(Theme.ease) { open = open == p.id ? nil : p.id } } label: {
+                    HStack(spacing: 9) {
+                        PlayerFaceAsync(name: p.name, number: p.number, color: color, size: 30.5, photoId: p.id)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(p.name).font(.rounded(15, .bold)).lineLimit(1)
+                            if let pos = p.pos { Text(SlotPicker.position(pos)).font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary).lineLimit(1) }
+                        }
+                        Spacer(minLength: 6)
+                        if let r = p.rating { RatingBadge(rating: r, star: p.name == mc.potmName).scaleEffect(1.3) }
+                        I20Icon(open == p.id ? "chevron.up" : "chevron.down", size: 10.5, weight: .bold).foregroundStyle(Theme.tertiary)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                if open == p.id, let groups = mc.playerStats[p.id] {
+                    ForEach(groups) { g in
+                        VStack(alignment: .leading, spacing: 5.5) {
+                            Text(L.s(g.title)).font(.rounded(12, .heavy)).foregroundStyle(Theme.tertiary).textCase(.uppercase)
+                            ForEach(g.rows) { r in
+                                HStack(spacing: 9) {
+                                    Text(L.s(r.label)).font(.rounded(14, .medium)).foregroundStyle(Theme.secondary).lineLimit(1)
+                                    Spacer(minLength: 6)
+                                    Text(r.value).font(.num(14.5, .bold)).monospacedDigit().lineLimit(1)
+                                }
+                            }
+                        }
+                        .padding(.leading, 39.5)
+                    }
+                }
+                Rectangle().fill(Theme.hairline).frame(height: 1)
+            }
+        }
+        .environment(\.layoutDirection, .leftToRight)
+        .card()
+    }
+}
+
 // MARK: - Event list
 
 struct EventsListCard: View {
