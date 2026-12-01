@@ -168,7 +168,8 @@ public struct UserPrefs: Codable, Equatable, Sendable {
              liveActivityTeams, liveActivityLeagues, goalHaptics, onboarded,
              matchAlerts, alertKinds, secondHalfKindAdded, restSportsKindsAdded, tennisSetKindAdded, quietHours, quietStart, quietEnd, onlyTeams, alertSubs, mutedTeams,
              leagueOrder, menuHidden, followedPlayers, playerAlertKinds, matchDay, onboardingVersion, soundMode,
-             lineupAlerts, kickoffReminder, newsAlerts, videoAlerts, mediaAlerts, mutedLeagues, mutedPlayers, notifOnboarded
+             lineupAlerts, kickoffReminder, newsAlerts, videoAlerts, mediaAlerts, mutedLeagues, mutedPlayers, notifOnboarded,
+             dismissedTips, alertSounds, inAppSounds
     }
 
     /// Tolerant decoding: a field added in a later version never wipes the user's follows.
