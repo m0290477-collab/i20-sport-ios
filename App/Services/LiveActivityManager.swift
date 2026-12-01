@@ -126,8 +126,13 @@ final class LiveActivityManager {
     /// and auto-starts games of teams/leagues the user switched on in Settings.
     func sync(with games: [Game], store: DataStore) {
         let prefs = store.prefs
+        // Build 29 (hang hunt #2 item 12): one read of the running activities per sync (was one per game, up to 300
+        // games a board), and nothing at all when no activity runs and none may auto-start.
+        let running = Dictionary(Activity<GameActivityAttributes>.activities.map { ($0.attributes.gameId, $0) }, uniquingKeysWith: { a, _ in a })
+        let canAuto = Self.userStartedOnce && (!prefs.liveActivityLeagues.isEmpty || !prefs.liveActivityTeams.isEmpty)
+        guard !running.isEmpty || canAuto else { return }
         for g in games {
-            if let a = activity(for: g.id) {
+            if let a = running[g.id] {
                 let st = state(for: g, hidden: store.scoreHidden(g), lastPlay: store.details[g.id]?.plays.first(where: { !$0.text.isEmpty }))
                 guard st.awayScore != lastState[g.id]?.awayScore || st.homeScore != lastState[g.id]?.homeScore
                         || st.status != lastState[g.id]?.status || st.hidden != lastState[g.id]?.hidden
@@ -142,6 +147,7 @@ final class LiveActivityManager {
                     }
                 }
             } else {
+                guard canAuto, g.state != .post else { continue }
                 let auto = prefs.liveActivityLeagues.contains(g.leagueKey)
                     || g.competitors.contains { prefs.liveActivityTeams.contains(g.leagueKey + "#" + $0.id) }
                 // Never start on our own before the user has tapped a Live Activity button once (that tap is where

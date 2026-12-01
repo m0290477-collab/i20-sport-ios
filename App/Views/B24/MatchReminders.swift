@@ -23,9 +23,20 @@ enum MatchReminders {
         var body: String
     }
 
+    /// Build 29 (hang hunt #2 item 11): decoded once and kept in memory; a write updates memory and disk.
+    private static var memo: [String: Entry]?
     static var all: [String: Entry] {
-        get { (try? JSONDecoder().decode([String: Entry].self, from: UserDefaults.standard.data(forKey: key) ?? Data())) ?? [:] }
-        set { UserDefaults.standard.set(try? JSONEncoder().encode(newValue), forKey: key) }
+        get {
+            if let memo { return memo }
+            let d = (try? JSONDecoder().decode([String: Entry].self, from: UserDefaults.standard.data(forKey: key) ?? Data())) ?? [:]
+            memo = d
+            return d
+        }
+        set {
+            guard newValue != memo else { return }
+            memo = newValue
+            UserDefaults.standard.set(try? JSONEncoder().encode(newValue), forKey: key)
+        }
     }
 
     static func minutes(_ g: Game) -> Set<Int> { Set(all[g.id]?.minutes ?? []) }
