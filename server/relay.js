@@ -173,6 +173,11 @@ function snapOf(u) {
     score: comp.map(num), ids: comp.map((x) => String(x.id || x.team?.id || '')),
     sets: comp.map((x) => (x.linescores || []).length),
     leader: (comp.find((x) => x.order === 1) || {}).id || null,
+    // Rest-gaps: cricket wickets per side (the score string "153/9" first, else the innings linescores)
+    // and rugby tries per side from the header details the poller already downloads.
+    wkts: comp.map((x) => { const m = /(\d+)\/(\d+)/.exec(String(x.score?.displayValue ?? x.score ?? '')); if (m) return +m[2];
+      return (x.linescores || []).reduce((a, l) => Math.max(a, +l.wickets || 0), 0); }),
+    tries: comp.map((x) => (c.details || []).filter((d) => (d.type?.text || '') === 'try' && String(d.team?.id ?? '') === String(x.id || x.team?.id || '')).length),
     reds: (c.details || []).filter((d) => d.redCard).length,
     vars: (c.details || []).filter((d) => /VAR|offside/i.test(d.type?.text || '')).length,
     lpId: lp?.id || null, lpType: lp?.type?.text || '', lpText: lp?.text || '',
@@ -192,6 +197,13 @@ const KINDS = {
   hockey: ['goal', 'final'],
   baseball: ['hr', 'close', 'final'],
   tennis: ['match'],
+  golf: ['start', 'finish'],
+  cricket: ['start', 'wicket', 'milestone', 'final'],
+  rugby: ['start', 'try', 'final'],
+  'rugby-league': ['start', 'try', 'final'],
+  'australian-football': ['start', 'goal', 'behind', 'final'],
+  lacrosse: ['start', 'goal', 'final'],
+  volleyball: ['start', 'final'],
   racing: ['start', 'finish'],
   mma: ['start', 'result'],
   boxing: ['start', 'result'],
@@ -289,6 +301,49 @@ function unitEvents(sport, p, n, flags, c) {
       break;
     case 'tennis':
       if (ended && n.winner) out.push(['match']);
+      break;
+    case 'golf':
+      if (started) out.push(['start']);
+      if (ended) out.push(['finish']);
+      break;
+    case 'cricket': {
+      if (started) out.push(['start']);
+      // One event per wicket in the delta (meta.count = the running wicket count, so a multi-wicket
+      // poll keeps separate banners, the B3 pattern) and one per 50-run milestone a side crosses.
+      for (let i = 0; i < n.score.length; i++) {
+        for (let k = (p.wkts[i] || 0) + 1; k <= (n.wkts[i] || 0); k++) out.push(['wicket', i, { count: k, after: [...n.score] }]);
+        for (let m = Math.floor((p.score[i] || 0) / 50) + 1; m <= Math.floor((n.score[i] || 0) / 50); m++) out.push(['milestone', i, { after: [...n.score] }]);
+      }
+      if (ended) out.push(['final']);
+      else if (p.state === 'pre' && n.state === 'post' && !/POSTPONED|CANCEL/.test(n.name)) out.push(['final']);
+      break;
+    }
+    case 'rugby': case 'rugby-league': {
+      if (started) out.push(['start']);
+      for (let i = 0; i < n.score.length; i++) for (let k = (p.tries[i] || 0) + 1; k <= (n.tries[i] || 0); k++) out.push(['try', i, { count: k, after: [...n.score] }]);
+      if (ended) out.push(['final']);
+      break;
+    }
+    case 'australian-football': {
+      if (started) out.push(['start']);
+      // Scores are points totals: decompose a side's delta greedily (a goal is 6, a behind is 1) —
+      // the only honest read of a points-only feed.
+      for (let i = 0; i < n.score.length; i++) {
+        let d = up[i]; const run = [...p.score];
+        while (d >= 6) { run[i] += 6; out.push(['goal', i, { after: [...run] }]); d -= 6; }
+        while (d >= 1) { run[i] += 1; out.push(['behind', i, { after: [...run] }]); d -= 1; }
+      }
+      if (ended) out.push(['final']);
+      break;
+    }
+    case 'lacrosse':
+      if (started) out.push(['start']);
+      if (n.state === 'in') out.push(...goalEvents(p, n, c, false));
+      if (ended) out.push(['final']);
+      break;
+    case 'volleyball':
+      if (started) out.push(['start']);
+      if (ended) out.push(['final']);
       break;
     case 'racing':
       if (started) out.push(['start']);
@@ -445,9 +500,11 @@ function soundFor(d, key, fixed) {
 }
 const TITLE = {
   en: { goal: 'GOAL', red: 'RED CARD', var: 'VAR', kickoff: 'KICK-OFF', halftime: 'HALF-TIME', secondhalf: 'SECOND HALF', fulltime: 'FULL-TIME', start: 'UNDERWAY', lead: 'LEAD CHANGE',
-    close: 'CLOSE GAME', final: 'FINAL', td: 'TOUCHDOWN', fg: 'FIELD GOAL', turnover: 'TURNOVER', hr: 'HOME RUN', match: 'MATCH WON', finish: 'FINISH', result: 'RESULT' },
+    close: 'CLOSE GAME', final: 'FINAL', td: 'TOUCHDOWN', fg: 'FIELD GOAL', turnover: 'TURNOVER', hr: 'HOME RUN', match: 'MATCH WON', finish: 'FINISH', result: 'RESULT',
+    wicket: 'WICKET', milestone: 'MILESTONE', try: 'TRY', behind: 'BEHIND' },
   ar: { goal: 'هدف', red: 'بطاقة حمراء', var: 'فار', kickoff: 'انطلاق المباراة', halftime: 'نهاية الشوط الأول', secondhalf: 'بداية الشوط الثاني', fulltime: 'نهاية المباراة', start: 'بدأت', lead: 'تغيّر المتقدّم',
-    close: 'مباراة متقاربة', final: 'النهاية', td: 'تاتش داون', fg: 'فيلد غول', turnover: 'فقدان الكرة', hr: 'هوم رن', match: 'فوز بالمباراة', finish: 'خط النهاية', result: 'النتيجة' },
+    close: 'مباراة متقاربة', final: 'النهاية', td: 'تاتش داون', fg: 'فيلد غول', turnover: 'فقدان الكرة', hr: 'هوم رن', match: 'فوز بالمباراة', finish: 'خط النهاية', result: 'النتيجة',
+    wicket: 'ويكيت', milestone: 'محطة نقاط', try: 'محاولة', behind: 'خلفية' },
 };
 const I18N = require('./b24i18n'); Object.assign(TITLE, I18N.TITLE_EXTRA);
 function nameOf(x) { return x?.team?.shortDisplayName || x?.team?.displayName || x?.athlete?.shortName || x?.athlete?.displayName || ''; }
