@@ -59,6 +59,20 @@ final class DataStore {
             guard prefs != oldValue else { return }
             prefs.save()
             L.language = prefs.language.resolved
+            scheduleWidgetReload()
+        }
+    }
+
+    /// Perf-rocket5: a burst of prefs changes (following several teams in Customize, alert edits) used to
+    /// reload every widget timeline per change, and each reload re-runs the extension's per-league fetches.
+    /// Debounced to one reload once the burst settles (the MatchAlerts.scheduleSync pattern); widgets refresh
+    /// on 5–30 min cadences, so the short delay is invisible. Background refresh still reloads at once.
+    @ObservationIgnored private var widgetReloadTask: Task<Void, Never>?
+    private func scheduleWidgetReload() {
+        widgetReloadTask?.cancel()
+        widgetReloadTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1.2))
+            guard !Task.isCancelled else { return }
             WidgetCenter.shared.reloadAllTimelines()
         }
     }
