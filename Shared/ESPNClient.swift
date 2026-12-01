@@ -1305,21 +1305,21 @@ public struct ESPNClient: Sendable {
                 }
                 if let ex = card["extras"].string { rows.append(BoxScoreRow(id: "cex\(n)", name: "Extras", values: [ex, "", "", "", "", ""])) }
                 if card["runs"].int != nil { rows.append(BoxScoreRow(id: "ctot\(n)", name: "Total", values: ["", ns(card["runs"]), "", "", "", ""])) }
-                tables.append(BoxScoreTable(id: "cbat\(n)", teamId: bat, title: "Batting · Innings \(n)", labels: ["Out", "R", "B", "4s", "6s", "SR"], rows: rows))
+                tables.append(BoxScoreTable(teamId: bat, title: "Batting · Innings \(n)", labels: ["Out", "R", "B", "4s", "6s", "SR"], rows: rows))
             case 12:
                 coveredBowl.insert(n)
                 let rows: [BoxScoreRow] = card["playerDetails"].array.map { pd in
                     BoxScoreRow(id: pd["playerID"].string ?? ns(pd["playerName"]), name: pd["playerName"].string ?? "",
                                 values: [ns(pd["overs"]), ns(pd["maidens"]), ns(pd["conceded"]), ns(pd["wickets"]), ns(pd["economyRate"])])
                 }
-                tables.append(BoxScoreTable(id: "cbowl\(n)", teamId: other, title: "Bowling · Innings \(n)", labels: ["O", "M", "R", "W", "Econ"], rows: rows))
+                tables.append(BoxScoreTable(teamId: other, title: "Bowling · Innings \(n)", labels: ["O", "M", "R", "W", "Econ"], rows: rows))
             case 13:
                 let rows: [BoxScoreRow] = card["playerDetails"].array.map { pd in
                     BoxScoreRow(id: "cp\(n)-\(pd["partnershipWicketName"].string ?? "")",
                                 name: "\(pd["partnershipWicketName"].string ?? "") wicket",
                                 values: ["\(pd["player1Name"].string ?? "") \(ns(pd["player1Runs"])) · \(pd["player2Name"].string ?? "") \(ns(pd["player2Runs"]))", ns(pd["partnershipRuns"]), ns(pd["partnershipOvers"])])
                 }
-                if !rows.isEmpty { tables.append(BoxScoreTable(id: "cpart\(n)", teamId: bat, title: "Partnerships · Innings \(n)", labels: ["Pair", "Runs", "Ov"], rows: rows)) }
+                if !rows.isEmpty { tables.append(BoxScoreTable(teamId: bat, title: "Partnerships · Innings \(n)", labels: ["Pair", "Runs", "Ov"], rows: rows)) }
             default: break
             }
         }
@@ -1350,11 +1350,11 @@ public struct ESPNClient: Sendable {
             for (n, rows) in batRows where !coveredBat.contains(n) {
                 let hasCtrl = rows.contains { ctrl[$0.id] != nil }
                 let rows2 = rows.map { r in BoxScoreRow(id: r.id, name: r.name, values: hasCtrl ? r.values + [ctrl[r.id] ?? "–"] : r.values, headshotURL: r.headshotURL) }
-                tables.append(BoxScoreTable(id: "rbat\(n)-\(tid)", teamId: tid, title: "Batting · Innings \(n)",
+                tables.append(BoxScoreTable(teamId: tid, title: "Batting · Innings \(n)",
                                             labels: ["R", "B", "4s", "6s", "SR"] + (hasCtrl ? ["Ctrl %"] : []), rows: rows2))
             }
             for (n, rows) in bowlRows where !coveredBowl.contains(n) {
-                tables.append(BoxScoreTable(id: "rbowl\(n)-\(tid)", teamId: tid, title: "Bowling · Innings \(n)", labels: ["O", "M", "R", "W", "Econ"], rows: rows))
+                tables.append(BoxScoreTable(teamId: tid, title: "Bowling · Innings \(n)", labels: ["O", "M", "R", "W", "Econ"], rows: rows))
             }
         }
         if !tables.isEmpty { detail.boxScore = tables }
