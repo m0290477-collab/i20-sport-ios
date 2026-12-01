@@ -1998,6 +1998,16 @@ struct PlaysTab: View {
                         Text(st == "PP" ? L.s("Power play") : L.s("Short-handed")).font(.rounded(12, .bold)).foregroundStyle(Theme.gold)
                     }
                     if let pen = p.penalty { Text(pen).font(.rounded(12.5, .medium)).foregroundStyle(Theme.live) }
+                    if let parts = p.parts, !parts.isEmpty, game.sport == .hockey {
+                        Text(parts.map { part in
+                            switch part.role {
+                            case "scorer": return part.name
+                            case "assister": return "A: " + part.name
+                            case "saver", "goalie": return "Save: " + part.name
+                            default: return part.name
+                            }
+                        }.joined(separator: " · ")).font(.rounded(12.5, .medium)).foregroundStyle(Theme.tertiary).lineLimit(2)
+                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
