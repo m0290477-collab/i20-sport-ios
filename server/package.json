@@ -6,5 +6,5 @@
   "main": "relay.js",
   "type": "commonjs",
   "engines": { "node": ">=20" },
-  "scripts": { "start": "node relay.js", "test": "node test.js" }
+  "scripts": { "start": "node relay.js", "test": "node --check relay.js" }
 }

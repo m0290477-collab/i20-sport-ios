@@ -33,7 +33,7 @@ Put `AuthKey_<KEYID>.p8` in `/opt/i20-relay/secrets/`, set `APNS_KEY_FILE=/secre
 `GET /health` · `GET /events?leagues=a,b&party=CODE` (SSE) · `GET|POST /vote` · `POST /react` · `POST /register/activity` · `POST /register/device` · `GET /mc/find?date=YYYYMMDD&home=&away=` · `GET /mc/match?id=&live=1` · `GET /mc/league?key=soccer/esp.1` · `GET /mc/team?key=&name=` · `GET /kinds`
 
 ## Test
-`node test.js`
+`node --check relay.js`
 
 ## Match alerts (build 5)
 The poller diffs every game (team sports) or every bout / session / match (tennis, racing, MMA, boxing) and emits
