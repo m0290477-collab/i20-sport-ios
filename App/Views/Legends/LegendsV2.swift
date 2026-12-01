@@ -1097,8 +1097,7 @@ struct CountUpText: View {
     }
     private var text: String {
         guard let v = shown else { return stat.display }
-        let f = NumberFormatter(); f.numberStyle = .decimal; f.locale = L.language.locale; f.maximumFractionDigits = 0
-        return f.string(from: NSNumber(value: v)) ?? "\(Int(v))"
+        return LegendNum.decimal(L.language.locale).string(from: NSNumber(value: v)) ?? "\(Int(v))"
     }
 }
 
@@ -1665,7 +1664,7 @@ struct LegendsQuizView: View {
     }
 
     static func format(_ v: Double) -> String {
-        if v == v.rounded() { let f = NumberFormatter(); f.numberStyle = .decimal; f.locale = L.language.locale; return f.string(from: NSNumber(value: v)) ?? "\(Int(v))" }
+        if v == v.rounded() { return LegendNum.decimal(L.language.locale).string(from: NSNumber(value: v)) ?? "\(Int(v))" }
         return String(format: v < 1 ? "%.3f" : "%.1f", v)
     }
 }

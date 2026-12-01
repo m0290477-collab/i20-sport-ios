@@ -181,10 +181,34 @@ struct CreditsView: View {
 
 /// "1987-06-24" → "24 June 1987" in the app language.
 enum LegendDate {
+    // Perf-rocket4: shared formatters (the MCDate pattern — set up once, never mutated after). This helper
+    // allocated two DateFormatters per call. The display formatter is keyed by locale, so a language switch
+    // still formats in the new language.
+    nonisolated(unsafe) private static let isoDay: DateFormatter = {
+        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.locale = Locale(identifier: "en_US_POSIX"); return f
+    }()
+    nonisolated(unsafe) private static var prettyByLocale: [String: DateFormatter] = [:]
+    private static func prettyFmt(_ locale: Locale) -> DateFormatter {
+        if let f = prettyByLocale[locale.identifier] { return f }
+        let f = DateFormatter(); f.locale = locale; f.setLocalizedDateFormatFromTemplate("d MMMM yyyy")
+        prettyByLocale[locale.identifier] = f
+        return f
+    }
     static func pretty(_ iso: String) -> String {
-        let p = DateFormatter(); p.dateFormat = "yyyy-MM-dd"; p.locale = Locale(identifier: "en_US_POSIX")
-        guard let d = p.date(from: iso) else { return iso }
-        let f = DateFormatter(); f.locale = L.language.locale; f.setLocalizedDateFormatFromTemplate("d MMMM yyyy")
-        return f.string(from: d)
+        guard let d = isoDay.date(from: iso) else { return iso }
+        return prettyFmt(L.language.locale).string(from: d)
+    }
+}
+
+/// Perf-rocket4: one shared decimal NumberFormatter per app locale (same pattern as LegendDate above).
+/// CountUpText.text allocated one per access — on every step of its count-up animation — and the quiz
+/// answer formatter did the same per call. Integral values format identically with maximumFractionDigits 0.
+enum LegendNum {
+    nonisolated(unsafe) private static var byLocale: [String: NumberFormatter] = [:]
+    static func decimal(_ locale: Locale) -> NumberFormatter {
+        if let f = byLocale[locale.identifier] { return f }
+        let f = NumberFormatter(); f.numberStyle = .decimal; f.locale = locale; f.maximumFractionDigits = 0
+        byLocale[locale.identifier] = f
+        return f
     }
 }
