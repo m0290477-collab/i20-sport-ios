@@ -1,7 +1,14 @@
 import SwiftUI
 
 /// The core three-column game row: team · score | status | score · team.
-struct GameRow: View {
+struct GameRow: View, Equatable {
+    // Narrowing step B (mirrors H3GameRow's gate): == covers every VALUE input — the game itself and the two
+    // display flags. Everything else the body reads is an @Observable read taken inside the body (store's
+    // scoreHidden/revealed, prefs' follow state, LiveExtrasStore's extras), which invalidates this row's own
+    // node directly when it changes, so a parent-driven skip can never serve it stale.
+    nonisolated static func == (a: GameRow, b: GameRow) -> Bool {
+        MainActor.assumeIsolated { a.game == b.game && a.showLeagueLabel == b.showLeagueLabel && a.hideNote == b.hideNote }
+    }
     @Environment(DataStore.self) private var store
     let game: Game
     var showLeagueLabel: Bool = false

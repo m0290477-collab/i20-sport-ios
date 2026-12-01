@@ -118,7 +118,7 @@ struct SearchView: View {
                         Text(L.s("Games")).font(.rounded(18, .heavy))
                         VStack(spacing: 0) {
                             ForEach(gameResults) { g in
-                                Button { router.open(gameResults, at: g) } label: { GameRow(game: g, showLeagueLabel: true) }.buttonStyle(.plain)
+                                Button { router.open(gameResults, at: g) } label: { GameRow(game: g, showLeagueLabel: true).equatable() }.buttonStyle(.plain)
                                 Divider().overlay(Theme.hairline)
                             }
                         }

@@ -292,7 +292,7 @@ struct BracketView: View {
                     ScrollView {
                         LazyVStack(spacing: 9) {
                             ForEach(rounds[selected].1) { g in
-                                Button { router.open(rounds[selected].1, at: g) } label: { GameRow(game: g).card(padding: 10) }
+                                Button { router.open(rounds[selected].1, at: g) } label: { GameRow(game: g).equatable().card(padding: 10) }
                                     .buttonStyle(.plain)
                             }
                         }

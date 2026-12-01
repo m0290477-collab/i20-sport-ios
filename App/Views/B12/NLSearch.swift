@@ -247,7 +247,7 @@ struct NLSearchResults: View {
                     if !games.isEmpty {
                         VStack(spacing: 0) {
                             ForEach(games) { g in
-                                Button { router.open(games, at: g) } label: { GameRow(game: g, showLeagueLabel: true) }.buttonStyle(.plain)
+                                Button { router.open(games, at: g) } label: { GameRow(game: g, showLeagueLabel: true).equatable() }.buttonStyle(.plain)
                                 Divider().overlay(Theme.hairline)
                             }
                         }

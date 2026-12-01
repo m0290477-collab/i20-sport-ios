@@ -435,7 +435,7 @@ struct ScoreboardPage: View {
     private func rows(_ games: [Game], showLeague: Bool) -> some View {
         if games.count > 8, games.allSatisfy({ $0.sport == .tennis }) {
             TennisGroupedList(games: games) { g, group in
-                Button { Haptics.select(); router.open(group, at: g) } label: { GameRow(game: g, showLeagueLabel: showLeague) }
+                Button { Haptics.select(); router.open(group, at: g) } label: { GameRow(game: g, showLeagueLabel: showLeague).equatable() }
                     .buttonStyle(PressableRowStyle())
                     .id("row-" + g.id)
             }
@@ -502,7 +502,7 @@ struct ScoreboardPage: View {
         } else if g.sport == .racing, g.competitors.count > 2 {
             H3GridBlock(game: g)
         } else {
-            GameRow(game: g, showLeagueLabel: showLeague).padding(.horizontal, 16.5)
+            GameRow(game: g, showLeagueLabel: showLeague).equatable().padding(.horizontal, 16.5)
         }
     }
 
@@ -711,7 +711,7 @@ struct NextFixtures: View {
                     Button { Haptics.select(); router.open(games, at: g) } label: {
                         VStack(spacing: 0) {
                             Text(GameText.shortDate(g.date)).font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary)
-                            GameRow(game: g, showLeagueLabel: true)
+                            GameRow(game: g, showLeagueLabel: true).equatable()
                         }
                     }
                     .buttonStyle(PressableRowStyle())

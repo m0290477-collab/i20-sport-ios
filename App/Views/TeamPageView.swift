@@ -404,7 +404,7 @@ struct TeamPageView: View {
                                 if let c = g.competition, g.leagueKey != ref.leagueKey { CompetitionChip(name: c) }
                             }
                             .padding(.top, 9)
-                            GameRow(game: g)
+                            GameRow(game: g).equatable()
                         }
                         .contentShape(Rectangle())
                     }

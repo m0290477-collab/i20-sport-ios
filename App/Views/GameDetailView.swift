@@ -2021,7 +2021,7 @@ struct SeriesTab: View {
             if let s = detail?.seriesSummary { Text(s).font(.rounded(18, .heavy)) }
             Text(L.s("Previous Matches")).font(.rounded(15, .semibold)).foregroundStyle(Theme.secondary)
             ForEach(detail?.previousMeetings ?? []) { m in
-                NavigationLink(value: m) { GameRow(game: m) }.buttonStyle(.plain)
+                NavigationLink(value: m) { GameRow(game: m).equatable() }.buttonStyle(.plain)
                 Divider().overlay(Theme.hairline)
             }
             StandingsSection(leagueKey: game.leagueKey, highlight: Set(game.competitors.map(\.id)), pushTeams: true)
