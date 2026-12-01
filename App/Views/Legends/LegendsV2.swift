@@ -493,39 +493,6 @@ struct TodayCover: View {
     }
 }
 
-/// One legend in a sport section: portrait, epithet, name, flag · era, main teams, one line of context.
-struct LegendListCard: View {
-    let legend: Legend
-    var rank: Int? = nil
-    var body: some View {
-        HStack(spacing: 12.5) {
-            if let rank {
-                Text("\(rank)").font(.serif(20)).foregroundStyle(rank <= 3 ? HOF.gold : Theme.secondary).frame(width: 23.5)
-            }
-            GradedPortrait(legend: legend, corner: 16).frame(width: 70.5, height: 88.5)
-            VStack(alignment: .leading, spacing: 3.5) {
-                if let e = legend.epithet { Text(e.uppercased()).font(.rounded(11, .heavy)).kerning(L.isArabic ? 0 : 1).foregroundStyle(HOF.gold).lineLimit(1) }
-                Text(legend.name).font(.serif(19)).lineLimit(1).minimumScaleFactor(0.8)
-                HStack(spacing: 5.5) {
-                    FlagView(url: legend.flagURL, height: 10)
-                    Text([legend.countryName, legend.eraText].compactMap { $0 }.joined(separator: " · "))
-                        .font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary).lineLimit(1)
-                }
-                if !legend.mainTeams.isEmpty {
-                    Text(legend.mainTeams.joined(separator: " · ")).font(.rounded(12, .semibold)).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
-                }
-                Text(LegendText.firstSentence(legend.bio)).font(.rounded(12, .medium)).foregroundStyle(Theme.tertiary).lineLimit(2)
-            }
-            Spacer(minLength: 0)
-            I20Icon("chevron.forward", size: 12.0, weight: .heavy).foregroundStyle(Theme.tertiary)
-        }
-        .padding(9)
-        .background(RoundedRectangle(cornerRadius: 19.5, style: .continuous).fill(DS.s1))
-        .overlay(RoundedRectangle(cornerRadius: 19.5, style: .continuous).strokeBorder(Theme.cardStroke))
-        .contentShape(Rectangle())
-    }
-}
-
 enum LegendText {
     static func firstSentence(_ s: String) -> String {
         if let r = s.range(of: ". ") { return String(s[..<r.lowerBound]) + "." }
@@ -1805,27 +1772,6 @@ struct LegendSourceLine: View {
         .buttonStyle(.plain)
         .accessibilityLabel(prefix + list.sourceLine)
         .accessibilityHint(list.article)
-    }
-}
-
-/// Build 25: one published list — its source line, its note, then the legends in the article's order (ties share a
-/// rank). Build 26: shown as a cover rail; a cover opens the list as stories (`onPick` is kept for callers that
-/// want a profile instead).
-struct LegendListBlock: View {
-    let list: LegendList
-    var limit: Int = 10
-    var onPick: ((Legend) -> Void)? = nil
-    @Environment(LegendsStore.self) private var store
-    @State private var story: LegendStory?
-    var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            LegendSourceLine(list: list)
-            if let n = list.noteEn, !L.isArabic { Text(n).font(.rounded(11.5, .medium)).foregroundStyle(Theme.tertiary).fixedSize(horizontal: false, vertical: true) }
-            LegendCoverRail(list: list, limit: max(limit, 10)) { i in
-                if let onPick, let m = store.members(list)[safe: i] { onPick(m.0) } else { story = store.story(for: list, start: i) }
-            }
-        }
-        .legendStory($story)
     }
 }
 
