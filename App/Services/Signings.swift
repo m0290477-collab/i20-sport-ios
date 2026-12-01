@@ -146,10 +146,15 @@ final class Signings {
         FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("i20-sign-" + k.replacingOccurrences(of: "/", with: "_") + ".json")
     }
-    func cachedTeam(_ leagueKey: String, teamId: String) -> [Signing]? {
+    func cachedTeam(_ leagueKey: String, teamId: String) async -> [Signing]? {
         let k = leagueKey + "#" + teamId
         if let hit = teamCache[k] { return hit }
-        guard let d = try? Data(contentsOf: teamFile(k)), let list = try? JSONDecoder().decode([Signing].self, from: d) else { return nil }
+        // Perf-rocket3: the disk read runs off the main actor (this type is @MainActor and the only caller
+        // is a view task — the same fix load() got in perf-rocket2). The decode stays here; the file is
+        // one club's 30-day list.
+        let f = teamFile(k)
+        guard let d = await Task.detached(priority: .utility) { try? Data(contentsOf: f) }.value,
+              let list = try? JSONDecoder().decode([Signing].self, from: d) else { return nil }
         teamCache[k] = list
         return list
     }
@@ -268,7 +273,7 @@ struct TeamSigningsCard: View {
         }
         .card(padding: 14)
         .task(id: Signings.shared.version) {
-            if items == nil, let cached = Signings.shared.cachedTeam(leagueKey, teamId: teamId) { items = cached }
+            if items == nil, let cached = await Signings.shared.cachedTeam(leagueKey, teamId: teamId) { items = cached }
             if let list = await Signings.shared.team(leagueKey, teamId: teamId, name: teamName) { items = list }
             else if items == nil { items = [] }
         }
