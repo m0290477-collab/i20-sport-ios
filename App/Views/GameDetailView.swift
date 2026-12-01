@@ -19,6 +19,13 @@ struct GameSheet: View {
     @State private var live: Set<String>
     @State private var idle = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Stutter fix (item 1): false while the card slides up. Until then the page on show is the light shell
+    /// (`GameCardPeek`: same header geometry, no data loads, no timers) and the day strip waits; the full page and
+    /// its data fetch start once the slide has finished.
+    @State private var opened = false
+    /// Item 2 / 5: the card's pull-to-close offset and its open / close slide, shared with the page without
+    /// re-evaluating the pager on every frame.
+    @State private var motion = CardMotion()
 
     init(context: GameSheetContext) {
         self.context = context
@@ -46,7 +53,19 @@ struct GameSheet: View {
         return GameText.shortDate(g.date)
     }
 
-    private struct SettleKey: Equatable { let pos: String?; let idle: Bool }
+    private struct SettleKey: Equatable { let pos: String?; let idle: Bool; let opened: Bool }
+
+    /// The open slide is over: the full page builds (one frame, no animation) and the held list updates land.
+    private func finishOpening() {
+        guard !opened else { return }
+        var t = Transaction(); t.disablesAnimations = true
+        withTransaction(t) { opened = true }
+        motion.opening = false
+        DataStore.shared.endBoardHold()
+        DataStore.shared.showLeagues(Array(Set(games.map(\.leagueKey))))
+        shownLeagues = true
+    }
+    @State private var shownLeagues = false
 
     var body: some View { PerfHooks.body("gamesheet") { bodyCore } }
 
@@ -78,6 +97,9 @@ struct GameSheet: View {
                 .layoutPriority(2)
                 .zIndex(1)
                 .transaction { $0.animation = nil }
+                // Item 1: the day strip (a second "Today / Yesterday" over the list's own) keeps its space but is not
+                // drawn while the card slides, so the slide never shows two stacked day headers.
+                .modifier(DayStripGate(motion: motion, opened: opened))
                 SheetNav {
                     GeometryReader { pg in
                         ScrollViewReader { proxy in
@@ -112,9 +134,15 @@ struct GameSheet: View {
             .background(DS.ink.ignoresSafeArea())
         }
         .background(DS.ink.ignoresSafeArea())
+        .environment(\.i20CardMotion, motion)
+        .background(PresentationEndProbe { finishOpening() }.frame(width: 0, height: 0).allowsHitTesting(false))
         .onAppear {
             TipsCenter.shared.inGameCard = true; if TipsCenter.shared.showing != nil { TipsCenter.shared.showing = nil }
-            DataStore.shared.showLeagues(Array(Set(games.map(\.leagueKey))))
+        }
+        .task {
+            // Safety net: whatever the probe saw, the full page never waits more than 0.7 s.
+            try? await Task.sleep(for: .milliseconds(700))
+            finishOpening()
         }
         #if DEBUG
         .onReceive(NotificationCenter.default.publisher(for: .perfPage)) { _ in
@@ -142,12 +170,13 @@ struct GameSheet: View {
         #endif
         .onDisappear {
             TipsCenter.shared.inGameCard = false
-            DataStore.shared.hideLeagues(Array(Set(games.map(\.leagueKey))))
+            if shownLeagues { DataStore.shared.hideLeagues(Array(Set(games.map(\.leagueKey)))); shownLeagues = false }
         }
-        .task(id: SettleKey(pos: pos, idle: idle)) {
+        .task(id: SettleKey(pos: pos, idle: idle, opened: opened)) {
             // Only at rest: the page on show becomes current, then (a frame later) its neighbours build. A swipe that
             // starts cancels this before anything changes.
-            guard idle else { return }
+            // Item 1: nothing is promoted, built or read ahead while the card is still sliding up.
+            guard idle, opened else { return }
             let p = pos ?? settled
             guard let ci = games.firstIndex(where: { $0.id == p }) else { return }
             var t = Transaction(); t.disablesAnimations = true
@@ -213,7 +242,7 @@ struct GameSheet: View {
     @ViewBuilder
     private func page(_ g: Game, bottom: CGFloat) -> some View {
         Group {
-            if live.contains(g.id) {
+            if opened, live.contains(g.id) {
                 GameDetailView(game: g, isCurrent: g.id == settled, topInset: 0, bottomInset: bottom, card: true)
                     .environment(\.i20PageCurrent, g.id == settled)
             } else {
@@ -222,7 +251,92 @@ struct GameSheet: View {
         }
         .background(GameCardBackground(game: g))
         .clipShape(UnevenRoundedRectangle(topLeadingRadius: 34, bottomLeadingRadius: 0, bottomTrailingRadius: 0, topTrailingRadius: 34, style: .continuous))
+        // Item 2: the pull-to-close moves the whole card — its colour background and rounded corners with it — so
+        // the page never slides over a background left standing behind it.
+        .modifier(CardPullOffset(motion: motion, on: g.id == settled))
         .padding(.horizontal, 7.5)
+    }
+}
+
+/// Stutter fix: the game card's motion, shared by the pager and its page without re-evaluating either per frame.
+/// `pull` is the pull-to-close offset; `opening` / `closing` cover the cover's own slide.
+@MainActor @Observable final class CardMotion {
+    var pull: CGFloat = 0
+    /// Flips only when a pull starts or ends (readers of `moving` are not re-evaluated on every pull frame).
+    var pulling = false
+    var opening = true
+    var closing = false
+    /// True while the card is moving (slide in, slide out or pulled): translucent surfaces draw a static fill.
+    var moving: Bool { opening || closing || pulling }
+}
+
+private struct CardMotionKey: EnvironmentKey { static let defaultValue: CardMotion? = nil }
+extension EnvironmentValues {
+    /// The enclosing game card's motion (nil outside a game card).
+    var i20CardMotion: CardMotion? {
+        get { self[CardMotionKey.self] }
+        set { self[CardMotionKey.self] = newValue }
+    }
+}
+
+/// Item 2: the pull offset + slight scale, applied to the whole card (background, clip, content).
+private struct CardPullOffset: ViewModifier {
+    let motion: CardMotion
+    let on: Bool
+    func body(content: Content) -> some View {
+        let p = on ? motion.pull : 0
+        content
+            .offset(y: p)
+            .scaleEffect(1 - min(p, 300) / 3000, anchor: .top)
+    }
+}
+
+/// Item 1: the day strip shows once the card is open, and steps aside again while it closes.
+private struct DayStripGate: ViewModifier {
+    let motion: CardMotion
+    let opened: Bool
+    func body(content: Content) -> some View {
+        let on = opened && !motion.closing
+        content
+            .opacity(on ? 1 : 0)
+            .animation(.easeOut(duration: 0.18), value: on)
+            .accessibilityHidden(!on)
+    }
+}
+
+/// Item 1: calls `onEnd` once the presentation that shows this view has finished its slide (UIKit's transition
+/// coordinator); without a running transition it waits one short beat instead. Draws nothing.
+struct PresentationEndProbe: UIViewRepresentable {
+    let onEnd: () -> Void
+    func makeUIView(context: Context) -> ProbeView {
+        let v = ProbeView()
+        v.onEnd = onEnd
+        v.isUserInteractionEnabled = false
+        v.isHidden = true
+        return v
+    }
+    func updateUIView(_ v: ProbeView, context: Context) { v.onEnd = onEnd }
+
+    final class ProbeView: UIView {
+        var onEnd: (() -> Void)?
+        private var armed = false
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard window != nil, !armed else { return }
+            armed = true
+            // A runloop turn later the presentation has begun and its coordinator is reachable.
+            DispatchQueue.main.async { [weak self] in self?.watch() }
+        }
+        private func watch() {
+            var r: UIResponder? = self
+            while let n = r, !(n is UIViewController) { r = n.next }
+            let vc = r as? UIViewController
+            if let tc = vc?.transitionCoordinator ?? vc?.presentedViewController?.transitionCoordinator {
+                tc.animate(alongsideTransition: nil) { [weak self] _ in self?.onEnd?() }
+            } else {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.38) { [weak self] in self?.onEnd?() }
+            }
+        }
     }
 }
 
@@ -464,7 +578,17 @@ struct GameDetailView: View {
     /// downward drag at the top of the page and runs alongside the scroll views, so a sideways swipe is never
     /// held by it (the SwiftUI DragGesture of build 19 sat on the page's scroll view and blocked the pager).
     @State private var pullY: CGFloat = 0
-    private var pull: CGFloat { pullY }
+    /// Item 2: inside the game card the pull lives on the card (`CardMotion`), which moves the card as a whole;
+    /// `pullY` stays 0 there and only moves a page shown outside a card.
+    @Environment(\.i20CardMotion) private var motion
+    private var pull: CGFloat { (card ? motion?.pull : nil) ?? pullY }
+
+    /// Closing the card: the slide-out starts with the player torn down and translucent surfaces static.
+    private func closeCard() {
+        if card { motion?.closing = true }
+        YTPlayerModel.releaseActive()
+        dismiss()
+    }
     /// Where the scroll content really starts on screen (frame top + automatic content inset), so the
     /// header buttons always sit just under the status bar whatever the container does with safe areas.
     @State private var scrollTop: CGFloat = 0
@@ -720,8 +844,8 @@ struct GameDetailView: View {
                 .ignoresSafeArea(edges: topInset == nil ? [] : .top)
         }
         .background(card ? Color.clear : Theme.base, ignoresSafeAreaEdges: .all)
-        .offset(y: pull)
-        .scaleEffect(1 - min(pull, 300) / 3000, anchor: .top)
+        .offset(y: pullY)
+        .scaleEffect(1 - min(pullY, 300) / 3000, anchor: .top)
         .toolbar(.hidden, for: .navigationBar)
         #if DEBUG
         .navigationDestination(item: $debugInfo) { InfoPage(ref: $0) }
@@ -848,12 +972,12 @@ struct GameDetailView: View {
             HStack(spacing: 9) {
                 if card {
                     // Build 19: a visible close button beside the grabber's pull.
-                    CircleIconButton(systemImage: "chevron.down", size: 36) { Haptics.select(); dismiss() }
+                    CircleIconButton(systemImage: "chevron.down", size: 36) { Haptics.select(); closeCard() }
                         .accessibilityLabel(L.s("Close"))
                     Button {
                         Haptics.select()
                         let k = g.leagueKey
-                        dismiss()
+                        closeCard()
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { router.go(.league(k)) }
                     } label: {
                         HStack(spacing: 7.5) {
@@ -988,13 +1112,22 @@ struct GameDetailView: View {
     /// past the threshold), closing at ~25% of the height or on a quick flick.
     private var pullGesture: PullToClose {
         PullToClose(enabled: topInset != nil, atTop: { [scrollMem] in scrollMem.y <= 2 }) { y in
-            if y == 0 { withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) { pullY = 0 } }
-            else { var t = Transaction(); t.disablesAnimations = true; withTransaction(t) { pullY = y } }
+            let m = card ? motion : nil
+            if let m, (y > 0) != m.pulling {
+                m.pulling = y > 0
+                if y > 0 { YTPlayerModel.pauseActive() }   // item 3: the user started dismissing
+            }
+            if y == 0 {
+                withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) { if let m { m.pull = 0 } else { pullY = 0 } }
+            } else {
+                var t = Transaction(); t.disablesAnimations = true
+                withTransaction(t) { if let m { m.pull = y } else { pullY = y } }
+            }
         } onEnd: { dy, vy in
             let threshold = min(220, max(120, viewH * 0.25))
             if scrollMem.y <= 4, dy > threshold || vy > 900 {
                 Haptics.select()
-                dismiss()
+                closeCard()
             }
         }
     }
@@ -1099,7 +1232,7 @@ struct GameDetailView: View {
         .padding(.top, topInset ?? 0)
         .frame(maxWidth: .infinity)
         // Build 21: same translucent team-tinted surface as the pinned tabs below it (no seam line between them).
-        .background { GameBarSurface(left: leftColor, right: rightColor) }
+        .background { GameBarSurface(left: leftColor, right: rightColor, hs: hs) }
         .environment(\.layoutDirection, .leftToRight)
     }
 
@@ -1250,7 +1383,7 @@ private struct GameTabsBackdrop: ViewModifier {
     let hs: GameHeaderScroll; let left: Color; let right: Color
     func body(content: Content) -> some View {
         content.background {
-            GameBarSurface(left: left, right: right)
+            GameBarSurface(left: left, right: right, hs: hs)
                 .opacity(min(1, hs.collapse * 1.6))
                 .animation(nil, value: hs.collapse)
                 .allowsHitTesting(false)
@@ -1261,9 +1394,16 @@ private struct GameTabsBackdrop: ViewModifier {
 /// wash of the two teams' colours (left team on the left), never an opaque fill.
 struct GameBarSurface: View {
     let left: Color; let right: Color
+    /// Item 5: with the header's scroll state the surface knows when it is invisible (collapse 0).
+    var hs: GameHeaderScroll? = nil
+    @Environment(\.i20CardMotion) private var motion
     var body: some View {
+        // Item 5: the blur is drawn only while it can be seen and the card is still. At rest at the top (collapse 0,
+        // the surface is fully transparent) and while the card slides or is pulled, a static fill stands in, so the
+        // material is never re-sampled on every frame of a transition.
+        let still = (motion?.moving ?? false) || (hs.map { $0.collapse <= 0 } ?? false)
         ZStack {
-            Rectangle().fill(.ultraThinMaterial)
+            if still { Rectangle().fill(DS.night.opacity(0.88)) } else { Rectangle().fill(.ultraThinMaterial) }
             LinearGradient(colors: [left.opacity(0.34), DS.night.opacity(0.18), right.opacity(0.34)], startPoint: .leading, endPoint: .trailing)
         }
         .environment(\.colorScheme, .dark)
