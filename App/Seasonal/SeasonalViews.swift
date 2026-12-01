@@ -214,12 +214,12 @@ struct Snowflake: Shape {
         var p = Path()
         let c = CGPoint(x: r.midX, y: r.midY), R = min(r.width, r.height) / 2
         for i in 0..<6 {
-            let a = Double(i) * .pi / 3
+            let a = CGFloat(i) * CGFloat.pi / 3
             let e = CGPoint(x: c.x + R * cos(a), y: c.y + R * sin(a))
             p.move(to: c); p.addLine(to: e)
             let m = CGPoint(x: c.x + R * 0.6 * cos(a), y: c.y + R * 0.6 * sin(a))
-            for s in [-1.0, 1.0] {
-                let b = a + s * .pi / 5
+            for s in [CGFloat(-1), CGFloat(1)] {
+                let b: CGFloat = a + s * CGFloat.pi / 5
                 p.move(to: m); p.addLine(to: CGPoint(x: m.x + R * 0.28 * cos(b), y: m.y + R * 0.28 * sin(b)))
             }
         }
@@ -234,7 +234,7 @@ private struct Burst: Shape {
         var p = Path()
         let c = CGPoint(x: r.midX, y: r.midY), R = min(r.width, r.height) / 2
         for i in 0..<rays {
-            let a = Double(i) / Double(rays) * 2 * .pi
+            let a = CGFloat(i) / CGFloat(rays) * 2 * CGFloat.pi
             p.move(to: CGPoint(x: c.x + R * 0.42 * cos(a), y: c.y + R * 0.42 * sin(a)))
             p.addLine(to: CGPoint(x: c.x + R * cos(a), y: c.y + R * sin(a)))
         }

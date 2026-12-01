@@ -381,12 +381,26 @@ struct VenuePage: View {
         loaded = true
     }
 
+    private static func venueTiles(cap: Int?, attendance: Int?, opened: Int?, surface: String?) -> [(String, String)] {
+        var out: [(String, String)] = []
+        if let c = cap { out.append((c.formatted(), L.s("Capacity"))) }
+        if let a = attendance {
+            var label: String = L.s("Attendance")
+            if let c = cap {
+                let pct: Int = Int(Double(a) / Double(max(c, 1)) * 100)
+                label = L.f("Attendance · %d%% full", pct)
+            }
+            out.append((a.formatted(), label))
+        }
+        if let o = opened { out.append(("\(o)", L.s("Opened"))) }
+        if let sf = surface { out.append((L.s(sf.capitalized), L.s("Surface"))) }
+        return out
+    }
+
     @ViewBuilder private func facts(_ v: J?) -> some View {
         let cap = v?["capacity"].int ?? info.capacity
-        let tiles: [(String, String)] = [cap.map { ($0.formatted(), L.s("Capacity")) },
-            info.attendance.map { a in (a.formatted(), cap.map { L.f("Attendance · %d%% full", Int(Double(a) / Double(max($0, 1)) * 100)) } ?? L.s("Attendance")) },
-            v?["opened"].int.map { ("\($0)", L.s("Opened")) },
-            (v?["surface"].string ?? info.surface).map { (L.s($0.capitalized), L.s("Surface")) }].compactMap { $0 }
+        let tiles: [(String, String)] = Self.venueTiles(cap: cap, attendance: info.attendance,
+                                                        opened: v?["opened"].int, surface: v?["surface"].string ?? info.surface)
         if !tiles.isEmpty {
             PPCard(symbol: "building.columns.fill", title: L.s("Stadium")) {
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 7.5), GridItem(.flexible(), spacing: 7.5)], spacing: 7.5) {

@@ -415,9 +415,16 @@ struct TodayCover: View {
     let count: Int
     @Environment(LegendsStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduce
+    private var tint: Color { LegendPalette.tint(list: placement?.list, sport: legend.sport) }
+    private var coverSourceLine: String? {
+        guard let list = placement?.list else { return nil }
+        let title: String = store.listTitle(list)
+        let src: String = list.sourceLine
+        if let rank = placement?.entry.rank { return "#\(rank) \(title)  ·  \(src)" }
+        return "\(title)  ·  \(src)"
+    }
     var body: some View {
-        let tint = LegendPalette.tint(list: placement?.list, sport: legend.sport)
-        let ranked = placement?.list.ranked ?? false
+        let ranked: Bool = placement?.list.ranked ?? false
         Color.clear
             .aspectRatio(0.74, contentMode: .fit)
             .frame(maxWidth: .infinity)
@@ -476,8 +483,8 @@ struct TodayCover: View {
                     }
                     Rectangle().fill(HOF.gold.opacity(0.35)).frame(height: 1).padding(.vertical, 2)
                     CoverStats(stats: legend.shownStats, valueSize: 22)
-                    if let list = placement?.list {
-                        Text((placement?.entry.rank).map { "#\($0) " + store.listTitle(list) + "  ·  " + list.sourceLine } ?? (store.listTitle(list) + "  ·  " + list.sourceLine))
+                    if let line = coverSourceLine {
+                        Text(line)
                             .font(.rounded(11.5, .semibold)).foregroundStyle(HOF.gold.opacity(0.9))
                             .lineLimit(2).minimumScaleFactor(0.85).fixedSize(horizontal: false, vertical: true)
                     }

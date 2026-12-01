@@ -50,13 +50,20 @@ final class LiveActivityManager {
     }
 
     private func baseState(for g: Game, hidden: Bool, lastPlay: Play?) -> GameActivityAttributes.ContentState {
-        .init(awayScore: g.state == .pre ? "" : (g.away?.score ?? "0"),
-              homeScore: g.state == .pre ? "" : (g.home?.score ?? "0"),
-              status: g.state == .pre ? GameText.time(g.date) : GameText.status(g),
-              isLive: g.isLive, isFinal: g.state == .post,
-              lastPlay: hidden ? nil : (lastPlay.flatMap { $0.text.isEmpty ? nil : $0.text } ?? g.situation?.lastPlay),
-              lastPlayTeamIsHome: lastPlay?.teamId.map { $0 == g.home?.id },
-              hidden: hidden, updatedAt: Date(), clockAnchor: Self.clockAnchor(g), clockEnd: clockEnd(g))
+        let pre: Bool = g.state == .pre
+        let away: String = pre ? "" : (g.away?.score ?? "0")
+        let home: String = pre ? "" : (g.home?.score ?? "0")
+        let status: String = pre ? GameText.time(g.date) : GameText.status(g)
+        let playText: String? = lastPlay.flatMap { $0.text.isEmpty ? nil : $0.text }
+        let shownPlay: String? = hidden ? nil : (playText ?? g.situation?.lastPlay)
+        let homeId: String? = g.home?.id
+        let playIsHome: Bool? = lastPlay?.teamId.map { $0 == homeId }
+        let anchor: Date? = Self.clockAnchor(g)
+        let end: Date? = clockEnd(g)
+        return .init(awayScore: away, homeScore: home, status: status,
+                     isLive: g.isLive, isFinal: g.state == .post,
+                     lastPlay: shownPlay, lastPlayTeamIsHome: playIsHome,
+                     hidden: hidden, updatedAt: Date(), clockAnchor: anchor, clockEnd: end)
     }
 
     /// Countdown sports: when the clock moved since the last scoreboard, it is running; the widget then

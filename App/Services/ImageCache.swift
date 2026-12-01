@@ -512,7 +512,7 @@ enum PerfImg {
 /// `.blur` in the view tree while paging. The look matches the old live blur (same radius in points, same grade).
 enum Backdrop {
     nonisolated(unsafe) private static let memo: NSCache<NSString, UIImage> = { let c = NSCache<NSString, UIImage>(); c.countLimit = 80; return c }()
-    nonisolated(unsafe) private static let ctx = CIContext(options: [.cacheIntermediates: false])
+    private static let ctx = CIContext(options: [.cacheIntermediates: false])
 
     nonisolated static func key(_ id: String, _ size: CGSize, _ blur: CGFloat) -> String {
         "\(id)#\(Int(size.width))x\(Int(size.height))#b\(Int(blur * 10))"
