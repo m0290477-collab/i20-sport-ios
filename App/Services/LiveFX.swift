@@ -201,6 +201,10 @@ enum MatchAlerts {
             "events": Array(p.alertKinds), "soundMode": SoundMode.systemDefault.rawValue,
             "device": RelayClient.shared.deviceId, "lang": L.code,
             "muted": Array(p.mutedTeams),
+            // Notif-fix B1: spoiler state — the relay must never push a score this device hides in the app
+            // (push titles carry the live score). Same "league#teamId" keys as `teams` / `muted`.
+            "spoilerAll": p.spoilerAll,
+            "spoilerTeams": Array(p.spoilerTeams),
             // Build 8: followed players (their goals, red cards, full-time rating) and Match Day.
             "players": players,
             "playerKinds": Array(p.playerAlertKinds),

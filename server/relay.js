@@ -430,6 +430,17 @@ function inQuiet(d) {
   const now = new Date(Date.now() + (q.tz || 0) * 60000); const m = now.getUTCHours() * 60 + now.getUTCMinutes();
   return q.start < q.end ? (m >= q.start && m < q.end) : (m >= q.start || m < q.end);
 }
+// Notif-fix B1: spoiler mode. A game is hidden for a device when Hide All Scores is on (spoilerAll), or when
+// either competitor is in its spoiler-teams set — the app's own semantics (UserPrefs.hidesScore), with the
+// same "league#teamId" keys the device sync sends for `teams`. Old apps send neither field, so absent =
+// not hidden and their behaviour is exactly what it was before this fix.
+function spoilerHidden(d, teams) {
+  if (!d) return false;
+  if (d.spoilerAll === true) return true;
+  const st = d.spoilerTeams;
+  if (!Array.isArray(st) || !st.length || !Array.isArray(teams)) return false;
+  return teams.some((t) => st.includes(t));
+}
 const sentAlerts = new Map(); // dedupe "unit:kind:state" for 10 min
 function onMatchEvent(league, u, kind) {
   const c = u.c || {}; const e = u.e; const sport = sportOf(league); const key = sport + '.' + kind;
@@ -463,6 +474,7 @@ function onMatchEvent(league, u, kind) {
     }
     if (!kinds.includes(key) && !(sport === 'soccer' && kinds.includes(kind))) continue;
     if (inQuiet(d)) continue;
+    if (spoilerHidden(d, teams)) continue;   // notif-fix B1: the title carries the score — never push a hidden game (bell subs included: this gate is past subFor)
     const lang = I18N.LANG(d.lang);
     const title = `${(TITLE[lang] || TITLE.en)[kind] || kind.toUpperCase()} · ${line}`;
     const chosen = soundFor(d, key);
@@ -861,6 +873,10 @@ const routes = {
       leagues: (Array.isArray(b.leagues) ? b.leagues : []).map((t) => clean(t, 40)).slice(0, 40),
       events: evs, sounds, soundMode, quiet: q, master: b.master !== false,
       muted: (Array.isArray(b.muted) ? b.muted : []).map((t) => clean(t)).slice(0, 80), onlyTeams: b.onlyTeams !== false, lang: I18N.LANG(b.lang), at: Date.now(),
+      // Notif-fix B1: spoiler state (Hide All Scores + per-team spoiler set), stored so every firing path can
+      // refuse to push a score this device hides. Absent from old apps → false / [] → nothing is hidden.
+      spoilerAll: b.spoilerAll === true,
+      spoilerTeams: (Array.isArray(b.spoilerTeams) ? b.spoilerTeams : []).map((t) => clean(t)).slice(0, 80),
       // Build 8: followed players (alerts for their goals, red cards and full-time rating) and Match Day.
       device: clean(b.device, 64), matchDay: b.matchDay === true, lineups: b.lineups === true,
       players: (Array.isArray(b.players) ? b.players : []).slice(0, 40).map((x) => ({ id: clean(x && x.id, 20), name: clean(x && x.name, 60), team: clean(x && x.team, 60) })).filter((x) => x.name),
@@ -1322,6 +1338,7 @@ async function playerAlerts(league, u, kind) {
   const want = Object.entries(devices).filter(([, d]) => d.master !== false && (d.players || []).length);
   if (!want.length) return;
   const home = comp.find((x) => x.homeAway === 'home') || comp[0] || {}, away = comp.find((x) => x.homeAway === 'away') || comp[1] || {};
+  const teamKeys = comp.map((x) => league + '#' + (x.id || x.team?.id));
   const line = `${nameOf(home)} ${home.score ?? ''}–${away.score ?? ''} ${nameOf(away)}`;
   let hits = []; // [{ name, text }]
   if (kind === 'goal' || kind === 'red') {
@@ -1343,6 +1360,7 @@ async function playerAlerts(league, u, kind) {
   }
   for (const [tok, d] of want) {
     if (inQuiet(d)) continue;
+    if (spoilerHidden(d, teamKeys)) continue;   // notif-fix B1: the body carries the score line
     const kinds = d.playerKinds || ['goal', 'card', 'rating'];
     for (const h of hits) {
       const p = d.players.find((x) => samePlayer(x.name, h.name)); if (!p || !kinds.includes(h.kind)) continue;
@@ -1434,6 +1452,7 @@ async function lineupsCheck(league, e) {
   const who = `${home.team?.shortDisplayName || ''} – ${away.team?.shortDisplayName || ''}`;
   for (const [tok, d] of want) {
     if (inQuiet(d)) continue;
+    if (spoilerHidden(d, teamKeys)) continue;   // notif-fix B1: no pushes at all for a game this device hides
     sent[tok + '|' + e.id] = Date.now();
     const ar = d.lang === 'ar';
     apnsPush(tok, { aps: { alert: { title: I18N.t('lineups', d.lang), body: I18N.t('koIn', d.lang, { w: who, m: Math.round(mins) }) }, sound: 'default', 'thread-id': String(e.id) },
@@ -1508,4 +1527,4 @@ if (require.main === module) {
   loop();
   b19media.start();
 }
-module.exports = { logoFile, samePlayer, matchDayCheck, playerAlerts, subFor, cleanSub, endGameSubs, subsStore, onMatchEvent, tokens, unitEvents, snapOf, ALL_KINDS, DEFAULT_KINDS, inQuiet, alertText, server, trimMatch, findMatch, findMatchLegacy, teamSim, teamTokens, soundFor, EVENT_SOUND, sim, sig, matchEvents, leagueCentre, teamCentre, fmDate };
+module.exports = { logoFile, samePlayer, matchDayCheck, playerAlerts, subFor, cleanSub, endGameSubs, subsStore, onMatchEvent, tokens, unitEvents, snapOf, ALL_KINDS, DEFAULT_KINDS, inQuiet, spoilerHidden, alertText, server, trimMatch, findMatch, findMatchLegacy, teamSim, teamTokens, soundFor, EVENT_SOUND, sim, sig, matchEvents, leagueCentre, teamCentre, fmDate };

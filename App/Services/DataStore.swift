@@ -60,6 +60,11 @@ final class DataStore {
             prefs.save()
             L.language = prefs.language.resolved
             scheduleWidgetReload()
+            // Notif-fix B1: spoiler state rides the relay device sync — re-sync when it changes, the same
+            // debounced path the alert fields use, so the relay's push gate never runs on stale spoiler prefs.
+            if prefs.spoilerAll != oldValue.spoilerAll || prefs.spoilerTeams != oldValue.spoilerTeams {
+                MatchAlerts.scheduleSync()
+            }
         }
     }
 

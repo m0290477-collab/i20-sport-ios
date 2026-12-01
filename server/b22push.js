@@ -14,6 +14,7 @@
 // on, league News off / Videos on). Anti-spam: items older than 30 min are never pushed; each item is pushed once
 // per device; at most one push per device × target × type per hour, the rest are counted and the next push says
 // "+N more" (a pending bundle is flushed after the hour with the newest held headline); quiet hours respected;
+// spoiler mode respected too (notif-fix B1: a headline naming a spoiler-hidden team is never pushed);
 // system default sound only. Tap: news → publisher page, video → in-app player (`kind`, `url`, `videoId`).
 // Rich thumbnail: `image` (https) is in the payload + mutable-content, for a notification service extension; the
 // app has none yet, so iOS shows a plain alert.
@@ -42,7 +43,7 @@ function make({ apnsPush, apnsEnabled, APNS, tokens, inQuiet, aliases, send, rea
   try { if (file && fs.existsSync(file)) st = Object.assign(st, JSON.parse(fs.readFileSync(file, 'utf8'))); } catch {}
   let saveT = null;
   const save = () => { if (!file || saveT) return; saveT = setTimeout(() => { saveT = null; try { fs.writeFileSync(file, JSON.stringify(st)); } catch (e) { log('b22push save', e.message); } }, 3000); };
-  const stats = { mode, items: 0, tooOld: 0, matched: 0, sent: 0, held: 0, flushed: 0, quiet: 0, dry: 0, last: [] };
+  const stats = { mode, items: 0, tooOld: 0, matched: 0, sent: 0, held: 0, flushed: 0, quiet: 0, spoiler: 0, dry: 0, last: [] };
   const note = (o) => { stats.last.unshift({ at: new Date().toISOString(), ...o }); stats.last.length = Math.min(stats.last.length, 40); };
   const last4 = (t) => String(t).slice(-4);
 
@@ -86,6 +87,20 @@ function make({ apnsPush, apnsEnabled, APNS, tokens, inQuiet, aliases, send, rea
       if (hit) out.push({ id: lg, kind: 'league', name: (d.leagueNames || {})[lg] || lg, league: lg });
     }
     return out;
+  }
+
+  // Notif-fix B1: spoiler mode — a media push's headline can itself be the result. Blocked when the device
+  // hides all scores, when the matched target is one of its spoiler teams, or when the headline names any
+  // team the device spoiler-hides (an item can match via its league yet name the hidden club). Devices from
+  // old apps carry neither field → never blocked, exactly the pre-fix behaviour.
+  function spoilerBlocked(d, it, t) {
+    if (!d || !it) return false;
+    if (d.spoilerAll === true) return true;
+    const st = Array.isArray(d.spoilerTeams) ? d.spoilerTeams : [];
+    if (!st.length) return false;
+    if (t && t.kind === 'team' && st.includes(t.id)) return true;
+    const names = d.teamNames || {};
+    return st.some((id) => names[id] && aliases.mentions(it.title, names[id], leagueOfTeam(id)));
   }
 
   /// Whether this device wants this type for this target (master switch, then per target, then the defaults).
@@ -134,6 +149,7 @@ function make({ apnsPush, apnsEnabled, APNS, tokens, inQuiet, aliases, send, rea
       if (!t) continue;
       if (!dry) { stats.matched++; st.sent[dk] = now; }
       if (inQuiet(d)) { if (!dry) stats.quiet++; out.push({ tok: last4(tok), target: t.id, decision: 'quiet hours' }); continue; }
+      if (spoilerBlocked(d, it, t)) { if (!dry) stats.spoiler++; out.push({ tok: last4(tok), target: t.id, decision: 'spoiler hidden' }); continue; }
       const rk = tok + '|' + t.id + '|' + it.type;
       const r = (dry ? null : st.rate[rk]) || { at: 0, held: 0, item: null };
       if (now - r.at < HOUR) {
@@ -160,7 +176,7 @@ function make({ apnsPush, apnsEnabled, APNS, tokens, inQuiet, aliases, send, rea
       st.rate[rk] = { at: now, held: 0, item: null };
       if (!d || d.master === false || !d.media || now - r.item.published > 3 * HOUR) continue;
       const t = { id, kind: r.item.tKind, name: r.item.tName, league: r.item.tLeague };
-      if (!wants(d, t, r.item.type) || inQuiet(d)) continue;
+      if (!wants(d, t, r.item.type) || inQuiet(d) || spoilerBlocked(d, r.item, t)) continue;
       stats.flushed++;
       await deliver(tok, d, t, r.item, r.held - 1, 'bundle');
     }
@@ -198,7 +214,7 @@ function make({ apnsPush, apnsEnabled, APNS, tokens, inQuiet, aliases, send, rea
       send(res, 200, { ok: true, results });
     },
   };
-  return { onMedia, onItem, itemOf, matches, wants, flush, routes, stats };
+  return { onMedia, onItem, itemOf, matches, wants, spoilerBlocked, flush, routes, stats };
 }
 
 module.exports = { make };
