@@ -197,6 +197,8 @@ final class DataStore {
     // MARK: - Keys / TTL
 
     private func sbKey(_ league: String, _ day: DayTab) -> String { "\(league)|\(DayTab.cachedDates(day))" }
+    /// F3 fix: the storage key for a board fetched for `dates` — the write path keys by the request itself.
+    private func sbKey(_ league: String, dates: String) -> String { "\(league)|\(dates)" }
 
     private func ttl(for sb: ESPNClient.Scoreboard?, day: DayTab) -> TimeInterval {
         if sb?.games.contains(where: \.isLive) == true { return 4 }
@@ -263,7 +265,14 @@ final class DataStore {
     // MARK: - Loads (stale-while-revalidate)
 
     func loadScoreboard(_ league: String, _ day: DayTab, force: Bool = false) async {
-        let key = sbKey(league, day)
+        // F3 fix: sample the tab's dates ONCE and derive the key from that same string. The key used to
+        // be sampled here while the fetch re-evaluated `day.dates` after the disk-read await, so a load
+        // starting just before midnight stored the new day's board under the old day's key — the new
+        // day's games then read as yesterday's (and duplicated once the real board loaded), the old
+        // day's games missed, and the wrong copy went to disk under the old key. One sample: a board
+        // always lands under the dates it was fetched for — for a single day, its games' own day.
+        let dates = day.dates
+        let key = sbKey(league, dates: dates)
         #if DEBUG
         // Screenshot harness: first launch with no network and no cache.
         if UserDefaults.standard.bool(forKey: "offline") { failed.insert(key); setOffline(true); return }
@@ -277,7 +286,7 @@ final class DataStore {
         let polling = scoreboards[key] != nil
         await coalesce(key) { [api, cache] in
             do {
-                let fresh = try await api.scoreboard(league, dates: day.dates, onlyIfChanged: polling)
+                let fresh = try await api.scoreboard(league, dates: dates, onlyIfChanged: polling)
                 await MainActor.run { self.apply(fresh, key: key); self.failures = 0 }
                 await cache.write(fresh, key: "sb|" + key)
             } catch ESPNClient.ClientError.notModified {
