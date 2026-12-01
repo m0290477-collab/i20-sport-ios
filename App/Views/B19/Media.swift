@@ -196,7 +196,54 @@ struct GameHighlightsCard: View {
         // none), so once b24 dropped the "coming soon" slot the videos were never asked for. The page's stack polls
         // instead (`.highlightsPoll(game)`), and this card only draws what the store has.
     }
+}
 
+/// nba-gaps: the summary's own highlight clips (parsed into GameDetail.videos all along, with zero
+/// readers). They fill the highlights slot only when the relay found no YouTube upload for the game;
+/// a tap opens the clip itself in the in-app browser, which plays it natively.
+struct ESPNClipsCard: View {
+    let game: Game
+    let clips: [VideoClip]
+    @State private var media = MediaStore.shared
+
+    var body: some View {
+        let yt = (media.videos[MediaStore.gameKey(game)] ?? []).filter { !media.blocked.contains($0.id) }
+        if yt.isEmpty, !clips.isEmpty {
+            VStack(alignment: .leading, spacing: 10.5) {
+                V2CardHeader(symbol: "play.rectangle.fill", tint: DS.coral, title: L.s("Highlights"))
+                ForEach(clips) { c in
+                    Button {
+                        Haptics.select()
+                        if let u = c.mp4 ?? c.web { InAppBrowser.open(u) }
+                    } label: {
+                        HStack(spacing: 9) {
+                            CachedImage(urls: [c.thumbnail].compactMap { $0 }, contentMode: .fill) { Rectangle().fill(Color.white.opacity(0.06)) }
+                                .frame(width: 86.5, height: 48.5).clipShape(RoundedRectangle(cornerRadius: 7.5, style: .continuous))
+                                .overlay(Image(systemName: "play.fill").font(.system(size: 12.0, weight: .bold)).foregroundStyle(.white))
+                                .overlay(alignment: .bottomTrailing) {
+                                    Text(Self.dur(c.duration)).font(.num(10.5, .bold)).foregroundStyle(.white)
+                                        .padding(.horizontal, 4).padding(.vertical, 1.5)
+                                        .background(Capsule().fill(Color.black.opacity(0.65)))
+                                        .padding(3.5)
+                                }
+                            Text(c.title).font(.rounded(14, .medium)).foregroundStyle(DS.pearl).lineLimit(2).multilineTextAlignment(.leading)
+                            Spacer(minLength: 0)
+                        }
+                        .frame(height: 52)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressableRowStyle())
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .card()
+        }
+    }
+
+    static func dur(_ s: Int) -> String { "\(s / 60):\(String(format: "%02d", s % 60))" }
+}
+
+extension GameHighlightsCard {
     /// One lookup loop per open game (every ~5 s while on screen; 304 when nothing changed).
     @MainActor static func poll(_ game: Game) async {
         guard game.state == .post || game.isLive else { return }

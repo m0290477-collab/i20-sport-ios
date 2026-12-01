@@ -1380,6 +1380,8 @@ struct GameDetailView: View {
                 // Build 19: US sports open on Stats — official highlights first for a finished game.
                 // Build 21: live too, with the "coming soon" slot until the upload is out.
                 if g.sport != .soccer, g.state != .pre, !hidden { GameHighlightsCard(game: g, placeholder: false) }
+                // nba-gaps: the summary's own clips fill the highlights slot when YouTube has none.
+                if g.sport != .soccer, g.state != .pre, !hidden, let v = detail?.videos, !v.isEmpty { ESPNClipsCard(game: g, clips: v) }
                 // Build 14: US sports open on Stats (no Summary tab): the result facts sit on top.
                 if g.sport != .soccer, g.state == .post, !hidden, g.sport.isTeamSport, g.competitors.count == 2 { ResultFactsCard(game: g, detail: detail, mc: mc) }
                 // Build 18 (owner): win probability as one compact line inside Stats (was its own Win % tab).
@@ -1434,10 +1436,16 @@ struct GameDetailView: View {
         case .highlights:
             LazyVStack(spacing: 12.5) {
                 if hidden { EmptyCard(title: L.s("Scores are hidden"), subtitle: L.s("Tap the score to reveal it first.")).card() }
-                else { GameHighlightsCard(game: g, inTab: true) }
+                else {
+                    GameHighlightsCard(game: g, inTab: true)
+                    // nba-gaps: the summary's own clips when YouTube has none for this game.
+                    if let v = detail?.videos, !v.isEmpty { ESPNClipsCard(game: g, clips: v) }
+                }
             }
         case .news:
             LazyVStack(spacing: 12.5) {
+                // nba-gaps: the game's own recap leads the News tab once the game is over.
+                if g.state == .post, let r = detail?.recap { RecapCard(recap: r) }
                 NewsCard(leagueKey: g.leagueKey, names: [g.home?.name, g.away?.name].compactMap { $0 }, limit: 15,
                          emptyText: L.s("No news about this game yet"))
             }
@@ -2463,6 +2471,23 @@ struct GameInfoCard: View {
         .frame(maxWidth: .infinity, minHeight: 66.5, alignment: .topLeading)
         .padding(10.5)
         .background(RoundedRectangle(cornerRadius: 14.5, style: .continuous).fill(Color.white.opacity(0.06)))
+    }
+}
+
+/// nba-gaps: the game's own post-game recap (the summary's article), leading the News tab.
+struct RecapCard: View {
+    let recap: GameRecap
+    var body: some View {
+        VStack(alignment: .leading, spacing: 7.5) {
+            V2CardHeader(symbol: "newspaper.fill", tint: DS.champagne, title: L.s("Recap"))
+            Text(recap.headline).font(.rounded(16.5, .bold)).fixedSize(horizontal: false, vertical: true)
+            if !recap.text.isEmpty {
+                Text(recap.text).font(.rounded(14, .regular)).foregroundStyle(.white.opacity(0.78))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
     }
 }
 
