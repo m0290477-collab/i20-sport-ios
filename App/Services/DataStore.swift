@@ -324,9 +324,6 @@ final class DataStore {
             for g in fresh.games where g.isLive {
                 if let prev = oldScores[g.id], prev != g.competitors.map({ $0.score ?? "" }) {
                     scoreTick[g.id, default: 0] += 1
-                    if g.competitors.contains(where: { prefs.goalAlertTeams.contains(g.leagueKey + "#" + $0.id) }) {
-                        GoalAlerts.notify(g, prefs: prefs)
-                    }
                 }
             }
         }

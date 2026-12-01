@@ -65,8 +65,6 @@ public struct UserPrefs: Codable, Equatable, Sendable {
     public var goalHaptics: Bool = true
     public var onboarded: Bool = false
     public var dismissedTips: Set<String> = []
-    /// Local goal notifications for these teams ("{leagueKey}#{teamId}").
-    public var goalAlertTeams: Set<String> = []
     /// Match alerts (push from the relay) for followed teams, and which events alert (each with its own sound).
     public var matchAlerts: Bool = false
     /// "sport.kind" keys, e.g. "soccer.goal", "basketball.close" (see NotifCatalog).
@@ -91,8 +89,6 @@ public struct UserPrefs: Codable, Equatable, Sendable {
         "tennis.match", "racing.start", "racing.finish", "mma.start", "mma.result", "boxing.start", "boxing.result"]
     /// Short effect sounds inside the app (goal, red card, …) while a game page is open.
     public var inAppSounds: Bool = true
-    /// Morning recap notification (one quiet summary at 7:30).
-    public var morningRecap: Bool = false
     /// Bell subscriptions: one game, a whole league, or a team, each with its own events.
     public var alertSubs: [AlertSub] = []
     /// Followed teams whose bell the user turned off (still followed, no alerts).
@@ -159,8 +155,8 @@ public struct UserPrefs: Codable, Equatable, Sendable {
 
     enum CodingKeys: String, CodingKey {
         case followedLeagues, followedTeams, language, spoilerTeams, spoilerAll,
-             liveActivityTeams, liveActivityLeagues, goalHaptics, onboarded, dismissedTips, goalAlertTeams,
-             matchAlerts, alertKinds, secondHalfKindAdded, inAppSounds, morningRecap, alertSounds, quietHours, quietStart, quietEnd, onlyTeams, alertSubs, mutedTeams,
+             liveActivityTeams, liveActivityLeagues, goalHaptics, onboarded,
+             matchAlerts, alertKinds, secondHalfKindAdded, quietHours, quietStart, quietEnd, onlyTeams, alertSubs, mutedTeams,
              leagueOrder, menuHidden, followedPlayers, playerAlertKinds, matchDay, onboardingVersion, soundMode,
              lineupAlerts, kickoffReminder, newsAlerts, videoAlerts, mediaAlerts, mutedLeagues, mutedPlayers, notifOnboarded
     }
@@ -179,7 +175,6 @@ public struct UserPrefs: Codable, Equatable, Sendable {
         goalHaptics = try c.decodeIfPresent(Bool.self, forKey: .goalHaptics) ?? d.goalHaptics
         onboarded = try c.decodeIfPresent(Bool.self, forKey: .onboarded) ?? d.onboarded
         dismissedTips = try c.decodeIfPresent(Set<String>.self, forKey: .dismissedTips) ?? d.dismissedTips
-        goalAlertTeams = try c.decodeIfPresent(Set<String>.self, forKey: .goalAlertTeams) ?? d.goalAlertTeams
         matchAlerts = try c.decodeIfPresent(Bool.self, forKey: .matchAlerts) ?? d.matchAlerts
         let kinds = try c.decodeIfPresent(Set<String>.self, forKey: .alertKinds) ?? d.alertKinds
         // Build-5 dev builds stored soccer kinds without a sport prefix.
@@ -193,7 +188,6 @@ public struct UserPrefs: Codable, Equatable, Sendable {
         quietEnd = try c.decodeIfPresent(Int.self, forKey: .quietEnd) ?? d.quietEnd
         onlyTeams = try c.decodeIfPresent(Bool.self, forKey: .onlyTeams) ?? d.onlyTeams
         inAppSounds = try c.decodeIfPresent(Bool.self, forKey: .inAppSounds) ?? d.inAppSounds
-        morningRecap = try c.decodeIfPresent(Bool.self, forKey: .morningRecap) ?? d.morningRecap
         alertSubs = (try? c.decodeIfPresent([AlertSub].self, forKey: .alertSubs)) ?? d.alertSubs
         mutedTeams = (try? c.decodeIfPresent(Set<String>.self, forKey: .mutedTeams)) ?? d.mutedTeams
         leagueOrder = (try? c.decodeIfPresent([String].self, forKey: .leagueOrder)) ?? d.leagueOrder

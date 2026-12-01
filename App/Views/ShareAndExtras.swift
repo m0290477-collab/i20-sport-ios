@@ -239,19 +239,3 @@ enum FixtureCalendar {
     }
 }
 
-// MARK: - Goal-only local notifications (from polling; no push server)
-
-enum GoalAlerts {
-    /// Called when a followed live game's score changes. Spoiler mode wins: no alert for hidden teams.
-    static func notify(_ g: Game, prefs: UserPrefs) {
-        guard !prefs.hidesScore(for: g), let a = g.leftSide, let h = g.rightSide else { return }
-        let c = UNMutableNotificationContent()
-        c.title = L.s("Goal!") + " · " + (Rivalry.of(g).map { "👑 " + $0.name } ?? LeagueCatalog.league(g.leagueKey)?.name(L.language) ?? "")
-        c.body = "\(a.shortName) \(a.score ?? "0") – \(h.score ?? "0") \(h.shortName) · \(GameText.status(g))"
-        c.sound = .default
-        c.threadIdentifier = g.id
-        c.userInfo = ["url": "i20sport://game?league=\(g.leagueKey)&event=\(g.eventId)"]
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "\(g.id)-\(a.score ?? "")-\(h.score ?? "")", content: c, trigger: nil))
-    }
-}
-
