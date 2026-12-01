@@ -7,6 +7,8 @@ import FoundationNetworking
 /// responses on 2026-11-28 (see README "Data sources").
 public struct ESPNClient: Sendable {
     public static let shared = ESPNClient()
+    /// nba-gaps: play `wallclock` stamps ("2026-12-01T00:49:59Z").
+    static let isoWall: ISO8601DateFormatter = { let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime]; return f }()
 
     private let site = "https://site.api.espn.com/apis/site/v2/sports"
     private let siteV2 = "https://site.api.espn.com/apis/v2/sports"
@@ -226,6 +228,7 @@ public struct ESPNClient: Sendable {
         var state = GameState(rawValue: stateRaw) ?? .unknown
         if (type["name"].string ?? "").contains("POSTPONED") || (type["name"].string ?? "").contains("CANCELED") { state = .postponed }
 
+        var possessionFlag: String? = nil   // nba-gaps: competitor id flagged `possession` in the header
         let competitors: [Competitor] = c["competitors"].array.map { x in
             let t = x["team"].exists ? x["team"] : x["athlete"]
             let isAthlete = !x["team"].exists
@@ -280,6 +283,9 @@ public struct ESPNClient: Sendable {
             // Build 25: timeouts left — the summary header's own count, else the scoreboard situation (NFL).
             let side = x["homeAway"].string == "home" ? "homeTimeouts" : "awayTimeouts"
             comp.timeoutsLeft = x["timeoutsRemaining"].int ?? c["situation"][side].int
+            // nba-gaps: the header flags the team on the ball per competitor (the summary often has no
+            // `situation` at all); remembered here, applied to the situation below.
+            if x["possession"].bool == true { possessionFlag = comp.id }
             return comp
         }
         .sorted { ($0.homeAway == "away" ? 0 : 1, $0.order ?? 0) < ($1.homeAway == "away" ? 0 : 1, $1.order ?? 0) }
@@ -288,12 +294,19 @@ public struct ESPNClient: Sendable {
         if note == nil, multi { note = c["type"]["abbreviation"].string ?? c["type"]["text"].string }
 
         let s = c["situation"]
-        let situation: Situation? = s.exists ? Situation(
+        var situation: Situation? = s.exists ? Situation(
             downDistance: s["downDistanceText"].string ?? s["shortDownDistanceText"].string,
             possessionTeamId: s["possession"].string,
             balls: s["balls"].int, strikes: s["strikes"].int, outs: s["outs"].int,
             onFirst: s["onFirst"].bool, onSecond: s["onSecond"].bool, onThird: s["onThird"].bool,
             lastPlay: s["lastPlay"]["text"].string) : nil
+        // nba-gaps: fall back to the per-competitor possession flag (basketball headers carry no situation).
+        if situation?.possessionTeamId == nil, let pf = possessionFlag {
+            if situation == nil {
+                situation = Situation(downDistance: nil, possessionTeamId: pf, balls: nil, strikes: nil,
+                                      outs: nil, onFirst: nil, onSecond: nil, onThird: nil, lastPlay: nil)
+            } else { situation?.possessionTeamId = pf }
+        }
 
         let broadcast = c["broadcast"].string ?? c["broadcasts"][0]["names"][0].string
             ?? c["geoBroadcasts"][0]["media"]["shortName"].string
@@ -442,7 +455,7 @@ public struct ESPNClient: Sendable {
         // Plays
         var plays: [Play] = []
         func play(_ p: J, key: Bool) -> Play {
-            Play(id: p["id"].string ?? UUID().uuidString,
+            var x = Play(id: p["id"].string ?? UUID().uuidString,
                  text: p["text"].string ?? p["shortText"].string ?? "",
                  clock: p["clock"]["displayValue"].string ?? p["time"]["displayValue"].string ?? "",
                  period: p["period"]["number"].int,
@@ -451,6 +464,20 @@ public struct ESPNClient: Sendable {
                  isKey: key || (p["scoringPlay"].bool ?? false) || (p["priority"].bool ?? false),
                  awayScore: p["awayScore"].int, homeScore: p["homeScore"].int,
                  kind: p["type"]["text"].string)
+            // nba-gaps: the fields the audit found in the payload but unparsed — play type id (timeout /
+            // challenge / review badges + Key Plays), shot location (sentinel-filtered), participants
+            // (tap-through) and the real-world clock.
+            x.typeId = p["type"]["id"].string
+            if let cx = p["coordinate"]["x"].double, let cy = p["coordinate"]["y"].double, abs(cx) < 1000, abs(cy) < 1000 {
+                x.shotX = cx; x.shotY = cy
+            }
+            x.shootingPlay = p["shootingPlay"].bool
+            x.scoreValue = p["scoreValue"].int
+            let parts = p["participants"].array.compactMap { $0["athlete"]["id"].string }
+            if !parts.isEmpty { x.participantIds = parts }
+            if let w = p["wallclock"].string { x.wallclock = Self.isoWall.date(from: w) }
+            if x.isBreakEvent { x.isKey = true }
+            return x
         }
         if j["plays"].exists {
             plays = j["plays"].array.map { play($0, key: false) }
@@ -569,24 +596,43 @@ public struct ESPNClient: Sendable {
             for group in team["statistics"].array {
                 let labels = group["labels"].array.compactMap(\.string)
                 let athletes = group["athletes"].array
-                func rows(_ list: [J]) -> [BoxScoreRow] {
-                    list.map { a in
-                        BoxScoreRow(id: a["athlete"]["id"].string ?? UUID().uuidString,
+                func row(_ a: J) -> BoxScoreRow {
+                    var r = BoxScoreRow(id: a["athlete"]["id"].string ?? UUID().uuidString,
                                     name: a["athlete"]["shortName"].string ?? a["athlete"]["displayName"].string ?? "",
                                     values: a["stats"].array.compactMap(\.string),
                                     headshotURL: a["athlete"]["headshot"]["href"].url,
                                     jersey: a["athlete"]["jersey"].string ?? a["jersey"].string,
                                     onCourt: court.map { $0.contains(a["athlete"]["id"].string ?? "-") })
-                    }.filter { !$0.values.isEmpty }
+                    // nba-gaps: position + ejection ride along; a did-not-play athlete keeps his reason
+                    // instead of vanishing with the empty-stats filter.
+                    r.position = a["athlete"]["position"]["abbreviation"].string
+                    if a["ejected"].bool == true { r.ejected = true }
+                    // Only `didNotPlay` discriminates: `reason` ("COACH'S DECISION") rides on every
+                    // athlete in the feed, played or not — it is only the DNP row's display text.
+                    if a["didNotPlay"].bool == true { r.dnpReason = a["reason"].string ?? "Did not play" }
+                    return r
                 }
+                func rows(_ list: [J]) -> [BoxScoreRow] { list.map(row).filter { !$0.values.isEmpty } }
+                // nba-gaps: the feed's own totals line for the group, aligned with the labels.
+                let totals = group["totals"].array.compactMap(\.string)
                 let title = group["name"].string?.capitalized ?? ""
                 if leagueKey.hasPrefix("basketball") {
                     let st = athletes.filter { $0["starter"].bool == true }
                     let bn = athletes.filter { $0["starter"].bool != true }
+                    var bench = BoxScoreTable(teamId: tid, title: "Bench", labels: labels, rows: rows(bn))
+                    if !totals.isEmpty { bench.totals = totals }
                     box.append(BoxScoreTable(teamId: tid, title: "Starters", labels: labels, rows: rows(st)))
-                    box.append(BoxScoreTable(teamId: tid, title: "Bench", labels: labels, rows: rows(bn)))
+                    box.append(bench)
+                    let dnp = athletes.filter { $0["didNotPlay"].bool == true }.map(row)
+                    if !dnp.isEmpty {
+                        var t = BoxScoreTable(teamId: tid, title: "Did Not Play", labels: labels, rows: dnp)
+                        t.isDNP = true
+                        box.append(t)
+                    }
                 } else {
-                    box.append(BoxScoreTable(teamId: tid, title: title, labels: labels, rows: rows(athletes)))
+                    var t = BoxScoreTable(teamId: tid, title: title, labels: labels, rows: rows(athletes))
+                    if !totals.isEmpty { t.totals = totals }
+                    box.append(t)
                 }
             }
         }
@@ -608,7 +654,7 @@ public struct ESPNClient: Sendable {
         if previous.isEmpty, game.state != .live, Self.pastMeetingLeagues.contains(leagueKey), let h = homeId, let a = awayId {
             previous = await pastMeetings(leagueKey, home: h, away: a, before: game.date, exclude: game.id)
         }
-        return GameDetail(game: game, teamStats: teamStats, plays: plays, lineups: lineups, boxScore: box,
+        var detail = GameDetail(game: game, teamStats: teamStats, plays: plays, lineups: lineups, boxScore: box,
                           standings: standings, previousMeetings: previous,
                           seriesSummary: j["seasonseries"][0]["summary"].string, scorers: scorers,
                           winProbability: {
@@ -649,6 +695,77 @@ public struct ESPNClient: Sendable {
                               }
                               return out.isEmpty ? nil : out
                           }())
+        // nba-gaps: the rest of the summary the audit found unparsed — injuries, game info, the recap
+        // and the pickcenter line. All nil-tolerant: thinner leagues (FIBA / NBL) simply omit them.
+        detail.injuries = {
+            let list: [TeamInjuries] = j["injuries"].array.compactMap { t in
+                guard let tid = t["team"]["id"].string else { return nil }
+                let entries: [InjuryEntry] = t["injuries"].array.compactMap { e in
+                    let a = e["athlete"]
+                    guard let name = a["displayName"].string else { return nil }
+                    let d = e["details"]
+                    let parts = [d["type"].string, d["side"].string, d["location"].string ?? d["detail"].string]
+                        .compactMap { $0 }.filter { !$0.isEmpty }
+                    return InjuryEntry(id: a["id"].string ?? name, name: name,
+                                       status: e["status"].string ?? e["type"]["description"].string ?? "",
+                                       detail: parts.isEmpty ? nil : parts.joined(separator: " · "),
+                                       returnDate: d["returnDate"].string,
+                                       headshot: a["headshot"]["href"].url)
+                }
+                return entries.isEmpty ? nil : TeamInjuries(teamId: tid, entries: entries)
+            }
+            return list.isEmpty ? nil : list
+        }()
+        let gi = j["gameInfo"]
+        if gi.exists {
+            let offs: [GameOfficial] = gi["officials"].array.compactMap { o in
+                guard let n = o["displayName"].string ?? o["fullName"].string else { return nil }
+                return GameOfficial(name: n, role: o["position"]["displayName"].string ?? o["position"]["name"].string)
+            }
+            if !offs.isEmpty { detail.officials = offs }
+            detail.attendance = gi["attendance"].int
+            detail.venueImage = gi["venue"]["images"][0]["href"].url
+            let city = gi["venue"]["address"]["city"].string, st = gi["venue"]["address"]["state"].string
+            let joined = [city, st].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
+            detail.venueCity = joined.isEmpty ? nil : joined
+        }
+        if let h = j["article"]["headline"].string {
+            let body = j["article"]["description"].string ?? ""
+            detail.recap = GameRecap(headline: h, text: body)
+        }
+        if let pc = j["pickcenter"].array.first, pc.exists {
+            var o = GameOdds()
+            o.provider = pc["provider"]["name"].string
+            o.details = pc["details"].string
+            o.overUnder = pc["overUnder"].double
+            o.awayMoneyLine = pc["awayTeamOdds"]["moneyLine"].int
+            o.homeMoneyLine = pc["homeTeamOdds"]["moneyLine"].int
+            if o.details != nil || o.overUnder != nil || o.awayMoneyLine != nil || o.homeMoneyLine != nil { detail.odds = o }
+        }
+        detail.athleteNames = {
+            var m: [String: String] = [:]
+            for t in j["boxscore"]["players"].array {
+                for g in t["statistics"].array {
+                    for a in g["athletes"].array {
+                        if let id = a["athlete"]["id"].string, let n = a["athlete"]["displayName"].string { m[id] = n }
+                    }
+                }
+            }
+            for t in j["leaders"].array {
+                for cat in t["leaders"].array {
+                    for l in cat["leaders"].array {
+                        if let id = l["athlete"]["id"].string, let n = l["athlete"]["displayName"].string { m[id] = n }
+                    }
+                }
+            }
+            for t in j["injuries"].array {
+                for e in t["injuries"].array {
+                    if let id = e["athlete"]["id"].string, let n = e["athlete"]["displayName"].string { m[id] = n }
+                }
+            }
+            return m.isEmpty ? nil : m
+        }()
+        return detail
     }
 
     // MARK: - Standings

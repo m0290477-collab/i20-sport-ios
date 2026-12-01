@@ -33,6 +33,8 @@ public enum BoxOrder {
             x.values = order.map { $0 < r.values.count ? r.values[$0] : "" }
             return x
         }
+        // nba-gaps: the totals line follows the same reorder, or it would sit under the wrong columns.
+        if let totals = t.totals { out.totals = order.map { $0 < totals.count ? totals[$0] : "" } }
         return out
     }
 }

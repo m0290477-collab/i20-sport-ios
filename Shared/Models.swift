@@ -197,6 +197,32 @@ public struct Play: Codable, Hashable, Sendable, Identifiable {
     public var homeScore: Int?
     /// Play type as sent by the feed ("Foul", "Goal", "Corner Kick"), used as the card title.
     public var kind: String? = nil
+    /// nba-gaps: ESPN play type id ("16" timeout, "213"/"215"/"216" challenge, "278"/"279" review, "615" jump ball).
+    public var typeId: String? = nil
+    /// nba-gaps: shot location in ESPN court coordinates (x 0…50 across, y up the court); nil for
+    /// non-shots and for the feed's sentinel value on plays without a real location.
+    public var shotX: Double? = nil
+    public var shotY: Double? = nil
+    public var shootingPlay: Bool? = nil
+    public var scoreValue: Int? = nil
+    /// nba-gaps: participant athlete ids in feed order (actor first, then assist / block / sub partner).
+    public var participantIds: [String]? = nil
+    /// nba-gaps: the play's real-world time (feed `wallclock`).
+    public var wallclock: Date? = nil
+
+    /// nba-gaps: timeout / challenge / review play (proper badge in the feed, timeouts tallied per team).
+    public var isBreakEvent: Bool {
+        if let t = typeId, ["16", "213", "215", "216", "278", "279"].contains(t) { return true }
+        let k = (kind ?? "").lowercased()
+        return k.contains("timeout") || k.contains("challenge") || k.contains("review")
+    }
+    /// nba-gaps: distance of a located shot from the hoop (25, 1.5) in feet — fitted against the
+    /// feed's own distance labels (mean error 0.54 ft over the audit fixture's labelled shots).
+    public var shotDistanceFeet: Double? {
+        guard let x = shotX, let y = shotY else { return nil }
+        let dx = x - 25, dy = y - 1.5
+        return (dx * dx + dy * dy).squareRoot()
+    }
 }
 
 public struct LineupPlayer: Codable, Hashable, Sendable, Identifiable {
@@ -231,6 +257,10 @@ public struct BoxScoreTable: Codable, Hashable, Sendable, Identifiable {
     public var title: String           // "Starters" / "Bench" / "Passing"
     public var labels: [String]
     public var rows: [BoxScoreRow]
+    /// nba-gaps: the team's totals line, aligned with `labels` (feed `totals`); nil when the feed has none.
+    public var totals: [String]? = nil
+    /// nba-gaps: a "Did Not Play" table — rows carry a reason instead of stats and render as a plain list.
+    public var isDNP: Bool? = nil
 }
 
 public struct BoxScoreRow: Codable, Hashable, Sendable, Identifiable {
@@ -241,6 +271,12 @@ public struct BoxScoreRow: Codable, Hashable, Sendable, Identifiable {
     public var jersey: String? = nil
     /// Build 25 (owner IMG_9050): on the court right now (live basketball only; nil = unknown / not shown).
     public var onCourt: Bool? = nil
+    /// nba-gaps: position abbreviation from the box score ("G", "F", "C").
+    public var position: String? = nil
+    /// nba-gaps: ejected from the game (feed flag) — marked in the name cell.
+    public var ejected: Bool? = nil
+    /// nba-gaps: did-not-play reason ("COACH'S DECISION"); non-nil marks a DNP row.
+    public var dnpReason: String? = nil
 }
 
 public struct GameDetail: Codable, Hashable, Sendable {
@@ -263,6 +299,63 @@ public struct GameDetail: Codable, Hashable, Sendable {
     public var goals: [GoalEvent]? = nil
     /// Build 12: season leaders per team id (US sports summaries, pre-game "key players"), best first.
     public var leaders: [String: [KeyLeader]]? = nil
+    /// nba-gaps: per-team injury lists from the summary (`injuries`), in feed order.
+    public var injuries: [TeamInjuries]? = nil
+    /// nba-gaps: officials from `gameInfo` (name + role), when the feed names them.
+    public var officials: [GameOfficial]? = nil
+    /// nba-gaps: announced attendance from `gameInfo`.
+    public var attendance: Int? = nil
+    /// nba-gaps: venue photo + city from `gameInfo.venue` (the header game already carries the name).
+    public var venueImage: URL? = nil
+    public var venueCity: String? = nil
+    /// nba-gaps: the game's own post-game recap (summary `article`).
+    public var recap: GameRecap? = nil
+    /// nba-gaps odds: the feed's pickcenter line, when the summary carries one.
+    public var odds: GameOdds? = nil
+    /// nba-gaps: athlete id → display name, from the box score / leaders / injuries of this summary —
+    /// resolves play participants for tap-through.
+    public var athleteNames: [String: String]? = nil
+    /// nba-gaps: anything for the game-info card (officials, attendance, venue photo).
+    public var hasGameInfo: Bool { officials?.isEmpty == false || attendance != nil || venueImage != nil }
+}
+
+/// nba-gaps: one team's injury list from the game summary.
+public struct TeamInjuries: Codable, Hashable, Sendable, Identifiable {
+    public var id: String { teamId }
+    public var teamId: String
+    public var entries: [InjuryEntry]
+}
+
+/// nba-gaps: one injured player: status ("Out", "Day-To-Day"), what it is, and the expected return.
+public struct InjuryEntry: Codable, Hashable, Sendable, Identifiable {
+    public var id: String
+    public var name: String
+    public var status: String
+    public var detail: String? = nil
+    public var returnDate: String? = nil
+    public var headshot: URL? = nil
+}
+
+/// nba-gaps: one official from `gameInfo.officials`.
+public struct GameOfficial: Codable, Hashable, Sendable, Identifiable {
+    public var id: String { name }
+    public var name: String
+    public var role: String? = nil
+}
+
+/// nba-gaps: the summary's own recap article (headline + story lead).
+public struct GameRecap: Codable, Hashable, Sendable {
+    public var headline: String
+    public var text: String
+}
+
+/// nba-gaps odds: one bookmaker line from `pickcenter` (spread text, total, money lines).
+public struct GameOdds: Codable, Hashable, Sendable {
+    public var provider: String? = nil
+    public var details: String? = nil
+    public var overUnder: Double? = nil
+    public var awayMoneyLine: Int? = nil
+    public var homeMoneyLine: Int? = nil
 }
 
 /// Build 12: one team leader from the game summary ("Points · 28.1 · J. Tatum").
