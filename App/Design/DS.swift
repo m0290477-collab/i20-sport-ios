@@ -443,10 +443,13 @@ extension View {
 struct StatusBarShield: View {
     var on: Bool
     var body: some View {
-        DS.night.opacity(on ? 0.97 : 0)
-            .frame(height: 1)
-            .frame(maxWidth: .infinity)
-            .ignoresSafeArea(edges: .top)
+        // A zero-height anchor at the top edge of the scroll view with the strip hanging ABOVE it (overlays are not
+        // clipped), so it covers the status-bar area whatever the parent's safe-area handling (b24 QA: the 1-pt
+        // frame + ignoresSafeArea version never grew and rows still showed under the clock).
+        Color.clear.frame(height: 0).frame(maxWidth: .infinity)
+            .overlay(alignment: .bottom) {
+                DS.night.opacity(on ? 0.97 : 0).frame(height: 90).frame(maxWidth: .infinity)
+            }
             .allowsHitTesting(false)
             .animation(.easeOut(duration: 0.15), value: on)
     }
