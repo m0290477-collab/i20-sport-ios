@@ -210,10 +210,10 @@ struct H3GameRow: View, Equatable {
             VStack(alignment: leading ? .leading : .trailing, spacing: 5.5) {
                 HStack(spacing: 9) {
                     if !leading, let record, game.state != .post { recordText(record) }
-                    if !leading, let m = mark(c) { WinnerMark(draw: m) }
+                    if !leading, let m = mark(c) { WinnerMark(outcome: m) }
                     crest
                     if leading, let record, game.state != .post { recordText(record) }
-                    if leading, let m = mark(c) { WinnerMark(draw: m) }
+                    if leading, let m = mark(c) { WinnerMark(outcome: m) }
                 }
                 Text(displayName(c))
                     .font(.system(size: 14.5, weight: tone.weight(.semibold)))
@@ -230,11 +230,10 @@ struct H3GameRow: View, Equatable {
     private var followedSide: Competitor? {
         game.competitors.first { store.prefs.isFollowing(teamId: $0.id, leagueKey: game.leagueKey) }
     }
-    /// Build 27: small square beside `c` in a finished game with no followed team — false = winner (green),
-    /// true = draw (grey), nil = none.
-    private func mark(_ c: Competitor) -> Bool? {
-        guard game.state == .post, !hidden, followedSide == nil, let o = TeamResultRow.outcome(game, teamId: c.id) else { return nil }
-        switch o { case .win: return false; case .draw: return true; case .loss: return nil }
+    /// Build 27: small square beside `c` in a finished game with no followed team (green win, red loss, grey draw).
+    private func mark(_ c: Competitor) -> TeamResultRow.Outcome? {
+        guard game.state == .post, !hidden, followedSide == nil else { return nil }
+        return TeamResultRow.outcome(game, teamId: c.id)
     }
 
     private func recordText(_ r: String) -> some View {

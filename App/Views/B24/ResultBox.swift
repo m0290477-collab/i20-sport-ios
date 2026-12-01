@@ -3,7 +3,7 @@ import SwiftUI
 // Build 27 (owner-approved result colours, replaces build 25's coloured names / digits / W-L chips):
 // - a finished game of a team the user follows: the score sits in a rounded square coloured from that team's view —
 //   green win, red loss, grey draw (the team page results list uses the same square);
-// - any other finished game: plain score, and a small green square on the winner's side (a draw: small grey squares).
+// - any other finished game: plain score, a small square on each side (green winner, red loser, grey on a draw).
 
 enum ResultBox {
     static let win = Color(hex: "3DDC84")
@@ -16,13 +16,13 @@ enum ResultBox {
     static func digits(_ o: TeamResultRow.Outcome?) -> Color { (o == .win || o == .loss) ? DS.night : .white }
 }
 
-/// The small result square beside a crest in a game with no followed team.
+/// The small result square beside a crest in a game with no followed team: green winner, red loser, grey draw.
 struct WinnerMark: View {
-    let draw: Bool
+    let outcome: TeamResultRow.Outcome
     var body: some View {
         RoundedRectangle(cornerRadius: 2.5, style: .continuous)
-            .fill(draw ? ResultBox.draw : ResultBox.win)
+            .fill(ResultBox.fill(outcome))
             .frame(width: 9, height: 9)
-            .accessibilityLabel(draw ? L.s("Draw") : L.s("Win"))
+            .accessibilityLabel(outcome == .win ? L.s("Win") : outcome == .loss ? L.s("Loss") : L.s("Draw"))
     }
 }
