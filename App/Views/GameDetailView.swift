@@ -1391,7 +1391,7 @@ struct GameDetailView: View {
                 if g.sport != .soccer { NewsCard(leagueKey: g.leagueKey, names: [g.home?.name, g.away?.name].compactMap { $0 }) }
             }
             .highlightsPoll(g)   // b25: videos asked for even while no card shows
-        case .plays: PlaysTab(game: g, plays: detail?.plays ?? [], awayColor: awayColor, homeColor: homeColor, hidden: hidden)
+        case .plays: PlaysTab(game: g, plays: detail?.plays ?? [], awayColor: awayColor, homeColor: homeColor, hidden: hidden, names: detail?.athleteNames)
         case .lineup:
             if let m = mc, let h = m.home, let a = m.away, h.starters.contains(where: { $0.x != nil }) {
                 LineupTabV3(game: g, home: h, away: a, potm: m.potmName, homeColor: homeColor, awayColor: awayColor, mc: m, espnLineups: detail?.lineups ?? []).equatable()
@@ -1570,7 +1570,9 @@ struct StatsTab: View {
             if let stats = detail?.teamStats, !stats.isEmpty, !store.scoreHidden(game) {
                 VStack(spacing: 12.5) {
                     Text(L.s("Team Stats")).cardTitle()
-                    ForEach(stats.prefix(14)) { s in StatBar(stat: s, awayColor: awayColor, homeColor: homeColor, flip: game.homeFirst) }
+                    // nba-gaps: every team stat the feed sends (25 in the NBA — the old 14 cap cut rushing /
+                    // points off turnovers / fast-break / paint / team fouls / largest lead / lead changes).
+                    ForEach(stats) { s in StatBar(stat: s, awayColor: awayColor, homeColor: homeColor, flip: game.homeFirst) }
                 }
                 .card()
             } else if detail != nil {
@@ -1707,7 +1709,10 @@ struct PlaysTab: View {
     let awayColor: Color
     let homeColor: Color
     let hidden: Bool
+    /// nba-gaps: athlete id → name from the summary, for play tap-through.
+    var names: [String: String]? = nil
     @State private var keyOnly = false
+    @State private var teamFilter: String = ""
     @State private var showAll: Set<Int> = []
 
     var body: some View {
@@ -1715,7 +1720,14 @@ struct PlaysTab: View {
         // Plays; now only the ones on screen (lazy inside the page's lazy stack).
         LazyVStack(spacing: 9) {
             Segmented(items: [false, true], selection: $keyOnly) { $0 ? L.s("Key Plays") : L.s("All Plays") }
-            let base = game.sport == .soccer ? PlayText.fillPeriods(plays.filter { !PlayText.isNoise($0) }) : plays.filter { !PlayText.isNoise($0) }
+            // nba-gaps: filter the feed to one team (US sports; soccer keeps its single combined feed).
+            if game.sport != .soccer, game.competitors.count == 2 {
+                Segmented(items: [""] + game.competitors.map(\.id), selection: $teamFilter) { id in
+                    id.isEmpty ? L.s("Both teams") : (game.competitors.first { $0.id == id }?.abbreviation ?? "")
+                }
+            }
+            let base0 = game.sport == .soccer ? PlayText.fillPeriods(plays.filter { !PlayText.isNoise($0) }) : plays.filter { !PlayText.isNoise($0) }
+            let base = teamFilter.isEmpty ? base0 : base0.filter { $0.teamId == teamFilter }
             // Key Plays keep half time / full time as anchors (with the score) between the goals and cards.
             let list = keyOnly ? base.filter { game.sport == .soccer ? (PlayText.isKeyMoment($0, subs: true) || [.halfTime, .fullTime].contains(PlayText.kind($0))) : $0.isKey } : base
             if hidden {
@@ -1778,9 +1790,11 @@ struct PlaysTab: View {
     }
 
     /// ESPN sometimes repeats a play and sends blank ones; show each once.
+    /// nba-gaps: no count cap — a full NBA feed is 400+ plays and the list is lazy; the old 120 cap
+    /// silently dropped the whole first half.
     static func clean(_ plays: [Play]) -> [Play] {
         var seen = Set<String>()
-        return Array(plays.filter { !$0.text.trimmingCharacters(in: .whitespaces).isEmpty && seen.insert($0.id).inserted }.prefix(120))
+        return plays.filter { !$0.text.trimmingCharacters(in: .whitespaces).isEmpty && seen.insert($0.id).inserted }
     }
 
     private func card(_ p: Play) -> some View {
@@ -1796,7 +1810,9 @@ struct PlaysTab: View {
         let title: String = soccer ? (line.title.isEmpty ? PlayText.fallbackTitle(p.text) : line.title)
             : (usTitle.isEmpty || usTitle == p.text ? L.s("Play event") : usTitle)   // body already shows the sentence
         let big = soccer && [PlayText.Kind.goal, .penaltyGoal, .ownGoal, .red, .yellow, .penaltyMissed].contains(k)
-        return HStack(alignment: .top, spacing: 10.5) {
+        // nba-gaps: the play's real-world time beside the game clock (US sports, when the feed sends it).
+        let clockText = soccer ? p.clock : p.clock + (p.period.map { " · P\($0)" } ?? "") + (p.wallclock.map { " · " + Self.wallFmt.string(from: $0) } ?? "")
+        let content = HStack(alignment: .top, spacing: 10.5) {
             Capsule().fill(accent).frame(width: 3.5)
             VStack(alignment: .leading, spacing: 3.0) {
                 HStack(spacing: 5.5) {
@@ -1805,7 +1821,7 @@ struct PlaysTab: View {
                     if let team { TeamLogo(url: team.logoURL, size: 14.5, fallbackText: team.abbreviation) }
                     Text(title).font(.rounded(15, .bold)).lineLimit(1)
                     Spacer(minLength: 4)
-                    Text(soccer ? p.clock : p.clock + (p.period.map { " · P\($0)" } ?? ""))
+                    Text(clockText)
                         .font(.num(12, .semibold)).foregroundStyle(Theme.tertiary).monospacedDigit()
                 }
                 if soccer {
@@ -1827,6 +1843,23 @@ struct PlaysTab: View {
         .fixedSize(horizontal: false, vertical: true)
         .background(CardBackground(tint: big ? PlayText.tint(k) : nil, radius: 14.5))
         .environment(\.layoutDirection, .leftToRight)
+        // nba-gaps: a play whose main actor is known opens his page, like a box-score row does.
+        if let ref = tapRef(p) {
+            return AnyView(NavigationLink(value: ref) { content }.buttonStyle(.plain))
+        }
+        return AnyView(content)
+    }
+
+    /// nba-gaps: wall-clock format for play rows ("7:49 PM", phone locale).
+    static let wallFmt: DateFormatter = { let f = DateFormatter(); f.timeStyle = .short; f.dateStyle = .none; return f }()
+
+    private func tapRef(_ p: Play) -> PlayerRef? {
+        guard game.sport != .soccer, let id = p.participantIds?.first, let n = names?[id], !n.isEmpty else { return nil }
+        let team = game.competitors.first { $0.id == p.teamId }
+        let photo = game.leagueKey == "basketball/nba" ? URL(string: "https://a.espncdn.com/i/headshots/nba/players/full/\(id).png") : nil
+        return PlayerRef(leagueKey: game.leagueKey, athleteId: id, name: n, photo: photo,
+                         tint: team.map { Color(hex: TeamColor.usable($0.colorHex, $0.altColorHex)) },
+                         team: team?.displayName, teamLogo: team?.logoURL)
     }
 }
 
@@ -2121,15 +2154,39 @@ struct KeyMomentsCard: View {
 
     static func icon(_ p: Play) -> String {
         let k = (p.kind ?? "").lowercased()
+        // nba-gaps: timeout / challenge / review / jump-ball plays get their own marks instead of the
+        // generic dot (challenge outcome read from the play type: overturned = won, stands = lost).
+        if let t = p.typeId {
+            switch t {
+            case "16": return "pause.circle.fill"
+            case "213", "215": return "checkmark.circle.fill"
+            case "216": return "xmark.circle.fill"
+            case "278", "279": return "eye.fill"
+            case "615": return "arrow.up.circle.fill"
+            default: break
+            }
+        }
         if p.isScoring || k.contains("goal") { return "soccerball" }
         if k.contains("card") { return "rectangle.portrait.fill" }
         if k.contains("sub") { return "arrow.left.arrow.right" }
+        if k.contains("timeout") { return "pause.circle.fill" }
+        if k.contains("challenge") { return "flag.fill" }
+        if k.contains("review") { return "eye.fill" }
+        if k.contains("jump") { return "arrow.up.circle.fill" }
         if k.contains("half") || k.contains("kickoff") || k.contains("start") || k.contains("end") { return "clock.fill" }
         if k.contains("penalty") { return "scope" }
         return "smallcircle.filled.circle"
     }
     static func tint(_ p: Play) -> Color {
         let k = (p.kind ?? "").lowercased()
+        if let t = p.typeId {
+            switch t {
+            case "215": return DS.mint
+            case "216": return Theme.live
+            case "16", "213", "278", "279", "615": return DS.champagne
+            default: break
+            }
+        }
         if k.contains("red") { return Theme.live }
         if k.contains("yellow") { return Theme.gold }
         return .white.opacity(0.8)
