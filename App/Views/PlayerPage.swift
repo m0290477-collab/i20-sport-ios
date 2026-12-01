@@ -100,8 +100,82 @@ enum PlayerService {
         return nil
     }
 
+    /// Perf-rocket2: answers are served from the on-disk copy first (stale-while-revalidate, the same
+    /// shape the leagues use): a copy older than 30 minutes is refreshed in the background, and only a
+    /// miss or an unreadable copy pays the network. Fresh answers are written through to disk.
     static func fetch(_ s: String) async -> J? {
-        guard let u = URL(string: s), let (d, r) = try? await Upstream.data(from: u), (r as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        guard let u = URL(string: s) else { return nil }
+        if let hit = await ProfileDiskCache.shared.read(u), let j = try? J(data: hit.data) {
+            if Date().timeIntervalSince(hit.savedAt) > 30 * 60 { revalidate(u) }
+            return j
+        }
+        guard let (d, r) = try? await Upstream.data(from: u), (r as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        await ProfileDiskCache.shared.write(d, for: u)
         return try? J(data: d)
+    }
+
+    /// Background refresh of one cached answer; a failed refresh leaves the cached copy serving.
+    private static func revalidate(_ u: URL) {
+        Task.detached(priority: .background) {
+            guard let (d, r) = try? await Upstream.data(from: u), (r as? HTTPURLResponse)?.statusCode == 200 else { return }
+            await ProfileDiskCache.shared.write(d, for: u)
+        }
+    }
+}
+
+/// Perf-rocket2: on-disk store for the athlete-feed answers behind `PlayerService` — the four ESPN web
+/// calls of one non-soccer profile are ≈510 KB of JSON, and the in-memory profile cache holds only 80
+/// players, so every eviction (and every new session) used to pay the full network cost again. The raw
+/// answers are stored, not the parsed profile: `load` bakes localized, formatted strings into
+/// `PlayerProfile` at parse time, so a stored profile would freeze the language of its first load, while
+/// re-parsing raw JSON stays correct. Bounded like ImageCache's store: a byte cap with an oldest-first
+/// trim — never a wipe-all.
+actor ProfileDiskCache {
+    static let shared = ProfileDiskCache()
+
+    private let dir: URL
+    private var writes = 0
+
+    init() {
+        dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("i20-profiles", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    }
+
+    /// Same name hash ImageCache uses for its files.
+    private func file(_ url: URL) -> URL {
+        let h = url.absoluteString.unicodeScalars.reduce(UInt64(5381)) { ($0 << 5) &+ $0 &+ UInt64($1.value) }
+        return dir.appendingPathComponent(String(h))
+    }
+
+    func read(_ url: URL) -> (data: Data, savedAt: Date)? {
+        let f = file(url)
+        guard let d = try? Data(contentsOf: f),
+              let m = (try? f.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+        else { return nil }
+        return (d, m)
+    }
+
+    func write(_ data: Data, for url: URL) {
+        try? data.write(to: file(url), options: .atomic)
+        writes += 1
+        if writes % 8 == 0 { trim() }
+    }
+
+    /// Keeps the store under ~30 MB, oldest first out (checked every few writes; a profile is ≈0.5 MB).
+    private func trim(limit: Int = 30 * 1024 * 1024) {
+        let keys: [URLResourceKey] = [.contentModificationDateKey, .fileSizeKey]
+        guard let files = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: keys) else { return }
+        var items = files.compactMap { u -> (URL, Date, Int)? in
+            guard let v = try? u.resourceValues(forKeys: Set(keys)) else { return nil }
+            return (u, v.contentModificationDate ?? .distantPast, v.fileSize ?? 0)
+        }
+        var total = items.reduce(0) { $0 + $1.2 }
+        guard total > limit else { return }
+        items.sort { $0.1 < $1.1 }
+        for (u, _, size) in items where total > limit * 8 / 10 {
+            try? FileManager.default.removeItem(at: u)
+            total -= size
+        }
     }
 }
