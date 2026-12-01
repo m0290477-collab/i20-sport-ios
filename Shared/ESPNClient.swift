@@ -114,11 +114,13 @@ public struct ESPNClient: Sendable {
                 await Self.gate.ok(key, etag: h.value(forHTTPHeaderField: "ETag"))
                 return j
             }
-            // The original source said no (bad date, unknown event): same answer as asking it directly.
-            if h.value(forHTTPHeaderField: "X-Up") != nil, (400..<500).contains(h.statusCode), h.statusCode != 429 { throw ClientError.http(h.statusCode) }
+            // Build 29 (relay audit): only 200 / 304 is an answer. The original source's own refusal (X-Up 4xx: bad
+            // date, unknown event) is re-asked from the source directly without tripping the gate; any other status
+            // (5xx / 502 / 504, the relay's own 404) trips it.
+            if Upstream.upstreamRefusal(h) || h.statusCode == 429 { return try await get(direct, onlyIfChanged: onlyIfChanged) }
         }
         await Self.gate.fail()
-        await Upstream.gate.fail()   // the same server: the plain pass-through is skipped too for a minute
+        await Upstream.gate.fail()   // the same server: the plain pass-through is skipped too (5 min)
         return try await get(direct, onlyIfChanged: onlyIfChanged)
     }
 
