@@ -92,7 +92,9 @@ enum PlayerSearch {
                                                             position: LeagueCatalog.league(key)?.shortEn)))
             }
         }
-        return Array(out.prefix(10))
+        // pop-order (2026-12-01): rank BEFORE the cap — the payload-order cut could drop a star
+        // before the merged ranking in search() ever saw him.
+        return Array(PlayerRank.sort(out, query: q, name: \.player.name).prefix(10))
     }
 }
 
