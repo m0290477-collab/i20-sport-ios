@@ -15,11 +15,20 @@ enum DayGroups {
         return out
     }
 
+    // Perf-rocket4: one shared formatter per app locale (the MCDate pattern — set up once, never mutated
+    // after), instead of a fresh DateFormatter for every day-group header on the fixtures lists.
+    nonisolated(unsafe) private static var fmtByLocale: [String: DateFormatter] = [:]
+    private static func fmt(_ locale: Locale) -> DateFormatter {
+        if let f = fmtByLocale[locale.identifier] { return f }
+        let f = DateFormatter(); f.locale = locale; f.setLocalizedDateFormatFromTemplate("EEE d MMM")
+        fmtByLocale[locale.identifier] = f
+        return f
+    }
+
     /// "Tomorrow · Tue, Dec 1", "Day after tomorrow · Wed, Dec 2", "Thu, Dec 3" in the app language.
     static func title(_ date: Date) -> String {
         let cal = Calendar.current
-        let f = DateFormatter(); f.locale = L.language.locale; f.setLocalizedDateFormatFromTemplate("EEE d MMM")
-        let d = f.string(from: date)
+        let d = fmt(L.language.locale).string(from: date)
         let diff = cal.dateComponents([.day], from: cal.startOfDay(for: Date()), to: cal.startOfDay(for: date)).day ?? 99
         let rel: String? = switch diff {
         case 0: L.s("Today"); case 1: L.s("Tomorrow"); case 2: L.s("Day after tomorrow"); case -1: L.s("Yesterday")
