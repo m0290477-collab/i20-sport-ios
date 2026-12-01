@@ -1890,7 +1890,30 @@ struct BoxScoreTab: View {
                             HStack(spacing: 5) { OnCourtDot(size: 7.5); Text(L.s("On court")).font(.rounded(12.5, .semibold)).foregroundStyle(Theme.secondary) }
                         }
                     }
-                    BoxScoreGrid(game: game, table: t, layout: layout.cols(for: t))
+                    if t.isDNP == true {
+                        // nba-gaps: did-not-play rows are a plain list (name, position, reason) — no stat grid.
+                        let comp = game.competitors.first { $0.id == t.teamId }
+                        let color = Color(hex: TeamColor.usable(comp?.colorHex, comp?.altColorHex))
+                        VStack(spacing: 0) {
+                            ForEach(t.rows) { r in
+                                NavigationLink(value: PlayerRef(leagueKey: game.leagueKey, athleteId: r.id, name: r.name, photo: r.headshotURL,
+                                                                tint: color, team: comp?.displayName, teamLogo: comp?.logoURL, shirt: r.jersey)) {
+                                    HStack(spacing: 7.5) {
+                                        BoxHeadshot(url: r.headshotURL, jersey: r.jersey, color: color)
+                                        Text(r.name).font(.rounded(15, .medium)).lineLimit(1)
+                                        if let pos = r.position { Text(pos).font(.rounded(11.5, .semibold)).foregroundStyle(Theme.tertiary) }
+                                        Spacer(minLength: 6)
+                                        Text(r.dnpReason ?? "").font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary).lineLimit(1)
+                                    }
+                                    .frame(height: 37.5)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    } else {
+                        BoxScoreGrid(game: game, table: t, layout: layout.cols(for: t))
+                    }
                 }
                 .card()
             }
@@ -1964,11 +1987,18 @@ struct BoxScoreGrid: View {
                                 .animation(.easeOut(duration: 0.2), value: r.onCourt)
                             if layout != nil { Text(r.name).font(.rounded(15, .medium)).lineLimit(1).minimumScaleFactor(0.75) }
                             else { Text(r.name).font(.rounded(15, .medium)).lineLimit(1).fixedSize() }
+                            // nba-gaps: position from the box score, and an ejection mark.
+                            if let pos = r.position { Text(pos).font(.rounded(11.5, .semibold)).foregroundStyle(Theme.tertiary).lineLimit(1) }
+                            if r.ejected == true { LiveTag(text: "EJ", tint: Theme.live).accessibilityLabel(L.s("Ejected")) }
                         }
                         .frame(width: layout?.name, height: rowH, alignment: .leading)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                }
+                // nba-gaps: the totals line's name cell.
+                if table.totals != nil {
+                    Text(L.s("Team")).font(.rounded(15, .bold)).frame(width: layout?.name, height: rowH, alignment: .leading)
                 }
             }
             .fixedSize(horizontal: true, vertical: false)
@@ -1986,6 +2016,15 @@ struct BoxScoreGrid: View {
                         GridRow {
                             ForEach(Array(r.values.enumerated()), id: \.offset) { _, v in
                                 Text(v).font(.num(16, .medium)).monospacedDigit().lineLimit(1).fixedSize()
+                                    .frame(height: rowH)
+                            }
+                        }
+                    }
+                    // nba-gaps: team totals under the rows.
+                    if let totals = table.totals {
+                        GridRow {
+                            ForEach(Array(totals.enumerated()), id: \.offset) { _, v in
+                                Text(v).font(.num(16, .bold)).monospacedDigit().lineLimit(1).fixedSize()
                                     .frame(height: rowH)
                             }
                         }
@@ -2024,6 +2063,15 @@ struct BoxScoreGrid: View {
                 HStack(spacing: 9) {
                     ForEach(Array(r.values.enumerated()), id: \.offset) { i, v in
                         Text(v).font(.num(16, i == 0 ? .bold : .medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.85)
+                            .frame(width: l.cols[safe: i] ?? 34, height: rowH, alignment: .trailing)
+                    }
+                }
+            }
+            // nba-gaps: team totals, bold, under the player rows.
+            if let totals = table.totals {
+                HStack(spacing: 9) {
+                    ForEach(Array(totals.enumerated()), id: \.offset) { i, v in
+                        Text(v).font(.num(16, .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.85)
                             .frame(width: l.cols[safe: i] ?? 34, height: rowH, alignment: .trailing)
                     }
                 }
