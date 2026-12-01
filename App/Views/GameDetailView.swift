@@ -50,6 +50,17 @@ struct GameSheet: View {
 
     var body: some View { PerfHooks.body("gamesheet") { bodyCore } }
 
+    /// Build 29: waits (at most 3 s, 150 ms steps) until the open game's own detail is in memory, plus a short beat
+    /// for its first images, before the neighbours are read ahead.
+    @MainActor static func waitForOwnDetail(_ id: String) async {
+        let ds = DataStore.shared
+        var waited = 0
+        while ds.details[id] == nil, waited < 3000, !Task.isCancelled {
+            try? await Task.sleep(for: .milliseconds(150)); waited += 150
+        }
+        try? await Task.sleep(for: .milliseconds(350))
+    }
+
     @ViewBuilder private var bodyCore: some View {
         GeometryReader { geo in
             let bottom = geo.safeAreaInsets.bottom
@@ -156,9 +167,13 @@ struct GameSheet: View {
             if PeekPager.on {
                 if live != [p] { withTransaction(t) { live = [p] } }
                 let ds = DataStore.shared
-                let near = [ci + 1, ci - 1, ci + 2].compactMap { games[safe: $0] }
-                if !Heat.constrained { ImageCache.warmCrests([ci - 2, ci - 1, ci + 1, ci + 2].compactMap { games[safe: $0] }.flatMap { $0.competitors.map(\.logoURL) }) }
-                await withTaskGroup(of: Void.self) { group in for g in near { group.addTask { await ds.prefetchDetail(g) } } }
+                // Build 29 (owner: game opens slow): the open game's own detail goes first; the neighbours (two, next
+                // then previous) are read only once it has landed, so they never compete with it on the connection.
+                await Self.waitForOwnDetail(p)
+                guard !Task.isCancelled else { return }
+                let near = [ci + 1, ci - 1].compactMap { games[safe: $0] }
+                if !Heat.constrained { ImageCache.warmCrests(near.flatMap { $0.competitors.map(\.logoURL) }) }
+                for g in near { guard !Task.isCancelled else { return }; await ds.prefetchDetail(g) }
                 return
             }
             let keep = Set([ci - 1, ci, ci + 1].compactMap { games[safe: $0]?.id })
@@ -167,6 +182,8 @@ struct GameSheet: View {
             // built once with its data instead of twice (placeholder, then data).
             let ds = DataStore.shared
             let warm = [ci + 1, ci - 1].compactMap { games[safe: $0] }.filter { !live.contains($0.id) }
+            await Self.waitForOwnDetail(p)   // build 29: the open game's own data first
+            guard !Task.isCancelled else { return }
             let pre = Task { await withTaskGroup(of: Void.self) { group in for g in warm { group.addTask { await ds.prefetchDetail(g) } } } }
             for n in [ci + 1, ci - 1] {
                 guard let id = games[safe: n]?.id, !live.contains(id) else { continue }
@@ -187,13 +204,8 @@ struct GameSheet: View {
                 return
             }
             if Heat.constrained { return }   // build 14 (heat): no prefetch when Low Power / hot
-            ImageCache.warmCrests([ci - 2, ci - 1, ci + 1, ci + 2].compactMap { games[safe: $0] }.flatMap { $0.competitors.map(\.logoURL) })
-            try? await Task.sleep(for: .milliseconds(120))
-            guard !Task.isCancelled else { return }
-            let near = [ci + 2, ci - 2].compactMap { games[safe: $0] }
-            await withTaskGroup(of: Void.self) { group in
-                for g in near { group.addTask { await ds.prefetchDetail(g) } }
-            }
+            // Build 29: no far (±2) detail reads any more — two neighbours at most.
+            ImageCache.warmCrests([ci - 1, ci + 1].compactMap { games[safe: $0] }.flatMap { $0.competitors.map(\.logoURL) })
         }
         .preferredColorScheme(.dark)
     }

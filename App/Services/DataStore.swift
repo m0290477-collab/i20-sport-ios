@@ -249,14 +249,11 @@ final class DataStore {
             g.state == .post && (was[g.id] ?? .post) != .post &&
             g.competitors.contains { followed.contains(g.leagueKey + "#" + $0.id) }
         }
+        // Build 29 (owner: app slow): detail only — the story and the highlight lookup run when the game is opened.
         for g in done.prefix(3) {
-            Task { @MainActor [weak self] in
+            Task(priority: .utility) { @MainActor [weak self] in
                 guard let self else { return }
                 await self.loadDetail(g)
-                _ = await MatchStory.generate(g, detail: self.details[g.id], mc: MatchCenterStore.shared.data[g.id])
-                let q = ["league": g.leagueKey, "home": g.home?.name ?? "", "away": g.away?.name ?? "",
-                         "kickoff": ISO8601DateFormatter().string(from: g.date)]
-                await MediaStore.shared.loadVideos(key: MediaStore.gameKey(g), query: q, ttl: 4.5)
             }
         }
     }
