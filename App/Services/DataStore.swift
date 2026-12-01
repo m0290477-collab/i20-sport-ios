@@ -110,6 +110,8 @@ final class DataStore {
     @ObservationIgnored private var boardHoldUntil = Date.distantPast
     @ObservationIgnored private var heldBoards: [String: ESPNClient.Scoreboard] = [:]
     @ObservationIgnored private var boardFlush: Task<Void, Never>?
+    /// True while a game card slides open or closed (the hold window).
+    var inTransition: Bool { Date() < boardHoldUntil }
     /// The newest copy of a board, held or applied (what the next update must build on).
     private func latestBoard(_ key: String) -> ESPNClient.Scoreboard? { heldBoards[key] ?? scoreboards[key] }
 

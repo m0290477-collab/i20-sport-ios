@@ -58,6 +58,7 @@ struct GameSheet: View {
     /// The open slide is over: the full page builds (one frame, no animation) and the held list updates land.
     private func finishOpening() {
         guard !opened else { return }
+        DataStore.shared.promoteWarm(settled)   // audit 23: the page builds once, with the data read at the tap
         var t = Transaction(); t.disablesAnimations = true
         withTransaction(t) { opened = true }
         motion.opening = false
@@ -489,6 +490,16 @@ struct GameCardBackground: View {
     var body: some View {
         let left = Color(hex: TeamColor.usable(game.leftSide?.colorHex, game.leftSide?.altColorHex))
         let right = Color(hex: TeamColor.usable(game.rightSide?.colorHex, game.rightSide?.altColorHex))
+        // Build 29 (audit 28): drawn once per colour pair (like StaticWash) and stretched — the gradients are in unit
+        // space, so the stretched image is the same picture; every pager page and peek reuses it.
+        if let img = Self.image(left, right) {
+            Image(uiImage: img).resizable().interpolation(.medium)
+        } else {
+            Self.live(left, right).drawingGroup()
+        }
+    }
+
+    private static func live(_ left: Color, _ right: Color) -> some View {
         ZStack {
             DS.night
             LinearGradient(colors: [left, right], startPoint: .topLeading, endPoint: .topTrailing)
@@ -498,7 +509,19 @@ struct GameCardBackground: View {
                                      startPoint: .top, endPoint: .bottom))
             LinearGradient(colors: [Color.black.opacity(0.0), Color.black.opacity(0.35)], startPoint: .top, endPoint: .bottom)
         }
-        .drawingGroup()
+    }
+
+    @MainActor private static var cache: [String: UIImage] = [:]
+    @MainActor static func image(_ left: Color, _ right: Color) -> UIImage? {
+        let key = "\(left)|\(right)"
+        if let hit = cache[key] { return hit }
+        let r = ImageRenderer(content: live(left, right).frame(width: 390, height: 844))
+        r.scale = 1
+        r.isOpaque = true
+        guard let img = r.uiImage else { return nil }
+        if cache.count > 16 { cache.removeAll() }
+        cache[key] = img
+        return img
     }
 }
 

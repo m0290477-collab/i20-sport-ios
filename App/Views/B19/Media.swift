@@ -200,6 +200,8 @@ struct GameHighlightsCard: View {
         let q = ["league": game.leagueKey, "home": game.home?.name ?? "", "away": game.away?.name ?? "",
                  "kickoff": ISO8601DateFormatter().string(from: game.date), "lname": LeagueCatalog.league(game.leagueKey)?.nameEn ?? ""]
         while !Task.isCancelled {
+            // Build 29 (audit 26): never lands new videos (a spring-animated card) while a game card slides.
+            while DataStore.shared.inTransition, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(250)) }
             await MediaStore.shared.loadVideos(key: key, query: q, ttl: 4.5)
             try? await Task.sleep(for: .seconds(5))
         }

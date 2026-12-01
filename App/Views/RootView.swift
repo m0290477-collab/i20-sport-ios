@@ -273,6 +273,9 @@ final class Router {
     }
 
     func open(_ games: [Game], at game: Game) {
+        // Build 29 (audit 23): the opened game's summary is read from the tap (disk / network, kept off the observed
+        // store), so the full page that builds after the slide already has its data.
+        Task(priority: .userInitiated) { await DataStore.shared.prefetchDetail(game) }
         let i = games.firstIndex(of: game) ?? 0
         gameSheet = GameSheetContext(games: games.isEmpty ? [game] : games, index: i)
     }
