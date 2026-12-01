@@ -57,10 +57,12 @@ struct MyTeamWidgetView: View {
     }
 
     private func inline(_ g: Game) -> String {
-        let l = g.leftSide.map { TeamNames.compact($0.name) } ?? "", r = g.rightSide.map { TeamNames.compact($0.name) } ?? ""
-        if g.state == .pre { return l + " v " + r + " · " + GameText.time(g.date) }
-        let ls = entry.hidden ? "–" : (g.leftSide?.score ?? "0"), rs = entry.hidden ? "–" : (g.rightSide?.score ?? "0")
-        return l + " " + ls + "-" + rs + " " + r
+        let l: String = g.leftSide.map { TeamNames.compact($0.name) } ?? ""
+        let r: String = g.rightSide.map { TeamNames.compact($0.name) } ?? ""
+        if g.state == .pre { let t: String = GameText.time(g.date); return "\(l) v \(r) · \(t)" }
+        let ls: String = entry.hidden ? "–" : (g.leftSide?.score ?? "0")
+        let rs: String = entry.hidden ? "–" : (g.rightSide?.score ?? "0")
+        return "\(l) \(ls)-\(rs) \(r)"
     }
 }
 

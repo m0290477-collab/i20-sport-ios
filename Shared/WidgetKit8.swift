@@ -253,7 +253,7 @@ public struct WLockRectView: View {
                 }
                 // Build 12: one row per team, full name scaled to fit, score on the end.
                 if g.state == .pre {
-                    Text((g.leftSide?.displayName ?? "") + " v " + (g.rightSide?.displayName ?? ""))
+                    Text("\(g.leftSide?.displayName ?? "") v \(g.rightSide?.displayName ?? "")")
                         .font(wFont(15, .heavy)).lineLimit(2).minimumScaleFactor(0.55)
                 } else {
                     rectRow(g.leftSide, g.leftSide?.score, hidden ? .plain : GameText.tone(g.leftSide, in: g))
@@ -274,10 +274,13 @@ public struct WLockRectView: View {
         .opacity(tone.opacity)
     }
     private func line(_ g: Game) -> String {
-        let l = g.leftSide.map { TeamNames.compact($0.name) } ?? "", r = g.rightSide.map { TeamNames.compact($0.name) } ?? ""
-        if g.state == .pre { return l + " vs " + r }
-        if hidden { return l + " – " + r }
-        return l + " " + (g.leftSide?.score ?? "0") + "–" + (g.rightSide?.score ?? "0") + " " + r
+        let l: String = g.leftSide.map { TeamNames.compact($0.name) } ?? ""
+        let r: String = g.rightSide.map { TeamNames.compact($0.name) } ?? ""
+        if g.state == .pre { return "\(l) vs \(r)" }
+        if hidden { return "\(l) – \(r)" }
+        let ls: String = g.leftSide?.score ?? "0"
+        let rs: String = g.rightSide?.score ?? "0"
+        return "\(l) \(ls)–\(rs) \(r)"
     }
 }
 
