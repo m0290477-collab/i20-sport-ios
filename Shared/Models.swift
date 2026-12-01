@@ -52,6 +52,9 @@ public struct Competitor: Codable, Hashable, Sendable, Identifiable {
     /// Build 25: timeouts this team has left, only when ESPN gives them (NBA/WNBA header `timeoutsRemaining`,
     /// NFL/college `situation.homeTimeouts/awayTimeouts`).
     public var timeoutsLeft: Int? = nil
+    /// volleyball-gaps: per-set winner flags, derived from the set scores (the feed carries no flag) —
+    /// the linescore card bolds the winning side's set score. Live games leave the current set unflagged.
+    public var setWins: [Bool]? = nil
 
     public init(id: String, name: String, shortName: String, abbreviation: String, logoURL: URL? = nil,
                 headshotURL: URL? = nil, colorHex: String? = nil, altColorHex: String? = nil, homeAway: String? = nil,

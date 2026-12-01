@@ -336,6 +336,21 @@ public struct ESPNClient: Sendable {
             clockSeconds: status["clock"].double ?? Self.clockSeconds(status["displayClock"].string, soccer: leagueKey.hasPrefix("soccer/")),
             fetchedAt: Date())
         game.statusName = type["name"].string
+        // volleyball-gaps: set-winner flags from the set scores (the feed carries none) — every set of
+        // a finished match, and all but the in-progress set of a live one.
+        if leagueKey.hasPrefix("volleyball/"), game.competitors.count == 2 {
+            let a = game.competitors[0].linescores, b = game.competitors[1].linescores
+            let n = min(a.count, b.count)
+            if n > 0 {
+                var wa: [Bool] = [], wb: [Bool] = []
+                for i in 0..<n {
+                    let decided = game.state == .post || i < n - 1
+                    let x = Int(a[i]) ?? -1, y = Int(b[i]) ?? -1
+                    wa.append(decided && x > y); wb.append(decided && y > x)
+                }
+                game.competitors[0].setWins = wa; game.competitors[1].setWins = wb
+            }
+        }
         // Build 10: goals listed on the scoreboard (soccer), for the scorer lines on Home rows.
         if leagueKey.hasPrefix("soccer/") {
             let goals: [RowGoal] = c["details"].array.compactMap { d in

@@ -1672,7 +1672,10 @@ struct StatsTab: View {
                     let tone = GameText.tone(c, in: game)
                     Text(c.abbreviation).font(.rounded(15, tone.weight(.semibold))).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
                         .opacity(tone.opacity)
-                    ForEach(0..<n, id: \.self) { i in Text(c.linescores[safe: i] ?? "").frame(width: col, alignment: .trailing) }
+                    ForEach(0..<n, id: \.self) { i in
+                        Text(c.linescores[safe: i] ?? "").frame(width: col, alignment: .trailing)
+                            .fontWeight(c.setWins?[safe: i] == true ? .bold : .regular)
+                    }
                     Text(c.score ?? "").fontWeight(tone.scoreWeight(.bold)).frame(width: col + 6, alignment: .trailing)
                         .opacity(tone.opacity)
                 }
