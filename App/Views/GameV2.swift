@@ -548,6 +548,8 @@ extension Double { var cgf: CGFloat { CGFloat(self) } }
 struct MatchInfoCard: View {
     let info: MCInfo
     let weather: MCWeather?
+    /// Soccer gaps #8: the TV channel (parsed into Game.broadcast all along, never rendered until now).
+    var broadcast: String? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: 10.5) {
             V2CardHeader(symbol: "info.circle.fill", tint: Theme.secondary, title: L.s("Match info"))
@@ -556,7 +558,12 @@ struct MatchInfoCard: View {
                 if let a = info.attendance { tile(L.s("Attendance"), a.formatted(), info.capacity.map { L.f("%d%% full", Int(Double(a) / Double(max($0, 1)) * 100)) } ?? "") }
                 if let k = info.kickoff { tile(L.s("Kick-off"), k.formatted(date: .omitted, time: .shortened), k.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().locale(L.language.locale))) }
                 if let w = weather { tile(L.s("Weather"), "\(Int(w.temp.rounded()))°C" + (w.desc.map { " · " + L.s($0) } ?? ""),
-                                         [w.humidity.map { L.f("Humidity %d%%", $0) }, w.wind.map { L.f("wind %@ m/s", String(format: "%.0f", $0)) }].compactMap { $0 }.joined(separator: " · ")) }
+                                         [w.humidity.map { L.f("Humidity %d%%", $0) },
+                                          w.wind.map { L.f("wind %@ m/s", String(format: "%.0f", $0)) + (w.windDir.map { " " + $0 } ?? "") },
+                                          w.precip.map { L.f("rain %@ mm", String(format: "%.0f", $0)) },
+                                          w.cloud.map { L.f("cloud %d%%", $0) }].compactMap { $0 }.joined(separator: " · ")) }
+                if let r = info.round, !r.isEmpty { tile(L.s("Round"), r, "") }
+                if let b = broadcast, !b.isEmpty { tile(L.s("TV"), b, "") }
             }
         }
         .card()

@@ -42,8 +42,12 @@ struct MCMeeting: Hashable, Identifiable { var id: String { (date?.description ?
 struct MCReferee: Hashable { let name: String; let country: String?; let matches: Int?; let yellows: Double?; let yellowsAvg: Double?; let yellowsFill: Double?
     let fouls: Double?; let foulsAvg: Double?; let foulsFill: Double?; let reds: Int?; let penalties: Int? }
 struct MCInfo: Hashable { let venue: String?; let city: String?; let capacity: Int?; let attendance: Int?; let kickoff: Date?; let referee: MCReferee?
-    var country: String? = nil; var surface: String? = nil; var lat: Double? = nil; var lon: Double? = nil }
-struct MCWeather: Hashable { let temp: Double; let desc: String?; let humidity: Int?; let wind: Double? }
+    var country: String? = nil; var surface: String? = nil; var lat: Double? = nil; var lon: Double? = nil
+    /// Soccer gaps #22: the round / matchweek (the relay has always sent it; the model never read it).
+    var round: String? = nil }
+struct MCWeather: Hashable { let temp: Double; let desc: String?; let humidity: Int?; let wind: Double?
+    /// Soccer gaps #23: wind direction, precipitation, cloud cover.
+    var windDir: String? = nil; var precip: Double? = nil; var cloud: Int? = nil }
 
 struct MatchCenterData: Hashable {
     var potmName: String?; var potmRating: String?
@@ -192,11 +196,12 @@ final class MatchCenterStore {
         if ji.exists {
             let ko: Date? = ji["kickoff"].string.flatMap { MCDate.parse($0) }
             info = MCInfo(venue: ji["venue"].string, city: ji["city"].string, capacity: ji["capacity"].int, attendance: ji["attendance"].int, kickoff: ko, referee: referee,
-                          country: ji["country"].string, surface: ji["surface"].string, lat: ji["lat"].double, lon: ji["lon"].double)
+                          country: ji["country"].string, surface: ji["surface"].string, lat: ji["lat"].double, lon: ji["lon"].double, round: ji["round"].string)
         }
         var weather: MCWeather? = nil
         if let t = j["weather"]["temp"].double {
-            weather = MCWeather(temp: t, desc: j["weather"]["desc"].string, humidity: j["weather"]["humidity"].int, wind: j["weather"]["wind"].double)
+            weather = MCWeather(temp: t, desc: j["weather"]["desc"].string, humidity: j["weather"]["humidity"].int, wind: j["weather"]["wind"].double,
+                                windDir: j["weather"]["windDir"].string, precip: j["weather"]["precip"].double, cloud: j["weather"]["cloud"].int)
         }
         let events: [MCEvent] = j["events"].array.enumerated().map { (pair: (offset: Int, element: J)) -> MCEvent in
             let i = pair.offset, e = pair.element

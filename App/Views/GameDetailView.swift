@@ -1386,7 +1386,7 @@ struct GameDetailView: View {
                 } else {
                     StatsTab(game: g, detail: detail, awayColor: awayColor, homeColor: homeColor, offline: store.isOffline)
                 }
-                if let i = mc?.info { MatchInfoCard(info: i, weather: mc?.weather) }
+                if let i = mc?.info { MatchInfoCard(info: i, weather: mc?.weather, broadcast: g.broadcast) }
                 if let m = mc { MatchPeopleCard(game: g, mc: m) }
                 if g.sport != .soccer { NewsCard(leagueKey: g.leagueKey, names: [g.home?.name, g.away?.name].compactMap { $0 }) }
             }
