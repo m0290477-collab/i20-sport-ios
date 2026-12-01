@@ -13,11 +13,29 @@ import FoundationModels
 enum MatchStory {
     private static var memory: [String: [String]] = [:]
     private static var running: Set<String> = []
-    private static let file: URL = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("i20-stories.json")
-    private static var disk: [String: [String]] = {
+    nonisolated private static let file: URL = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("i20-stories.json")
+    /// Perf-rocket4: the persisted store used to be a lazy static read + decoded on the main thread at the first
+    /// story lookup, and every generated story re-encoded and wrote the whole file on the main actor. The launch
+    /// warm-up in `checkModel()` now loads it off-main a few seconds after launch; the synchronous fallback here
+    /// keeps the exact old behaviour if a story is asked for before that. Writes run on a serial queue, in
+    /// generation order, off the main actor.
+    private static var diskCache: [String: [String]]?
+    nonisolated private static let diskQueue = DispatchQueue(label: "i20.stories.disk", qos: .utility)
+    nonisolated private static func loadDisk() -> [String: [String]] {
         guard let d = try? Data(contentsOf: file), let m = try? JSONDecoder().decode([String: [String]].self, from: d) else { return [:] }
         return m
-    }()
+    }
+    private static func diskStore() -> [String: [String]] {
+        if let d = diskCache { return d }
+        let d = loadDisk()
+        diskCache = d
+        return d
+    }
+    private static func persistDisk(_ snapshot: [String: [String]]) {
+        diskQueue.async {
+            if let d = try? JSONEncoder().encode(snapshot) { try? d.write(to: file, options: .atomic) }
+        }
+    }
 
     /// Model on this phone, ready, and speaking the app language. Read from a value checked once in the background
     /// (`checkModel()`, a few seconds after launch): asking the system on the main thread costs a frame or more.
@@ -47,13 +65,16 @@ enum MatchStory {
             }
             #endif
             let (o, e, a) = (on, en, ar)
-            await MainActor.run { modelOn = o; modelEnglish = e; modelArabic = a }
+            // Perf-rocket4: warm the persisted story store in the same off-main pass, so the first story lookup
+            // never reads or decodes the file on the main thread. Never clobbers a store already loaded.
+            let stored = Self.loadDisk()
+            await MainActor.run { modelOn = o; modelEnglish = e; modelArabic = a; if diskCache == nil { diskCache = stored } }
         }
     }
 
     private static func key(_ g: Game) -> String { g.id + "|" + L.code + "|" + (g.leftSide?.score ?? "") + "-" + (g.rightSide?.score ?? "") }
 
-    static func cached(_ g: Game) -> [String]? { memory[key(g)] ?? disk[key(g)] }
+    static func cached(_ g: Game) -> [String]? { memory[key(g)] ?? diskStore()[key(g)] }
 
     /// Facts handed to the model (and the only numbers it may use).
     static func facts(_ g: Game, detail: GameDetail?, mc: MatchCenterData?) -> [String] {
@@ -155,9 +176,11 @@ enum MatchStory {
                     let three = Array(lines.prefix(3))
                     guard three.allSatisfy({ $0.count < 220 }), grounded(three, facts: f) else { continue }
                     memory[k] = three
-                    disk[k] = three
-                    if disk.count > 300 { disk = Dictionary(uniqueKeysWithValues: disk.suffix(200).map { ($0.key, $0.value) }) }
-                    if let d = try? JSONEncoder().encode(disk) { try? d.write(to: file, options: .atomic) }
+                    var d = diskStore()
+                    d[k] = three
+                    if d.count > 300 { d = Dictionary(uniqueKeysWithValues: d.suffix(200).map { ($0.key, $0.value) }) }
+                    diskCache = d
+                    persistDisk(d)
                     return three
                 } catch { return nil }
             }
