@@ -380,7 +380,8 @@ workflows:
               for LG in tr fr es; do
                 shoot m_${LG}_story_nba 26 -screen legends -legendstory nba -legendstoryindex 0 -legendstoryhold YES -lang $LG
               done
-              shoot m_en_league_eng 30 -screen leaguepage -league soccer/eng.1 -menuleagues 15 -menuteams 10 -scrolly 6000
+              shoot m_en_league_ksa 30 -screen leaguepage -league soccer/ksa.1 -menuleagues 15 -menuteams 10 -scrolly 6000
+              shoot m_en_league_eng 30 -screen leaguepage -league soccer/eng.1 -menuleagues 15 -menuteams 10 -scrolly 14000
               shoot m_ar_league_irq 30 -screen leaguepage -league soccer/fm.524 -menuleagues 15 -menuteams 10 -scrolly 6000 -lang ar
             fi
             if [ "$SHOTS" = "33" ]; then

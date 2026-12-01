@@ -303,10 +303,11 @@ struct InitialsCover: View {
                     .rotationEffect(.degrees(-12))
                     .offset(x: w * 0.22, y: -h * 0.08)
                 Text(initials)
-                    .font(.system(size: min(w * 0.56, h * 0.36), weight: .bold, design: .serif))
+                    .font(.system(size: min(w * 0.44, h * 0.3), weight: .bold, design: .serif))
                     .foregroundStyle(LegendPalette.goldInk)
                     .lineLimit(1).minimumScaleFactor(0.4)
                     .shadow(color: .black.opacity(0.35), radius: 10, y: 4)
+                    .padding(.horizontal, compact ? 16 : 34)
                     .frame(width: w, height: h * (compact ? 0.62 : 0.5), alignment: .center)
                     .frame(width: w, height: h, alignment: .top)
                     .environment(\.layoutDirection, .leftToRight)
@@ -371,6 +372,7 @@ struct CoverStats: View {
                     .padding(.horizontal, i == 0 ? 0 : 9)
                 }
             }
+            .fixedSize(horizontal: false, vertical: true)   // the hairline dividers take the row's height, never the screen's
         }
     }
 }
@@ -396,7 +398,7 @@ struct LegendCoverCard: View {
                     .fixedSize(horizontal: false, vertical: true)
                 Text([legend.countryName, legend.eraText].compactMap { $0 }.joined(separator: " · "))
                     .font(.system(size: 10.5, weight: .semibold, design: .rounded)).foregroundStyle(.white.opacity(0.7))
-                    .lineLimit(1).minimumScaleFactor(0.75)
+                    .lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, 10).padding(.bottom, 10)
         }
