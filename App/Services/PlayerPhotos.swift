@@ -32,6 +32,9 @@ actor PlayerPhotos {
     /// Build 29 (owner: photos show initials, then load): the last answer per player, readable synchronously, so a
     /// row that appears again starts with its photo URLs in the first frame (no empty → initials frame).
     nonisolated(unsafe) private static var known: [String: [URL]] = [:]
+    /// Perf-rocket2: first-seen order for `known` (same pattern as PlayerPageCache), so the 2,000 cap
+    /// trims the stalest answers instead of wiping every resolved photo at once.
+    nonisolated(unsafe) private static var knownOrder: [String] = []
     private static let knownLock = NSLock()
     nonisolated static func knownURLs(name: String, espn: URL?) -> [URL] {
         knownLock.lock(); defer { knownLock.unlock() }
@@ -41,8 +44,13 @@ actor PlayerPhotos {
     func urls(name: String, espn: URL?, team: String? = nil) async -> [URL] {
         let out = await resolve(name: name, espn: espn, team: team)
         Self.knownLock.lock()
-        if Self.known.count > 2000 { Self.known.removeAll() }
-        Self.known[name + "|" + (espn?.absoluteString ?? "")] = out
+        let key = name + "|" + (espn?.absoluteString ?? "")
+        if Self.known[key] == nil { Self.knownOrder.append(key) }
+        Self.known[key] = out
+        while Self.known.count > 2000, let old = Self.knownOrder.first, old != key {
+            Self.knownOrder.removeFirst()
+            Self.known[old] = nil
+        }
         Self.knownLock.unlock()
         return out
     }
