@@ -1485,6 +1485,7 @@ extension L {
         "The video didn't load": "لم يتم تحميل الفيديو",
         "This channel lets its video play only on YouTube": "هذه القناة تسمح بتشغيل الفيديو على يوتيوب فقط",
         "That clip only plays on YouTube, so another clip is playing here": "هذا المقطع يعمل على يوتيوب فقط، لذلك يُعرض هنا مقطع آخر",
+        "Alternative clip — the official one only plays on YouTube": "مقطع بديل — المقطع الرسمي يعمل على يوتيوب فقط",,
         "On court": "في الملعب",
         "On the pitch": "في الملعب",
         "No videos yet": "لا توجد فيديوهات بعد",

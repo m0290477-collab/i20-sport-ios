@@ -60,7 +60,8 @@ final class YTPlayerModel {
     }
 
     /// Build 25: show the "plays only on YouTube" state for a video known not to embed (no player started).
-    func markNoEmbed(_ id: String) { videoId = id; watchdog?.cancel(); phase = .failed("150") }
+    /// Build 26: "known" = no playback was tried, so it is never reported to the relay as a new failure.
+    func markNoEmbed(_ id: String) { videoId = id; watchdog?.cancel(); phase = .failed("known") }
 
     /// Thumbnail only (no player yet) — e.g. the first video of a list before any tap.
     func show(_ id: String) { if !started { videoId = id } }
@@ -278,7 +279,9 @@ struct VideoSlot: View {
         .animation(.easeInOut(duration: 0.22), value: video.id)
         .onChange(of: model.phase) { _, ph in
             // The tap that started it gets the video: an embed error opens the in-app watch page right away.
-            if case .failed(let code) = ph, code != "net" {
+            // Build 26: "known" (already marked, nothing was tried) is neither reported nor swapped again, so one
+            // real failure can't fan out into a report for every video of the list.
+            if case .failed(let code) = ph, code != "net", code != "known" {
                 MediaStore.shared.reportUnplayable(video.id, code: code)
                 MediaStore.shared.markNoEmbed(video.id)
                 onFail(code)
@@ -312,8 +315,18 @@ struct VideoListCard: View {
 
     /// Build 25: the embed of `failed` refused — play the next video of this card that can play here, in the same
     /// tile; when there is none the tile keeps the labelled "Watch on YouTube" choice.
+    /// Build 26: at most 2 automatic swaps per card; a network that YouTube refuses for every video (a data-centre
+    /// VPN gets its bot wall = error 150 everywhere) stops on the labelled choice instead of failing down the list.
+    @State private var swaps = 0
     private func swap(from failed: MediaVideo) {
-        guard let next = videos.first(where: { $0.id != failed.id && $0.embed && !media.noEmbed.contains($0.id) }) else { model.markNoEmbed(failed.id); return }
+        swaps += 1
+        // Build 26 (owner: "before Build 25 these videos played in the app"): Build 24 opened YouTube's own mobile
+        // page in the in-app sheet the moment an embed refused, so the clip still played inside the app. Build 25
+        // stopped on a "plays only on YouTube" overlay instead — the regression. With no playable copy left, the
+        // in-app sheet opens again (the overlay stays under it as the way back in).
+        guard swaps <= 2, let next = videos.first(where: { $0.id != failed.id && $0.embed && !media.noEmbed.contains($0.id) }) else {
+            model.markNoEmbed(failed.id); YouTubeWatch.open(failed.id); return
+        }
         current = next; swapped = true
         model.play(next.id)
     }
@@ -327,6 +340,10 @@ struct VideoListCard: View {
                 Text(L.s("That clip only plays on YouTube, so another clip is playing here"))
                     .font(.rounded(12, .medium)).foregroundStyle(Theme.secondary).lineLimit(2)
                     .transition(.opacity)
+            } else if cur.fallback {
+                Text(L.s("Alternative clip — the official one only plays on YouTube"))
+                    .font(.rounded(12, .medium)).foregroundStyle(Theme.secondary).lineLimit(2)
+                    .transition(.opacity)
             }
             Text(cur.title).font(.rounded(15, .semibold)).foregroundStyle(DS.pearl)
                 .lineLimit(2, reservesSpace: true)
@@ -337,8 +354,8 @@ struct VideoListCard: View {
                     Button {
                         guard !on else { return }
                         Haptics.select()
-                        current = v; swapped = false
-                        if v.embed && !media.noEmbed.contains(v.id) { model.play(v.id) } else { model.stop(); model.markNoEmbed(v.id) }
+                        current = v; swapped = false; swaps = 0
+                        if v.embed && !media.noEmbed.contains(v.id) { model.play(v.id) } else { model.stop(); model.markNoEmbed(v.id); YouTubeWatch.open(v.id) }
                     } label: {
                         HStack(spacing: 9) {
                             CachedImage(urls: VideoThumbs.urls(v.thumb, points: 86.5), contentMode: .fill,
@@ -391,7 +408,7 @@ struct YouTubeEmbed: View {
     @State private var model = YTPlayerModel()
     var body: some View {
         VideoSlot(video: MediaVideo(id: videoId, title: "", channel: nil, published: nil, thumb: URL(string: "https://i.ytimg.com/vi/\(videoId)/hqdefault.jpg")),
-                  model: model) { model.play(videoId) }
+                  model: model, onPlay: { model.play(videoId) }, onFail: { _ in YouTubeWatch.open(videoId) })
             .onAppear { model.play(videoId) }
             .onDisappear { model.release() }
     }

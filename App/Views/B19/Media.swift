@@ -17,6 +17,8 @@ struct MediaVideo: Identifiable, Hashable {
     let thumb: URL?
     /// Build 24: false when phones reported the channel blocks its embed — plays on the in-app watch page instead.
     var embed: Bool = true
+    /// Build 26: the relay sends this copy in place of the official clip, which can't play in the app.
+    var fallback: Bool = false
 }
 
 struct MediaNews: Identifiable, Hashable {
@@ -126,7 +128,7 @@ final class MediaStore {
             let v = j["videos"].array.compactMap { (x: J) -> MediaVideo? in
                 guard let id = x["videoId"].string, let t = x["title"].string else { return nil }
                 return MediaVideo(id: id, title: t, channel: x["channel"].string, published: Self.date(x["published"].string), thumb: x["thumb"].url,
-                                  embed: x["embed"].bool != false)
+                                  embed: x["embed"].bool != false, fallback: x["fallback"].bool == true)
             }
             if videos[key] != v { videos[key] = v }
             if !answered.contains(k) { answered.insert(k) }

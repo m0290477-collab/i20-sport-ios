@@ -51,6 +51,9 @@ const LEAGUE_CH = {
 };
 // Build 25 (owner: "every team must have videos"): verified rights-holder / broadcaster channels whose uploads count as
 // official highlights for any league (matched by the channel's exact name AND YouTube's verified badge).
+// Build 25d: the US rights-holder whose highlight uploads usually allow embedding (a search word, not a filter).
+const BCAST_HINT = { 'soccer/eng.1': 'NBC Sports', 'soccer/ita.1': 'CBS Sports Golazo', 'soccer/uefa.champions': 'CBS Sports Golazo', 'soccer/uefa.europa': 'CBS Sports Golazo',
+  'soccer/esp.1': 'ESPN FC', 'soccer/ger.1': 'ESPN FC', 'soccer/fra.1': 'beIN SPORTS USA', 'soccer/usa.1': 'MLS', 'basketball/nba': 'NBA', 'hockey/nhl': 'NHL', 'football/nfl': 'NFL', 'baseball/mlb': 'MLB' };
 const BROADCAST = /^(espn fc|espn|espn deportes|espn brasil|cbs sports golazo|cbs sports|cbs sports hq|paramount\+|nbc sports|peacock|tnt sports|tnt sports br|sky sports|sky sports football|sky sports premier league|sky sport|bt sport|dazn|dazn football|dazn españa|dazn espana|dazn italia|dazn deutschland|dazn france|dazn uefa women's champions league|uefa women's champions league|uefa|fox soccer|fox sports|fox sports mx|tudn|tudn usa|univision deportes|telemundo deportes|bein sports|bein sports usa|bein sports france|movistar plus\+|canal\+ sport|canal+ sport|optus sport|apple tv|mls|nwsl|wnba|ncaa|big ten network|acc digital network|sec network|nba|nfl|nhl|mlb|liga mx|liga bbva mx|ligue 1 mcdonald's|bundesliga|eredivisie|liga portugal|liga portugal betclic|roshn saudi league|ssc|shahid|ssc sports|thmanyah sports|ثمانية|espn nl|ziggo sport|eredivisie|sport tv|canal 11|liga portugal betclic|barclays wsl|wsl|the fa wsl|adobe women's fa cup|fifa)$/i;
 const WOMEN_LG = /(wchampions|women|womens|nwsl|wnba|fem|\.w\.|^soccer\/eng\.w|wsl|liga\.f|ncaaw|wbb|\bw$)/i;
 const WOMEN_TXT = /\b(women|womens|women's|ladies|femenino|femenil|femení|feminine|féminine|feminin|féminin|frauen|femminile|vrouwen|feminino|uwcl|wsl|nwsl|wnba|liga f|d1 arkema|w\.?s\.?l)\b/i;
@@ -200,6 +203,7 @@ function pageImage(html, base) {
 
 function make({ log = () => {}, broadcast = () => {}, dataDir = null, onThumb = () => {} } = {}) {
   const cache = new Map(); const inflight = new Map();
+  let isUnpRef = () => false;   // set once the unplayable list exists (Build 25d)
   /// Cached with in-flight sharing; a failure is remembered for `negTtl` (no hammering a 403) and an old value is served instead.
   /// `gen` (optional): the entry is stale as soon as the source generation moves (a polled feed got a new item).
   async function cached(key, ttl, fn, negTtl = 5 * 60000, gen) {
@@ -630,18 +634,67 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null, onThumb = 
   }, 864e5).catch(() => null);
   function rememberClub(v, team) { const k = fold(team); if (!clubCh.has(k) || clubCh.get(k).id !== v.channelId) { clubCh.set(k, { id: v.channelId, name: v.channel, at: Date.now() }); log('b20m club channel', team, '→', v.channel, v.channelId); } }
 
-  /// oEmbed answers 401 when the uploader disabled embedding; those never reach the app.
-  const embeddable = (id) => cached('oe:' + id, 12 * 3600000, async () => {
-    try { await get(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent('https://www.youtube.com/watch?v=' + id)}`, 6000); return true; }
-    catch (e) { return e.status ? false : null; }   // null = couldn't ask (network); don't cache as "no"
-  });
+  // ── Build 25d (owner IMG_9064, Everton 1-1 Liverpool "plays only on YouTube"): embeddability is checked here, ──
+  // before a video is handed out. oEmbed alone said yes to rights-blocked uploads (LALIGA, NFL: "content from X, who
+  // has blocked it from display on this website or application"), so the embed page itself is asked, exactly as our
+  // /embed page would load it (Referer = our embed page, the app's WKWebView user agent). Its previewPlayabilityStatus
+  // matched a real browser on 8/8 test videos (2026-12-01). States: ok | no (blocked / embedding off / gone) |
+  // geo (blocked in the VPS's region only — kept, ranked after ok) | unknown (couldn't ask). Cached 12 h (geo 6 h,
+  // unknown 10 min) and kept in /data/embedcheck.json across restarts.
+  const EMB_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148';
+  const EMB_FILE = dataDir && path.join(dataDir, 'embedcheck.json');
+  const embMem = new Map();   // id → { s, at }
+  try { if (EMB_FILE && fs.existsSync(EMB_FILE)) for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(EMB_FILE, 'utf8')))) embMem.set(k, v); } catch {}
+  let embTimer = null;
+  const saveEmb = () => { if (!EMB_FILE || embTimer) return; embTimer = setTimeout(() => { embTimer = null;
+    const now = Date.now(); for (const [k, v] of embMem) if (now - v.at > 864e5) embMem.delete(k);
+    while (embMem.size > 20000) embMem.delete(embMem.keys().next().value);
+    try { fs.writeFileSync(EMB_FILE + '.tmp', JSON.stringify(Object.fromEntries(embMem))); fs.renameSync(EMB_FILE + '.tmp', EMB_FILE); } catch (e) { log('b25d embedcheck save', e.message); } }, 15000); };
+  const EMB_TTL = { ok: 12 * 3600000, no: 12 * 3600000, geo: 6 * 3600000, unknown: 10 * 60000 };
+  let embActive = 0; const embQueue = [];
+  const embSlot = () => new Promise((r) => { if (embActive < 4) { embActive++; r(); } else embQueue.push(r); });
+  const embFree = () => { const n = embQueue.shift(); if (n) n(); else embActive--; };
+  stats.embed = { checked: 0, ok: 0, no: 0, geo: 0, unknown: 0 };
+  async function askEmbed(id) {
+    try { await get(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent('https://www.youtube.com/watch?v=' + id)}`, 6000); }
+    catch (e) { if (e.status === 401 || e.status === 403 || e.status === 404) return 'no'; if (e.status) return 'unknown'; return 'unknown'; }
+    let h;
+    try { h = await get(`https://www.youtube-nocookie.com/embed/${id}?enablejsapi=1&origin=https://i24i.com`, 8000,
+      { 'User-Agent': EMB_UA, Referer: `https://i24i.com/srv/embed?v=${id}`, Cookie: 'CONSENT=YES+1; SOCS=CAI' }); }
+    catch (e) { return 'unknown'; }
+    const at = h.indexOf('layabilityStatus'); if (at < 0) return 'unknown';
+    const seg = h.slice(at, at + 3000).replace(/\\+"/g, '"').replace(/\\u0026/g, '&');
+    const st = (seg.match(/"status":"(\w+)"/) || [])[1] || '';
+    if (st === 'OK') return /"playableInEmbed":false/.test(seg) ? 'no' : 'ok';
+    if (/in your country|not available in your (country|region)|nicht in deinem land|no está disponible en tu país/i.test(seg)) return 'geo';
+    if (/not a bot|confirm you.?re not|unusual traffic/i.test(seg)) return 'unknown';
+    if (st === 'UNPLAYABLE' || st === 'ERROR' || st === 'LOGIN_REQUIRED' || st === 'CONTENT_CHECK_REQUIRED' || st === 'AGE_CHECK_REQUIRED') return 'no';
+    return 'unknown';
+  }
+  const embInflight = new Map();
+  function embedState(id) {
+    const c = embMem.get(id); if (c && Date.now() - c.at < (EMB_TTL[c.s] || 0)) return Promise.resolve(c.s);
+    if (embInflight.has(id)) return embInflight.get(id);
+    const p = (async () => {
+      await embSlot();
+      try { const s = await askEmbed(id); stats.embed.checked++; stats.embed[s] = (stats.embed[s] || 0) + 1;
+        if (s === 'unknown' && c && c.s !== 'unknown') return c.s;   // keep the last real answer while YouTube is unreachable
+        embMem.set(id, { s, at: Date.now() }); saveEmb(); return s; }
+      finally { embFree(); embInflight.delete(id); }
+    })();
+    embInflight.set(id, p); return p;
+  }
+  /// Old callers: true / false / null (couldn't tell).
+  const embeddable = (id) => embedState(id).then((s) => (s === 'ok' ? true : s === 'no' ? false : null));
+  const EMB_RANK = { ok: 0, geo: 1, unknown: 1, no: 3 };
   const SHORTISH = /#shorts?\b/i;
   const NOT_HL = /\blive\b|pre-?match|press conference|preview|previa|🔴|podcast|countdown|fantasy|fpl|watchalong|reaction|predictions?|picks|betting|odds/i;
   const highlightWord = /highlight|resumen|résumé|resume|resumo|melhores momentos|samenvatting|ملخص|أهداف|özet|faits saillants|zusammenfassung|sintesi|goals|all goals|extended|full game|game highlights|(?<!\d)\d{1,2}\s*[-–]\s*\d{1,2}(?!\d)/i;
   /// "… 2017/18 | Resumen", "Arsenal v Man City 2025/26": a classic re-upload, not this season's game.
   const retro = (t) => { const now = new Date(); const cur = now.getUTCMonth() >= 6 ? now.getUTCFullYear() : now.getUTCFullYear() - 1;
     return [...String(t).matchAll(/(?<!\d)((?:19|20)\d\d)\s*[\/-]\s*(\d\d)(?!\d)/g)].some((m) => +m[1] < cur) || /\b(classic|throwback|on this day|years ago|minimatch)\b/i.test(t); };
-  const out = (v) => ({ videoId: v.videoId, title: v.title, published: v.published, channel: v.channel, thumb: v.thumb || `https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg` });
+  const out = (v) => Object.assign({ videoId: v.videoId, title: v.title, published: v.published, channel: v.channel, thumb: v.thumb || `https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg` },
+    v.fallbackFor ? { fallback: true, fallbackFor: v.fallbackFor } : {}, v.emb === 'no' ? { embed: false } : {});
 
   async function candidates(league, teams, queries, sp, lname = '') {
     const official = new Set(LEAGUE_CH[league] || []);
@@ -717,7 +770,22 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null, onThumb = 
       pick = [...new Map(pick.map((v) => [v.videoId, v])).values()];
       const both = (v) => +(mentions(v.title, home, league) && mentions(v.title, away, league));
       pick.sort((a, b) => (both(b) - both(a)) || (b.league - a.league) || (Date.parse(b.published) - Date.parse(a.published)));
-      pick = pick.slice(0, 4);
+      pick = pick.slice(0, 8);
+      // Build 25d: no embeddable copy among them → widen to the clubs' / broadcasters' uploads of this game
+      // (club channels, NBC Sports, CBS Sports Golazo, beIN, ESPN, DAZN … — any verified BROADCAST channel).
+      const st0 = await Promise.all(pick.map((v) => embedState(v.videoId)));
+      if (!st0.includes('ok')) {
+        const extra = await candidates(league, [home, away], [`${sn(home)} ${sn(away)} extended highlights`, `${sn(away)} vs ${sn(home)} highlights ${BCAST_HINT[league] || ''}`.trim()], sp, lname).catch(() => []);
+        const have = new Set(pick.map((v) => v.videoId));
+        for (const v of extra) {
+          if (have.has(v.videoId) || !highlightWord.test(v.title)) continue;
+          const t = Date.parse(v.published); const slack = v.approx ? 1.2 * 864e5 : 0;
+          if (Number.isFinite(ko) && (t < ko - 2 * 3600000 - slack || t > ko + 5 * 864e5 + slack)) continue;
+          if (!(mentions(v.title, home, league) && mentions(v.title, away, league))) continue;
+          have.add(v.videoId); pick.push(v);
+        }
+        pick = pick.slice(0, 12);
+      }
     } else if (team) {
       const nm = TA.searchNames(team, league).slice(-1)[0];
       const women = WOMEN_LG.test(league) || WOMEN_TXT.test(lname);
@@ -734,8 +802,23 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null, onThumb = 
       pick.sort((a, b) => (highlightWord.test(b.title) - highlightWord.test(a.title)) || (Date.parse(b.published) - Date.parse(a.published)));
       pick = pick.slice(0, 10);
     } else return [];
-    const ok = await Promise.all(pick.map((v) => embeddable(v.videoId)));
-    return pick.filter((_, i) => ok[i] !== false).slice(0, team && !home ? 6 : 3).map(out);
+    // Build 25d: every candidate is embed-checked; embeddable copies first (relevance order kept within a state).
+    // A game's official clip that can't play here stays last (embed:false → "Watch on YouTube"), and the copies
+    // that stand in for it are marked fallback (fallbackFor = the official clip).
+    const st = await Promise.all(pick.map((v) => embedState(v.videoId).catch(() => 'unknown')));
+    pick.forEach((v, i) => { v.emb = st[i]; });
+    const ranked = pick.map((v, i) => ({ v, i })).sort((a, b) => (EMB_RANK[a.v.emb] - EMB_RANK[b.v.emb]) || (a.i - b.i)).map((x) => x.v);
+    const max = team && !home ? 6 : 3;
+    const good = ranked.filter((v) => v.emb !== 'no');
+    // the league's own clip of this game can't play here (and no other league-channel copy can): the club /
+    // broadcaster copies stand in for it and are marked fallback; the league clip stays last as "Watch on YouTube"
+    const blockedOfficial = home && !good.some((v) => v.league) ? pick.find((v) => v.emb === 'no' && v.league) : null;
+    const list = good.slice(0, max);
+    if (blockedOfficial) {
+      for (const v of list) v.fallbackFor = blockedOfficial.videoId;
+      if (list.length < max || !list.length) list.push(blockedOfficial); else list[list.length - 1] = blockedOfficial;
+    }
+    return list.map((v) => { const o = out(v); delete v.fallbackFor; return o; });
   }
   /// Build 25: a team's last finished games (ESPN team schedule, every competition it plays in this league's sport).
   const recentGames = (league, teamId) => cached('rg:' + league + ':' + teamId, 30 * 60000, async () => {
@@ -768,7 +851,9 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null, onThumb = 
     stats.teamVideos = stats.teamVideos || { asked: 0, partial: 0, slowestMs: 0 };
     stats.teamVideos.asked++; if (settled < ps.length) stats.teamVideos.partial++;
     stats.teamVideos.slowestMs = Math.max(stats.teamVideos.slowestMs, Date.now() - t0);
-    const list = out.slice(0, 8);
+    // Build 25d: a team list drops clips that can't play here when at least 3 that can are left (embeddable first).
+    const playable = out.filter((v) => v.embed !== false && !isUnpRef(v.videoId));
+    const list = (playable.length >= 3 ? playable : out.filter((v) => v.embed !== false).concat(out.filter((v) => v.embed === false))).slice(0, 8);
     list.pending = settled < ps.length;
     return list;
   }
@@ -946,6 +1031,7 @@ setTimeout(function(){if(!window.YT||!YT.Player)post('error:load')},8000);
   const saveUnp = () => { if (!UNP_FILE || unpTimer) return; unpTimer = setTimeout(() => { unpTimer = null; const now = Date.now();
     for (const [k, v] of unplay) if (now - v.at > 14 * 864e5) unplay.delete(k);
     try { fs.writeFileSync(UNP_FILE + '.tmp', JSON.stringify(Object.fromEntries(unplay))); fs.renameSync(UNP_FILE + '.tmp', UNP_FILE); } catch (e) { log('b24 unplayable save', e.message); } }, 5000); };
+  isUnpRef = (id) => isUnp(id);
   const isUnp = (id) => { const u = unplay.get(id); return !!(u && Date.now() - u.at < 14 * 864e5); };
   const decorate = (list, sortOk) => {
     const out = list.map((x) => (isUnp(x.videoId) ? { ...x, embed: false } : x));
@@ -953,8 +1039,37 @@ setTimeout(function(){if(!window.YT||!YT.Player)post('error:load')},8000);
     return out;
   };
   stats.unplayable = () => unplay.size;
+  const lastRep = new Map();
+  /// Data-centre ranges (free, public): AWS ip-ranges.json, Google Cloud cloud.json, GitHub Actions runners (meta).
+  /// Refreshed daily, kept in /data/dcranges.json.
+  const DC = (() => {
+    const net = require('net'); let bl = new net.BlockList(); let n = 0;
+    const DC_FILE = dataDir && path.join(dataDir, 'dcranges.json');
+    const build = (cidrs) => { const b = new net.BlockList(); let k = 0;
+      for (const c of cidrs) { const [a, m] = String(c).split('/'); try { b.addSubnet(a, +m, a.includes(':') ? 'ipv6' : 'ipv4'); k++; } catch {} }
+      bl = b; n = k; };
+    try { if (DC_FILE && fs.existsSync(DC_FILE)) build(JSON.parse(fs.readFileSync(DC_FILE, 'utf8'))); } catch {}
+    async function refresh() {
+      const all = [];
+      try { const j = JSON.parse(await get('https://ip-ranges.amazonaws.com/ip-ranges.json', 15000)); for (const p of j.prefixes || []) all.push(p.ip_prefix); } catch (e) { log('b25d dc aws', e.message); }
+      try { const j = JSON.parse(await get('https://www.gstatic.com/ipranges/cloud.json', 15000)); for (const p of j.prefixes || []) all.push(p.ipv4Prefix || p.ipv6Prefix); } catch (e) { log('b25d dc gcp', e.message); }
+      try { const j = JSON.parse(await get('https://api.github.com/meta', 15000, { Accept: 'application/json' })); for (const c of [...(j.actions || []), ...(j.actions_macos || [])]) all.push(c); } catch (e) { log('b25d dc github', e.message); }
+      const v4 = [...new Set(all.filter((c) => c && !c.includes(':')))];
+      if (v4.length > 1000) { build(v4); try { fs.writeFileSync(DC_FILE + '.tmp', JSON.stringify(v4)); fs.renameSync(DC_FILE + '.tmp', DC_FILE); } catch {} log('b25d dc ranges', v4.length); }
+    }
+    setTimeout(() => refresh().catch(() => {}), 3000).unref?.(); setInterval(() => refresh().catch(() => {}), 864e5).unref?.();
+    return { has: (ip) => { if (!ip) return false; try { return bl.check(ip, ip.includes(':') ? 'ipv6' : 'ipv4'); } catch { return false; } }, size: () => n };
+  })();
+  stats.dcRanges = () => DC.size();
   const routes = {
     'POST /x/videos/unplayable': (req, res) => {
+      // Build 25d: a phone on a data-centre address (cloud VPN / CI runner: AWS, Google Cloud, GitHub Actions) gets
+      // YouTube's bot wall in every embed (error 150 on every video), and the app's swap-to-next turned one failure
+      // into a burst for the whole list. Those reports are dropped; so is a second report from one phone < 3 s later.
+      const ip = String(req.headers['x-real-ip'] || String(req.headers['x-forwarded-for'] || '').split(',')[0] || req.socket.remoteAddress || '').trim().replace(/^::ffff:/, '');
+      const dc = DC.has(ip); const last = lastRep.get(ip) || 0; const burst = Date.now() - last < 3000; lastRep.set(ip, Date.now());
+      if (lastRep.size > 5000) lastRep.delete(lastRep.keys().next().value);
+      if (dc || burst) { stats.unpDropped = stats.unpDropped || { dc: 0, burst: 0 }; stats.unpDropped[dc ? 'dc' : 'burst']++; req.resume(); return json(res, 200, { ok: true }, 'no-store'); }
       let n = 0; const chunks = [];
       req.on('data', (c) => { n += c.length; if (n < 2000) chunks.push(c); });
       req.on('end', () => {
@@ -964,7 +1079,7 @@ setTimeout(function(){if(!window.YT||!YT.Player)post('error:load')},8000);
           if (!/^[\w-]{6,20}$/.test(id) || code === 'net') return json(res, 400, { ok: false }, 'no-store');
           const u = unplay.get(id) || { codes: [], cc: [], n: 0, at: 0 };
           if (!u.codes.includes(code)) u.codes.push(code); if (cc && !u.cc.includes(cc)) u.cc.push(cc);
-          u.n++; u.at = Date.now(); unplay.set(id, u); saveUnp();
+          u.n++; u.at = Date.now(); u.ip = sha(ip).slice(0, 10); unplay.set(id, u); saveUnp();
           json(res, 200, { ok: true }, 'no-store');
         } catch { json(res, 400, { ok: false }, 'no-store'); }
       });
@@ -1035,7 +1150,7 @@ setTimeout(function(){if(!window.YT||!YT.Player)post('error:load')},8000);
       const d = stats.delays.map((x) => x.delaySec).sort((a, b) => a - b);
       const med = (arr) => (arr.length ? arr[Math.floor(arr.length / 2)] : null);
       const by = (k) => stats.delays.filter((x) => x.kind === k).map((x) => x.delaySec).sort((a, b) => a - b);
-      json(res, 200, { started: stats.started, pushed: stats.pushed, thumbs: { ...tstats, cached: pimg.size, active, waiting: queue.length },
+      json(res, 200, { started: stats.started, pushed: stats.pushed, embed: stats.embed, unpDropped: stats.unpDropped || null, dcRanges: DC.size(), thumbs: { ...tstats, cached: pimg.size, active, waiting: queue.length },
         delay: { all: { n: d.length, medianSec: med(d) }, news: { n: by('news').length, medianSec: med(by('news')) }, video: { n: by('video').length, medianSec: med(by('video')) } },
         recent: stats.delays.slice(-25).reverse(),
         websub: { notes: stats.websub.notes, bad: stats.websub.bad, last: stats.websub.last.slice(-10), verified: Object.keys(stats.websub.verified).length, channels: new Set(Object.values(CH)).size },
