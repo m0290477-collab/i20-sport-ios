@@ -508,6 +508,10 @@ struct MainShellScreen: View {
         .task {
             // Build 21: the menu opens instantly — league status is refreshed here (launch), never on open.
             await LeagueStatus.shared.refresh()
+            // Build 29 (owner: launch slow): these extras wait until the launch gate is gone and Home has painted.
+            var waited = 0
+            while LaunchGate.shared.visible, waited < 40 { try? await Task.sleep(for: .milliseconds(100)); waited += 1 }
+            try? await Task.sleep(for: .seconds(1.5))
             for k in store.prefs.followedLeagues.prefix(12) where store.games(k, .today).allSatisfy({ $0.state != .pre }) && store.games(k, .upcoming).isEmpty {
                 await store.loadScoreboard(k, .upcoming)
             }

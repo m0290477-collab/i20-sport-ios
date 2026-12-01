@@ -61,11 +61,14 @@ final class LaunchGate {
 
     private func run(store: DataStore) {
         visible = true; shownAt = Date(); fresh = false
+        pendingStore = store
         Task { @MainActor in
             // Whichever comes first: data ready, or the 1.5 s cap (the network is never waited on longer).
             self.fresh = await withCheckedContinuation { (cont: CheckedContinuation<Bool, Never>) in
                 let once = Once()
-                Task { @MainActor in await Self.prefetch(store: store); if once.fire() { cont.resume(returning: true) } }
+                // Build 29 (owner: launch slow): the gate opens on the first board that lands (the rest keep loading
+                // under Home); the extras (yesterday / upcoming) start only after the first paint.
+                Task { @MainActor in await Self.prefetch(store: store, firstData: { if once.fire() { cont.resume(returning: true) } }); if once.fire() { cont.resume(returning: true) } }
                 Task { @MainActor in try? await Task.sleep(for: .seconds(Self.maxShow)); if once.fire() { cont.resume(returning: false) } }
             }
             let shown = Date().timeIntervalSince(shownAt)
@@ -85,21 +88,38 @@ final class LaunchGate {
             try? await Task.sleep(for: .seconds(1.2))
             SearchIndex.shared.warm()
         }
+        if let store = pendingStore { pendingStore = nil; Self.afterFirstPaint(store: store) }
+    }
+    @ObservationIgnored private var pendingStore: DataStore?
+
+    /// Build 29: the followed teams' yesterday / upcoming boards, ~1 s after the gate is gone, four at a time.
+    static func afterFirstPaint(store: DataStore) {
+        let mine = store.myTeamLeagues
+        guard !mine.isEmpty else { return }
+        Task(priority: .utility) { @MainActor in
+            try? await Task.sleep(for: .seconds(1.0))
+            let jobs = mine.flatMap { [($0, DayTab.upcoming), ($0, DayTab.yesterday)] }
+            for chunk in stride(from: 0, to: jobs.count, by: 4).map({ Array(jobs[$0..<min($0 + 4, jobs.count)]) }) {
+                await withTaskGroup(of: Void.self) { g in for (k, d) in chunk { g.addTask { await store.loadScoreboard(k, d) } } }
+            }
+        }
     }
 
-    /// Home's boards (today) + followed teams' boards (yesterday / today / upcoming) + their crests, in parallel.
-    static func prefetch(store: DataStore) async {
-        let home = Array(store.prefs.homeLeagues.prefix(10))
+    /// Build 29: only what Home's first screen draws — today's boards of the leagues Home shows (followed teams'
+    /// leagues first) and the followed crests at the size Home draws them. `firstData` fires when the first board is in.
+    static func prefetch(store: DataStore, firstData: @escaping @MainActor () -> Void = {}) async {
         let mine = store.myTeamLeagues
+        var leagues = mine
+        for k in store.prefs.homeLeagues.prefix(10) where !leagues.contains(k) { leagues.append(k) }
         let crests = store.prefs.followedTeams.prefix(8).compactMap(\.logoURL)
-        await withTaskGroup(of: Void.self) { g in
-            for k in home { g.addTask { await store.loadScoreboard(k, .today) } }
-            for k in mine {
-                if !home.contains(k) { g.addTask { await store.loadScoreboard(k, .today) } }
-                g.addTask { await store.loadScoreboard(k, .upcoming) }
-                g.addTask { await store.loadScoreboard(k, .yesterday) }
+        ImageCache.warmCrests(crests)
+        let ls = leagues
+        await withTaskGroup(of: Bool.self) { g in
+            for k in ls { g.addTask { await store.loadScoreboard(k, .today); return true } }
+            var fired = false
+            while let _ = await g.next() {
+                if !fired, ls.contains(where: { store.scoreboard($0, .today) != nil }) { fired = true; firstData() }
             }
-            for u in crests { g.addTask { _ = await ImageCache.shared.image(u) } }
         }
     }
 
