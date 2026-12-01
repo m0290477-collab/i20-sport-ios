@@ -194,6 +194,7 @@ struct ScoreboardPage: View {
             if pullY > 4 || refreshing { RefreshBall(pull: pullY, refreshing: refreshing).padding(.top, 2).allowsHitTesting(false) }
         }
         .refreshable {
+            HeaderWordmark.wakeUp()   // b29: the wordmark plays its shimmer once on pull
             refreshing = true
             await store.loadViews(leagues: leagues, day: day, force: true)
             refreshing = false

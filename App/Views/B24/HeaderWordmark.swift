@@ -14,14 +14,21 @@ struct HeaderWordmark: View {
     @State private var onScreen = false
     @State private var popped = HeaderWordmark.didPop
     @State private var live = false
+    /// Build 29 (hang hunt #2 item 14): the full loop (shimmer, float, breath at 30 fps) runs in short bursts — on
+    /// appear, on return to the app and on pull-to-refresh — then the mark rests on its static frame. While a game is
+    /// live only the coral dot keeps breathing, at 10 fps. Same look, no endless 30 fps redraw under scrolling lists.
+    @State private var burst = true
+    @State private var wakeTick = 0
+    static let wake = Notification.Name("i24.wordmark.wake")
+    @MainActor static func wakeUp() { NotificationCenter.default.post(name: wake, object: nil) }
     nonisolated(unsafe) private static var didPop = false
 
     private static let gold = Color(red: 0.96, green: 0.84, blue: 0.55)
 
     var body: some View {
-        let paused = reduceMotion || phase != .active || !onScreen
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: paused)) { ctx in
-            frame(t: paused ? nil : ctx.date.timeIntervalSinceReferenceDate)
+        let paused = reduceMotion || phase != .active || !onScreen || (!burst && !live)
+        TimelineView(.animation(minimumInterval: burst ? 1.0 / 30.0 : 1.0 / 10.0, paused: paused)) { ctx in
+            frame(t: paused ? nil : ctx.date.timeIntervalSinceReferenceDate, full: burst)
         }
         .scaleEffect(popped || reduceMotion ? 1 : 0.85, anchor: .leading)
         .opacity(popped || reduceMotion ? 1 : 0)
@@ -37,6 +44,13 @@ struct HeaderWordmark: View {
             }
         }
         .onDisappear { onScreen = false }
+        .onReceive(NotificationCenter.default.publisher(for: Self.wake)) { _ in wakeTick &+= 1 }
+        .task(id: "\(onScreen)\(phase == .active)\(wakeTick)") {
+            guard onScreen, phase == .active, !reduceMotion else { return }
+            burst = true
+            try? await Task.sleep(for: .seconds(5.6))   // two shimmer sweeps
+            if !Task.isCancelled { burst = false }
+        }
         .task(id: phase == .active && onScreen) {
             // Cheap live check off the render path (no observation of every score tick).
             guard phase == .active, onScreen else { return }
@@ -50,11 +64,11 @@ struct HeaderWordmark: View {
 
     /// One frame of the loop; `t == nil` is the static mark.
     @ViewBuilder
-    private func frame(t: Double?) -> some View {
+    private func frame(t: Double?, full: Bool = true) -> some View {
         let breath: Double = t.map { (1 - cos($0 * 2 * .pi / (live ? 1.3 : 2.6))) / 2 } ?? 0.5
-        let float: Double = t.map { (1 - cos($0 * 2 * .pi / 3.4)) / 2 } ?? 0
-        // Shimmer: a 1.1 s sweep at the start of every 2.8 s cycle, then rest.
-        let sweep: Double? = t.flatMap { v -> Double? in
+        let float: Double = full ? (t.map { (1 - cos($0 * 2 * .pi / 3.4)) / 2 } ?? 0) : 0
+        // Shimmer: a 1.1 s sweep at the start of every 2.8 s cycle, then rest (bursts only).
+        let sweep: Double? = (full ? t : nil).flatMap { v -> Double? in
             let p = v.truncatingRemainder(dividingBy: 2.8)
             return p < 1.1 ? p / 1.1 : nil
         }
