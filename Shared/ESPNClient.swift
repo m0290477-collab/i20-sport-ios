@@ -217,7 +217,27 @@ public struct ESPNClient: Sendable {
         // Tennis nests matches under groupings (men's singles, women's singles...).
         for g in e["groupings"].array { comps += g["competitions"].array }
         let multi = comps.count > 1
-        return comps.compactMap { c in game(c, event: e, leagueKey: leagueKey, multi: multi) }
+        let games = comps.compactMap { c in game(c, event: e, leagueKey: leagueKey, multi: multi) }
+        // Rest-gaps (golf): an event with no competitions at all (LIV Match Play ships exactly that)
+        // used to vanish from the board silently. Keep an honest placeholder instead: the event
+        // exists; its field simply is not in this feed.
+        if games.isEmpty, leagueKey.hasPrefix("golf"), let eid = e["id"].string {
+            let type = e["status"]["type"]
+            var state = GameState(rawValue: type["state"].string ?? "pre") ?? .unknown
+            if (type["name"].string ?? "").contains("POSTPONED") { state = .postponed }
+            var g = Game(id: eid, eventId: eid, leagueKey: leagueKey,
+                         date: ESPNDate.parse(e["date"].string) ?? Date(),
+                         name: e["name"].string ?? "",
+                         eventName: nil,
+                         note: (e["name"].string ?? "").lowercased().contains("match play") ? "Match play" : "Field not published",
+                         state: state,
+                         statusDetail: type["detail"].string ?? "", shortDetail: type["shortDetail"].string ?? "",
+                         clock: nil, period: nil, competitors: [], broadcast: nil,
+                         venue: e["venue"]["displayName"].string, situation: nil, clockSeconds: nil, fetchedAt: Date())
+            g.statusName = type["name"].string
+            return [g]
+        }
+        return games
     }
 
     static func game(_ c: J, event e: J, leagueKey: String, multi: Bool) -> Game? {
