@@ -183,8 +183,45 @@ function make({ UA, log, PORT, dataDir = '/data', FACE = process.env.FACE_URL ||
     const url = isFm(league) ? `${LOCAL}/sb/v2/${league}/standings` : `${LOCAL}/x/v2/${league}/standings`;
     return tablesOf(await get(url, 120000), league);
   }
+  // Rest-gaps (hockey): the NHL table from the league's OWN standings feed, which carries the
+  // full column set (GF / GA / GD / regulation wins / last-10 / streak) the general feed's table
+  // never had. Team ids and logos still come from the general feed's standings (keyed by the
+  // abbreviation map where the two feeds spell a city differently), so rows keep matching the
+  // app's teams. Any failure falls back to the general table, exactly as before.
+  const NHL_ABBR = { LA: 'LAK', NJ: 'NJD', SJ: 'SJS', TB: 'TBL', UTAH: 'UTA', WSH: 'WSH', MON: 'MTL', NAS: 'NSH' };
+  async function nhlTables() {
+    const off = await get('https://api-web.nhle.com/v1/standings/now', 120000);
+    const teams = off?.standings || [];
+    if (!teams.length) throw new Error('nhl standings empty');
+    const ids = new Map();
+    try {
+      const ej = await get(`${LOCAL}/x/v2/hockey/nhl/standings`, 120000);
+      (function walk(n) { if (!n) return; for (const e of n.standings?.entries || []) { const t = e.team || {}; const ab = NHL_ABBR[t.abbreviation] || t.abbreviation; if (ab) ids.set(ab, { id: String(t.id || ''), logo: t.logos?.[0]?.href }); } for (const c of n.children || []) walk(c); })(ej);
+    } catch { /* ids are a nicety; the numbers are the point */ }
+    const cols = ['GP', 'W', 'L', 'OTL', 'PTS', 'GF', 'GA', 'GD', 'RW', 'L10', 'STRK'];
+    const gd = (v) => (v > 0 ? '+' + v : String(v ?? 0));
+    const byDiv = new Map();
+    for (const t of teams) { const d = t.divisionName || 'NHL'; if (!byDiv.has(d)) byDiv.set(d, []); byDiv.get(d).push(t); }
+    const out = [];
+    for (const [div, rows] of byDiv) {
+      rows.sort((a, b) => (a.divisionSequence || 99) - (b.divisionSequence || 99));
+      out.push({ id: `hockey/nhl#nhl#${div}`, name: div, columns: cols, zones: [],
+        rows: rows.map((t, i) => {
+          const ab = t.teamAbbrev?.default || '';
+          const meta = ids.get(ab) || {};
+          return { teamId: meta.id || ab, rank: i + 1, name: t.teamName?.default || ab, abbreviation: ab,
+            logoURL: meta.logo || t.teamLogo || undefined,
+            values: [String(t.gamesPlayed ?? '–'), String(t.wins ?? '–'), String(t.losses ?? '–'), String(t.otLosses ?? '–'),
+              String(t.points ?? '–'), String(t.goalFor ?? '–'), String(t.goalAgainst ?? '–'), gd(t.goalDifferential),
+              String(t.regulationWins ?? '–'), `${t.l10Wins ?? 0}-${t.l10Losses ?? 0}-${t.l10OtLosses ?? 0}`,
+              (t.streakCode || '') + (t.streakCount ?? '')] };
+        }) });
+    }
+    return out;
+  }
   async function table(league, onlyBase) {
-    const base = await baseTables(league);
+    // Rest-gaps: hockey/nhl prefers the league's own full standings; fallback is the general table.
+    const base = league === 'hockey/nhl' ? await nhlTables().catch(() => baseTables(league)) : await baseTables(league);
     if (onlyBase) return { league, sig: '', live: false, tables: base, at: new Date().toISOString() };
     const lb = league.startsWith('soccer') ? await liveBoard(league) : null;
     const live = lb ? liveGames(lb) : [];
