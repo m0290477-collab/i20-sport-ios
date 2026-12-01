@@ -2,10 +2,11 @@ import SwiftUI
 
 /// What the badge on every player of the pitch shows. Only modes the data has are offered.
 enum LineupBadge: String, CaseIterable, Identifiable {
-    case rating, value, age, country
+    case rating, value, age, country, distance, speed
     var id: String { rawValue }
     var title: String {
-        switch self { case .rating: L.s("Rating"); case .value: L.s("Market value"); case .age: L.s("Age"); case .country: L.s("Country") }
+        switch self { case .rating: L.s("Rating"); case .value: L.s("Market value"); case .age: L.s("Age"); case .country: L.s("Country")
+        case .distance: L.s("Distance"); case .speed: L.s("Top speed") }
     }
     func available(_ side: MCSide) -> Bool {
         let all = side.starters
@@ -14,6 +15,8 @@ enum LineupBadge: String, CaseIterable, Identifiable {
         case .value: return all.contains { $0.value != nil }
         case .age: return all.contains { $0.age != nil }
         case .country: return all.contains { $0.flag != nil }
+        case .distance: return all.contains { $0.dist != nil }
+        case .speed: return all.contains { $0.speed != nil }
         }
     }
 }
@@ -122,6 +125,12 @@ struct LineupTabV3: View, Equatable {
             case .country:
                 let n = Set(side.starters.compactMap(\.flag)).count
                 return n > 0 ? (L.s("Nations"), "\(n)") : nil
+            case .distance:
+                let ds = side.starters.compactMap(\.dist)
+                return ds.isEmpty ? nil : (L.s("Team distance"), String(format: "%.1f km", ds.reduce(0, +) / 1000))
+            case .speed:
+                let ss = side.starters.compactMap(\.speed)
+                return ss.isEmpty ? nil : (L.s("Top speed"), String(format: "%.1f km/h", ss.max() ?? 0))
             case nil: return nil
             }
         }()
@@ -214,6 +223,8 @@ struct LineupTabV3: View, Equatable {
                                             Text("\(m)'").font(.num(11, .heavy)).monospacedDigit().foregroundStyle(Theme.secondary)
                                         }
                                         if let pos = p.pos { Text(SlotPicker.position(pos)).font(.rounded(11, .semibold)).foregroundStyle(Theme.tertiary).lineLimit(1) }
+                                        if let d = p.dist { Text(String(format: "%.1f km", d / 1000) + (p.rankDist.map { " · #\($0)" } ?? "")).font(.rounded(11, .semibold)).foregroundStyle(Theme.tertiary).lineLimit(1) }
+                                        if let v = p.speed { Text(String(format: "%.0f km/h", v)).font(.rounded(11, .semibold)).foregroundStyle(Theme.tertiary).lineLimit(1) }
                                     }
                                 }
                                 Spacer(minLength: 0)
@@ -356,6 +367,8 @@ struct BadgePitch: View {
         case .value: if let v = p.value { pill(MoneyShort.s(v), Color(red: 0.2, green: 0.45, blue: 0.95)) }
         case .age: if let a = p.age { pill("\(a)", Color(white: 0.25)) }
         case .country: if let f = p.flag { Text(f).font(.system(size: 13.5)).shadow(color: .black.opacity(0.4), radius: 1) }
+        case .distance: if let d = p.dist { pill(String(format: "%.1fkm", d / 1000), Color(red: 0.15, green: 0.55, blue: 0.45)) }
+        case .speed: if let v = p.speed { pill(String(format: "%.0fkm/h", v), Color(red: 0.55, green: 0.3, blue: 0.85)) }
         case nil: EmptyView()
         }
     }

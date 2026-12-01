@@ -838,7 +838,12 @@ function trimMatch(j) {
   function pl(p) { return { id: p.id, name: p.name, number: p.shirtNumber, rating: p.performance?.rating ?? null, x: p.verticalLayout?.x, y: p.verticalLayout?.y, potm: false, captain: !!p.isCaptain,
     age: typeof p.age === 'number' ? p.age : null, flag: flagOf(p.countryCode), country: p.countryName || null,
     value: typeof p.marketValue === 'number' && p.marketValue > 0 ? p.marketValue : null, pos: positionOf(p.usualPlayingPositionId ?? p.positionId),
-    events: (p.performance?.events || []).map((e) => e.type), subs: (p.performance?.substitutionEvents || []).map((s) => ({ time: s.time, type: s.type })) }; }
+    events: (p.performance?.events || []).map((e) => e.type), subs: (p.performance?.substitutionEvents || []).map((s) => ({ time: s.time, type: s.type })),
+    dist: typeof p.performance?.totalDistanceCovered === 'number' ? p.performance.totalDistanceCovered : null,
+    speed: typeof p.performance?.topSpeed === 'number' ? p.performance.topSpeed : null,
+    fantasy: typeof p.performance?.fantasyScore === 'number' ? p.performance.fantasyScore : null,
+    rankDist: p.rankings?.totalDistanceCovered?.rank ?? null, rankDistOf: p.rankings?.totalDistanceCovered?.totalPlayers ?? null,
+    rankSpeed: p.rankings?.topSpeed?.rank ?? null, rankSpeedOf: p.rankings?.topSpeed?.totalPlayers ?? null }; }
   const groups = c.stats?.Periods?.All?.stats || [];
   // Soccer gaps #2: the same shaping for the FirstHalf / SecondHalf splits (the Stats tab's period selector).
   const periodStats = (per) => {

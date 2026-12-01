@@ -4,7 +4,10 @@ import Foundation
 /// fetched through our relay (cached + rate-limited centrally). The game page falls back to the
 /// basic data when this is unavailable. Never labelled with a provider name in the UI.
 struct MCPlayer: Hashable, Identifiable { let id: String; let name: String; let number: String; let rating: Double?; let x: Double?; let y: Double?; let events: [String]; let subIn: Int?; let subOut: Int?
-    var age: Int? = nil; var flag: String? = nil; var country: String? = nil; var value: Double? = nil; var pos: String? = nil; var captain: Bool = false }
+    var age: Int? = nil; var flag: String? = nil; var country: String? = nil; var value: Double? = nil; var pos: String? = nil; var captain: Bool = false
+    /// Soccer gaps #15: per-player physicals (metres / km/h / fantasy points) and the league ranks for distance and speed.
+    var dist: Double? = nil; var speed: Double? = nil; var fantasy: Double? = nil
+    var rankDist: Int? = nil; var rankDistOf: Int? = nil; var rankSpeed: Int? = nil; var rankSpeedOf: Int? = nil }
 struct MCUnavailable: Hashable, Identifiable { let id: String; let name: String; let number: String?; let type: String; let expectedReturn: String?; var flag: String? = nil }
 struct MCSide: Hashable { let id: String; let name: String; let formation: String?; let lineupType: String?; let starters: [MCPlayer]; let subs: [MCPlayer]; let unavailable: [MCUnavailable] }
 struct MCShot: Hashable, Identifiable {
@@ -141,7 +144,9 @@ final class MatchCenterStore {
                                 subIn: subs.first { $0["type"].string == "subIn" }?["time"].int,
                                 subOut: subs.first { $0["type"].string == "subOut" }?["time"].int,
                                 age: p["age"].int, flag: p["flag"].string, country: p["country"].string,
-                                value: p["value"].double.flatMap { $0 > 0 ? $0 : nil }, pos: p["pos"].string, captain: p["captain"].bool ?? false)
+                                value: p["value"].double.flatMap { $0 > 0 ? $0 : nil }, pos: p["pos"].string, captain: p["captain"].bool ?? false,
+                                dist: p["dist"].double, speed: p["speed"].double, fantasy: p["fantasy"].double,
+                                rankDist: p["rankDist"].int, rankDistOf: p["rankDistOf"].int, rankSpeed: p["rankSpeed"].int, rankSpeedOf: p["rankSpeedOf"].int)
             }
             return MCSide(id: s["id"].string ?? "", name: s["name"].string ?? "", formation: s["formation"].string, lineupType: s["lineupType"].string,
                           starters: s["starters"].array.map(pl), subs: s["subs"].array.map(pl),
