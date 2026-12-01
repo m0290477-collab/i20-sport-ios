@@ -207,6 +207,7 @@ struct KeyPlayersCard: View {
     let detail: GameDetail?
     let homeColor: Color
     let awayColor: Color
+    @State private var showAll = false
     struct Pick: Identifiable, Hashable { var id: String { name + line }; let name: String; let line: String; let photo: URL?; let team: String; var ref: PlayerRef? = nil }
 
     private func picks(_ c: Competitor?, side: MCSide?) -> [Pick] {
@@ -241,9 +242,21 @@ struct KeyPlayersCard: View {
                     column(game.home, h, homeColor)
                     column(game.away, a, awayColor)
                 }
+                // nfl-gaps: the card stays a two-pick glance; every category and athlete the feed listed
+                // is one tap away in the full leaders sheet.
+                if game.sport != .soccer, let leaders = detail?.leaders, leaders.values.reduce(0, { $0 + $1.count }) > h.count + a.count {
+                    Button { showAll = true } label: {
+                        HStack(spacing: 5) {
+                            Text(L.s("All leaders")).font(.rounded(13.5, .bold)).foregroundStyle(Theme.brand)
+                            I20Icon("chevron.right", size: 10, weight: .bold).foregroundStyle(Theme.brand)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .card(tint: DS.champagne.opacity(0.25))
+            .sheet(isPresented: $showAll) { LeadersSheet(game: game, detail: detail) }
             .task {
                 guard game.sport == .soccer, let hn = game.home?.name, let an = game.away?.name else { return }
                 async let x: Void = CentreStore.shared.loadTeam(game.leagueKey, name: hn)
@@ -394,5 +407,67 @@ struct OddsCard: View {
         .frame(maxWidth: .infinity, minHeight: 56, alignment: .topLeading)
         .padding(10.5)
         .background(RoundedRectangle(cornerRadius: 14.5, style: .continuous).fill(Color.white.opacity(0.06)))
+    }
+}
+
+// MARK: - All leaders (nfl-gaps)
+
+/// Every leader category and athlete the summary carried, grouped by team then category — the full list
+/// behind the Preview card's two-pick glance.
+struct LeadersSheet: View {
+    let game: Game
+    let detail: GameDetail?
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    ForEach(game.competitors) { c in
+                        if let ls = detail?.leaders?[c.id], !ls.isEmpty {
+                            VStack(alignment: .leading, spacing: 9) {
+                                HStack(spacing: 7) {
+                                    TeamLogo(url: c.logoURL, size: 21, sport: game.sport)
+                                    Text(c.displayName).font(.rounded(16.5, .heavy)).lineLimit(1)
+                                }
+                                let cats = Array(NSOrderedSet(array: ls.map(\.title))).compactMap { $0 as? String }
+                                ForEach(cats, id: \.self) { cat in
+                                    VStack(alignment: .leading, spacing: 5) {
+                                        Text(L.s(cat)).font(.rounded(12.5, .heavy)).foregroundStyle(Theme.secondary)
+                                        ForEach(ls.filter { $0.title == cat }) { l in
+                                            PlayerLink(ref: l.athleteId.map { PlayerRef(leagueKey: game.leagueKey, athleteId: $0, name: l.name, photo: l.headshot) }) {
+                                                HStack(spacing: 9) {
+                                                    CachedImage(urls: l.headshot.map { [$0] } ?? [], contentMode: .fill, fillAlignment: .top) {
+                                                        Text(String(l.name.prefix(1))).font(.rounded(13, .heavy)).foregroundStyle(DS.pearl.opacity(0.6))
+                                                            .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.white.opacity(0.08))
+                                                    }
+                                                    .frame(width: 30, height: 30).clipShape(Circle())
+                                                    Text(l.name).font(.rounded(14, .semibold)).lineLimit(1)
+                                                    Spacer(minLength: 4)
+                                                    Text(l.value).font(.num(13.5, .bold)).monospacedDigit().foregroundStyle(Theme.brand)
+                                                }
+                                                .contentShape(Rectangle())
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .card()
+                        }
+                    }
+                }
+                .padding(14)
+            }
+            .background(Theme.bg.ignoresSafeArea())
+            .navigationTitle(L.s("Game leaders"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(L.s("Done")) { dismiss() }
+                }
+            }
+        }
+        .presentationBackground(DS.s2)
     }
 }

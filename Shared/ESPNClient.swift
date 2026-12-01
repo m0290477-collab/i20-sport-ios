@@ -745,11 +745,15 @@ public struct ESPNClient: Sendable {
                               for t in j["leaders"].array {
                                   guard let id = t["team"]["id"].string else { continue }
                                   var ls: [KeyLeader] = []
-                                  for cat in t["leaders"].array.prefix(4) {
-                                      guard let top = cat["leaders"].array.first, let n = top["athlete"]["displayName"].string else { continue }
-                                      ls.append(KeyLeader(title: cat["displayName"].string ?? cat["name"].string ?? "", name: n,
-                                                          value: top["displayValue"].string ?? "", athleteId: top["athlete"]["id"].string,
-                                                          headshot: top["athlete"]["headshot"]["href"].url))
+                                  // nfl-gaps: every category the feed lists, every athlete in it — the old
+                                  // prefix(4) + .first cut the fifth category and the runners-up.
+                                  for cat in t["leaders"].array {
+                                      for a in cat["leaders"].array {
+                                          guard let n = a["athlete"]["displayName"].string else { continue }
+                                          ls.append(KeyLeader(title: cat["displayName"].string ?? cat["name"].string ?? "", name: n,
+                                                              value: a["displayValue"].string ?? "", athleteId: a["athlete"]["id"].string,
+                                                              headshot: a["athlete"]["headshot"]["href"].url))
+                                      }
                                   }
                                   if !ls.isEmpty { out[id] = ls }
                               }
