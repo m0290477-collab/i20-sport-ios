@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import ImageIO
+import CoreImage
 
 /// Memory + disk image cache. Logos and headshots are fetched once and decoded off the main thread.
 actor ImageCache {
@@ -413,5 +414,40 @@ enum PerfImg {
         let s = url.absoluteString
         let kind = given ?? (s.contains("/x/thumb") || s.contains("news") ? "news" : (s.contains("/logos/") || s.contains("teamlogos") || s.contains("combiner") ? "logo" : "other"))
         print("PERF img_\(kind)_ms=\(Int((secs * 1000).rounded())) \(url.lastPathComponent.prefix(40))"); fflush(stdout)
+    }
+}
+
+/// Build 29 (owner: Legends slow): the blurred backdrops behind small photos are rendered once, off the main thread,
+/// from a ~96 px copy of the photo (blur + saturation baked in), and drawn as a plain image — no live full-frame
+/// `.blur` in the view tree while paging. The look matches the old live blur (same radius in points, same grade).
+enum Backdrop {
+    nonisolated(unsafe) private static let memo: NSCache<NSString, UIImage> = { let c = NSCache<NSString, UIImage>(); c.countLimit = 80; return c }()
+    nonisolated(unsafe) private static let ctx = CIContext(options: [.cacheIntermediates: false])
+
+    nonisolated static func key(_ id: String, _ size: CGSize, _ blur: CGFloat) -> String {
+        "\(id)#\(Int(size.width))x\(Int(size.height))#b\(Int(blur * 10))"
+    }
+    nonisolated static func cached(_ key: String) -> UIImage? { memo.object(forKey: key as NSString) }
+
+    /// `size`: the frame (points) the backdrop fills (scaledToFill); `blur`: the old `.blur(radius:)` in points.
+    static func make(_ img: UIImage, key: String, size: CGSize, blur: CGFloat, saturation: CGFloat) async -> UIImage? {
+        if let m = cached(key) { return m }
+        let out = await Task.detached(priority: .userInitiated) { render(img, size: size, blur: blur, saturation: saturation) }.value
+        if let out { memo.setObject(out, forKey: key as NSString) }
+        return out
+    }
+
+    nonisolated static func render(_ img: UIImage, size: CGSize, blur: CGFloat, saturation: CGFloat) -> UIImage? {
+        guard let cg = img.cgImage, cg.width > 0, cg.height > 0, size.width > 0, size.height > 0 else { return nil }
+        let k = min(1, 96 / CGFloat(max(cg.width, cg.height)))
+        var ci = CIImage(cgImage: cg).transformed(by: CGAffineTransform(scaleX: k, y: k))
+        let extent = ci.extent.integral
+        // Points per small pixel once the copy fills the frame; the blur radius is converted to small pixels.
+        let ptsPerPx = max(size.width / max(extent.width, 1), size.height / max(extent.height, 1))
+        let r = Double(blur / max(ptsPerPx, 0.01))
+        ci = ci.clampedToExtent().applyingGaussianBlur(sigma: max(0.5, r)).cropped(to: extent)
+        ci = ci.applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: saturation])
+        guard let out = ctx.createCGImage(ci, from: extent) else { return nil }
+        return UIImage(cgImage: out)
     }
 }

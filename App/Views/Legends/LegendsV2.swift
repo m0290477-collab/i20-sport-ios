@@ -42,21 +42,31 @@ struct GradedPortrait: View {
     var drift = false
     @State private var img: UIImage?
     @State private var failed = false
+    /// Build 29: pre-rendered blurred copies (backdrop behind a small photo; the whole picture when `blur` > 0).
+    @State private var backdrop: UIImage?
+    @State private var soft: UIImage?
     @Environment(\.displayScale) private var scale
     var body: some View {
         GeometryReader { geo in
             let need = max(geo.size.width, geo.size.height) * scale
             let px = Int((max(geo.size.width, geo.size.height) * 3).rounded(.up))
             ZStack {
-                if let img {
+                if blur > 0, let soft {
+                    // Build 29: the blurred state is a pre-rendered image (was a live full-frame `.blur`).
+                    Image(uiImage: soft).resizable().scaledToFill()
+                        .frame(width: geo.size.width, height: geo.size.height).clipped()
+                } else if let img {
                     let side = CGFloat(max(img.cgImage?.width ?? 0, img.cgImage?.height ?? 0))
                     // Build 10: a photo smaller than the frame is never blown up. It sits sharp at its own size on a
                     // blurred copy of itself (the backdrop fills the frame without showing the softness as detail).
                     if side > 0, side < need * 0.72 {
-                        Image(uiImage: img).resizable().scaledToFill()
-                            .frame(width: geo.size.width, height: geo.size.height).clipped()
-                            .blur(radius: 19.5).saturation(0.8).overlay(Color.black.opacity(0.35))
-                            .drawingGroup()   // build 14 (audit): the blurred backdrop is drawn once, not per frame while paging
+                        // Build 29: the blurred backdrop is pre-rendered once off the main thread (same radius/grade).
+                        Group {
+                            if let backdrop { Image(uiImage: backdrop).resizable().scaledToFill() }
+                            else { LinearGradient(colors: [DS.s3, DS.night], startPoint: .top, endPoint: .bottom) }
+                        }
+                        .frame(width: geo.size.width, height: geo.size.height).clipped()
+                        .overlay(Color.black.opacity(0.35))
                         let w = CGFloat(img.cgImage?.width ?? 1) / scale, h = CGFloat(img.cgImage?.height ?? 1) / scale
                         let fit = min(1, min(geo.size.width * 0.86 / max(w, 1), geo.size.height * 0.8 / max(h, 1)))
                         Image(uiImage: img).resizable().interpolation(.high)
@@ -79,7 +89,7 @@ struct GradedPortrait: View {
             .frame(width: geo.size.width, height: geo.size.height)
             .saturation(0.9)
             .contrast(1.04)
-            .blur(radius: blur)
+            .blur(radius: blur > 0 && soft == nil ? blur : 0)   // only until the pre-rendered copy is ready
             .overlay(LinearGradient(colors: [HOF.gold.opacity(0.07), .clear], startPoint: .topTrailing, endPoint: .center).blendMode(.softLight))
             .overlay(alignment: .bottom) {
                 LinearGradient(colors: [.clear, Color.black.opacity(0.38)], startPoint: .top, endPoint: .bottom)
@@ -96,11 +106,35 @@ struct GradedPortrait: View {
                 let raw = max(120, min(960, Int(need.rounded(.up))))
                 let p = [120, 250, 330, 500, 960].first { $0 >= raw } ?? 960
                 guard let u = legend.photo.url(forPixel: p) else { return }
-                if let hit = ImageCache.shared.cached(u, maxPixel: p) { img = hit; return }
-                if let x = await ImageCache.shared.image(u, maxPixel: p) { withAnimation(.easeInOut(duration: 0.2)) { img = x } }
+                let size = geo.size
+                if let hit = ImageCache.shared.cached(u, maxPixel: p) {
+                    backdrop = Backdrop.cached(Backdrop.key(u.absoluteString, size, 19.5))
+                    img = hit
+                    await blurred(hit, u, size, need)
+                    return
+                }
+                if let x = await ImageCache.shared.image(u, maxPixel: p) {
+                    await blurred(x, u, size, need)
+                    withAnimation(.easeInOut(duration: 0.2)) { img = x }
+                }
+            }
+            .task(id: legend.id + "#soft\(blur > 0)") {
+                // Build 29: the `blur` state (e.g. an unpicked quiz answer) as one pre-rendered picture.
+                soft = nil
+                guard blur > 0 else { return }
+                while img == nil, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(100)) }
+                guard let img, let u = legend.photo.url(forPixel: 120) else { return }
+                soft = await Backdrop.make(img, key: Backdrop.key(u.absoluteString + "#soft", geo.size, blur), size: geo.size, blur: blur, saturation: 1)
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+    }
+
+    /// The backdrop for a photo smaller than its frame (rendered only when it is needed).
+    @MainActor private func blurred(_ x: UIImage, _ u: URL, _ size: CGSize, _ need: CGFloat) async {
+        let side = CGFloat(max(x.cgImage?.width ?? 0, x.cgImage?.height ?? 0))
+        guard side > 0, side < need * 0.72 else { return }
+        backdrop = await Backdrop.make(x, key: Backdrop.key(u.absoluteString, size, 19.5), size: size, blur: 19.5, saturation: 0.8)
     }
 }
 
@@ -563,6 +597,7 @@ struct RivalryHalfPortrait: View {
     let legend: Legend
     let left: Bool
     @State private var face: UIImage?
+    @State private var faceBackdrop: UIImage?   // build 29: pre-rendered blur (was a live `.blur(radius: 23.5)`)
     @State private var lowRes = false
     @Environment(\.displayScale) private var scale
 
@@ -573,9 +608,11 @@ struct RivalryHalfPortrait: View {
                 LinearGradient(colors: [HOF.goldSoft, DS.s2, HOF.ink], startPoint: left ? .topLeading : .topTrailing,
                                endPoint: left ? .bottomTrailing : .bottomLeading)
                 if let face {
-                    Image(uiImage: face).resizable().scaledToFill()
+                    Group {
+                        if let faceBackdrop { Image(uiImage: faceBackdrop).resizable().scaledToFill() } else { Color.clear }
+                    }
                         .frame(width: w, height: h).clipped()
-                        .blur(radius: 23.5).saturation(0.7).opacity(0.75)
+                        .opacity(0.75)
                         .overlay(Color.black.opacity(0.3))
                         .frame(width: geo.size.width, height: h, alignment: left ? .leading : .trailing)
                     let side = max(1, CGFloat(face.cgImage?.width ?? 1))
@@ -610,6 +647,8 @@ struct RivalryHalfPortrait: View {
                 let framed = await FaceCrop.framed(img, url: u, maxPixel: px)
                 let side = CGFloat(framed.cgImage?.width ?? 0)
                 lowRes = side < max(geo.size.width * 0.5, geo.size.height) * scale * 0.7
+                let half = CGSize(width: geo.size.width * 0.5, height: geo.size.height)
+                faceBackdrop = await Backdrop.make(framed, key: Backdrop.key(u.absoluteString + "#rival", half, 23.5), size: half, blur: 23.5, saturation: 0.7)
                 withAnimation(.easeInOut(duration: 0.2)) { face = framed }
             }
         }

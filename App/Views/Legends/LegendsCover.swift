@@ -194,6 +194,8 @@ struct CoverPhoto: View {
     var kenBurnsDuration: Double = 9
     var compact = false
     @State private var img: UIImage?
+    /// Build 29: the blurred backdrop for a small photo, pre-rendered once (was a live `.blur(radius: 22)`).
+    @State private var backdrop: UIImage?
     @State private var exact = false
     @State private var failed = false
     @State private var zoom = false
@@ -227,11 +229,15 @@ struct CoverPhoto: View {
         let fill = max(size.width / max(iw, 1), size.height / max(ih, 1))
         if 1 / fill < 0.62 {
             ZStack {
-                Image(uiImage: img).resizable().scaledToFill()
+                Group {
+                    if let backdrop { Image(uiImage: backdrop).resizable().scaledToFill() }
+                    else { LinearGradient(colors: [tint.opacity(0.55), DS.night], startPoint: .top, endPoint: .bottom) }
+                }
                     .frame(width: size.width, height: size.height).clipped()
-                    .blur(radius: 22).saturation(0.75)
                     .overlay(LinearGradient(colors: [tint.opacity(0.35), Color.black.opacity(0.45)], startPoint: .top, endPoint: .bottom))
-                    .drawingGroup()
+                    .task(id: legend.id + "#bd\(Int(size.width))x\(Int(size.height))#\(img.hash)") {
+                        backdrop = await Backdrop.make(img, key: Backdrop.key(legend.id + "#cover\(img.hash)", size, 22), size: size, blur: 22, saturation: 0.75)
+                    }
                 // Sharp copy: at most 1 point per 1.5 pixels (never blown up), within 80 % × 56 % of the frame.
                 let fit = min(size.width * 0.8 / iw, size.height * 0.56 / ih, 1 / 1.5)
                 Image(uiImage: img).resizable().interpolation(.high)
