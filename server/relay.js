@@ -670,19 +670,24 @@ function teamSim(a, b) {
 }
 const ymd = (d) => d.toISOString().slice(0, 10).replace(/-/g, '');
 const fmUtc = (m) => { const t = Date.parse(m.status?.utcTime || m.time?.utcTime || ''); return Number.isFinite(t) ? t : null; };
+// Since 2026-11-30 the day-list endpoint answers 401 to this client and every call falls back to teamDay —
+// but the doomed call itself was paid again on every find (its fallback result is cached nowhere). Remember
+// a 401/403 for a few minutes and go straight to the fallback; if the endpoint ever recovers, the memo lapses.
+let fmDayDeadUntil = 0;
+function loadFindDay(day, home, away) {
+  if (Date.now() < fmDayDeadUntil) return teamDay(day, home, away);
+  // timezone=UTC: without it the day list follows the caller's location (the VPS got an Asian day and lost evening games).
+  return cached('dayutc:' + day, 120000, () => fetchJSON(`${FM}/matches?date=${day}&timezone=UTC`, 8000, UA_MC))
+    .catch((e) => { if (e.status === 401 || e.status === 403) { fmDayDeadUntil = Date.now() + 10 * 60000; return teamDay(day, home, away); } throw e; });
+}
 /// The match centre id for a scoreboard game. Looks at the given UTC day and the days either side (time zones,
 /// late kick-offs), every competition (cups included). With `kickoff` (ISO), a match within 3 h of it wins.
-async function findMatch(date, home, away, kickoff) {
+async function findMatchRaw(date, home, away, kickoff) {
   const ko = Date.parse(kickoff || '');
   const base = new Date(Date.UTC(+date.slice(0, 4), +date.slice(4, 6) - 1, +date.slice(6, 8)));
   const days = [0, -1, 1].map((o) => ymd(new Date(base.getTime() + o * 86400000)));
   let best = null, score = 0;
-  for (const [i, day] of days.entries()) {
-    // timezone=UTC: without it the day list follows the caller's location (the VPS got an Asian day and lost evening games).
-    const load = () => cached('dayutc:' + day, 120000, () => fetchJSON(`${FM}/matches?date=${day}&timezone=UTC`, 8000, UA_MC))
-      .catch((e) => (e.status === 401 || e.status === 403) ? teamDay(day, home, away) : Promise.reject(e));
-    const d = i === 0 ? await load() : await load().catch(() => null);   // the main day's errors (busy) reach the app, which retries
-    if (!d) continue;
+  const scan = (d, i) => {
     for (const l of d.leagues || []) for (const m of l.matches || []) {
       const hs = teamSim(m.home?.name, home), as = teamSim(m.away?.name, away);
       const t = fmUtc(m);
@@ -695,28 +700,62 @@ async function findMatch(date, home, away, kickoff) {
       else if (i > 0) s -= 0.15;               // neighbouring day only wins when it is clearly the better match
       if (s > score) { score = s; best = m; }
     }
-    if (score >= 1.9) break;                     // exact on the first day: no need to look further
+  };
+  const d0 = await loadFindDay(days[0], home, away);   // the main day's errors (busy) reach the app, which retries
+  if (d0) scan(d0, 0);
+  if (score < 1.9) {                     // exact on the first day: no need to look further
+    // The two neighbouring days are independent: load them together, but scan in the original order
+    // (day -1 before day +1, and day +1 only if day -1 did not settle it) so results are unchanged.
+    const [dm, dp] = await Promise.all([loadFindDay(days[1], home, away).catch(() => null), loadFindDay(days[2], home, away).catch(() => null)]);
+    if (dm) scan(dm, 1);
+    if (score < 1.9 && dp) scan(dp, 2);
   }
   return best && score >= 1.15 ? { matchId: String(best.id), score: Math.round(score * 100) / 100 } : null;
+}
+// A fixture's match-centre id never changes once both feeds list it, yet every user opening the same match
+// page paid the full search again. Cache the answer: positives for a day, negatives only briefly (a match
+// FotMob has not listed yet must still be found soon after it appears). Errors are never cached.
+const findCache = new Map();   // key -> { at, ttl, v }
+const findFlight = new Map();  // key -> Promise (one search per fixture at a time)
+async function findMatch(date, home, away, kickoff) {
+  const key = date + '|' + norm(home) + '|' + norm(away) + '|' + (kickoff || '');
+  const c = findCache.get(key);
+  if (c && Date.now() - c.at < c.ttl) return c.v;
+  let f = findFlight.get(key);
+  if (!f) {
+    f = findMatchRaw(date, home, away, kickoff).then((v) => {
+      findCache.set(key, { at: Date.now(), ttl: v ? 24 * 3600000 : 120000, v });
+      if (findCache.size > 2000) findCache.delete(findCache.keys().next().value);
+      return v;
+    }).finally(() => findFlight.delete(key));
+    findFlight.set(key, f);
+  }
+  return f;
 }
 // 2026-11-30 hotfix: the day list call answers 401 now. Build the same shape from both clubs' own fixture lists
 // (team search + team page, which still work) for that UTC day.
 async function teamDay(day, home, away) {
-  const out = []; const seen = new Set();
-  for (const name of [home, away]) {
-    if (!name) continue;
+  // The two clubs' chains (suggest + team page) are independent: run them together, then merge in the
+  // original home-then-away order with the same first-copy-wins dedup, so the day shape is unchanged.
+  const per = async (name) => {
+    if (!name) return [];
     try {
       const sg = await cached('sgt:' + norm(name), 6 * 3600e3, () => fetchJSON(`${FM}/search/suggest?term=${encodeURIComponent(name)}&hits=20&lang=en`, 8000, UA_MC));
       const teams = []; for (const g of (Array.isArray(sg) ? sg : [])) for (const x of (g.suggestions || [])) if (x.type === 'team') teams.push(x);
       teams.sort((a, b) => teamSim(b.name, name) - teamSim(a.name, name));
-      const t = teams[0]; if (!t || teamSim(t.name, name) < 0.5) continue;
+      const t = teams[0]; if (!t || teamSim(t.name, name) < 0.5) return [];
       const tj = await cached('tm:' + t.id, 20 * 60000, () => fetchJSON(`${FM}/teams?id=${t.id}`, 12000, UA_MC));
+      const mine = [];
       for (const f of (tj?.fixtures?.allFixtures?.fixtures || [])) {
-        const ts = fmUtc(f); if (ts == null || ymd(new Date(ts)) !== day || seen.has(f.id)) continue;
-        seen.add(f.id); out.push(f);
+        const ts = fmUtc(f); if (ts == null || ymd(new Date(ts)) !== day) continue;
+        mine.push(f);
       }
-    } catch {}
-  }
+      return mine;
+    } catch { return []; }
+  };
+  const [h, a] = await Promise.all([per(home), per(away)]);
+  const out = []; const seen = new Set();
+  for (const f of [...h, ...a]) { if (seen.has(f.id)) continue; seen.add(f.id); out.push(f); }
   return { leagues: [{ matches: out }] };
 }
 /// Build-7 matcher, kept only for the before/after comparison in test-match.js.
