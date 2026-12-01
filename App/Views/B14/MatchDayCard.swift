@@ -35,6 +35,12 @@ struct LiveGlowBorder: View {
     var paused: Bool = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var on = false
+    /// Glow-fix: the breathing runs only while the row is actually on screen — a row kept alive on a covered
+    /// page stops instead of compositing its animated shadow forever at opacity 0.
+    @State private var visible = false
+    /// Glow-fix: the heat gate is kept live, not sampled once on appear — a thermal / Low Power change
+    /// stops the breathing mid-visibility and lets it resume when it clears.
+    @State private var heatConstrained = Heat.constrained
     var body: some View {
         RoundedRectangle(cornerRadius: radius, style: .continuous)
             .strokeBorder(LinearGradient(colors: [left, DS.coral, right], startPoint: .leading, endPoint: .trailing), lineWidth: width)
@@ -43,7 +49,25 @@ struct LiveGlowBorder: View {
             .allowsHitTesting(false)
             // Perf-rocket5: same heat gate as LiveDot — no endless animation while the device is hot or in
             // Low Power (build 14 policy); the edge just holds its dim state, like a break does.
-            .onAppear { guard !reduceMotion, !paused, !Heat.constrained else { return }; withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true)) { on = true } }
+            .onAppear { visible = true; heatConstrained = Heat.constrained; sync() }
+            // Perf-rocket4 pattern (HighlightsComingSoon): resetting the state on disappear ends the
+            // repeatForever animation; onAppear restarts it as before.
+            .onDisappear { visible = false; sync() }
+            .onReceive(NotificationCenter.default.publisher(for: ProcessInfo.thermalStateDidChangeNotification)) { _ in heatConstrained = Heat.constrained; sync() }
+            .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in heatConstrained = Heat.constrained; sync() }
+            .onChange(of: paused) { _, _ in sync() }
+            .onChange(of: reduceMotion) { _, _ in sync() }
+    }
+
+    /// Start or stop the breathing from the current gates: on screen, not at a break, no Reduce Motion, not
+    /// heat-constrained. Stopping resets `on`, so the edge holds its dim state (0.35, no shadow) — the same
+    /// state a row that appears while constrained has always shown.
+    private func sync() {
+        if visible, !reduceMotion, !paused, !heatConstrained {
+            withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true)) { on = true }
+        } else {
+            on = false
+        }
     }
 }
 
