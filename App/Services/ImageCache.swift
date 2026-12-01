@@ -294,8 +294,10 @@ actor ImageCache {
             for f in tries {
                 var req = URLRequest(url: f)
                 req.setValue("i20Sport/1.0 (https://i20i.com)", forHTTPHeaderField: "User-Agent") // Wikimedia asks for a UA
-                guard let (d, r) = try? await Upstream.data(for: req, session: ImageCache.session, hedge: true),
-                      (r as? HTTPURLResponse)?.statusCode ?? 200 < 400,
+                guard let (d, r) = try? await Upstream.data(for: req, session: ImageCache.session, hedge: true) else { continue }
+                let code = (r as? HTTPURLResponse)?.statusCode ?? 200
+                if (400..<500).contains(code), code != 429, url.absoluteString.contains("/500-dark/") { DarkCrest.noteMissing(url.absoluteString) }
+                guard code < 400,
                       let img = ImageCache.decode(d, maxPixel: maxPixel) else { continue }
                 try? d.write(to: path, options: .atomic); ImageCache.noteOnDisk(path)
                 return img

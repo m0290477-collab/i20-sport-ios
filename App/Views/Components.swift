@@ -198,7 +198,7 @@ struct TeamLogo: View {
         let s = url.absoluteString
         if s.contains("combiner/i?img=") { return [url] }     // already the sized (and dark) variant
         if s.contains("espncdn.com/i/"), s.contains("/500/"),
-           let dark = URL(string: s.replacingOccurrences(of: "/500/", with: "/500-dark/")) {
+           let dark = URL(string: s.replacingOccurrences(of: "/500/", with: "/500-dark/")), !DarkCrest.isMissing(dark.absoluteString) {
             return [dark, url]
         }
         return [url]
@@ -553,5 +553,22 @@ struct ToneScore: View {
         let n = main.split(whereSeparator: { $0 == "-" || $0 == "–" || $0 == ":" || $0 == " " }).map(String.init).filter { !$0.isEmpty }
         guard n.count == 2, Int(n[0]) != nil, Int(n[1]) != nil else { return nil }
         return (n[0], n[1], rest)
+    }
+}
+
+/// Build 29 (perf residual): crests ESPN has no "-dark" variant for (the source answered 4xx), remembered on disk so
+/// the speculative dark request is made once per crest ever, not on every first display.
+enum DarkCrest {
+    private static let key = "i20.darkCrestMiss.v1"
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var miss: Set<String> = Set(UserDefaults.standard.stringArray(forKey: key) ?? [])
+    nonisolated static func isMissing(_ s: String) -> Bool { lock.lock(); defer { lock.unlock() }; return miss.contains(s) }
+    nonisolated static func noteMissing(_ s: String) {
+        lock.lock()
+        let added = miss.insert(s).inserted
+        if miss.count > 3000 { miss.removeAll() }
+        let all = Array(miss)
+        lock.unlock()
+        if added { UserDefaults.standard.set(all, forKey: key) }
     }
 }
