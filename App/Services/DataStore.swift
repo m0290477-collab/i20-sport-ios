@@ -427,8 +427,11 @@ final class DataStore {
     /// Returns true when a full refetch is still worth doing (a soccer goal: the scorer line; a game starting or ending;
     /// a game the board does not have).
     func applyDiffs(_ league: String, _ diffs: [J]) -> Bool { PerfHooks.span("store.diffs") { applyDiffsCore(league, diffs) } }
+    /// Build 29: when the relay last patched each league (poll loops skip a league the relay just updated).
+    @ObservationIgnored private var lastDiffAt: [String: Date] = [:]
     private func applyDiffsCore(_ league: String, _ diffs: [J]) -> Bool {
         let key = sbKey(league, .today)
+        if !diffs.isEmpty { lastDiffAt[league] = Date() }
         guard !diffs.isEmpty, var sb = scoreboards[key] else { return true }
         var full = false, any = false
         for d in diffs {
@@ -469,7 +472,9 @@ final class DataStore {
     /// With the relay connected, list polling relaxes to 15 s because the relay pings us on every change.
     func pollDelay(base: Double) -> Duration {
         var b = base
-        if RelayClient.shared.isConnected && base < 30 { b = base < 10 ? 8 : 30 }   // b25: live lists still poll ~8 s as a safety net for a missed relay push
+        // b25: live lists polled ~8 s as a safety net for a missed relay push. Build 29 (owner: app slow; hang hunt #2
+        // item 13): 20 s — the relay pushes every change at once, this only catches a missed push.
+        if RelayClient.shared.isConnected && base < 30 { b = base < 10 ? 20 : 30 }
         b = min(60, b * pow(2, Double(min(failures, 5)))) * Heat.factor
         return .milliseconds(Int(b * Double.random(in: 0.85...1.15) * 1000))
     }
@@ -485,7 +490,9 @@ final class DataStore {
             guard !Task.isCancelled else { return }
             await waitForForeground()
             let todayLive = leagues.filter { games($0, .today).contains(where: \.isLive) }
-            let targets = anyLive ? todayLive : leagues
+            // Build 29: a league the relay patched within the last 20 s is already fresh — no full reload for it.
+            let relayFresh: (String) -> Bool = { k in RelayClient.shared.isConnected && Date().timeIntervalSince(self.lastDiffAt[k] ?? .distantPast) < 20 }
+            let targets = (anyLive ? todayLive : leagues).filter { !relayFresh($0) }
             if !targets.isEmpty { await loadViews(leagues: targets, day: .today, force: true) }
             if !liveY.isEmpty { await loadViews(leagues: liveY, day: .yesterday, force: true) }
         }
@@ -499,7 +506,10 @@ final class DataStore {
             // With the relay connected this is only a safety net (changes arrive over the one shared stream).
             // Build 9: ~2 s for every league with live data (same as football); the relay stream still pushes changes at once.
             // Build 14 (audit / heat): 4 s without the relay, 20 s with it (the relay pushes changes at once), slower when hot.
-            let base: Double = (RelayClient.shared.isConnected ? 6 : 4) * Heat.factor   // b25 (owner IMG_9056): ~6 s even with the relay (box score / plays come from the summary)
+            // b25 (owner IMG_9056): ~6 s even with the relay (box score / plays come from the summary). Build 29 (owner:
+            // app slow; hang hunt #2 item 13): 10 s with the relay — scores and clock still arrive at once over the relay
+            // stream, only plays / box score refresh on this cadence; 4 s without the relay as before.
+            let base: Double = (RelayClient.shared.isConnected ? 10 : 4) * Heat.factor
             try? await Task.sleep(for: .milliseconds(Int(min(60, base * pow(2, Double(min(failures, 4)))) * Double.random(in: 0.9...1.1) * 1000)))
             guard !Task.isCancelled else { return }
             await waitForForeground()
