@@ -793,7 +793,10 @@ public struct ESPNClient: Sendable {
     /// The two teams' last meetings (up to 5, newest first) from the home side's schedules of this and the two
     /// seasons before. Free public schedule data; empty when nothing is found.
     func pastMeetings(_ leagueKey: String, home: String, away: String, before: Date, exclude: String) async -> [Game] {
-        let key = leagueKey + "|" + [home, away].sorted().joined(separator: "-")
+        // Bughunt6: the cached answer is specific to `before`/`exclude` (meetings before THIS game, without it).
+        // The old key was pair-only, so opening a later meeting first poisoned an earlier meeting of the same
+        // pair: it was handed back its own game (and meetings played after it) as "previous meetings".
+        let key = leagueKey + "|" + [home, away].sorted().joined(separator: "-") + "|" + ESPNDate.dayKey(before)
         if let hit = Self.meetingCache.get(key) { return hit }
         let y = Calendar(identifier: .gregorian).component(.year, from: before)
         var out: [Game] = []
