@@ -435,7 +435,7 @@ struct LeadersSheet: View {
                 }
                 .padding(14)
             }
-            .background(Theme.bg.ignoresSafeArea())
+            .background(Theme.base.ignoresSafeArea())
             .navigationTitle(L.s("Game leaders"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
