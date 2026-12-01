@@ -751,6 +751,11 @@ struct GameDetailView: View {
     private var tabs: [DetailTab] {
         var t = tabsAll
         if h2hEmpty { t = t.filter { $0 != .h2h } }
+        // rugby-gaps: union + league get a Lineups tab (23 / 19-man rosters) once a lineup has arrived —
+        // no other non-soccer sport has one.
+        if (g.sport == .rugby || g.sport == .rugbyLeague), detail?.lineups.isEmpty == false, !t.contains(.lineup) {
+            if let bi = t.firstIndex(of: .box) { t.insert(.lineup, at: bi + 1) } else { t.append(.lineup) }
+        }
         // Build 21 (owner IMG_9009, every league and sport): live and finished games get a Highlights tab right after
         // the first tab (Summary, or Stats where there is no Summary); finished games also get the match News tab.
         // Build 24 (owner IMG_9048/9049): no Highlights tab — the highlights card lives only in Stats / Summary and
@@ -1429,7 +1434,9 @@ struct GameDetailView: View {
             .highlightsPoll(g)   // b25: videos asked for even while no card shows
         case .plays: PlaysTab(game: g, plays: detail?.plays ?? [], detail: detail, awayColor: awayColor, homeColor: homeColor, hidden: hidden, names: detail?.athleteNames)
         case .lineup:
-            if let m = mc, let h = m.home, let a = m.away, h.starters.contains(where: { $0.x != nil }) {
+            if g.sport == .rugby || g.sport == .rugbyLeague {
+                RugbyLineupCard(game: g, lineups: detail?.lineups ?? [])
+            } else if let m = mc, let h = m.home, let a = m.away, h.starters.contains(where: { $0.x != nil }) {
                 LineupTabV3(game: g, home: h, away: a, potm: m.potmName, homeColor: homeColor, awayColor: awayColor, mc: m, espnLineups: detail?.lineups ?? []).equatable()
             } else {
                 LineupTab(game: g, lineups: detail?.lineups ?? [], awayColor: awayColor, homeColor: homeColor)
@@ -2901,5 +2908,59 @@ struct GameFlowCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .card()
         }
+    }
+}
+
+/// rugby-gaps: the 23 / 19-man roster as a list — numbered starters (jersey order) and replacements.
+/// Rugby has no formation string to lay a pitch out with, so this follows the bench-list pattern
+/// instead of the soccer pitch.
+struct RugbyLineupCard: View {
+    let game: Game
+    let lineups: [Lineup]
+    @State private var teamId = ""
+    var body: some View {
+        VStack(spacing: 10.5) {
+            if lineups.isEmpty {
+                EmptyCard(title: L.s("No lineup yet")).card()
+            } else {
+                let order = [game.leftSide?.id, game.rightSide?.id].compactMap { $0 }
+                let ids = lineups.map(\.teamId).sorted { (order.firstIndex(of: $0) ?? 9) < (order.firstIndex(of: $1) ?? 9) }
+                let current = ids.contains(teamId) ? teamId : (ids.first ?? "")
+                Segmented(items: ids, selection: Binding(get: { current }, set: { teamId = $0 })) { id in
+                    game.competitors.first(where: { $0.id == id })?.abbreviation ?? ""
+                }
+                if let l = lineups.first(where: { $0.teamId == current }) ?? lineups.first {
+                    let starters = l.players.filter(\.starter).sorted { $0.formationPlace < $1.formationPlace }
+                    let bench = l.players.filter { !$0.starter }.sorted { ($0.formationPlace == 0 ? 99 : $0.formationPlace) < ($1.formationPlace == 0 ? 99 : $1.formationPlace) }
+                    section(L.s("Starting XV"), starters)
+                    if !bench.isEmpty { section(L.s("Replacements"), bench) }
+                }
+            }
+        }
+    }
+    private func section(_ title: String, _ players: [LineupPlayer]) -> some View {
+        VStack(alignment: .leading, spacing: 7.5) {
+            Text(title).font(.rounded(17, .bold))
+            VStack(spacing: 0) {
+                ForEach(players) { p in
+                    HStack(spacing: 9) {
+                        Text(p.jersey.isEmpty ? "–" : p.jersey)
+                            .font(.num(13, .bold)).monospacedDigit()
+                            .frame(width: 30, height: 24)
+                            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.white.opacity(0.07)))
+                        Text(p.name).font(.rounded(15, .medium)).lineLimit(1)
+                        if p.subbedOut { I20Icon("arrow.down.circle.fill", size: 12).foregroundStyle(DS.coral) }
+                        if p.subbedIn { I20Icon("arrow.up.circle.fill", size: 12).foregroundStyle(Color(red: 0.3, green: 0.85, blue: 0.5)) }
+                        Spacer(minLength: 6)
+                        if !p.position.isEmpty { Text(p.position).font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary) }
+                    }
+                    .frame(height: 37.5)
+                    .contentShape(Rectangle())
+                    if p.id != players.last?.id { Divider().opacity(0.35) }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
     }
 }

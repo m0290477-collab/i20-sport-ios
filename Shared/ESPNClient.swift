@@ -465,12 +465,32 @@ public struct ESPNClient: Sendable {
         let homeT = bt.first { $0["homeAway"].string == "home" || $0["team"]["id"].string == homeId }
         let awayT = bt.first { $0["homeAway"].string == "away" || $0["team"]["id"].string == awayId }
         if let homeT, let awayT {
-            let a = Dictionary(awayT["statistics"].array.map { ($0["name"].string ?? "", $0) }, uniquingKeysWith: { x, _ in x })
-            for h in homeT["statistics"].array {
+            // rugby-gaps: union + league nest the WHOLE stat set inside one "general" entry (35 / 26
+            // stats) — paired flat, that is a single phantom bar. Expand nested stats into entries of
+            // their own for the rugby leagues only; every other sport's flat statistics are untouched.
+            func flat(_ t: J) -> [J] {
+                guard leagueKey.hasPrefix("rugby") else { return t["statistics"].array }
+                return t["statistics"].array.flatMap { e in
+                    e["stats"].array.isEmpty ? [e] : e["stats"].array.map { st in
+                        J(["name": st["name"].string ?? "", "displayValue": st["displayValue"].string ?? "",
+                           "value": st["value"].double ?? 0, "label": st["displayName"].string ?? "",
+                           "abbreviation": st["abbreviation"].string ?? ""] as [String: Any])
+                    }
+                }
+            }
+            let a = Dictionary(flat(awayT).map { ($0["name"].string ?? "", $0) }, uniquingKeysWith: { x, _ in x })
+            for h in flat(homeT) {
                 guard let key = h["name"].string, let av = a[key] else { continue }
-                let hd = h["displayValue"].string ?? "", ad = av["displayValue"].string ?? ""
-                let hv = Double(hd.split(separator: "-").first ?? "") ?? h["value"].double ?? 0
-                let avv = Double(ad.split(separator: "-").first ?? "") ?? av["value"].double ?? 0
+                var hd = h["displayValue"].string ?? "", ad = av["displayValue"].string ?? ""
+                var hv = Double(hd.split(separator: "-").first ?? "") ?? h["value"].double ?? 0
+                var avv = Double(ad.split(separator: "-").first ?? "") ?? av["value"].double ?? 0
+                if key == "possession" || key == "territory" {
+                    // The feed's fractions are real for union (0.550 = 55%) but arrive degraded as
+                    // 0.000 for BOTH NRL sides — never print the fake zeros; omit the pair instead.
+                    if leagueKey.hasPrefix("rugby-league"), hv == 0, avv == 0 { continue }
+                    if hv > 0, hv <= 1 { hd = "\(Int((hv * 100).rounded()))%"; hv *= 100 }
+                    if avv > 0, avv <= 1 { ad = "\(Int((avv * 100).rounded()))%"; avv *= 100 }
+                }
                 teamStats.append(TeamStat(key: key, label: h["label"].string ?? h["abbreviation"].string ?? key,
                                           away: ad, home: hd, awayValue: avv, homeValue: hv))
             }
@@ -882,6 +902,8 @@ public struct ESPNClient: Sendable {
             return base
         }
         if !bcasts.isEmpty { detail.broadcastNames = bcasts }
+        // rugby-gaps: header-detail events, the honest period strip, player stats, lineups, H2H.
+        if leagueKey.hasPrefix("rugby") { Self.applyRugby(&detail, j, leagueKey: leagueKey) }
         return detail
     }
 
@@ -1026,6 +1048,102 @@ public struct ESPNClient: Sendable {
                 }
                 detail.chaseLine = line
             }
+        }
+    }
+
+
+    // MARK: - Rugby union + league (rest-gaps)
+
+    /// The header details ARE the match events (tries, conversions, cards, subs — 42–55 with minute +
+    /// running score) while the plays tab sat empty; the payload period strip lies (a false 0 in
+    /// period 1, junk quarter columns) so the strip is re-derived from those same details; player
+    /// stats live one level deeper than the generic box parser looks; lineups carry jerseys but a
+    /// starter flag that is false for all 23/19 — starters are the jerseys 1–15 (union) / 1–13 (league).
+    static func applyRugby(_ detail: inout GameDetail, _ j: J, leagueKey: String) {
+        let comp = j["header"]["competitions"][0]
+        let details = comp["details"].array
+        if detail.plays.isEmpty, !details.isEmpty {
+            let scoring: Set<String> = ["try", "conversion", "penalty goal", "drop goal"]
+            let plays: [Play] = details.enumerated().map { (i, d) in
+                let type = d["type"]["text"].string ?? ""
+                let who = d["participants"][0]["athlete"]["displayName"].string
+                let text = d["text"].string ?? [type.prefix(1).uppercased() + String(type.dropFirst()), who].compactMap { $0 }.joined(separator: " · ")
+                return Play(id: "rd\(i)", text: text, clock: d["clock"]["displayValue"].string ?? "",
+                            period: d["period"]["number"].int, teamId: d["team"]["id"].string,
+                            isScoring: scoring.contains(type.lowercased()),
+                            isKey: scoring.contains(type.lowercased()) || type.lowercased().contains("card"),
+                            awayScore: d["awayScore"].int, homeScore: d["homeScore"].int, kind: type)
+            }
+            detail.plays = Array(plays.reversed())
+        }
+        // The honest strip: per-period points = the side's running total at that period's end minus
+        // the previous period's end, periods spanning the details plus the game's own period count.
+        if !details.isEmpty {
+            var pmax = details.compactMap { $0["period"]["number"].int }.max() ?? 0
+            if detail.game.state != .pre, let gp = detail.game.period { pmax = max(pmax, gp) }
+            if pmax > 0 {
+                func endScore(_ p: Int, home: Bool) -> Int {
+                    var v = 0
+                    for d in details where (d["period"]["number"].int ?? 0) <= p { v = (home ? d["homeScore"].int : d["awayScore"].int) ?? v }
+                    return v
+                }
+                for i in detail.game.competitors.indices {
+                    let isHome = detail.game.competitors[i].homeAway == "home"
+                    var prev = 0
+                    var cells: [String] = []
+                    for p in 1...pmax { let e = endScore(p, home: isHome); cells.append(String(e - prev)); prev = e }
+                    // The details can end before the scoring does (the Prem fixture's last converted
+                    // try is missing from them: details top out 33, the score is 40) — reconcile the
+                    // LAST period against the header total so the strip always sums to the real score.
+                    if let total = detail.game.competitors[i].score.flatMap({ Int($0.filter { $0.isNumber || $0 == "-" }) }),
+                       let last = cells.indices.last {
+                        let drift = total - cells.compactMap(Int.init).reduce(0, +)
+                        if drift != 0, let v = Int(cells[last]) { cells[last] = String(v + drift) }
+                    }
+                    detail.game.competitors[i].linescores = cells
+                }
+            }
+        }
+        // Player stats from boxscore.players (nested one level deeper than the generic parser reads).
+        if detail.boxScore.isEmpty {
+            let wanted = ["points", "tries", "tryAssists", "conversionGoals", "penaltyGoals", "dropGoalsConverted",
+                          "metres", "runs", "cleanBreaks", "defendersBeaten", "tackles", "missedTackles", "passes", "offload", "kicks"]
+            for t in j["boxscore"]["players"].array {
+                guard let tid = t["team"]["id"].string else { continue }
+                let athletes = t["statistics"][0]["athletes"].array
+                guard let first = athletes.first else { continue }
+                let cols: [(key: String, label: String)] = first["statistics"][0]["stats"].array.compactMap { st in
+                    guard let k = st["name"].string, wanted.contains(k) else { return nil }
+                    return (k, st["abbreviation"].string ?? st["shortDisplayName"].string ?? k)
+                }
+                guard !cols.isEmpty else { continue }
+                let rows: [BoxScoreRow] = athletes.compactMap { a in
+                    var st: [String: String] = [:]
+                    for x in a["statistics"][0]["stats"].array { if let k = x["name"].string { st[k] = x["displayValue"].string ?? "" } }
+                    let vals = cols.map { st[$0.key] ?? "–" }
+                    guard vals.contains(where: { $0 != "–" && $0 != "0" && !$0.isEmpty }) else { return nil }
+                    guard let name = a["athlete"]["displayName"].string else { return nil }
+                    return BoxScoreRow(id: a["athlete"]["id"].string ?? name, name: name, values: vals)
+                }
+                if !rows.isEmpty {
+                    detail.boxScore.append(BoxScoreTable(id: "rps\(tid)", teamId: tid, title: "Player stats", labels: cols.map(\.label), rows: rows))
+                }
+            }
+        }
+        // Starters from the jersey numbers when the feed marks nobody (its usual state).
+        let maxStart = leagueKey.hasPrefix("rugby-league") ? 13 : 15
+        for li in detail.lineups.indices where detail.lineups[li].players.allSatisfy({ !$0.starter }) {
+            for pi in detail.lineups[li].players.indices {
+                let place = Int(detail.lineups[li].players[pi].jersey) ?? 0
+                if place > 0 {
+                    detail.lineups[li].players[pi].formationPlace = place
+                    detail.lineups[li].players[pi].starter = place <= maxStart
+                }
+            }
+        }
+        // Head-to-head history sits in the summary under its own key.
+        if detail.previousMeetings.isEmpty {
+            detail.previousMeetings = j["headToHeadGames"].array.compactMap { Self.game($0, event: $0, leagueKey: leagueKey, multi: false) }
         }
     }
 
