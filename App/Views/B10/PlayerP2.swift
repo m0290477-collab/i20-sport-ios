@@ -28,14 +28,26 @@ struct FMProfile {
     func pct(_ key: String) -> Int? { item(key)?["pct"].int }
 }
 
+/// One cached profile, in two stages (owner-approved profile split): stage 1 carries what the page's
+/// first paint needs (identity + core facts), stage 2 completes it (details + resolved photos).
+/// `complete` is the flag the old single tuple could only encode by its presence; an entry is now
+/// stored twice — once per stage — and the loader, the page's init seed and its load-skip test all
+/// read the staged form.
+struct PlayerPageEntry {
+    var espn: PlayerProfile?
+    var fm: FMProfile?
+    var urls: [URL]
+    var complete: Bool
+}
+
 /// Build 14 (owner: player page blank for ~1 s): profiles seen this session, so a revisit draws in its first frame.
 @MainActor enum PlayerPageCache {
-    static var items: [String: (PlayerProfile?, FMProfile?, [URL])] = [:]
+    static var items: [String: PlayerPageEntry] = [:]
     /// Perf-rocket: recency order for `items` (oldest first). The old cap wiped the whole cache down to the newest
     /// entry once 80 profiles had been opened, so every revisit after that was a cold network load again; now only
     /// the stalest entries are trimmed and the cap still holds at 80.
     static var order: [String] = []
-    static func store(_ id: String, _ v: (PlayerProfile?, FMProfile?, [URL])) {
+    static func store(_ id: String, _ v: PlayerPageEntry) {
         items[id] = v
         order.removeAll { $0 == id }
         order.append(id)
@@ -50,36 +62,67 @@ struct FMProfile {
 /// (bounded, low priority, cancelled when it leaves), so a tap usually finds the page's data already in memory; a tap
 /// during a read-ahead waits for that same read instead of starting a second one.
 @MainActor enum PlayerLoader {
-    private static var inflight: [String: Task<Void, Never>] = [:]
+    private static var stage1Tasks: [String: Task<Void, Never>] = [:]
+    private static var stage2Tasks: [String: Task<Void, Never>] = [:]
+    /// Soccer only: the athlete-feed side-load, started with stage 1 and collected by stage 2 (or by the
+    /// stage-1 name fallback). A soccer page no longer waits for its ≈510 KB before painting: the feed
+    /// only fills fallback slots there (flag, weight / experience / draft chips, headshot candidate).
+    private static var espnWork: [String: Task<PlayerProfile?, Never>] = [:]
     /// Read, found nothing (so the page shows "No stats yet" at once instead of a second try).
     static var empty: Set<String> = []
 
+    /// Stage 1: returns as soon as a stage-1 entry (or a complete one, or a known empty) exists.
     static func get(_ ref: PlayerRef) async {
         if PlayerPageCache.items[ref.id] != nil || empty.contains(ref.id) { return }
-        if let t = inflight[ref.id] { await t.value; return }
-        let t = Task { @MainActor in await fetch(ref) }
-        inflight[ref.id] = t
+        if let t = stage1Tasks[ref.id] { await t.value; return }
+        let t = Task { @MainActor in await fetchStage1(ref) }
+        stage1Tasks[ref.id] = t
         await t.value
-        inflight[ref.id] = nil
+        stage1Tasks[ref.id] = nil
+    }
+
+    /// Stage 2: completes a stage-1 entry in place. No-op when the entry is already complete or the
+    /// read is known empty; a page (or a warmer) already finishing the same player is joined, not duplicated.
+    static func finish(_ ref: PlayerRef) async {
+        if PlayerPageCache.items[ref.id]?.complete == true || empty.contains(ref.id) { return }
+        if let t = stage2Tasks[ref.id] { await t.value; return }
+        let t = Task { @MainActor in await fetchStage2(ref) }
+        stage2Tasks[ref.id] = t
+        await t.value
+        stage2Tasks[ref.id] = nil
     }
 
     /// Warms up to `limit` players, one after another with a short gap (relay / source friendly). Stops when the
-    /// calling task is cancelled (the list left the screen). Skips Low Power / hot phones.
+    /// calling task is cancelled (the list left the screen). Skips Low Power / hot phones. Read-ahead still
+    /// warms the COMPLETE profile (both stages), so a tap on a warmed player lands finished, as before.
     static func warm(_ refs: [PlayerRef], limit: Int = 12) async {
         guard !Heat.constrained else { return }
         for r in refs.prefix(limit) {
             if Task.isCancelled { return }
-            if PlayerPageCache.items[r.id] != nil || empty.contains(r.id) || inflight[r.id] != nil { continue }
+            if PlayerPageCache.items[r.id]?.complete == true || empty.contains(r.id) || stage1Tasks[r.id] != nil { continue }
             await get(r)
+            await finish(r)
             try? await Task.sleep(for: .milliseconds(250))
         }
     }
 
-    private static func fetch(_ ref: PlayerRef) async {
+    private static func dedup(_ urls: [URL]) -> [URL] { urls.reduce(into: []) { if !$0.contains($1) { $0.append($1) } } }
+
+    /// Collects the soccer side-load started by stage 1, once.
+    private static func takeEspn(_ ref: PlayerRef) async -> PlayerProfile? {
+        guard let t = espnWork[ref.id] else { return nil }
+        let p = await t.value
+        espnWork[ref.id] = nil
+        return p
+    }
+
+    private static func fetchStage1(_ ref: PlayerRef) async {
         let isSoccer = ref.leagueKey.hasPrefix("soccer")
-        async let e: PlayerProfile? = ref.athleteId.hasPrefix("fm") ? nil : PlayerService.load(ref)
-        var f: J? = nil
         if isSoccer {
+            if !ref.athleteId.hasPrefix("fm"), espnWork[ref.id] == nil {
+                espnWork[ref.id] = Task { @MainActor in await PlayerService.load(ref) }
+            }
+            var f: J? = nil
             if let id = ref.fmId { f = await PP.get("pp/player", ["id": id]) }
             if f == nil {
                 let idx = SearchIndex.shared.player(named: ref.name, team: nil)
@@ -88,20 +131,57 @@ struct FMProfile {
                 // fallback below can run. A different id is still tried, exactly as before.
                 if let id = idx?.id, id != ref.fmId { f = await PP.get("pp/player", ["id": id]) }
             }
+            if let f, f["name"].string != nil {
+                // Stage 1 paints from the relay answer alone: the profile plus the payload's own photo.
+                // The feed profile and the resolved photo list follow in stage 2.
+                var urls: [URL] = []
+                if let u = f["photo"].url { urls.append(u) }
+                if urls.isEmpty, let p = ref.photo { urls.append(p) }
+                PlayerPageCache.store(ref.id, PlayerPageEntry(espn: nil, fm: FMProfile(j: f), urls: urls, complete: false))
+                return
+            }
+            // No relay answer by id: the name attempt wants the feed's canonical name, so this rarer
+            // path stays one-step (exactly the old fetch) and lands complete.
+            let espnP = await takeEspn(ref)
+            if f == nil { f = await PP.get("pp/player", ["name": espnP?.name ?? ref.name, "team": espnP?.team ?? ref.team ?? ""]) }
+            var fm: FMProfile? = nil
+            if let f, f["name"].string != nil { fm = FMProfile(j: f) }
+            var urls: [URL] = []
+            if let u = fm?.j["photo"].url { urls.append(u) }
+            urls += await PlayerPhotos.shared.urls(name: fm?.name ?? espnP?.name ?? ref.name, espn: espnP?.headshot)
+            if let p = ref.photo, urls.isEmpty { urls.append(p) }
+            if fm != nil || espnP != nil {
+                PlayerPageCache.store(ref.id, PlayerPageEntry(espn: espnP, fm: fm, urls: dedup(urls), complete: true))
+            } else { empty.insert(ref.id) }
+            return
         }
-        let espnP = await e
-        if f == nil, isSoccer { f = await PP.get("pp/player", ["name": espnP?.name ?? ref.name, "team": espnP?.team ?? ref.team ?? ""]) }
-        var fm: FMProfile? = nil
-        if let f, f["name"].string != nil { fm = FMProfile(j: f) }
+        // Other sports: stage 1 is the bio answer alone (every hero fact lives in it); the three detail
+        // answers are stage 2. A failed bio read is the old load's failure too — the read is empty.
+        guard let core = await PlayerService.loadCore(ref) else { empty.insert(ref.id); return }
         var urls: [URL] = []
-        if let u = fm?.j["photo"].url { urls.append(u) }
-        if isSoccer { urls += await PlayerPhotos.shared.urls(name: fm?.name ?? espnP?.name ?? ref.name, espn: espnP?.headshot) }
-        else if let h = espnP?.headshot { urls.append(h) }
-        if let p = ref.photo, urls.isEmpty { urls.append(p) }
-        urls = urls.reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
-        if fm != nil || espnP != nil {
-            PlayerPageCache.store(ref.id, (espnP, fm, urls))
-        } else { empty.insert(ref.id) }
+        if let h = core.headshot { urls.append(h) }
+        if urls.isEmpty, let p = ref.photo { urls.append(p) }
+        PlayerPageCache.store(ref.id, PlayerPageEntry(espn: core, fm: nil, urls: urls, complete: false))
+    }
+
+    private static func fetchStage2(_ ref: PlayerRef) async {
+        guard var entry = PlayerPageCache.items[ref.id], !entry.complete else { return }
+        if ref.leagueKey.hasPrefix("soccer") {
+            let espnP = await takeEspn(ref)
+            if let espnP { entry.espn = espnP }
+            // Photos follow: the resolved list (index / FotMob / the feed's headshot) replaces the
+            // stage-1 list when it has anything, built in the same order the one-step load built it.
+            var urls: [URL] = []
+            if let u = entry.fm?.j["photo"].url { urls.append(u) }
+            urls += await PlayerPhotos.shared.urls(name: entry.fm?.name ?? espnP?.name ?? ref.name, espn: espnP?.headshot)
+            if let p = ref.photo, urls.isEmpty { urls.append(p) }
+            urls = dedup(urls)
+            if !urls.isEmpty { entry.urls = urls }
+        } else if let core = entry.espn {
+            entry.espn = await PlayerService.loadDetails(ref, core)
+        }
+        entry.complete = true
+        PlayerPageCache.store(ref.id, entry)
     }
 }
 
