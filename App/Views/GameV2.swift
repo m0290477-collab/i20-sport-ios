@@ -264,7 +264,9 @@ struct MomentumCanvasCard: View, Equatable {
     }
 }
 
-struct XGRaceCard: View {
+struct XGRaceCard: View, Equatable {
+    // Synthesized == over every stored property — the same gate ShotMapCanvasCard already carries:
+    // unchanged shots/names/colours never re-run the sort or the Canvas.
     let shots: [MCShot]
     let homeId: String
     let homeName: String

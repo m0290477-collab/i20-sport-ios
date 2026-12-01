@@ -1372,7 +1372,7 @@ struct GameDetailView: View {
                     MatchStatsCard(game: g, mc: m, homeColor: DS.pearl.opacity(0.85), awayColor: DS.sky)   // v3: pearl vs sky, team colour stays in the header halo
                     if !m.momentum.isEmpty { MomentumCanvasCard(points: m.momentum, homeColor: homeColor, awayColor: awayColor).equatable() }
                     if !m.shots.isEmpty, let hid = m.home?.id {
-                        XGRaceCard(shots: m.shots, homeId: hid, homeName: g.home?.shortName ?? "", awayName: g.away?.shortName ?? "", homeColor: homeColor, awayColor: awayColor)
+                        XGRaceCard(shots: m.shots, homeId: hid, homeName: g.home?.shortName ?? "", awayName: g.away?.shortName ?? "", homeColor: homeColor, awayColor: awayColor).equatable()
                         ShotMapCanvasCard(shots: m.shots, homeId: hid, homeName: g.home?.shortName ?? "", awayName: g.away?.shortName ?? "", homeColor: homeColor, awayColor: awayColor).equatable()
                     }
                     if !m.statGroups.isEmpty { StatGroupsCard(groups: m.statGroups, homeColor: homeColor, awayColor: awayColor) }
