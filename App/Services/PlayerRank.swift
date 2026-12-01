@@ -7,18 +7,22 @@ import Foundation
 @MainActor
 enum PlayerRank {
     /// Folded full names of current stars that must win their surname / first name search.
+    /// pop-order (2026-12-01): listed in global follower order (the audits' lists) — Ronaldo before
+    /// Messi; the NBA tier gains Westbrook, Kyrie, Lonzo, Klay, Harden and Paul in follower order.
     static let stars: Set<String> = [
-        "lionel messi", "cristiano ronaldo", "neymar", "mohamed salah", "kylian mbappe", "erling haaland", "jude bellingham",
-        "vinicius junior", "lamine yamal", "harry kane", "kevin de bruyne", "robert lewandowski", "antoine griezmann",
-        "luka modric", "karim benzema", "son heung min", "heung min son", "bukayo saka", "phil foden", "pedri", "gavi",
-        "rodri", "virgil van dijk", "alisson", "bruno fernandes", "marcus rashford", "declan rice", "martin odegaard",
-        "florian wirtz", "jamal musiala", "lautaro martinez", "julian alvarez", "victor osimhen", "khvicha kvaratskhelia",
-        "sadio mane", "riyad mahrez", "achraf hakimi", "ousmane dembele", "rafael leao", "federico valverde",
-        "luis suarez", "angel di maria", "paulo dybala", "raphinha", "cole palmer", "alexander isak", "ederson",
-        "thibaut courtois", "marc andre ter stegen", "jan oblak", "gianluigi donnarumma", "manuel neuer", "toni kroos",
-        "lebron james", "stephen curry", "kevin durant", "giannis antetokounmpo", "nikola jokic", "luka doncic",
-        "victor wembanyama", "jayson tatum", "shai gilgeous alexander", "anthony edwards", "joel embiid",
-        "patrick mahomes", "josh allen", "lamar jackson", "joe burrow", "travis kelce", "justin jefferson",
+        "cristiano ronaldo", "lionel messi", "neymar", "kylian mbappe", "mohamed salah", "vinicius junior",
+        "lamine yamal", "jude bellingham", "erling haaland", "luka modric", "kevin de bruyne", "achraf hakimi",
+        "pedri", "marcus rashford", "federico valverde", "ousmane dembele", "gavi", "julian alvarez",
+        "harry kane", "robert lewandowski", "antoine griezmann", "karim benzema", "son heung min", "heung min son",
+        "bukayo saka", "phil foden", "rodri", "virgil van dijk", "alisson", "bruno fernandes", "declan rice",
+        "martin odegaard", "florian wirtz", "jamal musiala", "lautaro martinez", "victor osimhen", "khvicha kvaratskhelia",
+        "sadio mane", "riyad mahrez", "rafael leao", "luis suarez", "angel di maria", "paulo dybala", "raphinha",
+        "cole palmer", "alexander isak", "ederson", "thibaut courtois", "marc andre ter stegen", "jan oblak",
+        "gianluigi donnarumma", "manuel neuer", "toni kroos",
+        "lebron james", "stephen curry", "russell westbrook", "kyrie irving", "lonzo ball", "klay thompson",
+        "giannis antetokounmpo", "kevin durant", "james harden", "chris paul", "luka doncic", "jayson tatum",
+        "anthony edwards", "victor wembanyama", "shai gilgeous alexander", "nikola jokic", "joel embiid",
+        "travis kelce", "patrick mahomes", "joe burrow", "lamar jackson", "justin jefferson", "josh allen",
         "shohei ohtani", "aaron judge", "mookie betts", "connor mcdavid", "sidney crosby", "alex ovechkin", "auston matthews",
         "carlos alcaraz", "jannik sinner", "novak djokovic", "aryna sabalenka", "iga swiatek", "coco gauff",
         "max verstappen", "lewis hamilton", "lando norris", "charles leclerc", "scottie scheffler", "rory mcilroy",
@@ -58,5 +62,14 @@ enum PlayerRank {
             (x, key(name: name(x), query: query, followed: followed(x), rank: rank(x), order: i) ?? (1, 9, 1, 99999, i))
         }
         return keyed.sorted { $0.1 < $1.1 }.map(\.0)
+    }
+
+    /// Presentation order without a query (My XI tray / squad picker): stars first, everything else
+    /// keeps its given order (stable). pop-order, 2026-12-01.
+    static func starsFirst<T>(_ items: [T], name: (T) -> String) -> [T] {
+        items.enumerated().sorted { a, b in
+            let sa = isStar(name(a.element)) ? 0 : 1, sb = isStar(name(b.element)) ? 0 : 1
+            return sa != sb ? sa < sb : a.offset < b.offset
+        }.map(\.element)
     }
 }
