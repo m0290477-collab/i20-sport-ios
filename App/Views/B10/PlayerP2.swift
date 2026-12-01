@@ -83,7 +83,10 @@ struct FMProfile {
             if let id = ref.fmId { f = await PP.get("pp/player", ["id": id]) }
             if f == nil {
                 let idx = SearchIndex.shared.player(named: ref.name, team: nil)
-                if let id = idx?.id { f = await PP.get("pp/player", ["id": id]) }
+                // Perf-rocket: the on-device index is built from the same source, so when it resolves to the very
+                // id that just failed, asking again only repeats a full PP.get retry cycle before the name
+                // fallback below can run. A different id is still tried, exactly as before.
+                if let id = idx?.id, id != ref.fmId { f = await PP.get("pp/player", ["id": id]) }
             }
         }
         let espnP = await e
