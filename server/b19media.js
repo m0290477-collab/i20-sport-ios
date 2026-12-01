@@ -645,22 +645,25 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null, onThumb = 
   // has blocked it from display on this website or application"), so the embed page itself is asked, exactly as our
   // /embed page would load it (Referer = our embed page, the app's WKWebView user agent). Its previewPlayabilityStatus
   // matched a real browser on 8/8 test videos (2026-12-01). States: ok | no (blocked / embedding off / gone) |
-  // geo (blocked in the VPS's region only — kept, ranked after ok) | unknown (couldn't ask). Cached 12 h (geo 6 h,
-  // unknown 10 min) and kept in /data/embedcheck.json across restarts.
+  // geo (blocked in the VPS's region only — kept, ranked after ok) | unknown (couldn't ask). Cached 24 h (geo 6 h,
+  // unknown 10 min; was 12 h before BACKLOG #29) and kept in /data/embedcheck.json across restarts.
   const EMB_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148';
   const EMB_FILE = dataDir && path.join(dataDir, 'embedcheck.json');
   const embMem = new Map();   // id → { s, at }
   try { if (EMB_FILE && fs.existsSync(EMB_FILE)) for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(EMB_FILE, 'utf8')))) embMem.set(k, v); } catch {}
   let embTimer = null;
   const saveEmb = () => { if (!EMB_FILE || embTimer) return; embTimer = setTimeout(() => { embTimer = null;
-    const now = Date.now(); for (const [k, v] of embMem) if (now - v.at > 864e5) embMem.delete(k);
+    const now = Date.now(); for (const [k, v] of embMem) if (now - v.at > 1.5 * 864e5) embMem.delete(k);
     while (embMem.size > 20000) embMem.delete(embMem.keys().next().value);
     try { fs.writeFileSync(EMB_FILE + '.tmp', JSON.stringify(Object.fromEntries(embMem))); fs.renameSync(EMB_FILE + '.tmp', EMB_FILE); } catch (e) { log('b25d embedcheck save', e.message); } }, 15000); };
-  const EMB_TTL = { ok: 12 * 3600000, no: 12 * 3600000, geo: 6 * 3600000, unknown: 10 * 60000 };
+  const EMB_TTL = { ok: 24 * 3600000, no: 24 * 3600000, geo: 6 * 3600000, unknown: 10 * 60000 };
   let embActive = 0; const embQueue = [];
   const embSlot = () => new Promise((r) => { if (embActive < 4) { embActive++; r(); } else embQueue.push(r); });
   const embFree = () => { const n = embQueue.shift(); if (n) n(); else embActive--; };
   stats.embed = { checked: 0, ok: 0, no: 0, geo: 0, unknown: 0 };
+  // BACKLOG #29: what the game lists handed out (copies kept / blocked copies dropped because a playable copy of the
+  // same game was there / games whose only copies are blocked → one kept, embed:false).
+  stats.embedLists = { games: 0, kept: 0, droppedBlocked: 0, onlyBlocked: 0 };
   async function askEmbed(id) {
     try { await get(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent('https://www.youtube.com/watch?v=' + id)}`, 6000); }
     catch (e) { if (e.status === 401 || e.status === 403 || e.status === 404) return 'no'; if (e.status) return 'unknown'; return 'unknown'; }
@@ -700,7 +703,9 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null, onThumb = 
   const retro = (t) => { const now = new Date(); const cur = now.getUTCMonth() >= 6 ? now.getUTCFullYear() : now.getUTCFullYear() - 1;
     return [...String(t).matchAll(/(?<!\d)((?:19|20)\d\d)\s*[\/-]\s*(\d\d)(?!\d)/g)].some((m) => +m[1] < cur) || /\b(classic|throwback|on this day|years ago|minimatch)\b/i.test(t); };
   const out = (v) => Object.assign({ videoId: v.videoId, title: v.title, published: v.published, channel: v.channel, thumb: v.thumb || `https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg` },
-    v.fallbackFor ? { fallback: true, fallbackFor: v.fallbackFor } : {}, v.emb === 'no' ? { embed: false } : {});
+    v.fallbackFor ? { fallback: true, fallbackFor: v.fallbackFor } : {}, v.emb === 'no' ? { embed: false } : {},
+    // BACKLOG #29: true = the embed page plays it here, false = blocked (101/150: the app opens YouTube), null = not known
+    { embeddable: v.emb === 'ok' ? true : v.emb === 'no' ? false : null });
 
   async function candidates(league, teams, queries, sp, lname = '') {
     const official = new Set(LEAGUE_CH[league] || []);
@@ -779,15 +784,23 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null, onThumb = 
       pick = pick.slice(0, 8);
       // Build 25d: no embeddable copy among them → widen to the clubs' / broadcasters' uploads of this game
       // (club channels, NBC Sports, CBS Sports Golazo, beIN, ESPN, DAZN … — any verified BROADCAST channel).
-      const st0 = await Promise.all(pick.map((v) => embedState(v.videoId)));
+      const st0 = await Promise.all(pick.map((v) => (isUnpRef(v.videoId) ? 'no' : embedState(v.videoId).catch(() => 'unknown'))));
       if (!st0.includes('ok')) {
         const extra = await candidates(league, [home, away], [`${sn(home)} ${sn(away)} extended highlights`, `${sn(away)} vs ${sn(home)} highlights ${BCAST_HINT[league] || ''}`.trim()], sp, lname).catch(() => []);
         const have = new Set(pick.map((v) => v.videoId));
-        for (const v of extra) {
+        // BACKLOG #29: a broadcaster's copy titled in its own language ("Résumé Deportivo La Corogne - FC Barcelone |
+        // DAZN") names the clubs with a translated ending: here (and only here) a club also counts as named when a
+        // 6+-letter word of its name opens a title word with the same first 6 letters. Both clubs are still required,
+        // plus the highlight word and the game's date window.
+        const GENERIC_CLUB = /^(united|athletic|athletico|atletico|athletics|sporting|deportivo|deportiva|olympique|olympic|olympiacos|rovers|wanderers|albion|county|borussia|internacional|international|racing|calcio|football|futbol|futebol|hotspur|rangers|clippers|lakers|giants|knicks|thunder|national|nationals|sociedad|stadium|highlights)$/;
+        const words = (x) => fold(x).split(/[^a-z0-9]+/).filter(Boolean);
+        const loose = (title, tm) => { if (mentions(title, tm, league)) return true; const tw = words(title);
+          return TA.searchNames(tm, league).concat(tm).some((n) => words(n).some((w) => w.length >= 6 && !GENERIC_CLUB.test(w) && tw.some((x) => x.length >= 6 && x.slice(0, 6) === w.slice(0, 6)))); };
+        for (const v of all.concat(extra)) {
           if (have.has(v.videoId) || !highlightWord.test(v.title)) continue;
           const t = Date.parse(v.published); const slack = v.approx ? 1.2 * 864e5 : 0;
           if (Number.isFinite(ko) && (t < ko - 2 * 3600000 - slack || t > ko + 5 * 864e5 + slack)) continue;
-          if (!(mentions(v.title, home, league) && mentions(v.title, away, league))) continue;
+          if (!(loose(v.title, home) && loose(v.title, away))) continue;
           have.add(v.videoId); pick.push(v);
         }
         pick = pick.slice(0, 12);
@@ -812,7 +825,8 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null, onThumb = 
     // A game's official clip that can't play here stays last (embed:false → "Watch on YouTube"), and the copies
     // that stand in for it are marked fallback (fallbackFor = the official clip).
     const st = await Promise.all(pick.map((v) => embedState(v.videoId).catch(() => 'unknown')));
-    pick.forEach((v, i) => { v.emb = st[i]; });
+    // BACKLOG #29: a clip phones reported as refusing to play (outside data-centre bursts) counts as blocked here too
+    pick.forEach((v, i) => { v.emb = isUnpRef(v.videoId) ? 'no' : st[i]; });
     const ranked = pick.map((v, i) => ({ v, i })).sort((a, b) => (EMB_RANK[a.v.emb] - EMB_RANK[b.v.emb]) || (a.i - b.i)).map((x) => x.v);
     const max = team && !home ? 6 : 3;
     const good = ranked.filter((v) => v.emb !== 'no');
@@ -820,10 +834,14 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null, onThumb = 
     // broadcaster copies stand in for it and are marked fallback; the league clip stays last as "Watch on YouTube"
     const blockedOfficial = home && !good.some((v) => v.league) ? pick.find((v) => v.emb === 'no' && v.league) : null;
     const list = good.slice(0, max);
-    if (blockedOfficial) {
-      for (const v of list) v.fallbackFor = blockedOfficial.videoId;
-      if (list.length < max || !list.length) list.push(blockedOfficial); else list[list.length - 1] = blockedOfficial;
-    }
+    // BACKLOG #29: a blocked copy is handed out only when no copy of this game can play here (then ONE is kept,
+    // embed:false / embeddable:false, so the app opens YouTube): the league's own clip first, else the best-ranked.
+    // When playable copies exist the blocked ones are dropped; the stand-ins keep fallback / fallbackFor (the league's
+    // clip exists but plays on YouTube only).
+    if (blockedOfficial) for (const v of list) v.fallbackFor = blockedOfficial.videoId;
+    if (!list.length) { const b = blockedOfficial || ranked.find((v) => v.emb === 'no'); if (b) list.push(b); }
+    if (home) { stats.embedLists.games++; stats.embedLists.kept += list.length; stats.embedLists.droppedBlocked += Math.max(0, ranked.filter((v) => v.emb === 'no').length - list.filter((v) => v.emb === 'no').length);
+      if (!good.length && list.length) stats.embedLists.onlyBlocked++; }
     return list.map((v) => { const o = out(v); delete v.fallbackFor; return o; });
   }
   /// Build 25: a team's last finished games (ESPN team schedule, every competition it plays in this league's sport).
@@ -858,7 +876,7 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null, onThumb = 
     stats.teamVideos.asked++; if (settled < ps.length) stats.teamVideos.partial++;
     stats.teamVideos.slowestMs = Math.max(stats.teamVideos.slowestMs, Date.now() - t0);
     // Build 25d: a team list drops clips that can't play here when at least 3 that can are left (embeddable first).
-    const playable = out.filter((v) => v.embed !== false && !isUnpRef(v.videoId));
+    const playable = out.filter((v) => v.embed !== false && !isUnpRef(v.videoId));   // embeddable first (#29: blocked dropped when ≥3 play)
     const list = (playable.length >= 3 ? playable : out.filter((v) => v.embed !== false).concat(out.filter((v) => v.embed === false))).slice(0, 8);
     list.pending = settled < ps.length;
     return list;
@@ -1021,7 +1039,8 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null, onThumb = 
     items.sort((a, b) => Date.parse(b.published) - Date.parse(a.published));
     items = items.slice(0, limit + 6);
     const ok = await Promise.race([Promise.all(items.map((v) => embeddable(v.videoId))), new Promise((r) => setTimeout(() => r(null), 4000))]);
-    return items.filter((_, i) => !ok || ok[i] !== false).slice(0, limit).map(pubVid);
+    return items.map((v, i) => ({ v, e: ok ? ok[i] : null })).filter((x) => x.e !== false).slice(0, limit)
+      .map((x) => Object.assign(pubVid(x.v), { embeddable: x.e === true ? true : null }));
   }
 
   // Build 25: every thumbnail a news answer hands out is noted (b25thumb serves only these, and makes them ahead).
@@ -1069,7 +1088,7 @@ setTimeout(function(){if(!window.YT||!YT.Player)post('error:load')},8000);
   isUnpRef = (id) => isUnp(id);
   const isUnp = (id) => { const u = unplay.get(id); return !!(u && Date.now() - u.at < 14 * 864e5); };
   const decorate = (list, sortOk) => {
-    const out = list.map((x) => (isUnp(x.videoId) ? { ...x, embed: false } : x));
+    const out = list.map((x) => (isUnp(x.videoId) ? { ...x, embed: false, embeddable: false } : x));
     if (sortOk) out.sort((a, b) => (a.embed === false) - (b.embed === false));   // stable: keeps the relevance order otherwise
     return out;
   };
@@ -1131,7 +1150,7 @@ setTimeout(function(){if(!window.YT||!YT.Player)post('error:load')},8000);
         const pend = () => Object.assign([], { pending: true });
         const v = home && away ? await Promise.race([videosCached(lg, home, away, q(url, 'kickoff', 30), '', lname).catch(() => []), new Promise((r) => setTimeout(() => r(pend()), 7500))])
           : team ? await teamVideos(lg, team, teamId, lname)
-          : (await cached('vl:' + lg, 60000, () => latestVideos(lg, 20), 30000, gen.yt)).map(({ videoId, title, published, channel, thumb }) => ({ videoId, title, published, channel, thumb }));
+          : (await cached('vl:' + lg, 60000, () => latestVideos(lg, 20), 30000, gen.yt)).map(({ videoId, title, published, channel, thumb, embeddable }) => ({ videoId, title, published, channel, thumb, embeddable: embeddable ?? null }));
         const pending = !!(v && v.pending && !v.length);
         json(res, 200, pending ? { videos: [], pending: true } : { videos: decorate(v, !!((home && away) || team)) }, pending ? 'no-store' : 'public, max-age=15');
       } catch (e) { log('b20m videos', e.message); json(res, 200, { videos: [] }, 'no-store'); }
@@ -1188,7 +1207,7 @@ setTimeout(function(){if(!window.YT||!YT.Player)post('error:load')},8000);
       const d = stats.delays.map((x) => x.delaySec).sort((a, b) => a - b);
       const med = (arr) => (arr.length ? arr[Math.floor(arr.length / 2)] : null);
       const by = (k) => stats.delays.filter((x) => x.kind === k).map((x) => x.delaySec).sort((a, b) => a - b);
-      json(res, 200, { started: stats.started, pushed: stats.pushed, embed: stats.embed, unpDropped: stats.unpDropped || null, dcRanges: DC.size(), thumbs: { ...tstats, cached: pimg.size, active, waiting: queue.length },
+      json(res, 200, { started: stats.started, pushed: stats.pushed, embed: stats.embed, embedLists: stats.embedLists, unpDropped: stats.unpDropped || null, dcRanges: DC.size(), thumbs: { ...tstats, cached: pimg.size, active, waiting: queue.length },
         delay: { all: { n: d.length, medianSec: med(d) }, news: { n: by('news').length, medianSec: med(by('news')) }, video: { n: by('video').length, medianSec: med(by('video')) } },
         recent: stats.delays.slice(-25).reverse(),
         websub: { notes: stats.websub.notes, bad: stats.websub.bad, last: stats.websub.last.slice(-10), verified: Object.keys(stats.websub.verified).length, channels: new Set(Object.values(CH)).size },
