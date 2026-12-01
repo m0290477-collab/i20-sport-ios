@@ -909,6 +909,52 @@ public struct ESPNClient: Sendable {
         return detail
     }
 
+    // MARK: - F1 detail (racing-gaps)
+
+    /// ESPN's F1 payload carries no times, gaps, laps or points at all — the relay joins OpenF1's
+    /// classification and Jolpica's qualifying to the event by date (server/b25racing.js). The
+    /// classification lands in each driver's `record` line ("Grid 5 · +12.594 · 18 pts", parts omitted
+    /// when a source lacks them); qualifying becomes a box table. Nil when neither source answers.
+    public func racingDetail(_ game: Game) async -> GameDetail? {
+        let df = DateFormatter()
+        df.calendar = Calendar(identifier: .gregorian); df.locale = Locale(identifier: "en_US_POSIX")
+        df.timeZone = TimeZone(identifier: "UTC"); df.dateFormat = "yyyy-MM-dd"
+        let day = df.string(from: game.date)
+        func get(_ path: String) async -> J? {
+            guard let url = URL(string: RelayHost.base + path),
+                  let (data, resp) = try? await URLSession.shared.data(from: url),
+                  (resp as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+            return try? J(data: data)
+        }
+        let result = await get("x/f1/result?date=\(day)")
+        let quali = await get("x/f1/quali?date=\(day)")
+        guard result != nil || quali != nil else { return nil }
+        var g = game
+        if let rows = result?["rows"].array, !rows.isEmpty {
+            for i in g.competitors.indices {
+                let c = g.competitors[i]
+                let surname = c.name.lowercased().split(separator: " ").last.map(String.init) ?? ""
+                let row = rows.first { ($0["code"].string ?? "") == c.abbreviation }
+                    ?? rows.first { !surname.isEmpty && ($0["name"].string ?? "").lowercased().hasSuffix(surname) }
+                guard let row else { continue }
+                var parts: [String] = []
+                if let grid = row["grid"].int { parts.append("Grid \(grid)") }
+                if let gap = row["gap"].string, !gap.isEmpty { parts.append(gap) }
+                if let pts = row["points"].double, pts > 0 { parts.append("\(pts == pts.rounded() ? String(Int(pts)) : String(pts)) pts") }
+                if !parts.isEmpty { g.competitors[i].record = parts.joined(separator: " · ") }
+            }
+        }
+        var box: [BoxScoreTable] = []
+        if let qrows = quali?["rows"].array, !qrows.isEmpty {
+            box.append(BoxScoreTable(id: "f1quali", teamId: game.eventId, title: "Qualifying", labels: ["Q1", "Q2", "Q3"],
+                                     rows: qrows.map { r in BoxScoreRow(id: r["code"].string ?? (r["name"].string ?? ""), name: r["name"].string ?? "",
+                                                                        values: [r["q1"].string ?? "", r["q2"].string ?? "", r["q3"].string ?? ""]) }))
+        }
+        return GameDetail(game: g, teamStats: [], plays: [], lineups: [], boxScore: box,
+                          standings: [], previousMeetings: [], seriesSummary: nil, scorers: [:])
+    }
+
+
     // MARK: - Cricket (rest-gaps)
 
     /// Everything the cricket summary carries that the generic parser never looks at: ball-by-ball

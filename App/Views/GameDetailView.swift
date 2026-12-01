@@ -756,6 +756,8 @@ struct GameDetailView: View {
         if (g.sport == .rugby || g.sport == .rugbyLeague), detail?.lineups.isEmpty == false, !t.contains(.lineup) {
             if let bi = t.firstIndex(of: .box) { t.insert(.lineup, at: bi + 1) } else { t.append(.lineup) }
         }
+        // racing-gaps: F1 gets a Qualifying tab once the relay's join has delivered the Q1/Q2/Q3 table.
+        if g.leagueKey == "racing/f1", detail?.boxScore.isEmpty == false, !t.contains(.box) { t.append(.box) }
         // Build 21 (owner IMG_9009, every league and sport): live and finished games get a Highlights tab right after
         // the first tab (Summary, or Stats where there is no Summary); finished games also get the match News tab.
         // Build 24 (owner IMG_9048/9049): no Highlights tab — the highlights card lives only in Stats / Summary and
@@ -1442,7 +1444,12 @@ struct GameDetailView: View {
             } else {
                 LineupTab(game: g, lineups: detail?.lineups ?? [], awayColor: awayColor, homeColor: homeColor)
             }
-        case .box: BoxScoreTab(game: g, tables: detail?.boxScore ?? [])
+        case .box:
+            if g.leagueKey == "racing/f1", let t = detail?.boxScore.first {
+                QualifyingCard(table: t)
+            } else {
+                BoxScoreTab(game: g, tables: detail?.boxScore ?? [])
+            }
         case .table:
             StandingsSection(leagueKey: g.leagueKey, highlight: Set(g.competitors.map(\.id)),
                              tables: (detail?.standings.isEmpty == false) ? detail?.standings : nil, pushTeams: true,
@@ -2988,6 +2995,35 @@ struct MomentumCard: View {
                         Text("\(c.abbreviation) \(timeline.filter { $0 == c.id }.count)").font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary)
                     }
                 }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+    }
+}
+
+/// racing-gaps: F1 qualifying — Q1/Q2/Q3 per driver in classification order (Jolpica via the relay).
+struct QualifyingCard: View {
+    let table: BoxScoreTable
+    var body: some View {
+        VStack(alignment: .leading, spacing: 7.5) {
+            Text(L.s("Qualifying")).font(.rounded(18, .heavy))
+            HStack(spacing: 0) {
+                Text("#").frame(width: 26, alignment: .leading)
+                Text(L.s("Driver")).frame(maxWidth: .infinity, alignment: .leading)
+                ForEach(table.labels, id: \.self) { l in Text(l).frame(width: 74, alignment: .trailing) }
+            }
+            .font(.rounded(11.5, .semibold)).foregroundStyle(Theme.tertiary)
+            ForEach(Array(table.rows.enumerated()), id: \.offset) { i, r in
+                HStack(spacing: 0) {
+                    Text("\(i + 1)").font(.num(13.5, .bold)).frame(width: 26, alignment: .leading)
+                    Text(r.name).font(.rounded(14.5, .medium)).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                    ForEach(Array(r.values.enumerated()), id: \.offset) { _, v in
+                        Text(v.isEmpty ? "–" : v).font(.num(13, .regular)).monospacedDigit().frame(width: 74, alignment: .trailing)
+                    }
+                }
+                .frame(height: 30)
+                if i != table.rows.count - 1 { Divider().opacity(0.35) }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

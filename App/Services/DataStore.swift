@@ -443,11 +443,17 @@ final class DataStore {
         guard force || Date().timeIntervalSince(fetchedAt[key] ?? .distantPast) > maxAge else { return }
         let polling = details[game.id] != nil
         await coalesce(key) { [api, cache] in
-            guard ESPNClient.summarySupported(game.leagueKey) else { return }   // rest-gaps: ditto — the page renders from the board
+            guard ESPNClient.summarySupported(game.leagueKey) || game.leagueKey == "racing/f1" else { return }   // rest-gaps: ditto — the page renders from the board
             let d: GameDetail
+            if game.leagueKey == "racing/f1" {
+                // racing-gaps: no ESPN summary exists — the detail is the relay's OpenF1/Jolpica join.
+                guard let rd = await api.racingDetail(game) else { await MainActor.run { self.failures += 1 }; return }
+                d = rd
+            } else {
             do { d = try await api.summary(game.leagueKey, eventId: game.eventId, base: game, onlyIfChanged: polling) }
             catch ESPNClient.ClientError.notModified { await MainActor.run { self.fetchedAt[key] = Date(); self.failures = 0 }; return }
             catch { await MainActor.run { self.failures += 1 }; return }
+            }
             // Build 14 (audit: deep compare on main + a disk write every 2 s): the compare runs here, off the main
             // thread; an unchanged answer only stamps the time, and the disk copy is written at most every 30 s while
             // live (always once the game is over).

@@ -1665,6 +1665,8 @@ Object.assign(routes, b22push.routes);
 let b19media = null;
 const b25thumb = require('./b25thumb').make({ dataDir: DATA, log, isKnown: (u) => !!(b19media && b19media.thumbKnown(u)) });
 Object.assign(routes, b25thumb.routes);
+const b25racing = require('./b25racing').make({ fetchJSON, send, log, UA: UA_MC });
+Object.assign(routes, b25racing.routes);
 b19media = require('./b19media').make({ log, broadcast: (m, f) => { broadcast(m, f); try { b22push.onMedia(m); } catch (e) { log('b22push', e.message); } }, dataDir: DATA, onThumb: (u) => b25thumb.prewarm(u) });   // build 19: official highlight videos + headlines (fast poll + WebSub + /events push since 2026-11-30)
 Object.assign(routes, b19media.routes);
 // Build 24: live-row extras (down & distance, timeouts, bonus, count/bases, red cards, power play, last play).
