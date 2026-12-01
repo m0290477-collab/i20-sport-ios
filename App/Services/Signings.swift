@@ -108,7 +108,9 @@ final class Signings {
         guard let (d, r) = try? await URLSession.shared.data(for: req), (r as? HTTPURLResponse)?.statusCode == 200,
               let a = try? JSONDecoder().decode(Answer.self, from: d) else { return }
         loadedAt = Date()
-        try? d.write(to: file, options: .atomic)
+        // Perf-rocket3: the write runs off the main actor too (the whole 30-day list, every refresh).
+        let f = file
+        Task.detached(priority: .utility) { try? d.write(to: f, options: .atomic) }
         apply(a.items)
     }
 
