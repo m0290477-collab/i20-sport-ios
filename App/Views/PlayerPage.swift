@@ -5,7 +5,14 @@ struct PlayerRef: Identifiable, Hashable { var id: String { leagueKey + "#" + at
     /// Build 10: the free-data player id when known (soccer), so the profile needs no name lookup.
     var fmId: String? = nil
     /// Build 14: the photo the tapped row already showed, drawn in the page's first frame.
-    var photo: URL? = nil }
+    var photo: URL? = nil
+    /// Build 29 (item 8): what the tapped row already knows about his team and role, so the page's first frame is
+    /// its final header (team colour, crest + club line, shirt number, position); data arriving later only fills in.
+    var tint: Color? = nil
+    var team: String? = nil
+    var teamLogo: URL? = nil
+    var shirt: String? = nil
+    var position: String? = nil }
 
 struct StatTable: Hashable { var labels: [String]; var rows: [(String, [String])]
     static func == (a: Self, b: Self) -> Bool { a.labels == b.labels && a.rows.map(\.0) == b.rows.map(\.0) }

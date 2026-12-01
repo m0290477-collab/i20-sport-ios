@@ -90,7 +90,7 @@ struct LineupTabV3: View, Equatable {
                     }
                 }
                 teamStrip(side, mode: mode, color: color)
-                BadgePitch(side: side, color: color, potm: potm, mode: mode, onPitch: OnPitch.ids(side, live: game.isLive)) { p in ref(p, teamId: teamId) }
+                BadgePitch(side: side, color: color, potm: potm, mode: mode, onPitch: OnPitch.ids(side, live: game.isLive)) { p in ref(p, teamId: teamId, side: side, color: color) }
             }
             .card(padding: 10)
 
@@ -196,7 +196,7 @@ struct LineupTabV3: View, Equatable {
                 Text(L.s("Bench")).font(.rounded(18, .heavy))
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 9, alignment: .leading), GridItem(.flexible(), spacing: 9, alignment: .leading)], spacing: 10.5) {
                     ForEach(all) { p in
-                        PlayerLink(ref: ref(p, teamId: teamId)) {
+                        PlayerLink(ref: ref(p, teamId: teamId, side: side, color: color)) {
                             HStack(spacing: 7.5) {
                                 PlayerFaceAsync(name: p.name, number: p.number, color: color, size: 32.5, photoId: p.id)
                                     .overlay(alignment: .topTrailing) {
@@ -236,13 +236,18 @@ struct LineupTabV3: View, Equatable {
     }
 
     /// The player page this lineup entry opens (pushed by the sheet's own navigation stack), if the player is known.
-    private func ref(_ p: MCPlayer, teamId: String?) -> PlayerRef? {
+    private func ref(_ p: MCPlayer, teamId: String?, side: MCSide? = nil, color: Color? = nil) -> PlayerRef? {
+        // Build 29 (item 8): the row's team colour, club, shirt and position ride along, so the player page's first
+        // frame already has its final header.
+        let shirt = p.number.isEmpty ? nil : p.number
+        let club = side.map { s in game.competitors.first { $0.id == teamId }?.displayName ?? s.name }
+        let crest = game.competitors.first { $0.id == teamId }?.logoURL
         if let e = PlayerMatch.espn(p, in: espnLineups, teamId: teamId) {
-            return PlayerRef(leagueKey: game.leagueKey, athleteId: e.id, name: e.name)
+            return PlayerRef(leagueKey: game.leagueKey, athleteId: e.id, name: e.name, tint: color, team: club, teamLogo: crest, shirt: shirt, position: p.pos)
         }
         // Build 19: predicted / not-yet-matched lineups open the match-centre profile by its own id.
         guard !p.id.hasPrefix("n|"), !p.id.isEmpty else { return nil }
-        return PlayerRef(leagueKey: game.leagueKey, athleteId: "fm" + p.id, name: p.name, fmId: p.id)
+        return PlayerRef(leagueKey: game.leagueKey, athleteId: "fm" + p.id, name: p.name, fmId: p.id, tint: color, team: club, teamLogo: crest, shirt: shirt, position: p.pos)
     }
 }
 

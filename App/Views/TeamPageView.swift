@@ -228,6 +228,14 @@ struct TeamPageView: View {
             await st
         }
         .ballRefreshable { await store.loadTeamPage(ref.leagueKey, teamId: ref.teamId, force: true) }
+        // Build 29 (item 7): while the squad is on screen, its first players' pages are read ahead (bounded, one at a
+        // time, low priority; cancelled when the tab or the page is left), so a tap opens with content.
+        .task(id: section == .roster && page != nil) {
+            guard section == .roster, let all = page?.roster, !all.isEmpty else { return }
+            try? await Task.sleep(for: .milliseconds(600))   // let the tab settle first
+            guard !Task.isCancelled else { return }
+            await PlayerLoader.warm(rosterGroups.flatMap(\.1).map(playerRef), limit: 12)
+        }
         .preferredColorScheme(.dark)
     }
 
@@ -428,12 +436,18 @@ struct TeamPageView: View {
         return (0...4).map { k in (names[k], all.filter { group($0) == k }) }.filter { !$0.1.isEmpty }
     }
 
+    /// Build 29 (item 8): the row's club colour, crest, shirt and position go with the link (final header on frame 1).
+    private func playerRef(_ p: RosterPlayer) -> PlayerRef {
+        PlayerRef(leagueKey: ref.leagueKey, athleteId: p.id, name: p.name, photo: p.headshotURL, tint: color,
+                  team: page?.team.name ?? seed?.name, teamLogo: page?.team.logoURL ?? seed?.logoURL, shirt: p.jersey, position: p.position)
+    }
+
     private var roster: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(rosterGroups, id: \.0) { grp in
                 Text(grp.0).overlineStyle().padding(.top, 11).padding(.bottom, 4.5)
                 ForEach(grp.1) { p in
-                NavigationLink(value: PlayerRef(leagueKey: ref.leagueKey, athleteId: p.id, name: p.name)) {
+                NavigationLink(value: playerRef(p)) {
                 HStack(spacing: 10.5) {
                     if ref.leagueKey.hasPrefix("soccer") {
                         PlayerFaceAsync(name: p.name, number: p.jersey ?? "", color: color, size: 32.5, espn: p.headshotURL)

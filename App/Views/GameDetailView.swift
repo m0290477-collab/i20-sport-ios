@@ -1858,6 +1858,7 @@ struct BoxScoreGrid: View {
     @State private var moreRight = true
     private let rowH: CGFloat = 37.5
     private let headH: CGFloat = 23.5
+    private var teamComp: Competitor? { game.competitors.first { $0.id == table.teamId } }
     private var teamColor: Color {
         let c = game.competitors.first { $0.id == table.teamId }
         return Color(hex: TeamColor.usable(c?.colorHex, c?.altColorHex))
@@ -1868,7 +1869,8 @@ struct BoxScoreGrid: View {
             VStack(alignment: .leading, spacing: 0) {
                 Color.clear.frame(height: headH)
                 ForEach(table.rows) { r in
-                    NavigationLink(value: PlayerRef(leagueKey: game.leagueKey, athleteId: r.id, name: r.name, photo: r.headshotURL)) {
+                    NavigationLink(value: PlayerRef(leagueKey: game.leagueKey, athleteId: r.id, name: r.name, photo: r.headshotURL,
+                                                    tint: teamColor, team: teamComp?.displayName, teamLogo: teamComp?.logoURL, shirt: r.jersey)) {
                         HStack(spacing: 7.5) {
                             BoxHeadshot(url: r.headshotURL, jersey: r.jersey, color: teamColor)
                                 .overlay(alignment: .bottomTrailing) { if r.onCourt == true { OnCourtDot().offset(x: 2, y: 1) } }

@@ -386,6 +386,7 @@ extension View {
             .navigationDestination(for: PlayerRef.self) { PlayerPageView(ref: $0).detailScreen() }
             .navigationDestination(for: Game.self) { g in GameDetailView(game: g, isCurrent: true).background(Theme.base).detailScreen() }
             .navigationDestination(for: InfoRef.self) { InfoPage(ref: $0).detailScreen() }
+            .navigationDestination(for: FMTeamRef.self) { FMTeamPage(ref: $0).detailScreen() }
             .navigationDestination(for: Matchup.self) { MatchupDetailView(matchup: $0).toolbar(.hidden, for: .navigationBar).detailScreen() }
             .navigationDestination(for: DetailRoute.self) { r in
                 Group {

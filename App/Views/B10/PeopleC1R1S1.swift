@@ -53,7 +53,7 @@ struct CoachPage: View {
         PeopleHero(photo: [j?["photo"].url, j?["wikiPhoto"].url].compactMap { $0 }, name: j?["name"].string ?? coach.name,
                    line: L.s("Head coach") + " · " + (j?["team"]["name"].string ?? team), tint: color,
                    chips: [(coach.country ?? j?["country"]["name"].string).map { (L.s($0), nil) }, age.map { a in (born.map { L.f("%d · born %@", a, PP.dayText($0)) } ?? "\(a)", nil) }].compactMap { $0 },
-                   onLine: { Links.team(j?["team"]["name"].string ?? team, leagueKey: nil, store: store, router: router) }) {
+                   onLine: { Links.team(j?["team"]["name"].string ?? team, leagueKey: nil, fmId: j?["team"]["id"].string, crest: logo ?? j?["team"]["crest"].url, store: store, router: router) }) {
             TeamLogo(url: logo ?? j?["team"]["crest"].url, size: 27, fallbackText: "").padding(3.5).background(Circle().fill(Color.black.opacity(0.7)))
         }
         if let j {
@@ -125,9 +125,9 @@ struct CoachPage: View {
                         let name = s["team"].string ?? ""
                         let yrs = [PP.year(s["start"].string), s["end"].string == nil ? L.s("now") : PP.year(s["end"].string)].compactMap { $0 }.joined(separator: " – ")
                         let sub = s["matches"].int.map { m in L.f("%d games · %d%% won", m, Int((Double(s["wins"].int ?? 0) / Double(max(m, 1)) * 100).rounded())) }
-                        PPCareerRow(crest: s["crest"].url, team: name, years: [yrs, sub].compactMap { $0 }.joined(separator: " · "), value: nil, unit: "") {
-                            Links.team(name, leagueKey: nil, store: store, router: router)
-                        }
+                        let tid = s["teamId"].string, crest = s["crest"].url
+                        PPCareerRow(crest: crest, team: name, years: [yrs, sub].compactMap { $0 }.joined(separator: " · "), value: nil, unit: "",
+                                    action: Links.canOpenTeam(fmId: tid, crest: crest) ? { Links.team(name, leagueKey: nil, fmId: tid, crest: crest, store: store, router: router) } : nil)
                     }
                 }
             }

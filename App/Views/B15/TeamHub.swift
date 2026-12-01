@@ -58,7 +58,14 @@ struct TeamHubSection: View {
             if let h = hub {
                 standing(h)
                 if !h.stats.isEmpty { stats(h) }
-                if !h.leaders.isEmpty { leaders(h) }
+                if !h.leaders.isEmpty {
+                    leaders(h)
+                        // Item 7: the leaders' pages are read ahead while they are on screen.
+                        .task(id: h.leaders.map(\.athleteId)) {
+                            try? await Task.sleep(for: .milliseconds(600))
+                            await PlayerLoader.warm(h.leaders.filter { !$0.athleteId.isEmpty }.map(leaderRef), limit: 8)
+                        }
+                }
                 if !h.injuries.isEmpty { injuries(h) }
                 if !h.transactions.isEmpty { moves(h) }
             } else {
@@ -122,12 +129,17 @@ struct TeamHubSection: View {
         .card()
     }
 
+    /// Build 29 (item 8): the team colour and position go with the link.
+    private func leaderRef(_ l: TeamHub.Leader) -> PlayerRef {
+        PlayerRef(leagueKey: leagueKey, athleteId: l.athleteId, name: l.name, photo: l.photo, tint: color, position: l.pos)
+    }
+
     private func leaders(_ h: TeamHub) -> some View {
         VStack(alignment: .leading, spacing: 3.5) {
             header(L.s("Team leaders"), "star.fill")
             ForEach(h.leaders) { l in
                 Button {
-                    router.push(PlayerRef(leagueKey: leagueKey, athleteId: l.athleteId, name: l.name, photo: l.photo))
+                    router.push(leaderRef(l))
                 } label: {
                     HStack(spacing: 10.5) {
                         BoxHeadshot(url: l.photo, jersey: nil, color: color).frame(width: 32.5, height: 32.5).scaleEffect(36 / 28)
@@ -254,7 +266,7 @@ struct TeamTransfersSection: View {
                 Text(t.feeText).font(.num(15, .heavy)).monospacedDigit().lineLimit(1)
                     .foregroundStyle(t.loan ? Color(red: 0.55, green: 0.7, blue: 1) : t.free ? Theme.secondary : Theme.gold)
                 if !t.club.isEmpty {
-                    Button { Links.team(t.club, leagueKey: nil, store: store, router: router) } label: {
+                    Button { Links.team(t.club, leagueKey: nil, fmId: t.clubId, crest: t.crest, store: store, router: router) } label: {
                         HStack(spacing: 3.5) {
                             Text(t.incoming ? L.s("From") : L.s("To")).font(.system(size: 10, weight: .semibold)).foregroundStyle(DS.slate)
                             TeamLogo(url: t.crest, size: 13.5, fallbackText: String(t.club.prefix(3)))

@@ -33,6 +33,63 @@ struct FMProfile {
     static var items: [String: (PlayerProfile?, FMProfile?, [URL])] = [:]
 }
 
+/// Build 29 (item 7): one loader for the player page and for read-ahead. A team page warms the players it lists
+/// (bounded, low priority, cancelled when it leaves), so a tap usually finds the page's data already in memory; a tap
+/// during a read-ahead waits for that same read instead of starting a second one.
+@MainActor enum PlayerLoader {
+    private static var inflight: [String: Task<Void, Never>] = [:]
+    /// Read, found nothing (so the page shows "No stats yet" at once instead of a second try).
+    static var empty: Set<String> = []
+
+    static func get(_ ref: PlayerRef) async {
+        if PlayerPageCache.items[ref.id] != nil || empty.contains(ref.id) { return }
+        if let t = inflight[ref.id] { await t.value; return }
+        let t = Task { @MainActor in await fetch(ref) }
+        inflight[ref.id] = t
+        await t.value
+        inflight[ref.id] = nil
+    }
+
+    /// Warms up to `limit` players, one after another with a short gap (relay / source friendly). Stops when the
+    /// calling task is cancelled (the list left the screen). Skips Low Power / hot phones.
+    static func warm(_ refs: [PlayerRef], limit: Int = 12) async {
+        guard !Heat.constrained else { return }
+        for r in refs.prefix(limit) {
+            if Task.isCancelled { return }
+            if PlayerPageCache.items[r.id] != nil || empty.contains(r.id) || inflight[r.id] != nil { continue }
+            await get(r)
+            try? await Task.sleep(for: .milliseconds(250))
+        }
+    }
+
+    private static func fetch(_ ref: PlayerRef) async {
+        let isSoccer = ref.leagueKey.hasPrefix("soccer")
+        async let e: PlayerProfile? = ref.athleteId.hasPrefix("fm") ? nil : PlayerService.load(ref)
+        var f: J? = nil
+        if isSoccer {
+            if let id = ref.fmId { f = await PP.get("pp/player", ["id": id]) }
+            if f == nil {
+                let idx = SearchIndex.shared.player(named: ref.name, team: nil)
+                if let id = idx?.id { f = await PP.get("pp/player", ["id": id]) }
+            }
+        }
+        let espnP = await e
+        if f == nil, isSoccer { f = await PP.get("pp/player", ["name": espnP?.name ?? ref.name, "team": espnP?.team ?? ref.team ?? ""]) }
+        var fm: FMProfile? = nil
+        if let f, f["name"].string != nil { fm = FMProfile(j: f) }
+        var urls: [URL] = []
+        if let u = fm?.j["photo"].url { urls.append(u) }
+        if isSoccer { urls += await PlayerPhotos.shared.urls(name: fm?.name ?? espnP?.name ?? ref.name, espn: espnP?.headshot) }
+        else if let h = espnP?.headshot { urls.append(h) }
+        if let p = ref.photo, urls.isEmpty { urls.append(p) }
+        urls = urls.reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
+        if fm != nil || espnP != nil {
+            PlayerPageCache.items[ref.id] = (espnP, fm, urls)
+            if PlayerPageCache.items.count > 80 { PlayerPageCache.items = PlayerPageCache.items.filter { $0.key == ref.id } }
+        } else { empty.insert(ref.id) }
+    }
+}
+
 struct PlayerPageView: View {
     let ref: PlayerRef
     @Environment(DataStore.self) private var store
@@ -50,14 +107,18 @@ struct PlayerPageView: View {
         let hit = PlayerPageCache.items[ref.id]
         _espn = State(initialValue: hit?.0)
         _fm = State(initialValue: hit?.1)
-        _loaded = State(initialValue: hit != nil)
+        _loaded = State(initialValue: hit != nil || PlayerLoader.empty.contains(ref.id))
         _photoURLs = State(initialValue: hit?.2 ?? (ref.photo.map { [$0] } ?? []))
     }
 
     private var isSoccer: Bool { ref.leagueKey.hasPrefix("soccer") }
     private var tint: Color {
-        Color(hex: fm?.j["team"]["color"].string?.replacingOccurrences(of: "#", with: "") ?? espn?.teamColor, fallback: Color(white: 0.16))
+        // Build 29 (item 8): the colour the tapped row knew wins, so the header never changes colour when data lands.
+        if let t = ref.tint { return t }
+        return Color(hex: fm?.j["team"]["color"].string?.replacingOccurrences(of: "#", with: "") ?? espn?.teamColor, fallback: Color(white: 0.16))
     }
+    /// When the page appeared (item 32: data landing mid-push waits for the push to settle).
+    @State private var appearedAt = Date()
     private var leagueKey: String? {
         if ref.leagueKey.hasPrefix("soccer/") && ref.leagueKey != "soccer/fm" { return ref.leagueKey }
         return fm.flatMap { PP.fmLeagues[$0.j["league"]["id"].string ?? ""] ?? PP.leagueKey(named: $0.j["league"]["name"].string) }
@@ -120,7 +181,7 @@ struct PlayerPageView: View {
         .modifier(DebugScrollY())
         .background(ScreenBackground(tint: tint).ignoresSafeArea())
         .pageChrome()
-        .onAppear { PerfNav.appeared("player"); if loaded { PerfNav.content("player") } }
+        .onAppear { appearedAt = Date(); PerfNav.appeared("player"); if loaded { PerfNav.content("player") } }
         .onChange(of: loaded) { _, v in if v { PerfNav.content("player") } }
         #if DEBUG
         .onAppear { PerfProbe.endAfterFrame("player_first_ms") }
@@ -129,27 +190,19 @@ struct PlayerPageView: View {
     }
 
     private func load() async {
-        async let e: PlayerProfile? = ref.athleteId.hasPrefix("fm") ? nil : PlayerService.load(ref)
-        var f: J? = nil
-        if isSoccer {
-            if let id = ref.fmId { f = await PP.get("pp/player", ["id": id]) }
-            if f == nil {
-                let idx = SearchIndex.shared.player(named: ref.name, team: nil)
-                if let id = idx?.id { f = await PP.get("pp/player", ["id": id]) }
-            }
+        PlayerLoader.empty.remove(ref.id)   // a retry reads again
+        await PlayerLoader.get(ref)
+        // Item 32: content that lands while the page is still sliding in waits for the slide to finish, then fades in
+        // as one step (never swapped mid-push).
+        let since = Date().timeIntervalSince(appearedAt)
+        if since < 0.42 { try? await Task.sleep(for: .milliseconds(Int((0.42 - since) * 1000))) }
+        let hit = PlayerPageCache.items[ref.id]
+        withAnimation(.easeOut(duration: 0.2)) {
+            espn = hit?.0
+            fm = hit?.1
+            if let u = hit?.2, !u.isEmpty { photoURLs = u }
+            loaded = true
         }
-        let espnP = await e
-        if f == nil, isSoccer { f = await PP.get("pp/player", ["name": espnP?.name ?? ref.name, "team": espnP?.team ?? ""]) }
-        espn = espnP
-        if let f, f["name"].string != nil { fm = FMProfile(j: f) }
-        loaded = true
-        var urls: [URL] = []
-        if let u = fm?.j["photo"].url { urls.append(u) }
-        if isSoccer { urls += await PlayerPhotos.shared.urls(name: fm?.name ?? espn?.name ?? ref.name, espn: espn?.headshot) }
-        else if let h = espn?.headshot { urls.append(h) }
-        if let p = ref.photo, urls.isEmpty { urls.append(p) }
-        photoURLs = urls.reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
-        if fm != nil || espn != nil { PlayerPageCache.items[ref.id] = (espn, fm, photoURLs) }
     }
 
     // MARK: hero
@@ -157,14 +210,15 @@ struct PlayerPageView: View {
     private var name: String { fm?.name ?? espn?.name ?? ref.name }
 
     private var hero: some View {
-        let teamName = fm?.j["team"]["name"].string ?? espn?.team
-        let crest = fm?.j["team"]["crest"].url ?? espn?.teamLogo
+        // Item 8: until the data lands the header uses what the tapped row knew (club, crest, shirt, position).
+        let teamName = fm?.j["team"]["name"].string ?? espn?.team ?? ref.team
+        let crest = fm?.j["team"]["crest"].url ?? espn?.teamLogo ?? ref.teamLogo
         let league = fm?.j["league"]["name"].string
-        let shirt = fm?.j["shirt"].int.map(String.init) ?? espn?.jersey
+        let shirt = fm?.j["shirt"].int.map(String.init) ?? espn?.jersey ?? ref.shirt
         let born = PP.day(fm?.j["born"].string)
         let bornText = born.map { PP.dayText($0) } ?? espn?.dob
         let age = PP.age(born) ?? espn?.age
-        let position = fm?.j["position"]["label"].string.map(L.s) ?? espn?.position
+        let position = fm?.j["position"]["label"].string.map(L.s) ?? espn?.position ?? ref.position
         let contract = PP.day(fm?.j["contractEnd"].string).map { L.f("contract to %@", PP.monthYear($0)) }
         // Build 13 (owner, IMG_8923): smaller head-and-shoulders photo in the card's top-trailing corner, fading
         // into the card, never under the text; the shirt number small and fully inside the card's padding.
@@ -179,7 +233,7 @@ struct PlayerPageView: View {
                     }
                     Spacer(minLength: 0)
                     if let teamName {
-                        Button { Links.team(teamName, leagueKey: leagueKey ?? (isSoccer ? nil : ref.leagueKey), store: store, router: router) } label: {
+                        Button { Links.team(teamName, leagueKey: leagueKey ?? (isSoccer ? nil : ref.leagueKey), fmId: fm?.j["team"]["id"].string, crest: crest, store: store, router: router) } label: {
                             HStack(spacing: 5.5) {
                                 TeamLogo(url: crest, size: 19.5, fallbackText: "")
                                 Text([TeamNames.display(teamName), league].compactMap { $0 }.joined(separator: " · ")).font(.rounded(15, .bold))
@@ -214,7 +268,9 @@ struct PlayerPageView: View {
                     .accessibilityLabel(L.s("New signing"))
                 }
             }
-            Text([position, contract].compactMap { $0 }.joined(separator: " · ")).font(.rounded(15, .semibold)).foregroundStyle(Theme.secondary).lineLimit(2)
+            // Item 8: the line keeps its height while empty, so position / contract arriving never moves the chips.
+            let posLine = [position, contract].compactMap { $0 }.joined(separator: " · ")
+            Text(posLine.isEmpty ? " " : posLine).font(.rounded(15, .semibold)).foregroundStyle(Theme.secondary).lineLimit(2)
             FlowRow(spacing: 5.5) {
                 if let c = fm?.j["country"]["name"].string ?? espn?.nationality { PPChip(text: L.s(c), flag: espn?.flag) }
                 if let age { PPChip(text: bornText.map { L.f("%d · born %@", age, $0) } ?? "\(age)") }
@@ -598,10 +654,14 @@ struct CareerCard: View {
                         if i > 0 { Rectangle().fill(Theme.hairline).frame(height: 1) }
                         let team = c["team"].string ?? ""
                         let yrs = [PP.year(c["start"].string), c["active"].bool == true ? L.s("now") : PP.year(c["end"].string)].compactMap { $0 }.joined(separator: " – ")
-                        PPCareerRow(crest: c["crest"].url, team: team, years: yrs, value: c["apps"].int.map(String.init),
-                                    unit: i >= clubs.count ? L.s("caps") : L.s("games")) {
-                            Links.team(team, leagueKey: i == 0 ? leagueKey : nil, store: store, router: router)
-                        }
+                        // Build 29 (item 9): opened by the club's id in the data, so lower-division and foreign clubs
+                        // open too; a row without any id stays plain text.
+                        let tid = c["teamId"].string, crest = c["crest"].url
+                        PPCareerRow(crest: crest, team: team, years: yrs, value: c["apps"].int.map(String.init),
+                                    unit: i >= clubs.count ? L.s("caps") : L.s("games"),
+                                    action: Links.canOpenTeam(fmId: tid, crest: crest) ? {
+                                        Links.team(team, leagueKey: i == 0 ? leagueKey : nil, fmId: tid, crest: crest, store: store, router: router)
+                                    } : nil)
                     }
                 }
             }

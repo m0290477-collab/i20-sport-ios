@@ -58,8 +58,25 @@ enum PP {
 /// Opens a team or a game from a name/date (people pages carry free-data ids, the app's pages use the scoreboard's).
 @MainActor
 enum Links {
-    static func team(_ name: String?, leagueKey: String?, store: DataStore, router: Router) {
+    /// Build 29 (item 9): the free data's team id inside one of its crest URLs (…/teamlogo/<id>.png).
+    static func fmTeamId(crest: URL?) -> String? {
+        guard let s = crest?.absoluteString, let r = s.range(of: #"teamlogo/(\d+)(_[a-z]+)?\.png"#, options: .regularExpression) else { return nil }
+        let id = s[r].dropFirst("teamlogo/".count).prefix { $0.isNumber }
+        return id.isEmpty ? nil : String(id)
+    }
+
+    /// A club row from the free data can open a page when it carries the data's team id (directly or in its crest).
+    /// Rows without one are drawn as plain text (no chevron, no tap) rather than as links that dead-end.
+    static func canOpenTeam(fmId: String?, crest: URL?) -> Bool {
+        (fmId.map { !$0.isEmpty && $0.allSatisfy(\.isNumber) } ?? false) || fmTeamId(crest: crest) != nil
+    }
+
+    /// Opens a club: our own team page when one of our leagues has it (by name), else — build 29, item 9 — the
+    /// generic club page by the free data's team id (`fmId`, or the id inside its crest URL), so every club the data
+    /// knows opens a page. Only a club with neither ends on the "not available" note.
+    static func team(_ name: String?, leagueKey: String?, fmId: String? = nil, crest: URL? = nil, store: DataStore, router: Router) {
         guard let name, !name.isEmpty else { return }
+        let fid = (fmId.flatMap { $0.isEmpty || !$0.allSatisfy(\.isNumber) ? nil : $0 }) ?? fmTeamId(crest: crest)
         Haptics.tap()
         Task { @MainActor in
             if let k = leagueKey, store.teams[k] == nil { await store.loadTeams(k) }
@@ -79,6 +96,7 @@ enum Links {
                 hit = find()
             }
             if let hit { router.push(TeamRef(leagueKey: hit.leagueKey, teamId: hit.id)) }
+            else if let fid { router.push(FMTeamRef(id: fid, name: name, crest: crest)) }
             else { ToastCenter.shared.show(L.s("Team page not available yet"), symbol: "shield.lefthalf.filled", anchor: .center) }
         }
     }
@@ -306,9 +324,19 @@ struct PPCareerRow: View {
     let years: String
     let value: String?
     let unit: String
-    let action: () -> Void
+    /// Nil = the club has no page anywhere: a plain row, not a button.
+    let action: (() -> Void)?
+    init(crest: URL?, team: String, years: String, value: String?, unit: String, action: (() -> Void)?) {
+        self.crest = crest; self.team = team; self.years = years; self.value = value; self.unit = unit; self.action = action
+    }
     var body: some View {
-        Button(action: action) {
+        if let action {
+            Button(action: action) { rowBody }.buttonStyle(PressableRowStyle())
+        } else {
+            rowBody
+        }
+    }
+    private var rowBody: some View {
             HStack(spacing: 10.5) {
                 TeamLogo(url: crest, size: 27, fallbackText: String(team.prefix(3)))
                 VStack(alignment: .leading, spacing: 1) {
@@ -324,8 +352,6 @@ struct PPCareerRow: View {
                 }
             }
             .frame(minHeight: 43.5).contentShape(Rectangle())
-        }
-        .buttonStyle(PressableRowStyle())
     }
 }
 

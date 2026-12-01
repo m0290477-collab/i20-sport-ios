@@ -88,7 +88,7 @@ struct PitchView: View {
                 ForEach(Array(lines.reversed().enumerated()), id: \.offset) { _, line in
                     HStack(spacing: 0) {
                         ForEach(line) { p in
-                            NavigationLink(value: PlayerRef(leagueKey: leagueKey, athleteId: p.id, name: p.name)) { PlayerOnPitch(player: p, color: color) }
+                            NavigationLink(value: PlayerRef(leagueKey: leagueKey, athleteId: p.id, name: p.name, tint: color, shirt: p.jersey.isEmpty ? nil : p.jersey)) { PlayerOnPitch(player: p, color: color) }
                                 .buttonStyle(.plain).frame(maxWidth: .infinity)
                         }
                     }
@@ -167,7 +167,7 @@ struct BenchList: View {
         .card()
     }
     private func row(_ p: LineupPlayer) -> some View {
-        NavigationLink(value: PlayerRef(leagueKey: leagueKey, athleteId: p.id, name: p.name)) { rowContent(p) }.buttonStyle(.plain)
+        NavigationLink(value: PlayerRef(leagueKey: leagueKey, athleteId: p.id, name: p.name, tint: color, shirt: p.jersey.isEmpty ? nil : p.jersey)) { rowContent(p) }.buttonStyle(.plain)
     }
     private func rowContent(_ p: LineupPlayer) -> some View {
         HStack(spacing: 9) {
