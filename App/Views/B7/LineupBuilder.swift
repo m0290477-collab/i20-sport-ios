@@ -369,6 +369,8 @@ struct LineupBuilderView: View {
                                        goals: p["goals"].int ?? 0, age: p["age"].int, injured: p["injured"].bool ?? false, back: p["back"].string))
             }
         }
+        // pop-order (2026-12-01): the tray presents stars first (the payload's squad order otherwise).
+        out = PlayerRank.starsFirst(out, name: \.name)
         withAnimation(DS.Motion.move) {
             squad = out
             squadName = j["team"]["name"].string ?? name
@@ -923,7 +925,8 @@ struct TeamSquadPicker: View {
         if let id { params["team"] = id }
         if let name { params["name"] = name }
         guard let j = await RelayClient.shared.get("squad", params) else { return }
-        let groups = j["groups"].array.map { SquadGroup(key: $0["key"].string ?? "", players: $0["players"].array) }
+        // pop-order (2026-12-01): stars first inside each position group, as in the tray.
+        let groups = j["groups"].array.map { SquadGroup(key: $0["key"].string ?? "", players: PlayerRank.starsFirst($0["players"].array) { $0["name"].string ?? "" }) }
         squad = Squad(name: j["team"]["name"].string ?? name ?? "", groups: groups)
     }
 }
