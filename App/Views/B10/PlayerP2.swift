@@ -31,6 +31,19 @@ struct FMProfile {
 /// Build 14 (owner: player page blank for ~1 s): profiles seen this session, so a revisit draws in its first frame.
 @MainActor enum PlayerPageCache {
     static var items: [String: (PlayerProfile?, FMProfile?, [URL])] = [:]
+    /// Perf-rocket: recency order for `items` (oldest first). The old cap wiped the whole cache down to the newest
+    /// entry once 80 profiles had been opened, so every revisit after that was a cold network load again; now only
+    /// the stalest entries are trimmed and the cap still holds at 80.
+    static var order: [String] = []
+    static func store(_ id: String, _ v: (PlayerProfile?, FMProfile?, [URL])) {
+        items[id] = v
+        order.removeAll { $0 == id }
+        order.append(id)
+        while items.count > 80, let old = order.first, old != id {
+            order.removeFirst()
+            items[old] = nil
+        }
+    }
 }
 
 /// Build 29 (item 7): one loader for the player page and for read-ahead. A team page warms the players it lists
@@ -84,8 +97,7 @@ struct FMProfile {
         if let p = ref.photo, urls.isEmpty { urls.append(p) }
         urls = urls.reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
         if fm != nil || espnP != nil {
-            PlayerPageCache.items[ref.id] = (espnP, fm, urls)
-            if PlayerPageCache.items.count > 80 { PlayerPageCache.items = PlayerPageCache.items.filter { $0.key == ref.id } }
+            PlayerPageCache.store(ref.id, (espnP, fm, urls))
         } else { empty.insert(ref.id) }
     }
 }
