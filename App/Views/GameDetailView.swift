@@ -859,6 +859,9 @@ struct GameDetailView: View {
         }
         #endif
         .scrollIndicators(.hidden)
+        // b35 (owner: the News tab was slow): the game's news is read as soon as the page is the one on show (not on
+        // the tab tap), into the same per-game cache the News tab draws from, thumbnails decoded ahead.
+        .task(id: isCurrent) { if isCurrent { await prefetchNews() } }
         .modifier(HideOnScrollDown(hidden: $tabsHidden, active: collapse >= 1))
         .gesture(pullGesture)
         .scrollPosition($scrollPos)
@@ -1083,6 +1086,17 @@ struct GameDetailView: View {
             fx = GameFX(kind: .goal, color: leftColor, seq: (fx?.seq ?? 0) + 1)
         }
         #endif
+    }
+
+    private func prefetchNews() async {
+        try? await Task.sleep(for: .milliseconds(700))   // after the slide-in
+        guard !Task.isCancelled else { return }
+        let names = [g.home?.name, g.away?.name].compactMap { $0 }
+        var q = ["league": g.leagueKey]
+        for (i, n) in names.prefix(3).enumerated() { q[i == 0 ? "team" : i == 1 ? "team2" : "player"] = n }
+        let key = NewsCard.key(g.leagueKey, names)
+        await MediaStore.shared.loadNews(key: key, query: q, ttl: 600)
+        NewsThumbs.warm((MediaStore.shared.news[key] ?? []).prefix(19).compactMap(\.thumb))
     }
 
     // MARK: header
@@ -1602,6 +1616,8 @@ private struct GameTabsBackdrop: ViewModifier {
     func body(content: Content) -> some View {
         content.background {
             GameBarSurface(left: left, right: right, hs: hs)
+                // b35: reaches up under the compact bar too, so no strip of content shows between the bar and the tabs.
+                .padding(.top, -12)
                 .opacity(min(1, hs.collapse * 1.6))
                 .animation(nil, value: hs.collapse)
                 .allowsHitTesting(false)
@@ -1619,9 +1635,11 @@ struct GameBarSurface: View {
         // Item 5: the blur is drawn only while it can be seen and the card is still. At rest at the top (collapse 0,
         // the surface is fully transparent) and while the card slides or is pulled, a static fill stands in, so the
         // material is never re-sampled on every frame of a transition.
-        let still = (motion?.moving ?? false) || (hs.map { $0.collapse <= 0 } ?? false)
+        // b35 (owner: summary text bled through between the score row and the tabs): an opaque night base under the
+        // teams' wash — content scrolling under the compact bar and the pinned tabs is fully covered (no material, so
+        // nothing is re-sampled per frame either).
         ZStack {
-            if still { Rectangle().fill(DS.night.opacity(0.88)) } else { Rectangle().fill(.ultraThinMaterial) }
+            Rectangle().fill(DS.night)
             LinearGradient(colors: [left.opacity(0.34), DS.night.opacity(0.18), right.opacity(0.34)], startPoint: .leading, endPoint: .trailing)
         }
         .environment(\.colorScheme, .dark)
