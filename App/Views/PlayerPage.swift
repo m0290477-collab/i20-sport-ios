@@ -12,7 +12,10 @@ struct PlayerRef: Identifiable, Hashable { var id: String { leagueKey + "#" + at
     var team: String? = nil
     var teamLogo: URL? = nil
     var shirt: String? = nil
-    var position: String? = nil }
+    var position: String? = nil
+    /// b35 (owner: "outside one photo, inside another"): the page keeps the tapped row's photo as its header picture
+    /// (other sources only behind it, if that one fails to load).
+    var keepPhoto: Bool = false }
 
 struct StatTable: Hashable { var labels: [String]; var rows: [(String, [String])]
     static func == (a: Self, b: Self) -> Bool { a.labels == b.labels && a.rows.map(\.0) == b.rows.map(\.0) }

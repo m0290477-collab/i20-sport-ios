@@ -331,6 +331,11 @@ struct PlayerPageView: View {
     // MARK: hero
 
     private var name: String { fm?.name ?? espn?.name ?? ref.name }
+    /// b35: the tapped row's photo first when it asked to be kept (same picture outside and inside).
+    private var heroPhotos: [URL] {
+        guard ref.keepPhoto, let p = ref.photo else { return photoURLs }
+        return [p] + photoURLs.filter { $0 != p }
+    }
 
     private var hero: some View {
         // Item 8: until the data lands the header uses what the tapped row knew (club, crest, shirt, position).
@@ -369,7 +374,7 @@ struct PlayerPageView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                CachedImage(urls: photoURLs, contentMode: .fill, fillAlignment: .top, maxPixel: 400) { Color.clear }.plainFraming()   // b29: 131 pt × 3, resized (was the full 600 px PNG)
+                CachedImage(urls: heroPhotos, contentMode: .fill, fillAlignment: .top, maxPixel: 400) { Color.clear }.plainFraming()   // b29: 131 pt × 3, resized (was the full 600 px PNG)
                     .frame(width: photoW, height: photoH)
                     .clipped()
                     .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.62), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))

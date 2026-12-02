@@ -28,15 +28,28 @@ struct TrophyPhoto: View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         ZStack {
             shape.fill(LinearGradient(colors: [Color.white.opacity(0.09), AwardsLook.gold.opacity(0.06)], startPoint: .top, endPoint: .bottom))
+            // b35 (owner: blank dark squares): the neutral champagne trophy until (and unless) the real photo draws.
             if let url {
-                CachedImage(url, contentMode: .fit, maxPixel: side > 120 ? 900 : 300) { Color.clear }
+                CachedImage(url, contentMode: .fit, maxPixel: side > 120 ? 600 : 180) { TrophyGlyph(side: side) }
                     .padding(side * 0.06)
+            } else {
+                TrophyGlyph(side: side)
             }
         }
         .frame(width: side, height: side)
         .clipShape(shape)
         .overlay(shape.strokeBorder(AwardsLook.rim, lineWidth: 1))
         .accessibilityHidden(true)
+    }
+}
+
+/// The neutral trophy mark (champagne, no award's real design).
+struct TrophyGlyph: View {
+    let side: CGFloat
+    var body: some View {
+        Image(systemName: "trophy.fill").font(.system(size: side * 0.42, weight: .regular))
+            .foregroundStyle(AwardsLook.gold.opacity(0.55))
+            .frame(width: side, height: side)
     }
 }
 
@@ -50,7 +63,7 @@ struct AwardsHomeView: View {
             VStack(alignment: .leading, spacing: 14.5) {
                 MainTitle(title: L.s("Awards"), glyph: "trophy", tint: AwardsLook.gold, subtitle: L.s("Every year's winners · football"))
                 if !store.years.isEmpty { AwardsYearChips(years: store.years, selected: $year) }
-                AwardsYearBody(year: year, wins: year.flatMap { store.byYear[$0] }, loading: loading, failed: store.failed,
+                AwardsYearBody(year: year, wins: year.flatMap { y in store.byYear[y]?.filter { $0.year == y } }, loading: loading, failed: store.failed,
                                retry: { Task { await start() } })
                 Text(L.s("Sources: Wikipedia and Wikidata. Photos: Wikimedia Commons, free licences."))
                     .font(.system(size: TypeScale.snap(11.5), weight: .medium)).foregroundStyle(DS.slate)
@@ -64,12 +77,16 @@ struct AwardsHomeView: View {
     }
 
     private func start() async {
+        // b35 (owner: no year chip selected and a wrong year flashed): the saved index picks this year's chip at once.
+        store.indexFromDisk()
+        if year == nil { year = store.preferredYear }
         await store.loadIndex()
+        if let y = year, !store.years.contains(y) { year = nil }
         if year == nil {
             #if DEBUG
             if let y = UserDefaults.standard.string(forKey: "awardsyear").flatMap(Int.init), store.years.contains(y) { year = y; return }
             #endif
-            year = store.years.first
+            year = store.preferredYear
         }
     }
 
@@ -78,10 +95,8 @@ struct AwardsHomeView: View {
         loading = store.byYear[y] == nil
         await store.load(year: y)
         loading = false
-        // neighbours ahead, so the next chip opens at once
-        if let i = store.years.firstIndex(of: y), i + 1 < store.years.count, store.byYear[store.years[i + 1]] == nil {
-            await store.load(year: store.years[i + 1])
-        }
+        // neighbours ahead (both sides), so the next chip opens at once
+        await store.prefetch(around: y)
     }
 }
 

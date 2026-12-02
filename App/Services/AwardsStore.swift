@@ -36,11 +36,16 @@ struct AwardPlayer: Hashable, Sendable {
         if let p = photo { u.append(p) }
         return u
     }
-    /// The player's page by source id (ESPN), or nil: no id, no link.
-    var ref: PlayerRef? {
+    /// The player's page by source id (ESPN), or nil: no id, no link. b35: the photo and club the row showed go with
+    /// it, so the page's header is drawn in its first frame with the same picture.
+    func ref(photo shown: URL?, club: String?) -> PlayerRef? {
         guard let e = espn, !e.isEmpty else { return nil }
-        return PlayerRef(leagueKey: "soccer/all", athleteId: e, name: name.m["en"] ?? name.text, photo: photo)
+        return PlayerRef(leagueKey: "soccer/all", athleteId: e, name: name.m["en"] ?? name.text, photo: shown ?? photo,
+                         team: club, keepPhoto: shown != nil)
     }
+    var ref: PlayerRef? { ref(photo: nil, club: nil) }
+    /// b35 (owner: one photo per player): ESPN's headshot URL for this id (what the player page resolves from).
+    var espnHeadshot: URL? { espn.flatMap { URL(string: "https://a.espncdn.com/i/headshots/soccer/players/full/\($0).png") } }
 }
 
 struct AwardClub: Hashable, Sendable {
@@ -80,8 +85,13 @@ final class AwardsStore {
     @ObservationIgnored private var byPlayer: [String: [AwardWin]] = [:]
     @ObservationIgnored private var indexAt: Date?
 
+    /// b35 (owner: a wrong year flashed first): the cache folder is versioned ("awards2"); answers saved by older
+    /// builds are never shown, and the old folder is removed.
     private let dir: URL? = {
-        let d = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.appendingPathComponent("awards", isDirectory: true)
+        if let old = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.appendingPathComponent("awards", isDirectory: true) {
+            try? FileManager.default.removeItem(at: old)
+        }
+        let d = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.appendingPathComponent("awards2", isDirectory: true)
         if let d { try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true) }
         return d
     }()
@@ -91,8 +101,17 @@ final class AwardsStore {
 
     // MARK: index
 
+    /// The saved index, read synchronously (the page picks its year chip in its first frame).
+    func indexFromDisk() { if years.isEmpty, let j = disk("index") { applyIndex(j) } }
+
+    /// The year the page opens on: this calendar year when it has awards, else the newest year listed.
+    var preferredYear: Int? {
+        let now = Calendar.current.component(.year, from: Date())
+        return years.contains(now) ? now : years.first
+    }
+
     func loadIndex() async {
-        if years.isEmpty, let j = disk("index") { applyIndex(j) }
+        indexFromDisk()
         if let at = indexAt, Date().timeIntervalSince(at) < 6 * 3600, !years.isEmpty { return }
         if let j = await RelayClient.shared.get("awards/index", [:], timeout: 12), j["years"].exists {
             applyIndex(j); save("index", j); indexAt = Date(); failed = false
@@ -113,16 +132,44 @@ final class AwardsStore {
 
     // MARK: a year
 
+    @ObservationIgnored private var yearAt: [Int: Date] = [:]
+    @ObservationIgnored private var yearInFlight: Set<Int> = []
+
+    /// A year's rows: the saved answer at once, the relay's behind it (at most every 6 h per year). Only rows that
+    /// belong to that year are kept (b35: a year never shows another year's winners).
     func load(year: Int) async {
-        if byYear[year] == nil, let j = disk("y\(year)") { byYear[year] = wins(j["rows"].array, year: year) }
-        if let j = await RelayClient.shared.get("awards/year", ["y": String(year)], timeout: 12), j["rows"].exists {
-            byYear[year] = wins(j["rows"].array, year: year); save("y\(year)", j)
+        if byYear[year] == nil, let j = disk("y\(year)"), j["year"].int == year { setYear(year, wins(j["rows"].array, year: year)) }
+        if let at = yearAt[year], Date().timeIntervalSince(at) < 6 * 3600 { return }
+        guard !yearInFlight.contains(year) else { return }
+        yearInFlight.insert(year); defer { yearInFlight.remove(year) }
+        if let j = await RelayClient.shared.get("awards/year", ["y": String(year)], timeout: 12), j["rows"].exists, (j["year"].int ?? year) == year {
+            setYear(year, wins(j["rows"].array, year: year)); save("y\(year)", j); yearAt[year] = Date()
         }
+    }
+
+    /// Writes only a changed list (an unchanged refetch re-renders nothing).
+    private func setYear(_ y: Int, _ w: [AwardWin]) { if byYear[y] != w { byYear[y] = w } }
+
+    /// The years either side of `year`, read in the background (a chip tap then shows its list at once).
+    func prefetch(around year: Int) async {
+        guard let i = years.firstIndex(of: year) else { return }
+        for j in [i + 1, i - 1] where years.indices.contains(j) {
+            if Task.isCancelled { return }
+            if byYear[years[j]] == nil { await load(year: years[j]) }
+        }
+    }
+
+    /// A row's season ("2015–16") must start in the year or the one before it.
+    private static func seasonFits(_ s: String?, _ y: Int) -> Bool {
+        guard let s, s.count >= 4, let start = Int(s.prefix(4)) else { return true }
+        return start == y || start == y - 1
     }
 
     private func wins(_ rows: [J], year: Int?) -> [AwardWin] {
         rows.compactMap { r in
             guard let aid = r["a"].string, let meta = awards[aid], let p = Self.player(r["player"]) else { return nil }
+            if let y = year, let ry = r["year"].int, ry != y { return nil }
+            if let y = year, !Self.seasonFits(r["season"].string, y) { return nil }
             let y = year ?? r["year"].int ?? 0
             return AwardWin(award: meta, year: y, season: r["season"].string, player: p,
                             clubs: r["clubs"].array.compactMap(Self.club), nation: Self.nation(r["nation"]))
