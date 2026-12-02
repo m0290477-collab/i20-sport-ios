@@ -1375,10 +1375,11 @@ struct GameDetailView: View {
     @ViewBuilder
     private var content: some View {
         switch tab {
-        case .preview:
+        case .preview: AnyView(Group {
             PreviewTab(game: g, mc: mc, detail: detail, gaveUp: gaveUp, homeColor: homeColor, awayColor: awayColor, offline: store.isOffline).equatable()
-        case .facts: factsTab
-        case .h2h:
+            })
+        case .facts: AnyView(factsTab)
+        case .h2h: AnyView(Group {
             LazyVStack(spacing: 12.5) {   // build 17: cards build as they scroll in (tab switch)
                 if g.state == .pre { KeyAngleCard(game: g, mc: mc, detail: detail) }
                 // nba-gaps: the season-series line, on the H2H tab where it belongs (US sports).
@@ -1392,7 +1393,8 @@ struct GameDetailView: View {
                 if mc == nil, let d = detail, !HeadToHeadCard.hasContent(d), g.state == .pre { FirstMeetingCard(game: g) }
                 if g.sport == .soccer { TeamCompareCard(game: g, homeColor: homeColor, awayColor: awayColor) }
             }
-        case .stats:
+            })
+        case .stats: AnyView(Group {
             LazyVStack(spacing: 12.5) {   // build 17: cards build as they scroll in (tab switch)
                 // Build 19: US sports open on Stats — official highlights first for a finished game.
                 // Build 21: live too, with the "coming soon" slot until the upload is out.
@@ -1411,6 +1413,7 @@ struct GameDetailView: View {
                     let ties = detail?.winProbPoints.flatMap { pts in pts.count == wp.count ? pts.map(\.tie) : nil }
                     WinProbLine(game: g, values: wp, awayColor: awayColor, homeColor: homeColor, tieValues: ties).equatable()
                 }
+                AnyView(Group {
                 if let m = mc, !hidden, !m.topStats.isEmpty {
                     if !m.periodStats.isEmpty {
                         Segmented(items: [0, 1, 2], selection: $mcPeriod) { p in p == 1 ? L.s("1st half") : p == 2 ? L.s("2nd half") : L.s("Full match") }
@@ -1443,6 +1446,7 @@ struct GameDetailView: View {
                         if g.leagueKey == "baseball/mlb" { MLBExtrasSection(game: g) }
                     }
                 }
+                })
                 if let i = mc?.info { MatchInfoCard(info: i, weather: mc?.weather, broadcast: g.broadcast, officials: mc?.officials ?? []) }
                 // nba-gaps: the shot chart from the plays' own coordinates (basketball, once the game starts).
                 if g.sport == .basketball, g.state != .pre, !hidden, let d = detail {
@@ -1461,8 +1465,9 @@ struct GameDetailView: View {
                 if g.sport != .soccer { NewsCard(leagueKey: g.leagueKey, names: [g.home?.name, g.away?.name].compactMap { $0 }) }
             }
             .highlightsPoll(g)   // b25: videos asked for even while no card shows
-        case .plays: PlaysTab(game: g, plays: detail?.plays ?? [], detail: detail, awayColor: awayColor, homeColor: homeColor, hidden: hidden, names: detail?.athleteNames)
-        case .lineup:
+            })
+        case .plays: AnyView(PlaysTab(game: g, plays: detail?.plays ?? [], detail: detail, awayColor: awayColor, homeColor: homeColor, hidden: hidden, names: detail?.athleteNames))
+        case .lineup: AnyView(Group {
             if g.sport == .baseball {
                 BattingOrderView(game: g, orders: detail?.battingOrders ?? [])
             } else if g.sport == .rugby || g.sport == .rugbyLeague {
@@ -1472,19 +1477,22 @@ struct GameDetailView: View {
             } else {
                 LineupTab(game: g, lineups: detail?.lineups ?? [], awayColor: awayColor, homeColor: homeColor)
             }
-        case .box:
+            })
+        case .box: AnyView(Group {
             if g.leagueKey == "racing/f1", let t = detail?.boxScore.first {
                 QualifyingCard(table: t)
             } else {
                 BoxScoreTab(game: g, tables: detail?.boxScore ?? [])
             }
-        case .table:
+            })
+        case .table: AnyView(Group {
             StandingsSection(leagueKey: g.leagueKey, highlight: Set(g.competitors.map(\.id)),
                              tables: (detail?.standings.isEmpty == false) ? detail?.standings : nil, pushTeams: true,
                              teamColors: [g.home?.id ?? "-": homeColor, g.away?.id ?? "--": awayColor])
-        case .series: SeriesTab(game: g, detail: detail)
-        case .results: ResultsTab(game: g, hidden: hidden)
-        case .highlights:
+            })
+        case .series: AnyView(SeriesTab(game: g, detail: detail))
+        case .results: AnyView(ResultsTab(game: g, hidden: hidden))
+        case .highlights: AnyView(Group {
             LazyVStack(spacing: 12.5) {
                 if hidden { EmptyCard(title: L.s("Scores are hidden"), subtitle: L.s("Tap the score to reveal it first.")).card() }
                 else {
@@ -1493,16 +1501,19 @@ struct GameDetailView: View {
                     if let v = detail?.videos, !v.isEmpty { ESPNClipsCard(game: g, clips: v) }
                 }
             }
-        case .news:
+            })
+        case .news: AnyView(Group {
             LazyVStack(spacing: 12.5) {
                 // nba-gaps: the game's own recap leads the News tab once the game is over.
                 if g.state == .post, let r = detail?.recap { RecapCard(recap: r) }
                 NewsCard(leagueKey: g.leagueKey, names: [g.home?.name, g.away?.name].compactMap { $0 }, limit: 15,
                          emptyText: L.s("No news about this game yet"))
             }
-        case .tracker:
+            })
+        case .tracker: AnyView(Group {
             if hidden { EmptyCard(title: L.s("Scores are hidden"), subtitle: L.s("Tap the score to reveal it first.")).card() }
             else { PitchTrackerCard(game: g, mc: mc, homeColor: homeColor, awayColor: awayColor) }
+            })
         }
     }
 }
