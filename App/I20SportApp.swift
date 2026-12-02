@@ -87,6 +87,7 @@ struct I20SportApp: App {
             if p == .background { BackgroundRefresh.schedule(); RelayClient.shared.disconnect(); LaunchGate.shared.didEnterBackground() }
             if p == .active {
                 RelayClient.shared.connect(store: store); LaunchGate.shared.didBecomeActive(store: store); MatchStory.checkModel()
+                store.refreshOnResume()
                 // Build 18: new signings (NEW badges), after the first frames; at most every 15 min unless the relay pushes.
                 Task(priority: .utility) { @MainActor in try? await Task.sleep(for: .seconds(2)); await Signings.shared.load() }
             }

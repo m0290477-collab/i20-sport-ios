@@ -608,6 +608,7 @@ final class DataStore {
     /// Call from a view's `.task`. Lists poll every ~5 s while something is live, ~60 s otherwise,
     /// only for what is on screen, and never in the background.
     func pollLive(leagues: [String]) async {
+        pollLeagues = leagues
         while !Task.isCancelled {
             // b25c: a night game still live on yesterday's list (Home's featured card) is polled too.
             let liveY = leagues.filter { games($0, .yesterday).contains(where: \.isLive) }
@@ -649,6 +650,24 @@ final class DataStore {
         x.game.fetchedAt = nil; y.game.fetchedAt = nil
         if x.game.sport == .soccer { x.game.clockSeconds = nil; y.game.clockSeconds = nil }
         return x == y
+    }
+
+    /// Build 34 (owner: live scores stuck after reopening the app until you tap in): the leagues the visible list polls.
+    @ObservationIgnored var pollLeagues: [String] = []
+    @ObservationIgnored private var resumeTask: Task<Void, Never>?
+
+    /// Back in the foreground: the list's live games reload at once instead of waiting out the poll's sleep
+    /// (the relay stream was closed in the background, so pushes made meanwhile were missed).
+    func refreshOnResume() {
+        let leagues = pollLeagues
+        guard !leagues.isEmpty else { return }
+        resumeTask?.cancel()
+        resumeTask = Task { @MainActor in
+            let live = leagues.filter { games($0, .today).contains(where: \.isLive) || games($0, .today).contains { $0.state == .pre && $0.date < Date() } }
+            let liveY = leagues.filter { games($0, .yesterday).contains(where: \.isLive) }
+            if !live.isEmpty { await loadViews(leagues: live, day: .today, force: true) }
+            if !liveY.isEmpty { await loadViews(leagues: liveY, day: .yesterday, force: true) }
+        }
     }
 
     /// Parks a poll loop while the app is in the background (no timers, no network, no CPU).
