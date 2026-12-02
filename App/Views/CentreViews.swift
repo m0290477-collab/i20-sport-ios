@@ -205,6 +205,7 @@ struct TeamOverviewCards: View {
     var teamLogo: URL? = nil
     var colorHex: String? = nil
     @State private var coach: TeamCoachStore.Coach?
+    @State private var gaveUp = false
     @Environment(DataStore.self) private var store
     @Environment(Router.self) private var router
     private var c: TeamCentre? { CentreStore.shared.team(leagueKey, teamName) }
@@ -219,11 +220,17 @@ struct TeamOverviewCards: View {
                 news(c)
                 if let n = c.topScorerName, let goals = c.topScorerGoals, goals > 0 { topScorer(n, id: c.topScorerId, goals: goals, assists: c.topScorerAssists ?? 0) }
                 // b34 (owner: no repeats): honours live in the Trophies tab only.
-            } else if CentreStore.supports(leagueKey) {
+            } else if CentreStore.supports(leagueKey), !gaveUp {
+                // b37 (owner recording 00:31, Monterrey): a skeleton at most ~6 s; no answer (the source has no
+                // centre for this club) leaves nothing, never a grey card that never fills.
                 SkeletonCard(lines: 3)
             }
         }
         .task { await CentreStore.shared.loadTeam(leagueKey, name: teamName) }
+        .task {
+            try? await Task.sleep(for: .seconds(6))
+            if !Task.isCancelled, c == nil { gaveUp = true }
+        }
         // Build 30 (speed): the Overview's top scorer and injured / suspended players are read ahead like the squad
         // (bounded, one at a time, after the tab settles, cancelled when the Overview leaves), so a tap opens with content.
         .task(id: c?.fmTeamId ?? "") {

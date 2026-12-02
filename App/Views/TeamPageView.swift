@@ -17,12 +17,9 @@ struct TeamPageView: View {
     @Environment(\.openURL) private var openURL
     /// Build 20: Results / Schedule competition filter (nil = all competitions).
     @State private var compFilter: String?
-    /// Build 20: the tab bar has reached the top (pinned): the back button moves into it.
-    @State private var pinned = false
-    @State private var barHidden = false
     @State private var headerH: CGFloat = 300
-    /// b36: the header has scrolled far enough that the streak chips would pass under the back button.
-    @State private var chipsAway = false
+    /// b37 (owner recording 00:31): the page's scroll offset for the shared collapsing top bar (read only by the bar).
+    @State private var track = ScrollTrack()
 
     enum TeamSection: Hashable {
         case overview, stats, transfers, schedule, results, roster, news, videos, trophies
@@ -226,31 +223,21 @@ struct TeamPageView: View {
                 // for the whole animation). The tab bar's underline still slides.
                 .transaction(value: section) { $0.animation = nil }
                 } header: {
-                    // Build 20 (owner 10:59): the tab bar pins under the status bar; once pinned it carries the back
-                    // button (the page is left only by that button — no swipe-back here).
-                    HStack(spacing: 7) {
-                        if pinned {
-                            CircleIconButton(systemImage: "chevron.backward", size: 34) { dismiss() }
-                                .padding(.leading, 10.5)
-                                .transition(.opacity.combined(with: .scale(scale: 0.8)))
-                        }
-                        PillTabs(items: sections, selection: $section) { $0.title }
-                    }
-                    .padding(.vertical, 4.5)
-                    .pinnedTopBarSolid()
-                    .animation(DS.Motion.move, value: pinned)
-                    // Build 24 (owner IMG_9038): flush under the status bar, out of the way while reading down.
-                    .offset(y: pinned && barHidden ? -64 : 0)
-                    .opacity(pinned && barHidden ? 0 : 1)
-                    .animation(.easeOut(duration: 0.2), value: barHidden)
+                    // b37 (owner recording 00:31): the tab strip pins directly under the collapsing top bar (which
+                    // carries the back button) and never hides or moves under the status bar — no toggles.
+                    PillTabs(items: sections, selection: $section) { $0.title }
+                        .padding(.vertical, 4.5)
+                        .pinnedTopBarSolid()
                 }
             }
             .padding(.bottom, 36)
         }
-        .onScrollGeometryChange(for: Bool.self) { g in g.contentOffset.y + g.contentInsets.top > headerH - 4 } action: { _, v in if pinned != v { pinned = v } }
-        .onScrollGeometryChange(for: Bool.self) { g in g.contentOffset.y + g.contentInsets.top > max(60, headerH - 165) } action: { _, v in if chipsAway != v { chipsAway = v } }
-        .modifier(HideOnScrollDown(hidden: $barHidden, active: pinned))
-        .overlay(alignment: .top) { StatusBarShield(on: pinned) }
+        .tracksScroll(track)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            CollapsingTopBar(track: track, title: page?.team.displayName ?? seed?.displayName ?? "",
+                             crest: page?.team.logoURL ?? seed?.logoURL, crestFallback: page?.team.abbreviation ?? seed?.abbreviation ?? "",
+                             start: 95, length: 50) { dismiss() }
+        }
         // Build 20 (owner): swipe left / right on the page switches the tabs (the underline follows).
         .gesture(HSwipe { dir in
             guard let i = sections.firstIndex(of: section) else { return }
@@ -281,12 +268,6 @@ struct TeamPageView: View {
         #endif
         .background(ScreenBackground(tint: color))
         .toolbar(.hidden, for: .navigationBar)
-        .overlay(alignment: .topLeading) {
-            if !pinned {
-                CircleIconButton(systemImage: "chevron.backward", size: 39.5) { dismiss() }
-                    .padding(.leading, 12.5).padding(.top, 5.5)
-            }
-        }
         .onAppear { PerfNav.appeared("team"); if page != nil || seed != nil { PerfNav.content("team") } }
         .onChange(of: page?.team.id) { _, v in if v != nil { PerfNav.content("team") } }
         #if DEBUG
@@ -407,7 +388,6 @@ struct TeamPageView: View {
     private var header: some View {
         VStack(spacing: 9) {
             TeamLogo(url: page?.team.logoURL ?? seed?.logoURL, size: 75.5, fallbackText: page?.team.abbreviation ?? seed?.abbreviation ?? "")
-                .padding(.top, 36)
             Text(page?.team.displayName ?? seed?.displayName ?? " ").font(.rounded(28, .bold)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8)
             Text(summaryLine).font(.rounded(15, .medium)).foregroundStyle(.white.opacity(0.75)).lineLimit(1).minimumScaleFactor(0.8)
             // Build 14 (owner item 3): the team's runs ("Unbeaten in 7", "Won 3 in a row").
@@ -415,7 +395,8 @@ struct TeamPageView: View {
             // a tab switch redrew the header and re-ran the whole season's streak scan), and they fade out before
             // they scroll under the back button.
             if let p = page {
-                TeamStreakSlot(teamId: ref.teamId, schedule: p.schedule, sport: p.schedule.first?.sport ?? .soccer, hidden: chipsAway)
+                TeamStreakSlot(teamId: ref.teamId, schedule: p.schedule, sport: p.schedule.first?.sport ?? .soccer, hidden: false)
+                    .fadesBeforeTopBar(track)
             }
             HStack(spacing: 9) {
                 if let t = page?.team {
@@ -463,6 +444,8 @@ struct TeamPageView: View {
                 .accessibilityLabel(L.s("Add fixtures to Calendar")) }
             }
             .buttonStyle(.plain)
+            // b37: the action row fades out before it reaches the top bar — never drawn under the island.
+            .fadesBeforeTopBar(track)
             if let n = calendarNote { Text(n).font(.rounded(12, .regular)).foregroundStyle(Theme.secondary) }
         }
         .padding(.top, 9)

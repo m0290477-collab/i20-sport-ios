@@ -323,7 +323,7 @@ struct PlayerPageView: View {
         .scrollIndicators(.hidden)
         .modifier(DebugScrollY())
         .background(ScreenBackground(tint: tint).ignoresSafeArea())
-        .pageChrome()
+        .pageChrome(title: name)   // b37: shared collapsing top bar, the player name fades in
         .onAppear { appearedAt = Date(); PerfNav.appeared("player"); if loaded { PerfNav.content("player") } }
         .onChange(of: loaded) { _, v in if v { PerfNav.content("player") } }
         #if DEBUG

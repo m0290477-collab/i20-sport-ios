@@ -461,32 +461,29 @@ struct BasesView: View {
 }
 
 /// Hides the default navigation bar and adds a round back / close button instead.
+/// b37 (owner recording 00:31: "the bar is messed up everywhere"): the shared CollapsingTopBar — the back button
+/// always in the same place below the status bar, a backdrop (and the small title, when given) fading in with the
+/// scroll offset. No hide-on-scroll toggle, nothing drawn under the island.
 struct PageChrome: ViewModifier {
     @Environment(\.dismiss) private var dismiss
     var icon: String = "chevron.backward"
-    @State private var scrolled = false
-    @State private var hidden = false
+    var title: String = ""
+    var crest: URL? = nil
+    @State private var track = ScrollTrack()
     func body(content: Content) -> some View {
         content
             .toolbar(.hidden, for: .navigationBar)
-            // Build 24 (owner IMG_9038): nothing scrolls visibly under the status bar.
-            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 8 } action: { _, v in if scrolled != v { scrolled = v } }
-            // Build 24: the floating back button steps aside while reading down and returns on any scroll up.
-            .modifier(HideOnScrollDown(hidden: $hidden, active: scrolled))
-            .overlay(alignment: .top) { StatusBarShield(on: scrolled) }
-            .overlay(alignment: .topLeading) {
-                CircleIconButton(systemImage: icon, size: 39.5) { dismiss() }
-                    .padding(.leading, 12.5).padding(.top, 5.5)
-                    .offset(y: hidden ? -70 : 0)
-                    .opacity(hidden ? 0 : 1)
-                    .animation(.easeOut(duration: 0.2), value: hidden)
-                    .accessibilityLabel(L.s("Back"))
+            .tracksScroll(track)
+            .overlay(alignment: .top) {
+                CollapsingTopBar(track: track, icon: icon, title: title, crest: crest, start: title.isEmpty ? 0 : 60, length: 44) { dismiss() }
             }
     }
 }
 
 extension View {
-    func pageChrome(icon: String = "chevron.backward") -> some View { modifier(PageChrome(icon: icon)) }
+    func pageChrome(icon: String = "chevron.backward", title: String = "", crest: URL? = nil) -> some View {
+        modifier(PageChrome(icon: icon, title: title, crest: crest))
+    }
 }
 
 /// A league's logo: the small dark variant, and while it loads (or if it never does) the league's initials on

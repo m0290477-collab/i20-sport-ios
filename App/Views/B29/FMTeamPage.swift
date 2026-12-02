@@ -56,7 +56,7 @@ struct FMTeamPage: View {
         }
         .scrollIndicators(.hidden)
         .background(ScreenBackground(tint: tint).ignoresSafeArea())
-        .pageChrome()
+        .pageChrome(title: ref.name, crest: ref.crest)   // b37: shared collapsing top bar
         .task { if j == nil { await load() } }
         .task(id: j != nil) {
             // Item 7: the squad's first players are read ahead while the page is on screen.

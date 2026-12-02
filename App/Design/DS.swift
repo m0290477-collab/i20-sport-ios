@@ -471,22 +471,10 @@ struct HideOnScrollDown: ViewModifier {
     private struct Geo: Equatable { var y: CGFloat; var toBottom: CGFloat }
     @State private var phase: ScrollPhase = .idle
     @State private var lastToggle = Date.distantPast
+    /// b37 (owner recording 00:31: bars jumping between states on every page): one behaviour everywhere — a pinned
+    /// bar stays pinned and never hides. The modifier stays so callers keep compiling; it only clears `hidden`.
     func body(content: Content) -> some View {
-        content
-            .onScrollPhaseChange { _, p in phase = p }
-            .onScrollGeometryChange(for: Geo.self) { g in
-                let y = g.contentOffset.y + g.contentInsets.top
-                let maxY = g.contentSize.height + g.contentInsets.top + g.contentInsets.bottom - g.containerSize.height
-                return Geo(y: y.rounded(), toBottom: (maxY - (g.contentOffset.y + g.contentInsets.top)).rounded())
-            } action: { old, new in
-                if !active || new.y < 40 { if hidden { hidden = false }; return }
-                guard phase == .interacting || phase == .decelerating else { return }
-                guard new.toBottom > 140, old.toBottom > 140 else { return }
-                guard Date().timeIntervalSince(lastToggle) > 0.45 else { return }
-                let d = new.y - old.y
-                if d > 7, !hidden { hidden = true; lastToggle = Date() }
-                else if d < -5, hidden { hidden = false; lastToggle = Date() }
-            }
+        content.onAppear { if hidden { hidden = false } }
     }
 }
 
