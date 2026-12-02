@@ -191,8 +191,12 @@ struct MatchDayCard: View {
                 switch g.state {
                 case .pre:
                     Text(GameText.time(g.date)).font(.num(26, .heavy)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.6)
-                    Ticking(every: g.date.timeIntervalSinceNow < 3600 ? 1 : 30) { tickDate in
-                        let p = KickoffCard.parts(to: g.date, now: tickDate)
+                    // b37 (owner IMG_9165: "11:24:27" frozen): the countdown shows seconds, so it ticks every second at any
+                    // distance from kick-off (was the 30 s shared clock when > 1 h away, chosen once per redraw). Its own
+                    // TimelineView around just this Text: the rest of the card never redraws, the system pauses it off
+                    // screen / in the background and recomputes from the wall clock on return. Every 5 s when hot / Low Power.
+                    TimelineView(.periodic(from: .now, by: Heat.constrained ? 5 : 1)) { ctx in
+                        let p = KickoffCard.parts(to: g.date, now: ctx.date)
                         Text(p.days.map { $0 + " " + p.clock } ?? p.clock).font(.num(15, .bold)).monospacedDigit().foregroundStyle(DS.champagne)
                             .lineLimit(1).minimumScaleFactor(0.6)
                     }

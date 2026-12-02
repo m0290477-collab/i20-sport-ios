@@ -44,19 +44,22 @@ final class Ticker {
             MainActor.assumeIsolated { Ticker.shared.stop() }
         })
         observers.append(nc.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated { if Ticker.shared.users > 0 { Ticker.shared.start() } }
+            MainActor.assumeIsolated { if Ticker.shared.users > 0 { Ticker.shared.now = Date(); Ticker.shared.slow = Date(); Ticker.shared.start() } }
         })
     }
 
     /// Build 14 (audit): the clock only runs while a ticking label is on screen.
-    @ObservationIgnored private(set) var users = 0
-    func retain() {
-        users += 1
-        if users == 1 { now = Date(); if UIApplication.shared.applicationState != .background { start() } }
+    /// b37 (owner IMG_9165, frozen countdown): one entry per label, so an extra onDisappear (pager / lazy stack
+    /// replaying appear-disappear out of order) can no longer count a visible label out and stop the clock.
+    @ObservationIgnored private var holders = Set<UUID>()
+    var users: Int { holders.count }
+    func retain(_ id: UUID) {
+        guard holders.insert(id).inserted else { return }
+        if holders.count == 1 { now = Date(); slow = Date(); if UIApplication.shared.applicationState != .background { start() } }
     }
-    func release() {
-        users = max(0, users - 1)
-        if users == 0 { stop() }
+    func release(_ id: UUID) {
+        guard holders.remove(id) != nil else { return }
+        if holders.isEmpty { stop() }
     }
 
     func start() {
@@ -82,10 +85,11 @@ final class Ticker {
 struct Ticking<Content: View>: View {
     var every: Double = 1
     @ViewBuilder var content: (Date) -> Content
+    @State private var token = UUID()
     var body: some View {
         content(every >= 30 ? Ticker.shared.slow : Ticker.shared.now)
-            .onAppear { Ticker.shared.retain() }
-            .onDisappear { Ticker.shared.release() }
+            .onAppear { Ticker.shared.retain(token) }
+            .onDisappear { Ticker.shared.release(token) }
     }
 }
 
