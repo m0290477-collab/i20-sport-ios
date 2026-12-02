@@ -270,12 +270,10 @@ struct TeamOverviewCards: View {
         return VStack(alignment: .leading, spacing: 10.5) {
             V2CardHeader(symbol: "chart.line.uptrend.xyaxis", tint: Theme.brand, title: L.s("Form & trends"), trailing: L.s("Last 10"))
             HStack(spacing: 4.5) {
-                ForEach(c.last10) { f in
+                // b37 (owner IMG_9170 rule): newest first like every form strip (last10 comes oldest first).
+                ForEach(Array(c.last10.reversed())) { f in
                     Button { Links.game(date: f.date, team: teamName, opponent: f.opponent, leagueKey: leagueKey, store: store, router: router) } label: {
-                        Text(L.s(f.result)).font(.rounded(13, .heavy)).foregroundStyle(.white)
-                            .frame(maxWidth: .infinity).frame(height: 27)
-                            .background(RoundedRectangle(cornerRadius: 7.5, style: .continuous)
-                                .fill(f.result == "W" ? Color(red: 0.13, green: 0.62, blue: 0.36) : f.result == "L" ? Color(red: 0.86, green: 0.24, blue: 0.22) : Color.white.opacity(0.25)))
+                        FormChip(result: f.result, size: 27, fill: true)
                     }
                     .buttonStyle(PressableRowStyle())
                     .accessibilityLabel(L.s(f.result) + " " + f.opponent)

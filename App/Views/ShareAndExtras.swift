@@ -190,12 +190,7 @@ struct HeadToHeadCard: View {
                             TeamLogo(url: c.logoURL, size: 19.5, fallbackText: c.abbreviation)
                             Text(c.abbreviation).font(.rounded(14, .bold)).frame(width: 37.5, alignment: .leading)
                             Spacer(minLength: 0)
-                            ForEach(Array(f.enumerated()), id: \.offset) { _, ch in
-                                Text(String(ch)).font(.rounded(12, .heavy)).frame(width: 21.5, height: 21.5)
-                                    .foregroundStyle(.white)
-                                    .background(RoundedRectangle(cornerRadius: 6.0, style: .continuous)
-                                        .fill(ch == "W" ? Color(red: 0.13, green: 0.62, blue: 0.36) : ch == "L" ? Color(red: 0.78, green: 0.22, blue: 0.22) : Color.white.opacity(0.22)))
-                            }
+                            FormStrip(results: f.map { String($0) }, size: 21.5)   // b37: shared chips (source order)
                         }
                     }
                 }

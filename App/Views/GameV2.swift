@@ -823,15 +823,8 @@ struct H2HV2: View {
             } else if let d = detail {
                 HeadToHeadCard(game: game, detail: d)
             }
-            if let f = mc?.form, f.count == 2, !f[0].isEmpty {
-                VStack(alignment: .leading, spacing: 10.5) {
-                    V2CardHeader(symbol: "flame.fill", tint: Color(red: 1, green: 0.62, blue: 0.2), title: L.s("Form going in"), trailing: L.s("Last 5, newest first"))
-                    formBlock(game.home, f[0])
-                    formBlock(game.away, f[1])
-                }
-                .environment(\.layoutDirection, .leftToRight)
-                .card()
-            }
+            // b37 (owner IMG_9170): newest first in strip and rows alike, own score first, fixed columns.
+            if let f = mc?.form, f.count == 2, !f[0].isEmpty { FormGoingInCard(game: game, form: f) }
         }
     }
     private var mcMeetings: MeetingsModel? {
@@ -844,44 +837,6 @@ struct H2HV2: View {
             Text(t).font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary).lineLimit(1)
         }
         .frame(maxWidth: .infinity)
-    }
-    /// Soccer gaps #14: the form chips, then the matches behind them (opponent, score, date).
-    private func formBlock(_ c: Competitor?, _ entries: [MCFormEntry]) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            formRow(c, entries.map(\.result))
-            ForEach(Array(entries.enumerated()), id: \.offset) { _, e in
-                HStack(spacing: 7.5) {
-                    Text(L.s(e.result)).font(.rounded(11, .heavy)).foregroundStyle(.white).frame(width: 21, height: 21)
-                        .background(RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .fill(e.result == "W" ? Color(red: 0.13, green: 0.62, blue: 0.36) : e.result == "L" ? Color(red: 0.86, green: 0.24, blue: 0.22) : Color.white.opacity(0.25)))
-                    Text(ClubName.short(e.opp, game: game)).font(.rounded(14, .semibold)).lineLimit(1).minimumScaleFactor(0.8)
-                    Text(e.home ? L.s("home") : L.s("away")).font(.rounded(11.5, .medium)).foregroundStyle(Theme.tertiary).lineLimit(1)
-                    Spacer(minLength: 4)
-                    Text(e.score.replacingOccurrences(of: " - ", with: "–")).font(.num(14, .bold)).monospacedDigit()
-                    Text(e.date.map { $0.formatted(.dateTime.month(.abbreviated).day().locale(L.language.locale)) } ?? "").font(.rounded(12, .medium)).foregroundStyle(Theme.tertiary).frame(width: 52, alignment: .trailing)
-                }
-            }
-        }
-    }
-    private func formRow(_ c: Competitor?, _ f: [String]) -> some View {
-        Group {
-            if let c {
-                NavigationLink(value: TeamRef(leagueKey: game.leagueKey, teamId: c.id)) { formRowBody(c, f).contentShape(Rectangle()) }
-                    .buttonStyle(PressableRowStyle())
-            } else { formRowBody(c, f) }
-        }
-    }
-    private func formRowBody(_ c: Competitor?, _ f: [String]) -> some View {
-        HStack(spacing: 7.5) {
-            TeamLogo(url: c?.logoURL, size: 21.5, fallbackText: c?.abbreviation ?? "")
-            Text(c?.displayShort ?? "").font(.rounded(16, .bold)).lineLimit(1).frame(width: 99, alignment: .leading)
-            Spacer(minLength: 0)
-            ForEach(Array(f.prefix(5).enumerated()), id: \.offset) { _, r in
-                Text(L.s(r)).font(.rounded(14, .heavy)).foregroundStyle(.white).frame(width: 28.5, height: 28.5)
-                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(r == "W" ? Color(red: 0.13, green: 0.62, blue: 0.36) : r == "L" ? Color(red: 0.86, green: 0.24, blue: 0.22) : Color.white.opacity(0.25)))
-            }
-        }
     }
 }
 

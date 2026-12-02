@@ -155,9 +155,7 @@ struct TeamCompareCard: View {
             .frame(height: 9)
             HStack(spacing: 3.5) {
                 ForEach(Array(t.last10.reversed().enumerated()), id: \.offset) { _, f in
-                    Text(L.s(f.result)).font(.rounded(11, .heavy)).foregroundStyle(.white)
-                        .frame(maxWidth: .infinity).frame(height: 19.5)
-                        .background(RoundedRectangle(cornerRadius: 5.5, style: .continuous).fill(f.result == "W" ? Color(red: 0.13, green: 0.62, blue: 0.36) : f.result == "L" ? Color(red: 0.86, green: 0.24, blue: 0.22) : Color.white.opacity(0.22)))
+                    FormChip(result: f.result, size: 19.5, fill: true)   // b37: shared chip, newest first
                 }
             }
         }
