@@ -2,7 +2,7 @@ import SwiftUI
 
 #if DEBUG
 /// Debug-only screen router used by the Codemagic "ios-screens" workflow.
-/// Launch with `-screen home|onboarding|league|nba|game|player|legends|legend|settings|customize`
+/// Launch with `-screen home|onboarding|league|nba|game|player|awards|awardsplayer|settings|customize`
 /// (optionally `-lang ar`) to land directly on a screen for an automated screenshot.
 @MainActor
 enum ScreenRouter {
@@ -114,7 +114,6 @@ enum ScreenRouter {
         case "intro":
             // `-intro <feature>` opens that feature's intro cards over its screen.
             switch UserDefaults.standard.string(forKey: "intro") ?? "" {
-            case "legends": router.section = .legends
             case "play": router.section = .play
             case "builder": router.tool = .builder
             default: break
@@ -128,14 +127,18 @@ enum ScreenRouter {
         case "myteams": router.page = .myTeams
         case "league": router.page = .league("soccer/eng.1")
         case "nba": router.page = .league("basketball/nba")
-        case "legends": router.section = .legends
-        case "legend": router.section = .legends; router.legendSheet = UserDefaults.standard.string(forKey: "legendshow") ?? "pele"
+        case "awards":
+            // b34: the Awards section (`-awardsyear 2018` opens that year).
+            router.go(.awards)
+        case "awardsplayer":
+            // b34: a football player's page by ESPN id (`-pespn 45843 -pname "Lionel Messi"`), scrolled to its Awards card.
+            router.playerSheet = PlayerRef(leagueKey: "soccer/all", athleteId: UserDefaults.standard.string(forKey: "pespn") ?? "45843",
+                                           name: UserDefaults.standard.string(forKey: "pname") ?? "Lionel Messi")
         case "play":
             if let n = UserDefaults.standard.string(forKey: "nick") { PredictStore.shared.nickname = n }
             router.section = .play
         case "leaguepage": router.page = .league(UserDefaults.standard.string(forKey: "league") ?? "soccer/esp.1")
         case "settings": router.showSettings = true
-        case "credits": router.showCredits = true
         case "menu": router.showMenu = true
         case "calendar":
             // Build 11: the header calendar drawer over Home.
@@ -164,12 +167,11 @@ enum ScreenRouter {
             } else {
                 router.playerSheet = PlayerRef(leagueKey: "basketball/nba", athleteId: "1966", name: "LeBron James")
             }
-        case "quiz": router.go(.quiz)
         case "myxi": router.go(.myXI)
         case "section":
-            // `-section predict|quiz|myXI|…` any main section by name.
+            // `-section predict|awards|myXI|…` any main section by name.
             let n = UserDefaults.standard.string(forKey: "section") ?? ""
-            let all: [MainSection] = [.home, .myTeams, .search, .legends, .play, .predict, .quiz, .myXI, .myPlayers,
+            let all: [MainSection] = [.home, .myTeams, .search, .awards, .play, .predict, .myXI, .myPlayers,
                                       .customize, .widgets, .alerts, .settings, .news]
             router.go(all.first { String(describing: $0) == n } ?? .home)
             // b25c speed table: `-openarticle YES` opens the first headline of the News screen in the in-app browser.

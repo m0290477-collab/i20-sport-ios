@@ -29,7 +29,7 @@ enum DS {
     static let coralText = Color(hex: "FF8A80")  // minute text in pills
 
     // Accents
-    static let champagne = Color(hex: "E9CF95")  // Legends, awards, followed star
+    static let champagne = Color(hex: "E9CF95")  // Awards, followed star
     static let sky = Color(hex: "7CC4FF")        // info, away data
     static let amber = Color(hex: "FFCF4A")      // yellow card
     static let lilac = Color(hex: "B8A9FF")      // Moments, Play
@@ -65,7 +65,7 @@ extension Font {
     static func num(_ size: CGFloat, _ weight: Font.Weight = .semibold) -> Font {
         .system(size: TypeScale.snap(size) * DS.k, weight: (weight == .black || weight == .heavy) ? .bold : weight, design: .rounded)
     }
-    /// Serif display, used only in Legends.
+    /// Serif display, used only in Awards (b34; was Legends).
     static func serif(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
         .system(size: TypeScale.snap(size) * DS.k, weight: weight, design: .serif)
     }
@@ -149,7 +149,7 @@ struct Glyph: View {
             .accessibilityHidden(true)
     }
     static let directional: Set<String> = ["back", "chev"]
-    static let hasOn: Set<String> = ["scores", "moments", "legends", "play", "star", "bell"]
+    static let hasOn: Set<String> = ["scores", "moments", "play", "star", "bell"]
 }
 
 /// A colour-coded match-event icon (goal, cards, sub, VAR …), drawn in its own colours.
@@ -221,7 +221,6 @@ enum GlyphMap {
         case "line.3.horizontal", "list.bullet": return ("leagues", false)
         case "house", "house.fill": return ("home", false)
         case "trophy", "trophy.fill", "medal.fill": return ("trophy", false)
-        case "crown.fill": return ("legends", false)
         case "flame", "flame.fill": return ("flame", false)
         case "heart", "heart.fill": return ("heart", false)
         case "eye": return ("eye", false)
@@ -255,7 +254,6 @@ enum GlyphMap {
         case "moon.fill": return ("theme", false)
         case "arrow.counterclockwise", "clock.arrow.circlepath": return ("replay", false)
         case "bolt.fill": return ("bolt", false)
-        case "questionmark.bubble": return ("quiz", false)
         case "person.badge.plus": return ("follow", false)
         case "person.crop.circle.badge.checkmark", "person.fill.checkmark": return ("following", false)
         case "platter.filled.top.iphone", "rectangle.inset.filled", "iphone.radiowaves.left.and.right": return ("pin", false)

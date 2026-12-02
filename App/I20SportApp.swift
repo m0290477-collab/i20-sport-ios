@@ -7,7 +7,6 @@ struct I20SportApp: App {
     @State private var store = DataStore.shared
     @State private var deepLink = DeepLink.shared
     @State private var router = Router()
-    @State private var legends = LegendsStore.shared
     @Environment(\.scenePhase) private var phase
 
     init() {
@@ -31,7 +30,6 @@ struct I20SportApp: App {
             }
                 .environment(store)
                 .environment(router)
-                .environment(legends)
                 .environment(\.locale, store.prefs.language.locale)
                 .environment(\.layoutDirection, store.prefs.language.layoutDirection)
                 .id(store.prefs.language)      // rebuild every string when the language changes
@@ -63,14 +61,7 @@ struct I20SportApp: App {
                     #endif
                     // Warm the image cache once a day: every league logo, then followed teams' crests.
                     ImageCache.prefetch(LeagueCatalog.all.compactMap(\.logoURL) + store.prefs.followedTeams.compactMap(\.logoURL).flatMap { TeamLogo.candidates($0) })
-                    // Build 12: Legends hero portraits (featured + the top of every sport) and their small faces from our
-                    // mirror, so the Hall of Fame never opens on letter placeholders.
                     MatchStory.checkModel()
-                    Task.detached(priority: .background) {
-                        // Featured hero portraits only, well after launch (never competes with first paint or the first game).
-                        try? await Task.sleep(for: .seconds(12))
-                        await LegendsStore.shared.prefetchPhotos(heroesOnly: true)
-                    }
                     MatchAlerts.refreshOnLaunch()
                     MatchDay.onLaunch(store: store)
                     // Build 17 (device: Home → followed player 1.56 s, /pp/player 1.4 s cold): followed players'

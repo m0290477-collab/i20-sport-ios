@@ -5,7 +5,7 @@ import SwiftUI
 // A glass panel that springs out of the header pill (top-right anchor) and only CONTROLS navigation. ~60% of the
 // screen wide, from under the header to near the bottom, 28-pt continuous corners, tinted by the current section's
 // colour. Header row: avatar initials · name, then Play (small, red dot when something is live), Settings, Edit.
-// Then ONE plain list: Search, Home, My Teams, Legends (a shortcut the user can remove / add back in Edit), News,
+// Then ONE plain list: Search, Home, My Teams, Awards (a shortcut the user can remove / add back in Edit), News,
 // then every league one per row (icon + name, small grey line such as "Offseason" or "Live · 1 game"). The current
 // section is a soft rounded pill. Tap outside or pick a row closes it with the reverse spring.
 
@@ -14,7 +14,7 @@ import SwiftUI
 @Observable
 final class MenuShortcuts {
     static let shared = MenuShortcuts()
-    static let all: [MainSection] = [.legends]
+    static let all: [MainSection] = [.awards]
     private static let key = "b20.menu.hiddenShortcuts"
     private(set) var hidden: Set<String> = Set(UserDefaults.standard.stringArray(forKey: MenuShortcuts.key) ?? [])
     static func id(_ s: MainSection) -> String { String(describing: s) }
@@ -60,7 +60,7 @@ struct C5Menu: View {
                 VStack(spacing: 0) {
                     row(.search, glyph: "search", title: L.s("Search"))
                     row(.home, glyph: "home", title: L.s("Home"), sub: homeLine, live: liveGames > 0)
-                    // Build 22: My Teams, Legends and News moved to the icon bar; the list is Search, Home, leagues.
+                    // Build 22: My Teams, Awards (b34, was Legends) and News moved to the icon bar; the list is Search, Home, leagues.
                     leagues
                 }
                 .padding(.bottom, 6)
@@ -93,13 +93,13 @@ struct C5Menu: View {
 
     private var liveGames: Int { store.prefs.homeLeagues.reduce(0) { $0 + status.live($1, store: store) } }
 
-    /// Build 22 (approved mock v4): one glass capsule bar, six monochrome SF Symbols — My Teams, Legends, News,
+    /// Build 22 (approved mock v4): one glass capsule bar, six monochrome SF Symbols — My Teams, Awards, News,
     /// Games, Settings, Edit. No i24 badge, no "Edit" text, no colours. Edit opens Customize (leagues & teams).
     private var top: some View {
         let playOn = router.main == .play || MainSection.playGames.contains(router.main)
         return MenuIconBar(items: [
             .init(id: "teams", symbol: "star.fill", label: L.s("My Teams"), selected: router.main == .myTeams) { router.go(.myTeams) },
-            .init(id: "legends", symbol: "medal", label: L.s("Legends"), selected: router.main == .legends) { router.go(.legends) },
+            .init(id: "awards", symbol: "trophy", label: L.s("Awards"), selected: router.main == .awards) { router.go(.awards) },   // b34: Awards replaces Legends
             .init(id: "news", symbol: "newspaper", label: L.s("News"), selected: router.main == .news) { router.go(.news) },
             .init(id: "games", symbol: "gamecontroller", label: L.pick(en: "Games", ar: "الألعاب", tr: "Oyunlar", fr: "Jeux", es: "Juegos"), selected: playOn) { router.go(.play) },
             .init(id: "settings", symbol: "gearshape.fill", label: L.s("Settings"), selected: router.main == .settings) { router.go(.settings) },

@@ -212,7 +212,7 @@ extension View {
     func pulseOnChange<V: Equatable>(_ v: V) -> some View { modifier(PulseOnChange(value: v)) }
 }
 
-/// One gold shimmer sweep across the view, once, when it first appears (Legends).
+/// One gold shimmer sweep across the view, once, when it first appears.
 struct GoldShimmerOnce: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var x: CGFloat = -1.2

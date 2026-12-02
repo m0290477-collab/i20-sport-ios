@@ -66,7 +66,7 @@ actor ImageCache {
         }
     }
 
-    /// Build 12: disk warm-up from our photo mirror at a size class (Legends portraits), utility priority, one at a time.
+    /// Build 12: disk warm-up from our photo mirror at a size class (large portraits), utility priority, one at a time.
     nonisolated static func warm(_ urls: [URL], maxPixel: Int) {
         guard !urls.isEmpty else { return }
         Task.detached(priority: .utility) {
@@ -93,7 +93,7 @@ actor ImageCache {
 
     init() {
         memory.countLimit = 400
-        memory.totalCostLimit = 96 * 1024 * 1024   // decoded bytes; crests/faces ≤480 px, legend portraits at display size × 3
+        memory.totalCostLimit = 96 * 1024 * 1024   // decoded bytes; crests/faces ≤480 px, large portraits at display size × 3
         dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("img", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let d = dir
@@ -159,7 +159,7 @@ actor ImageCache {
         guard s.hasPrefix("https://upload.wikimedia.org/") || s.hasPrefix("https://thumb.wikimedia.org/") else { return nil }
         var allowed = CharacterSet.alphanumerics; allowed.insert(charactersIn: "-._~")
         guard let q = s.addingPercentEncoding(withAllowedCharacters: allowed) else { return nil }
-        // Build 27 (owner: Legends / photos slow): a copy resized on the server to the bucket the view draws
+        // Build 27 (owner: photos slow): a copy resized on the server to the bucket the view draws
         // (w = 120…960 px, JPEG ~q78: Puskás cover 395 KB → 39 KB at 500 px); the relay falls back to its s / l copy.
         if let w = mirrorBucket(maxPixel) { return URL(string: RelayHost.base + "img?s=\(w > 500 ? "l" : "s")&w=\(w)&u=" + q) }
         return URL(string: RelayHost.base + "img?s=\(maxPixel > 600 ? "l" : "s")&u=" + q)
@@ -507,7 +507,7 @@ enum PerfImg {
     }
 }
 
-/// Build 29 (owner: Legends slow): the blurred backdrops behind small photos are rendered once, off the main thread,
+/// Build 29 (owner: photos slow): the blurred backdrops behind small photos are rendered once, off the main thread,
 /// from a ~96 px copy of the photo (blur + saturation baked in), and drawn as a plain image — no live full-frame
 /// `.blur` in the view tree while paging. The look matches the old live blur (same radius in points, same grade).
 enum Backdrop {

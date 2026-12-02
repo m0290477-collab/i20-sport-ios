@@ -7,7 +7,7 @@ import SwiftUI
 // it is opened, re-opened from the small "?" in that feature's header, and Settings → "Show tips again" resets all.
 
 enum FeatureTip: String, CaseIterable, Identifiable {
-    case legends, play, predict, quiz, builder, customize, matchDay, widgets, notifications, favourites
+    case play, predict, builder, customize, matchDay, widgets, notifications, favourites
     var id: String { rawValue }
 
     /// Bump a feature's version when its intro changes; it then shows once more.
@@ -17,19 +17,12 @@ enum FeatureTip: String, CaseIterable, Identifiable {
 
     var cards: [Card] {
         switch self {
-        case .legends: return [
-            .init(glyph: "legends", accents: ["trophy", "star"], tint: DS.champagne, title: L.s("1 · Browse the greatest of all time"), body: L.s("Legends from every sport, with their real numbers.")),
-            .init(glyph: "trophy", accents: ["stats", "timeline"], tint: DS.champagne, title: L.s("2 · Open a legend: career, trophies, records"), body: L.s("Every club, every title and the records they still hold.")),
-            .init(glyph: "quiz", accents: ["bolt", "star_on"], tint: DS.champagne, title: L.s("3 · Test yourself in the Quiz"), body: L.s("Four modes, a timer and a streak to beat.")) ]
         case .play: return [
             .init(glyph: "predict", accents: ["soccer", "star"], tint: DS.mint, title: L.s("1 · Predict the scores"), body: L.s("Exact score 3 points, right result 1. Just for fun, no money.")),
-            .init(glyph: "quiz", accents: ["builder", "transfer"], tint: DS.mint, title: L.s("2 · More games"), body: L.s("Legends Quiz and My XI are here too.")) ]
+            .init(glyph: "builder", accents: ["shirt", "transfer"], tint: DS.mint, title: L.s("2 · More games"), body: L.s("My XI is here too.")) ]
         case .predict: return [
             .init(glyph: "predict", accents: ["calendar", "soccer"], tint: DS.mint, title: L.s("1 · Pick a score before kick-off"), body: L.s("Predictions lock when the game starts.")),
             .init(glyph: "trophy", accents: ["star_on", "check"], tint: DS.mint, title: L.s("2 · Score points"), body: L.s("Exact score 3 points, right result 1. Just for fun, no money.")) ]
-        case .quiz: return [
-            .init(glyph: "quiz", accents: ["legends", "clock"], tint: DS.champagne, title: L.s("1 · Choose a mode"), body: L.s("Who am I, Higher or lower, True or false, Career path.")),
-            .init(glyph: "bolt", accents: ["star_on", "trophy"], tint: DS.champagne, title: L.s("2 · Beat the clock"), body: L.s("Fast answers score more. Keep your streak alive.")) ]
         case .builder: return [
             .init(glyph: "builder", accents: ["shirt", "lineup"], tint: DS.mint, title: L.s("1 · Pick a formation"), body: L.s("Tap a shape, then tap any spot on the pitch.")),
             .init(glyph: "search", accents: ["shirt", "soccer"], tint: DS.mint, title: L.s("2 · Choose any player"), body: L.s("Search by name or pick from a team's squad, with photos.")),

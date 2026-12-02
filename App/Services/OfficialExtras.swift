@@ -1,7 +1,7 @@
 import Foundation
 
 // Rest-gaps (Category B): the two official league feeds the app may read for free, fetched the
-// same way Legends already reads them (through the relay's upstream proxy, direct as a safety
+// same way the app's other free-data readers do (through the relay's upstream proxy, direct as a safety
 // net). NHL: gamecenter landing (three stars, goal replays), boxscore (goalie decisions, strength
 // splits) and the shift chart. MLB: the live feed (pitching decisions, weather, Statcast on the
 // latest pitches and batted balls, the defensive alignment, the official box notes). Everything

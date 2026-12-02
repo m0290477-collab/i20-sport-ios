@@ -18,10 +18,9 @@ struct Palette: Equatable {
 
     static let home = Palette(id: "home", glow: "0B7A4E", glow2: "0E5E43", base: "0B1512", accent: "4BE3A8")
     static let moments = Palette(id: "moments", glow: "7A2B2B", glow2: "4A2A6B", base: "150D10", accent: "FF8A80")
-    static let legends = Palette(id: "legends", glow: "6B5320", glow2: "3A2E14", base: "14110A", accent: "E9CF95")
+    static let awards = Palette(id: "awards", glow: "6B5320", glow2: "3A2E14", base: "14110A", accent: "E9CF95")
     static let play = Palette(id: "play", glow: "1F4E8C", glow2: "3B2D7A", base: "0A1020", accent: "7CC4FF")
     static let predict = Palette(id: "predict", glow: "4A3B9A", glow2: "2A2370", base: "0E0C1E", accent: "B8A9FF")
-    static let quiz = Palette(id: "quiz", glow: "7A6020", glow2: "4A3410", base: "15110A", accent: "FFCF4A")
     static let search = Palette(id: "search", glow: "1E4A5A", glow2: "0E3A3A", base: "0B1214", accent: "7CC4FF")
     static let neutral = Palette(id: "neutral", glow: "1C2A30", glow2: "16222A", base: "0C1013", accent: "4BE3A8")
 

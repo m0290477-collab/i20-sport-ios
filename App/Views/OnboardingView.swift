@@ -121,7 +121,7 @@ struct OnboardingView: View {
                         feature("bolt.fill", L.s("Real-time scores"), L.s("Live clock, scorers and stats in seconds."))
                         feature("rectangle.inset.filled", L.s("Lock Screen score"), L.s("Your games live on the Lock Screen."))
                         feature("eye.slash.fill", L.s("Spoiler mode"), L.s("Hide scores until you choose to see them."))
-                        feature("trophy.fill", L.s("Legends"), L.s("All-time greats, head-to-head, exact numbers."))
+                        feature("trophy.fill", L.s("Awards"), L.s("Every year's winners and each player's individual awards."))
                     }
                 }
                 .padding(.horizontal, 21.5)

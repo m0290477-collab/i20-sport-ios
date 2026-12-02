@@ -2,8 +2,8 @@ import SwiftUI
 
 // MARK: - Play hub (build 12)
 //
-// Owner (build 12): Predict, Quiz and My XI live INSIDE Play. One glass switch under the title swaps the game in
-// place (no new pages, no sheets). The menu row keeps four circles: Moments · Legends · Play · Transfers.
+// Owner (build 12): Predict and My XI live INSIDE Play (b34: the Legends Quiz left with Legends). One glass switch under the title swaps the game in
+// place (no new pages, no sheets).
 // Only the selection pill animates; the pane swaps instantly (no content cross-fade).
 
 struct PlayHubView: View {
@@ -19,7 +19,6 @@ struct PlayHubView: View {
             .padding(.horizontal, 14.5).padding(.bottom, 5.5)
             Group {
                 switch router.playGame {
-                case .quiz: LegendsQuizView()
                 case .myXI: LineupBuilderView()
                 default: PredictView()
                 }

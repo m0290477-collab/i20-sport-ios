@@ -11,7 +11,7 @@ struct PolicyView: View {
     static let privacyEn: [(String, String)] = [
         ("Who we are", "i24 Sports is a sports scores app for phones. This policy explains what the app and our own server handle, and what they never do."),
         ("No account", "You never create an account or sign in. The app never asks for your name, email, phone number or location."),
-        ("What stays on your phone", "Your followed teams and leagues, language, spoiler settings, alert choices, quiz scores and app icon choice are stored only on your phone, inside the app."),
+        ("What stays on your phone", "Your followed teams and leagues, language, spoiler settings, alert choices, predictions and app icon choice are stored only on your phone, inside the app."),
         ("What our server receives", "If you turn on alerts, the app sends our own server an anonymous push token (a random code from the phone's push service that lets us deliver a notification to this app), together with what you asked to be alerted about: teams, leagues or games, event types, sounds and quiet hours. If you pin a score to the Lock Screen, a Live Activity token for that game is sent the same way. A random install identifier is used for one-per-phone features (fan ratings and moment reactions) and to keep your score predictions. None of this identifies you."),
         ("How long it is kept", "Game alerts are deleted automatically after full time. Other alert choices are kept until you turn them off, delete the app, or the push service tells us the token is no longer valid, at which point it is removed."),
         ("Scores and statistics", "Scores, statistics and images are fetched from public sports data services. These requests contain no personal information."),
@@ -24,7 +24,7 @@ struct PolicyView: View {
     static let privacyAr: [(String, String)] = [
         ("من نحن", "i24 Sports تطبيق نتائج رياضية للآيفون. توضّح هذه السياسة ما يتعامل معه التطبيق وخادمنا، وما لا يفعلانه أبداً."),
         ("بدون حساب", "لا تنشئ حساباً ولا تسجّل الدخول. لا يطلب التطبيق اسمك أو بريدك أو رقمك أو موقعك."),
-        ("ما يبقى على جهازك", "الفرق والدوريات التي تتابعها واللغة وإعدادات إخفاء النتائج واختيارات التنبيهات ونتائج المسابقة والأيقونة تُحفظ على جهازك فقط."),
+        ("ما يبقى على جهازك", "الفرق والدوريات التي تتابعها واللغة وإعدادات إخفاء النتائج واختيارات التنبيهات والتوقعات والأيقونة تُحفظ على جهازك فقط."),
         ("ما يستلمه خادمنا", "عند تفعيل التنبيهات يرسل التطبيق إلى خادمنا رمز إشعارات مجهولاً (رمز عشوائي من خدمة الإشعارات في الهاتف) مع ما طلبت التنبيه عنه: فرق أو دوريات أو مباريات، وأنواع الأحداث، والأصوات، وساعات الهدوء. عند تثبيت النتيجة على شاشة القفل يُرسل رمز النشاط المباشر لتلك المباراة. يُستخدم معرّف تثبيت عشوائي لميزات المرة الواحدة لكل هاتف (تقييم الجماهير والتفاعل مع اللحظات) ولحفظ توقعاتك للنتائج. لا شيء من ذلك يعرّف بك."),
         ("مدة الاحتفاظ", "تُحذف تنبيهات المباراة تلقائياً بعد نهايتها. تبقى بقية الاختيارات حتى تطفئها أو تحذف التطبيق أو تبلغنا خدمة الإشعارات أن الرمز لم يعد صالحاً فيُحذف."),
         ("النتائج والإحصاءات", "تُجلب النتائج والإحصاءات والصور من خدمات بيانات رياضية عامة، ولا تحمل الطلبات أي بيانات شخصية."),
@@ -37,9 +37,9 @@ struct PolicyView: View {
     static let termsEn: [(String, String)] = [
         ("Using i24 Sports", "i24 Sports is free to use for personal, non-commercial purposes. By using the app you agree to these terms."),
         ("Information only", "Scores, statistics and other figures are shown for information and entertainment. They can be delayed or inaccurate. Do not rely on them for any financial decision."),
-        ("No betting or money", "The app has no betting, no payments and no prizes. Quiz and prediction games are for fun only."),
+        ("No betting or money", "The app has no betting, no payments and no prizes. Prediction games are for fun only."),
         ("Fair use", "Do not misuse the app or our server, for example by automated scraping, overloading it, or interfering with other users."),
-        ("Content and trademarks", "Team names, crests and competition names belong to their owners and are used only to identify teams and competitions. Legend photos are used under their free licences, credited in Credits & Licenses. Trophy illustrations are our own generic designs."),
+        ("Content and trademarks", "Team names, crests and competition names belong to their owners and are used only to identify teams and competitions. Award, trophy and player photos come from Wikimedia Commons under their free licences. Trophy illustrations are our own generic designs."),
         ("No warranty", "The app is provided as is, without warranties of any kind. To the extent allowed by law we are not liable for losses arising from its use."),
         ("Changes", "We may update the app and these terms. The current version is always available in the app."),
         ("Contact", "support@i24i.com")
@@ -47,9 +47,9 @@ struct PolicyView: View {
     static let termsAr: [(String, String)] = [
         ("استخدام i24 Sports", "التطبيق مجاني للاستخدام الشخصي غير التجاري. باستخدامه توافق على هذه الشروط."),
         ("للمعلومة فقط", "النتائج والإحصاءات والأسعار للمعلومة والترفيه وقد تتأخر أو تكون غير دقيقة. لا تعتمد عليها للمراهنة أو أي قرار مالي."),
-        ("بلا مراهنة ولا أموال", "لا مراهنات ولا مدفوعات ولا جوائز. المسابقات والتوقعات للمتعة فقط."),
+        ("بلا مراهنة ولا أموال", "لا مراهنات ولا مدفوعات ولا جوائز. ألعاب التوقع للمتعة فقط."),
         ("الاستخدام العادل", "لا تسئ استخدام التطبيق أو خادمنا، مثل السحب الآلي للبيانات أو إثقاله أو التأثير على المستخدمين الآخرين."),
-        ("المحتوى والعلامات", "أسماء الفرق وشعاراتها وأسماء البطولات ملك لأصحابها وتُستخدم للتعريف فقط. صور الأساطير مستخدمة وفق تراخيصها الحرة ومذكورة في الحقوق والتراخيص. رسوم الكؤوس تصاميم عامة خاصة بنا."),
+        ("المحتوى والعلامات", "أسماء الفرق وشعاراتها وأسماء البطولات ملك لأصحابها وتُستخدم للتعريف فقط. صور الجوائز والكؤوس واللاعبين من ويكيميديا كومنز وفق تراخيصها الحرة. رسوم الكؤوس تصاميم عامة خاصة بنا."),
         ("بلا ضمان", "يُقدَّم التطبيق كما هو دون أي ضمانات. وفي حدود القانون لسنا مسؤولين عن أي خسارة ناتجة عن استخدامه."),
         ("التغييرات", "قد نحدّث التطبيق وهذه الشروط، والنسخة الحالية متاحة دائماً في التطبيق."),
         ("التواصل", "support@i24i.com")

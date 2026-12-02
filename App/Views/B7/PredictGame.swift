@@ -44,7 +44,6 @@ struct PredictView: View {
     @Environment(\.dismiss) private var dismiss
     /// v3: shown inside the Play tab (title + games row, no close button) instead of as a sheet.
     var embedded: Bool = false
-    @State private var showQuiz = false
     @State private var games: [Game] = []
     @State private var loading = true
     private var ps: PredictStore { PredictStore.shared }
