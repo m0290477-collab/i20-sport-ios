@@ -538,16 +538,7 @@ struct TeamPageView: View {
 
     /// b39 (owner: club pages heavy): the squad tab opens with its first 20 players; "Show all" lists the rest.
     private static let rosterFirst = 20
-    private var rosterShown: [(String, [RosterPlayer])] {
-        guard !rosterAll else { return rosterGroups }
-        var left = Self.rosterFirst
-        var out: [(String, [RosterPlayer])] = []
-        for g in rosterGroups where left > 0 {
-            let ps = Array(g.1.prefix(left)); left -= ps.count
-            if !ps.isEmpty { out.append((g.0, ps)) }
-        }
-        return out
-    }
+    private var rosterShown: [(String, [RosterPlayer])] { ShowAll.groups(rosterGroups, first: Self.rosterFirst, all: rosterAll) }
 
     private var roster: some View {
         let total = rosterGroups.reduce(0) { $0 + $1.1.count }
@@ -581,11 +572,7 @@ struct TeamPageView: View {
                 }
             }
             if !rosterAll, total > Self.rosterFirst {
-                Button { Haptics.select(); rosterAll = true } label: {
-                    Text(L.f("Show all (%d more)", total - Self.rosterFirst)).font(.rounded(14, .bold)).foregroundStyle(DS.mint)
-                        .frame(maxWidth: .infinity).padding(.vertical, 10).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
+                ShowAllButton(more: total - Self.rosterFirst) { rosterAll = true }
             }
         }
         .card()

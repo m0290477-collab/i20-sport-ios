@@ -151,12 +151,7 @@ struct PreviousMeetingsCard: View {
             }
             if rows.count > firstCount {
                 Rectangle().fill(Theme.hairline).frame(height: 1)
-                Button { Haptics.select(); all.toggle() } label: {
-                    Text(all ? L.s("Show less") : L.f("Show all (%d more)", rows.count - firstCount))
-                        .font(.rounded(13, .bold)).foregroundStyle(Theme.brand)
-                        .frame(maxWidth: .infinity).frame(height: 40).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
+                ShowAllButton(more: rows.count - firstCount, expanded: all, tint: Theme.brand) { all.toggle() }
             }
         }
         .environment(\.layoutDirection, .leftToRight)

@@ -194,16 +194,7 @@ struct FMTeamPage: View {
     @ViewBuilder private func squad(_ groups: [J]) -> some View {
         if !groups.isEmpty {
             let total = groups.reduce(0) { $0 + $1["players"].array.count }
-            let shown: [(J, [J])] = {
-                var left = squadAll ? Int.max : Self.squadFirst
-                var out: [(J, [J])] = []
-                for g in groups where left > 0 {
-                    let ps = Array(g["players"].array.prefix(left))
-                    left -= ps.count
-                    if !ps.isEmpty { out.append((g, ps)) }
-                }
-                return out
-            }()
+            let shown = ShowAll.groups(groups.map { ($0, $0["players"].array) }, first: Self.squadFirst, all: squadAll)
             PPCard(symbol: "person.3.fill", title: L.s("Squad")) {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(shown.enumerated()), id: \.offset) { _, pair in
@@ -228,11 +219,7 @@ struct FMTeamPage: View {
                         }
                     }
                     if !squadAll, total > Self.squadFirst {
-                        Button { Haptics.select(); squadAll = true } label: {
-                            Text(L.f("Show all (%d more)", total - Self.squadFirst)).font(.rounded(14, .bold)).foregroundStyle(DS.mint)
-                                .frame(maxWidth: .infinity).padding(.vertical, 10).contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
+                        ShowAllButton(more: total - Self.squadFirst) { squadAll = true }
                     }
                 }
             }
