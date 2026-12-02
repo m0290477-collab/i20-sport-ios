@@ -145,8 +145,6 @@ workflows:
               shoot v_06_game_replay 28 -screen game -league soccer/esp.1 -tab highlights
               shoot v_07_game_pre 26 -screen game -league soccer/eng.1 -prefer pre -tab h2h
               shoot v_08_moments 32 -screen moments
-              shoot v_09_legends 16 -screen legends
-              shoot v_10_legend 16 -screen legend
               shoot v_11_play 20 -screen play -nick Molier
               shoot v_12_leagues 14 -screen menu
               shoot v_13_settings 10 -screen settings
@@ -158,7 +156,6 @@ workflows:
               shoot v_19_nba_game 24 -screen game -league basketball/nba
               shoot v_20_team 16 -screen team
               shoot v_21_onboarding 10 -screen onboarding
-              shoot v_22_quiz 16 -screen legends -quiz YES
               shoot v_23_builder 22 -screen builder -builderdemo "Real Madrid"
               shoot v_24_notifications 12 -screen settings -push notifications
               shoot v_25_search 14 -screen search
@@ -204,10 +201,8 @@ workflows:
                 shoot l_${LG}_07_eng_team 26 -screen team -teamleague soccer/eng.1 -teamid 359 -lang $LG
                 shoot l_${LG}_08_pre_remind 28 -screen game -league soccer/eng.1 -prefer pre -lang $LG
                 shoot l_${LG}_09_settings_lang 14 -screen settings -push language -lang $LG
-                shoot l_${LG}_11_legends 18 -screen legends -lang $LG
                 if [ "$LG" = "en" ] || [ "$LG" = "ar" ]; then
                   shoot l_${LG}_10_onb_notif 20 -screen onboarding -onbstep 3 -lang $LG
-                  shoot l_${LG}_12_legend 18 -screen legend -legendshow pele -lang $LG
                   shoot l_${LG}_13_coach 24 -screen home -coach YES -menuleagues 5 -menuteams 10 -lang $LG
                 fi
               done
@@ -218,7 +213,6 @@ workflows:
               shoot d_03_game 28 -screen game -league soccer/eng.1 -prefer post $DT
               shoot d_04_pre 28 -screen game -league soccer/eng.1 -prefer pre $DT
               shoot d_05_team 26 -screen team -teamleague soccer/eng.1 -teamid 359 $DT
-              shoot d_06_legends 18 -screen legends $DT
               shoot d_07_settings 14 -screen settings $DT
               shoot d_08_home_ar 24 -screen home -menuleagues 5 -menuteams 10 -lang ar $DT
             fi
@@ -251,15 +245,6 @@ workflows:
             if [ "$SHOTS" = "30" ]; then
               # Build 25 QA: halftime / end-of-period / timeout parsing on recorded ESPN payloads (5 languages).
               shoot b_breaktest 14 -screen home -breaktest YES
-              # Build 25 Legends: top 10 per sport (men + women), league lists, tappable source lines, 5 languages.
-              shoot g_legends 22 -screen legends
-              shoot g_legends_soccer 22 -screen legends -legendsport soccer
-              shoot g_legends_tennis_fr 22 -screen legends -legendsport tennis -lang fr
-              shoot g_legends_ath_ar 22 -screen legends -legendsport athletics -lang ar
-              shoot g_legends_gym_tr 22 -screen legends -legendsport gymnastics -lang tr
-              shoot g_legend_marta 22 -screen legend -legendshow marta
-              shoot g_legend_majed_ar 22 -screen legend -legendshow majed -lang ar
-              shoot g_legend_lebron_es 22 -screen legend -legendshow lebron -lang es
               shoot g_league_ksa 28 -screen leaguepage -league soccer/ksa.1 -menuleagues 15 -menuteams 10 -scrolly 6000
               shoot g_league_irq_ar 28 -screen leaguepage -league soccer/fm.524 -menuleagues 15 -menuteams 10 -scrolly 6000 -lang ar
               shoot g_league_nhl 28 -screen leaguepage -league hockey/nhl -menuleagues 15 -menuteams 10 -scrolly 6000
@@ -347,7 +332,6 @@ workflows:
                 spd $B team -screen team -teamleague soccer/esp.1 -teamid 86
                 spd $B league -screen leaguepage -league soccer/esp.1
                 spd $B standings -screen leaguepage -league soccer/eng.1 -tab table
-                spd $B legends -screen legends
                 spd $B videos -screen team -teamleague soccer/esp.1 -teamid 86 -teamtab videos
                 spd $B menu -screen menu -menuleagues 15 -menuteams 10
                 spd $B onboarding -screen onboarding
@@ -366,20 +350,6 @@ workflows:
               # Build 26 Legends "magazine cover" restyle: hub, list rails, stories (en + ar, plus tr/fr/es story
               # copy), initials covers, legend profile, league-page section. Runs on 17 Pro Max (pm_) and 16e (se_).
               shoot 00_warmup 22 -screen home
-              for LG in en ar; do
-                shoot m_${LG}_hub 24 -screen legends -lang $LG
-                shoot m_${LG}_hub_lists 26 -screen legends -legendsport soccer -scrolly 760 -lang $LG
-                shoot m_${LG}_story_soccer 26 -screen legends -legendstory soccer-men -legendstoryindex 1 -legendstoryhold YES -lang $LG
-                shoot m_${LG}_story_featured 26 -screen legends -legendstory featured -legendstoryindex 0 -legendstoryhold YES -lang $LG
-                shoot m_${LG}_story_irq_initials 26 -screen legends -legendstory irq -legendstoryindex 6 -legendstoryhold YES -lang $LG
-                shoot m_${LG}_profile 24 -screen legend -legendshow $( [ "$LG" = "ar" ] && echo majed || echo messi ) -lang $LG
-                shoot m_${LG}_profile_scrolled 26 -screen legend -legendshow lebron -scrolly 1 -lang $LG
-              done
-              shoot m_en_story_golfw_unranked 26 -screen legends -legendstory golf-women -legendstoryindex 1 -legendstoryhold YES
-              shoot m_en_story_ksa_auto 30 -screen legends -legendstory ksa1 -legendstoryindex 0
-              for LG in tr fr es; do
-                shoot m_${LG}_story_nba 26 -screen legends -legendstory nba -legendstoryindex 0 -legendstoryhold YES -lang $LG
-              done
               shoot m_en_league_ksa 30 -screen leaguepage -league soccer/ksa.1 -menuleagues 15 -menuteams 10 -scrolly 6000
               shoot m_en_league_eng 30 -screen leaguepage -league soccer/eng.1 -menuleagues 15 -menuteams 10 -scrolly 14000
               shoot m_ar_league_irq 30 -screen leaguepage -league soccer/fm.524 -menuleagues 15 -menuteams 10 -scrolly 6000 -lang ar
@@ -409,10 +379,8 @@ workflows:
               shoot 00_warmup 22 -screen home -menuleagues 15 -menuteams 10
               # cold image timings: each mode on its own empty image cache (the app's Caches/img is cleared first)
               xcrun simctl get_app_container "$UDID" com.i20i.sport data > /tmp/appdata.txt 2>/dev/null && rm -rf "$(cat /tmp/appdata.txt)/Library/Caches/img" || true
-              shoot i_leg_legacy 26 -screen legends -legendsport soccer -scrolly 760 -imgperf YES -legacy27 YES
               xcrun simctl terminate "$UDID" com.i20i.sport || true
               rm -rf "$(cat /tmp/appdata.txt)/Library/Caches/img" || true
-              shoot i_leg_new 26 -screen legends -legendsport soccer -scrolly 760 -imgperf YES
               for LG in en ar; do
                 shoot h_${LG}_upcoming 26 -screen home -day upcoming -menuleagues 15 -menuteams 10 -lang $LG
                 shoot h_${LG}_upcoming_scroll 28 -screen home -day upcoming -scrolly 2600 -menuleagues 15 -menuteams 10 -lang $LG
@@ -423,8 +391,6 @@ workflows:
                 shoot n_${LG}_news 30 -screen section -section news -menuleagues 15 -menuteams 10 -imgperf YES -lang $LG
                 shoot n_${LG}_news_mid 30 -screen section -section news -menuleagues 15 -menuteams 10 -scrolly 2200 -lang $LG
                 shoot n_${LG}_news_low 30 -screen section -section news -menuleagues 15 -menuteams 10 -scrolly 4400 -lang $LG
-                shoot l_${LG}_hub 26 -screen legends -imgperf YES -lang $LG
-                shoot l_${LG}_hub_soccer 26 -screen legends -legendsport soccer -scrolly 760 -lang $LG
                 shoot c_${LG}_pl_leaders 30 -screen leaguepage -league soccer/eng.1 -tab leaders -lang $LG
                 shoot c_${LG}_pl_leaders_low 30 -screen leaguepage -league soccer/eng.1 -tab leaders -scrolly 700 -lang $LG
                 shoot o_${LG}_onb_leagues 16 -screen onboarding -onbstep 1 -lang $LG
@@ -443,17 +409,10 @@ workflows:
                 shoot h_${LG}_yesterday 26 -screen home -day yesterday -lang $LG
                 shoot h_${LG}_upcoming 26 -screen home -day upcoming -lang $LG
                 shoot w_${LG}_league_long 22 -screen leaguepage -league soccer/uefa.champions -lang $LG
-                shoot l_${LG}_hub 24 -screen legends -lang $LG
-                shoot l_${LG}_hub_lists 26 -screen legends -legendsport soccer -scrolly 760 -lang $LG
-                shoot l_${LG}_story_soccer 26 -screen legends -legendstory soccer-men -legendstoryindex 1 -legendstoryhold YES -lang $LG
-                shoot l_${LG}_story_initials 26 -screen legends -legendstory irq -legendstoryindex 6 -legendstoryhold YES -lang $LG
-                shoot l_${LG}_profile 24 -screen legend -legendshow $( [ "$LG" = "ar" ] && echo majed || echo messi ) -lang $LG
-                shoot l_${LG}_profile_scrolled 26 -screen legend -legendshow lebron -scrolly 1 -lang $LG
                 shoot t_${LG}_ramadan_settled 22 -screen home -seasonal ramadan -seasonalbanner YES -lang $LG
                 shoot m_${LG}_team 32 -screen team -teamleague soccer/eng.1 -teamid 359 -teamtab results -lang $LG
               done
               shoot h_en_upcoming_mid 30 -screen home -day upcoming -homescroll mid
-              shoot l_en_story_featured 26 -screen legends -legendstory featured -legendstoryindex 0 -legendstoryhold YES
               shoot l_en_league_eng 30 -screen leaguepage -league soccer/eng.1 -menuleagues 15 -menuteams 10 -scrolly 14000
               shoot l_ar_league_irq 30 -screen leaguepage -league soccer/fm.524 -menuleagues 15 -menuteams 10 -scrolly 6000 -lang ar
               shoot t_en_christmas_fx 22 -screen home -seasonal christmas -seasonalhold YES -seasonalbanner YES
@@ -530,14 +489,6 @@ workflows:
               # Pre-match reminders (NBA + NHL) and the calendar subscription button.
               shoot r_01_nba_pre 28 -screen game -league basketball/nba -prefer pre
               shoot r_02_nhl_pre 28 -screen game -league hockey/nhl -prefer pre
-              # Legends: per sport, sources, profile cards (new legends), credits.
-              for SP in soccer basketball football hockey baseball tennis boxing racing cricket mma golf rugby cycling; do
-                shoot s_${SP} 16 -screen legends -legendsport $SP
-              done
-              for LID in mrichard cobb pep jclark hobbs djohnson hogan odriscoll kelly; do
-                shoot s_p_${LID} 18 -screen legend -legendshow $LID
-              done
-              shoot s_quiz 18 -screen quiz
               shoot s_credits 16 -screen credits
               shoot s_credits_scrolled 18 -screen credits -scrolly 2600
               # Video: LaLiga (embedding off) → watch page in the app; Serie A plays inline.
@@ -755,14 +706,9 @@ workflows:
               shoot t_33_nhl_box 32 -screen game -league hockey/nhl -prefer post -tab box
               shoot t_34_nhl_plays 32 -screen game -league hockey/nhl -prefer post -tab plays
               shoot t_35_search_new 22 -screen search -searchq Johnsson
-              shoot t_36_legends 18 -screen legends
-              shoot t_37_rivalries 18 -screen legends -legendspane rivalries
-              shoot t_38_legend 20 -screen legend
-              shoot t_39_legend_trophies 24 -screen legend -scrolly 1
               shoot t_40_moments 30 -screen moments
               shoot t_41_play 22 -screen play -nick Molier
               shoot t_42_predict 24 -screen predict -nick Molier
-              shoot t_43_quiz 18 -screen quiz
               shoot t_44_myxi 22 -screen myxi
               shoot t_45_settings 12 -screen settings
               shoot t_46_settings_alerts 12 -screen settings -push notifications
@@ -804,7 +750,6 @@ workflows:
               prof nfl_tabs 18 22 -screen game -league football/nfl -prefer post -tabcycle 2 -perfrec YES
               prof nba_game_idle 30 10 -screen game -league basketball/nba -tab stats -perfrec YES
               prof league_idle 26 10 -screen leaguepage -league soccer/esp.1 -perfrec YES
-              prof legends_idle 22 10 -screen legends -perfrec YES
               prof search_idle 20 10 -screen search -perfrec YES
               prof myteams_idle 22 10 -screen myteams -perfrec YES
               for f in "$OUT"/${P}stdout_*.log; do echo "== $f"; grep "PERF " "$f"; done > "$OUT/perf_b17.txt" 2>/dev/null || true
@@ -1082,7 +1027,6 @@ workflows:
               shoot n_01_menu 12 -screen menu
               shoot n_02_menu_ar 12 -screen menu -lang ar
               shoot n_03_play_predict 18 -screen play -nick Molier
-              shoot n_04_play_quiz 16 -screen quiz
               shoot n_05_play_myxi 22 -screen myxi
               shoot n_06_preview_soccer 30 -screen game -league soccer/eng.1 -prefer pre
               shoot n_07_preview_soccer_2 32 -screen game -league soccer/eng.1 -prefer pre -scrolly 700
@@ -1099,9 +1043,6 @@ workflows:
               shoot n_18_widgets_ar 34 -screen widgets -lang ar
               shoot n_19_lockscreen 24 -screen liveactivity
               shoot n_20_lockscreen_ar 24 -screen liveactivity -lang ar
-              shoot n_21_legends 14 -screen legends
-              shoot n_22_rivalries 14 -screen legends -legendspane rivalries
-              shoot n_23_legend 14 -screen legend
               shoot p_new_1 22 -screen perf -perf YES
               shoot p_new_2 22 -screen perf -perf YES
               shoot p_new_3 22 -screen perf -perf YES
@@ -1110,12 +1051,8 @@ workflows:
             if [ "$SHOTS" = "14r" ]; then
               # Build 11 re-check: rivalry cards + replaced legend photos, radar toggles, perf before/after.
               shoot 00_warmup 20 -screen home
-              shoot r_01_rivalries 18 -screen legends -legendspane rivalries
-              shoot r_02_rivalries_nba 20 -screen legends -legendspane rivalries -legendsport basketball
-              shoot r_03_magic 18 -screen legends -legendid magic
               shoot r_04_radar 26 -screen player -pfm 1077894 -pname "Jude Bellingham"
               shoot r_05_game 26 -screen game -league soccer/eng.1
-              shoot r_06_rivalries_ar 18 -screen legends -legendspane rivalries -lang ar
               shoot p_new_1 22 -screen perf -perf YES
               shoot p_old_1 22 -screen perf -perf YES -legacy11 YES
               shoot p_new_2 22 -screen perf -perf YES
@@ -1133,8 +1070,6 @@ workflows:
               shoot m_05_moments_goals 26 -screen moments -mfilter goals
               shoot m_06_moments_big 26 -screen moments -mfilter big
               shoot m_07_moments_nfl 30 -screen moments -mfilter big -demoleague football/nfl
-              shoot m_08_legends 16 -screen legends
-              shoot m_09_rivalries 16 -screen legends -legendspane rivalries
               shoot m_11_calendar 12 -screen calendar
               shoot m_12_homeday 18 -screen homeday -calday -3
               shoot m_13_game_soccer 28 -screen game -league soccer/eng.1
@@ -1145,7 +1080,6 @@ workflows:
               shoot m_18_trophies 30 -screen player -pfm 30981 -pname "Cristiano Ronaldo" -pscroll trophies
               shoot m_19_credits 12 -screen credits
               shoot m_20_moments_ar 26 -screen moments -lang ar
-              shoot m_21_legends_ar 16 -screen legends -legendspane rivalries -lang ar
               shoot p_new_1 22 -screen perf -perf YES
               shoot p_old_1 22 -screen perf -perf YES -legacy11 YES
               shoot p_new_2 22 -screen perf -perf YES
@@ -1196,17 +1130,11 @@ workflows:
               shoot b_26_transfers_ar 18 -screen transfers -lang ar
               shoot b_27_myxi 26 -screen builder -builderdemo "Real Madrid"
               shoot b_28_myxi_ar 26 -screen builder -builderdemo "Real Madrid" -lang ar
-              shoot b_29_quiz 14 -screen quiz
-              shoot b_30_quiz_q 16 -screen quiz -quizmode guess
-              shoot b_31_quiz_result 16 -screen quiz -quizmode guess -quizresult YES
               shoot b_32_predict 18 -screen predict -nick Molier
               shoot b_33_player_out 24 -screen player -pfm 1077894 -pname "Jude Bellingham"
               shoot b_34_player_keeper 24 -screen player -pfm 170323 -pname "Thibaut Courtois"
               shoot b_35_player_nba 22 -screen player
               shoot b_36_player_ar 24 -screen player -pfm 1077894 -pname "Jude Bellingham" -lang ar
-              shoot b_37_legends 16 -screen legends
-              shoot b_38_legend_arab 18 -screen legends -legendid radhi
-              shoot b_39_legends_ar 16 -screen legends -lang ar
               shoot b_40_gate_a 2 -screen gateteam
               shoot b_41_gate_b 9 -screen gateteam
               shoot b_42_language 12 -screen settings -push language
@@ -1243,12 +1171,9 @@ workflows:
               shoot n_16_search_ar 15 -screen search -searchq salah -lang ar
               shoot n_17_builder_pick 16 -screen builder -builderq vini
               shoot n_18_builder_pick_ar 16 -screen builder -builderq haal -lang ar
-              shoot n_19_intro_legends 10 -screen intro -intro legends
-              shoot n_20_intro_legends_ar 10 -screen intro -intro legends -intropage 1 -lang ar
               shoot n_21_intro_builder 12 -screen intro -intro builder -intropage 2
               shoot n_22_intro_moments_ar 10 -screen intro -intro moments -lang ar
               shoot n_23_toast_top 12 -screen home -toast "Alerts on"
-              shoot n_24_legend 16 -screen legend
               shoot n_25_settings 10 -screen settings
               shoot n_26_play_ar 14 -screen play -lang ar -nick Molier
               shoot n_27_onboarding 10 -screen onboarding -onbstep 1
@@ -1261,7 +1186,6 @@ workflows:
               shoot 00_warmup 18 -screen home
               shoot t_01_home_ar 22 -screen home -lang ar
               shoot t_02_leagues_ar 14 -screen menu -lang ar
-              shoot t_03_legend_ar 16 -screen legend -lang ar
               shoot t_04_team_ar 18 -screen team -lang ar
               shoot t_05_settings_ar 10 -screen settings -lang ar
               shoot t_06_notif_ar 12 -screen settings -push notifications -lang ar
@@ -1283,8 +1207,6 @@ workflows:
               shoot r_12_settings_ar 10 -screen settings -lang ar
               shoot r_13_notif_ar 12 -screen settings -push notifications -lang ar
               shoot r_14_builder_ar 22 -screen builder -builderdemo "Real Madrid" -lang ar
-              shoot r_15_quiz_ar 16 -screen legends -quiz YES -lang ar
-              shoot r_16_legend_ar 16 -screen legend -lang ar
               shoot r_17_search_ar 14 -screen search -lang ar
               shoot r_18_player_ar 16 -screen player -lang ar
               shoot r_19_upgrade_ar 14 -screen upgrade -lang ar
@@ -1305,7 +1227,6 @@ workflows:
               shoot s_11_upgrade 14 -screen upgrade
               shoot s_12_nba 26 -screen game -league basketball/nba
               shoot s_13_team 16 -screen team
-              shoot s_14_quiz 16 -screen legends -quiz YES
               shoot s_15_builder 22 -screen builder -builderdemo "Real Madrid"
               shoot s_16_notifications 12 -screen settings -push notifications
               shoot s_17_search 14 -screen search
@@ -1352,7 +1273,6 @@ workflows:
               shoot f_24_builder_team 24 -screen builder -builderteamname "Real Madrid"
               shoot f_25_builder_pitch 24 -screen builder -builderdemo "Real Madrid"
               shoot f_26_builder_share 30 -screen builder -builderdemo "Real Madrid" -buildershare YES
-              shoot f_27_legend_profile 14 -screen legend
               shoot f_28_la_ncaa 26 -screen liveactivity -league basketball/mens-college-basketball -laclock YES
               shoot f_29_la_soccer 26 -screen liveactivity
               shoot f_30_notifications 12 -screen settings -push notifications
@@ -1373,7 +1293,6 @@ workflows:
               shoot d_17_transfers 18 -screen transfers
               shoot d_18_predict 20 -screen predict -nick Molier
               shoot d_20_team_honours 26 -screen team -teamscrolly 900
-              shoot d_21_quiz_more 18 -screen legends -quiz YES -quizmode more -quizreveal YES
               shoot d_22_privacy 12 -screen settings -push privacy
               shoot d_23_highlights_ar 26 -screen game -lang ar -league soccer/esp.1 -tab highlights
               shoot d_24_predict_ar 20 -screen predict -nick Molier -lang ar
@@ -1404,9 +1323,11 @@ workflows:
               shoot 07_player 14 -screen player
               shoot 07a_player_ar 14 -screen player -lang ar
               shoot 07b_team 14 -screen team
-              shoot 08_legends 10 -screen legends
-              shoot 09_legend 10 -screen legend
-              shoot 09b_legend_timeline 14 -screen legend -tab timeline
+              shoot 08_awards 18 -screen awards
+              shoot 08b_awards_2022 18 -screen awards -awardsyear 2022
+              shoot 08c_awards_ar 18 -screen awards -lang ar
+              shoot 09_awardsplayer 26 -screen awardsplayer -pscroll awards
+              shoot 09b_awardsplayer_ar 26 -screen awardsplayer -pespn 22774 -pname "Cristiano Ronaldo" -pscroll awards -lang ar
               shoot 10_settings 8 -screen settings
               shoot 10b_credits 10 -screen credits
               shoot 11_home_ar 14 -screen home -lang ar

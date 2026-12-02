@@ -18,8 +18,6 @@ extension L {
         "Stats: %@": ["الإحصاءات: %@", "İstatistik: %@", "Stats : %@", "Estadísticas: %@"],
         "Men": ["الرجال", "Erkekler", "Hommes", "Hombres"],
         "Women": ["السيدات", "Kadınlar", "Femmes", "Mujeres"],
-        "Legends": ["الأساطير", "Efsaneler", "Légendes", "Leyendas"],
-        "%@ legends": ["أساطير %@", "%@ efsaneleri", "Légendes · %@", "Leyendas · %@"],
         "Selected, no order: %@": ["مختارون دون ترتيب: %@", "Sırasız seçim: %@", "Sélection sans ordre : %@", "Selección sin orden: %@"],
         "Top %d": ["أفضل %d", "İlk %d", "Top %d", "Top %d"],
         "Tied": ["متعادل", "Berabere", "Ex æquo", "Empatado"],
