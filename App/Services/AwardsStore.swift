@@ -86,6 +86,9 @@ final class AwardsStore {
         return d
     }()
 
+    /// Prestige rank (0 = strongest): the relay sends the awards in the owner's order; an unknown id goes last.
+    func rank(_ id: String) -> Int { order.firstIndex(of: id) ?? 999 }
+
     // MARK: index
 
     func loadIndex() async {
@@ -124,7 +127,7 @@ final class AwardsStore {
             return AwardWin(award: meta, year: y, season: r["season"].string, player: p,
                             clubs: r["clubs"].array.compactMap(Self.club), nation: Self.nation(r["nation"]))
         }
-        .sorted { (order.firstIndex(of: $0.award.id) ?? 999) < (order.firstIndex(of: $1.award.id) ?? 999) }
+        .sorted { rank($0.award.id) < rank($1.award.id) }
     }
 
     // MARK: a player

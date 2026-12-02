@@ -2,8 +2,8 @@ import SwiftUI
 
 // MARK: - Build 34 (owner: "فخم"): Awards — every year's football award winners
 //
-// Gold / champagne accents, serif headings, a row of year chips, a hero card (the year's headline winner and the real
-// trophy photo, large), then Global · National teams · Leagues. Every award row shows the real trophy photo
+// Gold / champagne accents, serif headings, a row of year chips, a hero card (the year's highest-ranked award: its
+// winner and the real trophy photo, large), then the rest of that year's awards as one list in prestige order. Every award row shows the real trophy photo
 // (Wikimedia Commons, cached by ImageCache) or a neutral placeholder — never an invented picture or a symbol.
 // A player / club with a source id opens its page in-app (router.push); one without an id is plain text.
 
@@ -151,13 +151,10 @@ struct AwardsYearBody: View {
 
     var body: some View {
         let g = groups
-        if !g.isEmpty {
-            if let hero = g.first(where: { $0.award.group == "global" && !$0.award.women }) ?? g.first {
-                AwardHeroCard(group: hero)
-            }
-            AwardSection(title: L.s("Global awards"), groups: g.filter { $0.award.group == "global" })
-            AwardSection(title: L.s("National-team tournaments"), groups: g.filter { $0.award.group == "nations" })
-            AwardSection(title: L.s("Leagues"), groups: g.filter { $0.award.group == "league" })
+        if let hero = g.first {
+            // Owner: one list in prestige order (the relay's order); the hero is the highest-ranked award given that year.
+            AwardHeroCard(group: hero)
+            AwardList(groups: Array(g.dropFirst()))
         } else if wins != nil && !loading {
             AwardsNote(text: L.s("No awards for this year yet"), retry: nil)
         } else if failed && year == nil {
@@ -245,26 +242,19 @@ struct AwardHeroCard: View {
 
 // MARK: sections and rows
 
-struct AwardSection: View {
-    let title: String
+/// The year's other awards, one card, in prestige order.
+struct AwardList: View {
     let groups: [AwardGroup]
     var body: some View {
         if !groups.isEmpty {
-            VStack(alignment: .leading, spacing: 9) {
-                HStack(spacing: 9) {
-                    Text(title).font(.serif(21, .bold)).foregroundStyle(DS.pearl)
-                    Rectangle().fill(AwardsLook.rim).frame(height: 1)
+            VStack(spacing: 0) {
+                ForEach(Array(groups.enumerated()), id: \.element.id) { i, g in
+                    if i > 0 { Rectangle().fill(DS.separator).frame(height: 1).padding(.leading, 78) }
+                    AwardRow(group: g)
                 }
-                .padding(.horizontal, 4).padding(.top, 8)
-                VStack(spacing: 0) {
-                    ForEach(Array(groups.enumerated()), id: \.element.id) { i, g in
-                        if i > 0 { Rectangle().fill(DS.separator).frame(height: 1).padding(.leading, 78) }
-                        AwardRow(group: g)
-                    }
-                }
-                .padding(.vertical, 5)
-                .glassCard(radius: 23.5)
             }
+            .padding(.vertical, 5)
+            .glassCard(radius: 23.5)
         }
     }
 }

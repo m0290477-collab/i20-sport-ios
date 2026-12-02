@@ -17,7 +17,7 @@ struct PlayerAwardsCard: View {
             by[w.award.id, default: []].append(w)
         }
         return order.compactMap { id in meta[id].map { AwardGroup(award: $0, wins: by[id] ?? []) } }
-            .sorted { $0.wins.count > $1.wins.count }
+            .sorted { AwardsStore.shared.rank($0.award.id) < AwardsStore.shared.rank($1.award.id) }   // owner: prestige order
     }
 
     var body: some View {

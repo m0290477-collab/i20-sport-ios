@@ -51,49 +51,34 @@ const TROPHY = {
 
 // One row per award: the article, which table, which columns. `first` = one winner a year (rank tables),
 // `multi` = shared awards keep every name in the cell. Order = display order inside each group.
+// Build 34 (owner): only the important awards, in this exact prestige order (strongest first) — the app shows them
+// in this order everywhere and the year's hero is the highest-ranked award given that year. `full: true` keeps the
+// whole history; every other award shows from 2000 on.
 const AWARDS = [
-  { id: 'ballon-dor', name: "Ballon d'Or", page: "Ballon d'Or", group: 'global', t: { hdr: [/Rank/, /Player/] }, year: /Year/, player: /Player/, club: /Team|Club/, rank: /Rank/, first: true },
-  { id: 'ballon-dor-women', name: "Ballon d'Or Féminin", page: "Ballon d'Or Féminin", group: 'global', women: true, t: { hdr: [/Rank/, /Player/] }, year: /Year/, player: /Player/, club: /Club/, rank: /Rank/, first: true },
+  { id: 'ballon-dor', name: "Ballon d'Or", page: "Ballon d'Or", group: 'global', t: { hdr: [/Rank/, /Player/] }, year: /Year/, player: /Player/, club: /Team|Club/, rank: /Rank/, first: true, full: true },
   { id: 'the-best-men', name: "The Best FIFA Men's Player", page: "The Best FIFA Men's Player", group: 'global', t: { hdr: [/Rank/, /Player/] }, year: /Year/, player: /Player/, club: /Team/, rank: /Rank/, first: true },
-  { id: 'the-best-women', name: "The Best FIFA Women's Player", page: "The Best FIFA Women's Player", group: 'global', women: true, t: { hdr: [/Rank/, /Player/] }, year: /Year/, player: /Player/, club: /Team/, rank: /Rank/, first: true },
-  { id: 'golden-shoe', name: 'European Golden Shoe', page: 'European Golden Shoe', group: 'global', t: { hdr: [/Season/, /Player/, /Points/], section: /Winners$/, all: true }, year: /Season/, player: /Player/, club: /Club/, multi: true },
-  { id: 'uefa-men', name: "UEFA Men's Player of the Year", page: "UEFA Men's Player of the Year Award", group: 'global', t: { hdr: [/Season/, /Player/, /Club/], nth: 0 }, year: /Season/, player: /Player/, club: /Club/ },
-  { id: 'uefa-women', name: "UEFA Women's Player of the Year", page: "UEFA Women's Player of the Year Award", group: 'global', women: true, t: { hdr: [/Season/, /1st/], nth: 0 }, year: /Season/, player: /1st/ },
-  { id: 'golden-boy', name: 'Golden Boy', page: 'Golden Boy (award)', group: 'global', t: { hdr: [/Year/, /Winner/] }, year: /Year/, player: /Winner/, club: /Club/ },
-  { id: 'kopa', name: 'Kopa Trophy', page: 'Kopa Trophy', group: 'global', t: { hdr: [/Rank/, /Player/], nth: 0 }, year: /Year/, player: /Player/, club: /Club/, rank: /Rank/, first: true },
-  { id: 'yashin', name: 'Yashin Trophy', page: 'Yashin Trophy', group: 'global', t: { hdr: [/Rank/, /Player/], nth: 0 }, year: /Year/, player: /Player/, club: /Club/, rank: /Rank/, first: true },
-  { id: 'gerd-muller', name: 'Gerd Müller Trophy', page: 'Gerd Müller Trophy', group: 'global', t: { hdr: [/Year/, /Player/, /Club/], nth: 0 }, year: /Year/, player: /Player/, club: /Club/, nation: /Nationality/, multi: true },
-  { id: 'puskas', name: 'FIFA Puskás Award', page: 'FIFA Puskás Award', group: 'global', t: { hdr: [/Rank/, /Player/, /Opponent/], all: true }, yearFromSection: true, player: /Player/, club: /Team/, rank: /Rank/, first: true },
-  // national-team tournaments (rows only in the years they were held)
-  { id: 'wc-golden-ball', name: 'World Cup Golden Ball', page: 'FIFA World Cup awards', group: 'nations', t: { hdr: [/World Cup/, /Golden Ball/, /Silver Ball/], nth: 0 }, year: /World Cup/, player: /Golden Ball/ },
-  { id: 'wc-golden-boot', name: 'World Cup Golden Boot', page: 'FIFA World Cup awards', group: 'nations', t: { hdr: [/World Cup/, /Top goal/], nth: 0 }, year: /World Cup/, player: /^Top goalscorer$/, multi: true },
-  { id: 'wc-golden-glove', name: 'World Cup Golden Glove', page: 'FIFA World Cup awards', group: 'nations', t: { hdr: [/World Cup/, /Lev Yashin|Golden Glove/], nth: 0 }, year: /World Cup/, player: /Lev Yashin Award|Golden Glove/, multiCols: true },
-  { id: 'wc-young', name: 'World Cup Best Young Player', page: 'FIFA World Cup awards', group: 'nations', t: { hdr: [/World Cup/, /Young/], nth: 0 }, year: /World Cup/, player: /Young/ },
+  { id: 'wc-golden-ball', name: 'World Cup Golden Ball', page: 'FIFA World Cup awards', group: 'nations', t: { hdr: [/World Cup/, /Golden Ball/, /Silver Ball/], nth: 0 }, year: /World Cup/, player: /Golden Ball/, full: true },
+  { id: 'wc-golden-boot', name: 'World Cup Golden Boot', page: 'FIFA World Cup awards', group: 'nations', t: { hdr: [/World Cup/, /Top goal/], nth: 0 }, year: /World Cup/, player: /^Top goalscorer$/, multi: true, full: true },
+  { id: 'wc-golden-glove', name: 'World Cup Golden Glove', page: 'FIFA World Cup awards', group: 'nations', t: { hdr: [/World Cup/, /Lev Yashin|Golden Glove/], nth: 0 }, year: /World Cup/, player: /Lev Yashin Award|Golden Glove/, multiCols: true, full: true },
   { id: 'euro-player', name: 'Euro Player of the Tournament', page: 'UEFA European Championship awards', group: 'nations', t: { section: /Player of the Tournament$/, hdr: [/Edition/, /Player/], nth: 0 }, year: /Edition/, player: /Player/ },
-  { id: 'euro-boot', name: 'Euro Golden Boot', page: 'UEFA European Championship awards', group: 'nations', t: { section: /Top goalscorer$/, hdr: [/Edition/, /Golden Boot/] }, year: /Edition/, player: /Golden Boot/, multi: true },
   { id: 'copa-ball', name: 'Copa América Best Player', page: 'Copa América awards', group: 'nations', t: { section: /Official$/, hdr: [/Year/, /Winner/] }, year: /Year/, player: /Winner/ },
-  { id: 'copa-boot', name: 'Copa América Top Scorer', page: 'Copa América awards', group: 'nations', t: { section: /Golden Boot$/, hdr: [/Year/, /Winner/] }, year: /Year/, player: /Winner/, multi: true },
-  { id: 'afcon-player', name: 'AFCON Best Player', page: 'Africa Cup of Nations awards', group: 'nations', t: { section: /Best Player$/, hdr: [/Year/, /Best Pl/] }, year: /Year/, player: /Best Pl/ },
-  { id: 'afcon-boot', name: 'AFCON Top Scorer', page: 'Africa Cup of Nations awards', group: 'nations', t: { section: /Top Goalscorer$/, hdr: [/Year/, /Top Goa/] }, year: /Year/, player: /Top Goa/, multi: true },
-  { id: 'asian-mvp', name: 'Asian Cup Most Valuable Player', page: 'AFC Asian Cup awards', group: 'nations', t: { section: /Most Valuable Player$/, hdr: [/Year/, /Most Valuable/] }, year: /Year/, player: /Most Valuable/ },
-  { id: 'asian-boot', name: 'Asian Cup Top Scorer', page: 'AFC Asian Cup awards', group: 'nations', t: { section: /Top Goalscorer$/, hdr: [/Year/, /Top Goal/] }, year: /Year/, player: /Top Goal/, multi: true },
-  // leagues the app carries
+  { id: 'golden-shoe', name: 'European Golden Shoe', page: 'European Golden Shoe', group: 'global', t: { hdr: [/Season/, /Player/, /Points/], section: /Winners$/, all: true }, year: /Season/, player: /Player/, club: /Club/, multi: true },
   { id: 'pl-player', name: 'Premier League Player of the Season', page: 'Premier League Player of the Season', group: 'league', league: 'soccer/eng.1', t: { hdr: [/Season/, /Player/, /Club/] }, year: /Season/, player: /Player/, club: /Club/, nation: /Nationality/ },
-  { id: 'pl-boot', name: 'Premier League Golden Boot', page: 'Premier League Golden Boot', group: 'league', league: 'soccer/eng.1', t: { hdr: [/Season/, /Player/, /Club/, /Goals/] }, year: /Season/, player: /Player/, club: /Club/, nation: /Nationality/, multi: true },
   { id: 'laliga-player', name: 'LaLiga Player of the Season', page: 'La Liga Awards', group: 'league', league: 'soccer/esp.1', t: { section: /Player of the season$/, hdr: [/Season/, /Recipient/] }, year: /Season/, player: /Recipient/, club: /Club/ },
-  { id: 'pichichi', name: 'Pichichi Trophy', page: 'Pichichi Trophy', group: 'league', league: 'soccer/esp.1', t: { section: /Men$/, hdr: [/Season/, /Player/] }, year: /Season/, player: /Player/, club: /Club/, multi: true },
   { id: 'seriea-mvp', name: 'Serie A Most Valuable Player', page: 'Serie A Awards', group: 'league', league: 'soccer/ita.1', t: { hdr: [/Season/, /Most Valuable Player/], nth: 0 }, year: /Season/, player: /Most Valuable Player/ },
-  { id: 'capocannoniere', name: 'Capocannoniere', page: 'Capocannoniere', group: 'league', league: 'soccer/ita.1', t: { hdr: [/Season/, /Player/, /Club/], nth: 0 }, year: /Season/, player: /Player/, club: /Club/, nation: /Nationality/, multi: true },
   { id: 'bundesliga-player', name: 'Bundesliga Player of the Season', page: 'Bundesliga Awards', group: 'league', league: 'soccer/ger.1', t: { hdr: [/Season/, /Player of the Season/], nth: 0 }, year: /Season/, player: /Player of the Season/ },
-  { id: 'torjaeger', name: 'Torjägerkanone', page: 'Torjägerkanone', group: 'league', league: 'soccer/ger.1', t: { hdr: [/Season/, /Player/, /Club/], nth: 0 }, year: /Season/, player: /Player/, club: /Club/, multi: true },
   { id: 'ligue1-player', name: 'Ligue 1 Player of the Year', page: 'Ligue 1 Player of the Year', group: 'league', league: 'soccer/fra.1', t: { hdr: [/Season/, /Player/, /Club/], nth: 0 }, year: /Season/, player: /Player/, club: /Club/, nation: /Nationality/ },
-  { id: 'ligue1-boot', name: 'Ligue 1 Top Scorer', page: 'List of Ligue 1 top scorers', group: 'league', league: 'soccer/fra.1', t: { section: /Top scorers by season$/, hdr: [/Season/, /Player/] }, year: /Season/, player: /Player/, club: /Club/, nation: /National/, multi: true },
-  { id: 'portugal-boot', name: 'Bola de Prata', page: 'Bola de Prata (Portugal)', group: 'league', league: 'soccer/por.1', t: { hdr: [/Season/, /Player/, /Club/, /Goals/], nth: 0 }, year: /Season/, player: /Player/, club: /Club/, nation: /National/, multi: true },
-  { id: 'superlig-boot', name: 'Süper Lig Top Scorer', page: 'List of Süper Lig top scorers', group: 'league', league: 'soccer/tur.1', t: { section: /Top scorers by season$/, hdr: [/Season/, /Top scorer/] }, year: /Season/, player: /Top scorer/, club: /Club/, multi: true },
+  { id: 'yashin', name: 'Yashin Trophy', page: 'Yashin Trophy', group: 'global', t: { hdr: [/Rank/, /Player/], nth: 0 }, year: /Year/, player: /Player/, club: /Club/, rank: /Rank/, first: true },
+  { id: 'kopa', name: 'Kopa Trophy', page: 'Kopa Trophy', group: 'global', t: { hdr: [/Rank/, /Player/], nth: 0 }, year: /Year/, player: /Player/, club: /Club/, rank: /Rank/, first: true },
+  { id: 'golden-boy', name: 'Golden Boy', page: 'Golden Boy (award)', group: 'global', t: { hdr: [/Year/, /Winner/] }, year: /Year/, player: /Winner/, club: /Club/ },
+  { id: 'puskas', name: 'FIFA Puskás Award', page: 'FIFA Puskás Award', group: 'global', t: { hdr: [/Rank/, /Player/, /Opponent/], all: true }, yearFromSection: true, player: /Player/, club: /Team/, rank: /Rank/, first: true },
+  { id: 'afcon-player', name: 'AFCON Best Player', page: 'Africa Cup of Nations awards', group: 'nations', t: { section: /Best Player$/, hdr: [/Year/, /Best Pl/] }, year: /Year/, player: /Best Pl/ },
+  { id: 'asian-mvp', name: 'Asian Cup Most Valuable Player', page: 'AFC Asian Cup awards', group: 'nations', t: { section: /Most Valuable Player$/, hdr: [/Year/, /Most Valuable/] }, year: /Year/, player: /Most Valuable/ },
   { id: 'spl-boot', name: 'Saudi Pro League Top Scorer', page: 'Saudi Pro League', group: 'league', league: 'soccer/ksa.1', t: { section: /Top scorers by season$/, hdr: [/Season/, /Top scorer/] }, year: /Season/, player: /Top scorer/, club: /Club/, nation: /Nat/, multi: true },
-  { id: 'mls-mvp', name: 'MLS Most Valuable Player', page: 'MLS Most Valuable Player Award', group: 'league', league: 'soccer/usa.1', t: { hdr: [/Season/, /Player/, /Club/, /Other/] }, year: /Season/, player: /Player/, club: /Club/ },
-  { id: 'mls-boot', name: 'MLS Golden Boot', page: 'MLS Golden Boot', group: 'league', league: 'soccer/usa.1', t: { hdr: [/Season/, /Player/, /Club/], all: true }, year: /Season/, player: /Player/, club: /Club/, multi: true },
 ];
+const FROM = 2000;
+const RANK = new Map(AWARDS.map((a, i) => [a.id, i]));
+const keepRow = (r) => { const a = AWARDS[RANK.get(r.a)]; return !!a && (a.full || r.y >= FROM); };
 
 // FIFA trigram → IOC code where they differ (country items carry the IOC code, P984).
 const FIFA_IOC = { NGA: 'NGR', IRN: 'IRI', TRI: 'TTO', EQG: 'GEQ', SVN: 'SLO', KVX: 'KOS', IDN: 'INA', LBN: 'LIB', CRC: 'CRC', SUI: 'SUI', GRE: 'GRE' };
@@ -299,9 +284,9 @@ function make({ log, dataDir, UA, UA_WEB }) {
       const rows = []; const perAward = {};
       for (const a of AWARDS) {
         const t = texts.get(a.page);
-        let r = t ? extract(a, t) : [];
+        let r = (t ? extract(a, t) : []).filter((x) => keepRow({ a: a.id, y: x.y }));
         // a page that failed today keeps yesterday's rows for that award
-        if (!r.length && snap) r = snap.rows.filter((x) => x.a === a.id).map((x) => ({ ...x, keep: true }));
+        if (!r.length && snap) r = snap.rows.filter((x) => x.a === a.id && keepRow(x)).map((x) => ({ ...x, keep: true }));
         perAward[a.id] = r.length;
         rows.push(...r);
       }
@@ -379,9 +364,10 @@ function make({ log, dataDir, UA, UA_WEB }) {
         }
       }
       try { fs.writeFileSync(leagueFile, JSON.stringify(lgCache)); } catch (e) { /* read-only */ }
-      if (out.length < 500) throw new Error('too few rows ' + out.length);
+      if (out.length < 300) throw new Error('too few rows ' + out.length);
+      out.sort((x, y) => y.y - x.y || RANK.get(x.a) - RANK.get(y.a));
       const next = {
-        at: new Date().toISOString(),
+        at: new Date().toISOString(), v: 3,
         awards: AWARDS.map((a) => ({ id: a.id, name: a.name, group: a.group, league: a.league || null, women: !!a.women, img: TROPHY[a.id] ? FILE(TROPHY[a.id]) : null, source: 'https://en.wikipedia.org/wiki/' + encodeURIComponent(a.page.replace(/ /g, '_')) })),
         rows: out, players, clubs, nations: nationsOut, perAward,
       };
@@ -446,8 +432,16 @@ function make({ log, dataDir, UA, UA_WEB }) {
   };
 
   // start: the saved snapshot answers at once; a fresh build runs when it is older than a day, then daily.
-  try { snap = JSON.parse(fs.readFileSync(file, 'utf8')); index(); } catch (e) { snap = null; }
-  const age = snap ? Date.now() - Date.parse(snap.at) : Infinity;
+  try {
+    snap = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (snap.v !== 3) {   // an older award list: answer with the current list at once, rebuild soon
+      snap.rows = snap.rows.filter(keepRow);
+      snap.awards = AWARDS.map((a) => snap.awards.find((x) => x.id === a.id)).filter(Boolean);
+      snap.stale = true;
+    }
+    index();
+  } catch (e) { snap = null; }
+  const age = snap && !snap.stale ? Date.now() - Date.parse(snap.at) : Infinity;
   setTimeout(() => build(), age > 20 * 3600 * 1000 ? 45 * 1000 : Math.max(60 * 1000, 24 * 3600 * 1000 - age));
   setInterval(() => build(), 24 * 3600 * 1000).unref();
 
