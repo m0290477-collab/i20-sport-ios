@@ -129,7 +129,7 @@ struct FormGoingInCard: View {
     private var showPoints: Bool { game.sport == .soccer || (home + away).contains { $0.result == "D" } }
 
     var body: some View {
-        let (hc, ac) = PreviousMeetingsCard.teamColors(game)
+        let cols = PreviousMeetingsCard.teamColors(game)
         VStack(spacing: 0) {
             VStack(spacing: 3) {
                 Text(L.s("Form going in")).font(.rounded(19, .heavy)).lineLimit(1)
@@ -143,7 +143,7 @@ struct FormGoingInCard: View {
                 teamHead(game.away, away, trailing: true)
             }
             .padding(.bottom, 12)
-            bar(hc, ac).padding(.bottom, 12)
+            bar(cols.0, cols.1).padding(.bottom, 12)
             ForEach(0..<max(home.count, away.count), id: \.self) { i in
                 Rectangle().fill(Theme.hairline).frame(height: 1)
                 HStack(spacing: 0) {
@@ -233,7 +233,7 @@ struct FormTeamTiles: View {
     let logo: URL?
     let lines: [FormLine]
     var showPoints = true
-    var open: ((FormLine) -> Void)? = nil
+    var onOpen: ((FormLine) -> Void)? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -246,8 +246,8 @@ struct FormTeamTiles: View {
             }
             HStack(spacing: 6) {
                 ForEach(lines) { l in
-                    if let open {
-                        Button { open(l) } label: { tile(l) }.buttonStyle(PressableRowStyle())
+                    if let onOpen {
+                        Button { onOpen(l) } label: { tile(l) }.buttonStyle(PressableRowStyle())
                     } else { tile(l) }
                 }
                 // Fewer than five games: keep the tiles their normal width.
