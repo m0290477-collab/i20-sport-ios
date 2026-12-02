@@ -578,15 +578,7 @@ struct MainTitle: View {
     var subtitle: String? = nil
     var tip: FeatureTip? = nil
     var trailing: AnyView? = nil
-    @Environment(\.i20PlayPane) private var playPane
-    var body: some View {
-        if playPane {
-            // Inside Play: Play's title and switch are above; keep only the screen's own action (e.g. Share).
-            if let trailing { HStack { Spacer(minLength: 0); trailing }.padding(.bottom, 2) }
-        } else {
-            full
-        }
-    }
+    var body: some View { full }
 
     private var full: some View {
         VStack(alignment: .leading, spacing: 3.5) {
