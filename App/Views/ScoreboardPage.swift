@@ -402,7 +402,9 @@ struct ScoreboardPage: View {
         // days, so there golden games lead their own day inside each list instead (no extraction).
         let shown = Set(store.prefs.homeLeagues)
         let extra = store.myTeamsGames(day).filter { !shown.contains($0.leagueKey) }
-        let goldActive = day != .upcoming
+        // b37 (owner IMG_9168): no separate Featured section any more — a golden game is pinned at the top of its
+        // own league section on every day tab (sortedGames), so every non-empty section survives.
+        let goldActive = false
         func survives(_ gs: [Game]) -> Bool { goldActive ? gs.contains { Rivalry.of($0) == nil } : !gs.isEmpty }
         var anyGold = goldActive && extra.contains { Rivalry.of($0) != nil }
         var leagues: [HomeSectionRef] = []
@@ -422,19 +424,19 @@ struct ScoreboardPage: View {
     /// Static since narrowing step C: the section child views sort their own leagues' games.
     static func sortedGames(_ g: [Game]) -> [Game] { PerfHooks.span("list.sort") { sortedGamesCore(g) } }
     private static func sortedGamesCore(_ g: [Game]) -> [Game] {
-        // Build 29 (item 10): golden games lead their own day (kick-off order among them); days keep their order.
+        // b37 (owner IMG_9168): golden games (great rivalries — derbies, El Clásico …) are pinned at the very top of
+        // their section on every day tab, Home and league pages (kick-off order among them); the rest stay live
+        // first, then by full kick-off date + time (b29 led each day with its golden game, so a Sunday 8:30 derby
+        // sat above the Sunday 6:00 games). Ties keep a stable order by id.
         let gold = Set(g.lazy.filter { Rivalry.of($0) != nil }.map(\.id))
-        let cal = Calendar.current
         func before(_ a: Game, _ b: Game) -> Bool {
             if !gold.isEmpty {
-                let da = cal.startOfDay(for: a.date), db = cal.startOfDay(for: b.date)
-                if da != db { return da < db }
                 let ga = gold.contains(a.id), gb = gold.contains(b.id)
                 if ga != gb { return ga }
-                if ga { return a.date < b.date }
             }
             if a.isLive != b.isLive { return a.isLive }
-            return a.date < b.date
+            if a.date != b.date { return a.date < b.date }
+            return a.id < b.id
         }
         // Build 15: day lists come from the relay in kick-off order, so outside live play they are already in order.
         if zip(g, g.dropFirst()).allSatisfy({ !before($1, $0) }) { return g }
@@ -624,11 +626,15 @@ private struct BoardRows: View {
     private func row(_ g: Game, showLeague: Bool, dated: Bool = true) -> some View {
         // Build 20 (owner 11:23): a great rivalry's row gets the champagne keyline, a slow glint and its name.
         if let r = Rivalry.of(g) {
-            rowCore(g, showLeague: showLeague, dated: dated)
-                .padding(.top, 10).padding(.bottom, 2)
-                .rivalryGold(r, radius: 16)
-                .overlay(alignment: .top) { RivalryChip(rivalry: r).offset(y: -4.5) }
-                .padding(.horizontal, 5.5).padding(.vertical, 7)
+            // b37 (owner IMG_9168: the badge was cut at the card's top edge): the name chip is laid out above the
+            // keyline (centred on it, inside the row's own bounds) instead of an offset overlay poking out.
+            VStack(spacing: 0) {
+                RivalryChip(rivalry: r).padding(.bottom, -7).zIndex(1)
+                rowCore(g, showLeague: showLeague, dated: dated)
+                    .padding(.top, 10).padding(.bottom, 2)
+                    .rivalryGold(r, radius: 16)
+            }
+            .padding(.horizontal, 5.5).padding(.top, 9).padding(.bottom, 7)
         } else {
             rowCore(g, showLeague: showLeague, dated: dated)
         }
@@ -726,7 +732,7 @@ private struct HomeSectionView: View, Equatable {
         case .league(let k):
             let all = ScoreboardPage.sortedGames(store.games(k, day))
             // Build 29: outside Upcoming the golden games move to the Featured section (see goldGames).
-            let games = day == .upcoming ? all : all.filter { Rivalry.of($0) == nil }
+            let games = all   // b37: golden games stay in their own section, pinned first (sortedGames)
             Group {
                 H3LeagueHeader(leagueKey: k, live: games.filter(\.isLive).count,
                                subtitle: ScoreboardPage.commonNote(games)).h3LeagueHead(k)
@@ -735,7 +741,7 @@ private struct HomeSectionView: View, Equatable {
         case .mine:
             let all = ScoreboardPage.sortedGames(Self.extraGames(store: store, day: day))
             // Build 29: outside Upcoming the golden games move to the Featured section (see goldGames).
-            let games = day == .upcoming ? all : all.filter { Rivalry.of($0) == nil }
+            let games = all   // b37: golden games stay in their own section, pinned first (sortedGames)
             Group {
                 H3LeagueHeader(leagueKey: games.first?.leagueKey ?? "", title: L.s("My Teams"), glyph: "star_on",
                                live: games.filter(\.isLive).count).h3LeagueHead("")
