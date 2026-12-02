@@ -1341,7 +1341,6 @@ extension L {
         "Preview": "قبل المباراة",
         "Starting now": "تبدأ الآن",
         "Starts": "البداية",
-        "The story": "القصة",
         "This week": "هذا الأسبوع",
         "This weekend": "عطلة نهاية الأسبوع",
         "Shirt %@": "القميص %@",

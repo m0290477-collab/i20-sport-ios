@@ -1552,7 +1552,7 @@ extension GameDetailView {
     var factsTab: some View {
         LazyVStack(spacing: 12.5) {   // build 17: cards build as they scroll in (tab switch)
             let hiddenNow = store.scoreHidden(g)
-            // Build 18 (owner): the on-device story when this phone writes one, otherwise the 30-second catch-up — never both.
+            // b35 (owner): no auto-written story card on Summary (it was cut as heavy).
             // Build 19 (owner, top priority): official highlight videos right at the top of a finished game's Summary.
             // Build 21: live and finished, with the shimmering "coming soon" slot until the upload is out.
             // Build 30 (owner): a small live 2D pitch first on live soccer games (pressure zone, shots, key events), only
@@ -1561,7 +1561,7 @@ extension GameDetailView {
                 LivePitchMini(game: g, mc: m, homeColor: homeColor, awayColor: awayColor) { tab = .tracker }
             }
             if g.state != .pre, !hiddenNow { GameHighlightsCard(game: g, placeholder: false) }
-            if g.state == .post, !hiddenNow { MatchStoryCard(game: g, detail: detail, mc: mc) }
+            // b35 (owner: heavy cards): the auto-written "The story" card is gone from Summary.
             // Build 14 (owner item 3): "First win vs X since 2019", the winner's run.
             if g.state == .post, !hiddenNow, g.sport.isTeamSport, g.competitors.count == 2 { ResultFactsCard(game: g, detail: detail, mc: mc) }
             if g.state == .post, !hiddenNow, let m = mc { PlayerOfMatchCard(game: g, mc: m) }
