@@ -139,33 +139,47 @@ struct CoachPage: View {
 struct ResultBar: View {
     let home: Int, draw: Int, away: Int
     var labels: (String, String, String) = (L.s("Home win"), L.s("Draw"), L.s("Away win"))
+    private var total: Int { max(1, home + draw + away) }
+    private var parts: [(Int, Color)] {
+        [(home, Color(red: 0.3, green: 0.88, blue: 0.62)), (draw, Color(white: 0.7)), (away, Color(red: 0.45, green: 0.72, blue: 1))]
+    }
+    private func pct(_ v: Int) -> Int { Int((Double(v) / Double(total) * 100).rounded()) }
+    private func segWidth(_ v: Int, _ full: CGFloat) -> CGFloat {
+        let raw: CGFloat = full * CGFloat(v) / CGFloat(total) - 2
+        let floor: CGFloat = v > 0 ? 34 : 0
+        return max(floor, raw)
+    }
+    @ViewBuilder private func segment(_ p: (Int, Color), _ full: CGFloat) -> some View {
+        if p.0 > 0 {
+            Text("\(pct(p.0))%").font(.num(15, .heavy)).foregroundStyle(.black)
+                .frame(width: segWidth(p.0, full), height: 28)
+                .background(RoundedRectangle(cornerRadius: 7.5, style: .continuous).fill(p.1))
+        }
+    }
+    private func keyItem(_ i: Int, _ label: String, _ n: Int) -> some View {
+        HStack(spacing: 4.5) {
+            Circle().fill(parts[i].1).frame(width: 8, height: 8)
+            Text("\(label) \(n)").lineLimit(1).minimumScaleFactor(0.8)
+        }
+    }
     var body: some View {
-        let t = max(1, home + draw + away)
-        let parts: [(Int, Color)] = [(home, Color(red: 0.3, green: 0.88, blue: 0.62)), (draw, Color(white: 0.7)), (away, Color(red: 0.45, green: 0.72, blue: 1))]
-        VStack(spacing: 3.5) {
+        VStack(spacing: 4) {
             GeometryReader { geo in
                 HStack(spacing: 3.0) {
-                    ForEach(Array(parts.enumerated()), id: \.offset) { _, p in
-                        let w = max(p.0 > 0 ? 34 : 0, geo.size.width * CGFloat(p.0) / CGFloat(t) - 2)
-                        if p.0 > 0 {
-                            Text("\(Int((Double(p.0) / Double(t) * 100).rounded()))%").font(.num(14, .heavy)).foregroundStyle(.black)
-                                .frame(width: w, height: 27).background(RoundedRectangle(cornerRadius: 7.5, style: .continuous).fill(p.1))
-                        }
-                    }
+                    segment(parts[0], geo.size.width)
+                    segment(parts[1], geo.size.width)
+                    segment(parts[2], geo.size.width)
                 }
             }
-            .frame(height: 27)
-            // Colour key with counts: a fixed left/middle/right label row pointed at the wrong segment when one was 0.
+            .frame(height: 28)
             HStack(spacing: 12.5) {
-                ForEach(Array([(labels.0, home), (labels.1, draw), (labels.2, away)].enumerated()), id: \.offset) { i, x in
-                    HStack(spacing: 4.5) {
-                        Circle().fill(parts[i].1).frame(width: 7.5, height: 7.5)
-                        Text("\(x.0) \(x.1)").lineLimit(1).minimumScaleFactor(0.8)
-                    }
-                    if i < 2 { Spacer(minLength: 0) }
-                }
+                keyItem(0, labels.0, home)
+                Spacer(minLength: 0)
+                keyItem(1, labels.1, draw)
+                Spacer(minLength: 0)
+                keyItem(2, labels.2, away)
             }
-            .font(.rounded(12, .semibold)).foregroundStyle(Theme.secondary)
+            .font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary)
         }
         .environment(\.layoutDirection, .leftToRight)
     }
