@@ -67,6 +67,13 @@ struct TeamPageView: View {
         for g in store.myTeamsGames(.today) + store.myTeamsGames(.upcoming) where g.leagueKey == ref.leagueKey {
             if let c = g.competitors.first(where: { $0.id == ref.teamId }) { return c }
         }
+        // b35b (owner: US Biskra opened on a blank header): a team with no game on the boards still has its row in
+        // the league table — name and crest from there in the first frame.
+        for t in store.standings[ref.leagueKey] ?? [] {
+            if let r = t.rows.first(where: { $0.teamId == ref.teamId }) {
+                return Competitor(id: r.teamId, name: r.name, shortName: r.name, abbreviation: r.abbreviation, logoURL: r.logoURL)
+            }
+        }
         return nil
     }
     private var color: Color {
@@ -79,11 +86,20 @@ struct TeamPageView: View {
     /// b35 (owner: Transfers said "no signings" while Overview listed transactions): a US team's Transfers tab draws
     /// the same transactions as its Stats hub, and leaves the bar when the hub has none.
     private var sections: [TeamSection] {
-        let all = Self.sections(ref.leagueKey)
+        var all = Self.sections(ref.leagueKey)
         if TeamHub.supports(ref.leagueKey), let h = TeamHubStore.shared.hubs[ref.leagueKey + "#" + ref.teamId], h.transactions.isEmpty {
-            return all.filter { $0 != .transfers }
+            all.removeAll { $0 == .transfers }
         }
+        // b35b (owner: MB Rouissat's "No videos yet" tab): the Videos tab is on the bar only while the team has clips
+        // that play in the app (read as the page opens); never an empty tab.
+        if !hasVideos { all.removeAll { $0 == .videos } }
+        // Same for a squad the source doesn't list (Algerian clubs): no empty Roster tab once the page is in.
+        if let p = page, p.roster.isEmpty { all.removeAll { $0 == .roster } }
         return all
+    }
+    private var hasVideos: Bool {
+        guard let n = page?.team.name ?? seed?.name else { return false }
+        return !TeamVideosCard.list(leagueKey: ref.leagueKey, teamName: n, MediaStore.shared).isEmpty
     }
     static func sections(_ leagueKey: String) -> [TeamSection] {
         // Build 18 (owner): every club page has its own transfers (new signings from the relay, all sports).
@@ -92,6 +108,25 @@ struct TeamPageView: View {
         if CentreStore.supports(leagueKey) { return [.overview, .videos, .news, .results, .schedule, .roster, .transfers, .trophies] }
         if TeamHub.supports(leagueKey) { return [.stats, .videos, .news, .results, .schedule, .roster, .transfers] }
         return [.schedule, .results, .videos, .news, .roster, .transfers]
+    }
+
+    /// b35b: no page after ~6 s (slow or failed source) — the tabs stop on a retry card instead of skeletons forever.
+    @State private var loadGaveUp = false
+    @ViewBuilder private var pendingCard: some View {
+        if loadGaveUp { OfflineCard { retryPage() }.card() } else { SkeletonCard(lines: 4) }
+    }
+    private func retryPage() {
+        loadGaveUp = false
+        Task {
+            await store.loadTeamPage(ref.leagueKey, teamId: ref.teamId, force: true)
+            if page == nil { loadGaveUp = true }
+        }
+    }
+
+    private static func loadVideos(_ ref: TeamRef, _ name: String?) async {
+        guard let n = name, !n.isEmpty else { return }
+        await MediaStore.shared.loadVideos(key: MediaStore.teamKey(ref.leagueKey, n),
+                                           query: TeamVideosCard.query(leagueKey: ref.leagueKey, teamName: n, teamId: ref.teamId), ttl: 600)
     }
 
     private static func loadHub(_ ref: TeamRef) async {
@@ -136,7 +171,7 @@ struct TeamPageView: View {
                                 TeamSigningsCard(leagueKey: ref.leagueKey, teamId: ref.teamId, teamName: n, color: color)
                                 if CentreStore.supports(ref.leagueKey) { TeamTransfersSection(leagueKey: ref.leagueKey, teamName: n, color: color) }
                             }
-                        } else { SkeletonCard(lines: 4) }
+                        } else { pendingCard }
                     case .schedule: games(upcoming: true)
                     case .results:
                         VStack(spacing: 12.5) {
@@ -151,11 +186,11 @@ struct TeamPageView: View {
                     case .news:
                         if let n = page?.team.name ?? seed?.name {
                             MediaTab(kind: .news, leagueKey: ref.leagueKey, teamName: n)
-                        } else { SkeletonCard(lines: 4) }
+                        } else { pendingCard }
                     case .videos:
                         if let n = page?.team.name ?? seed?.name {
                             MediaTab(kind: .videos, leagueKey: ref.leagueKey, teamName: n, teamId: ref.teamId)
-                        } else { SkeletonCard(lines: 4) }
+                        } else { pendingCard }
                     case .trophies:
                         if let n = page?.team.name ?? seed?.name { TeamTrophiesTab(leagueKey: ref.leagueKey, teamName: n, color: color) }
                     }
@@ -194,6 +229,17 @@ struct TeamPageView: View {
             let step = (L.isArabic ? -dir : dir)
             if let n = sections[safe: i + step] { Haptics.select(); withAnimation(DS.Motion.move) { section = n } }
         })
+        .onChange(of: sections) { _, now in
+            if !now.contains(section) { section = now.first ?? .schedule }
+            #if DEBUG
+            if UserDefaults.standard.string(forKey: "teamtab") == "videos", now.contains(.videos), section != .videos { section = .videos }
+            #endif
+        }
+        .task(id: page == nil) {
+            guard page == nil else { loadGaveUp = false; return }
+            try? await Task.sleep(for: .seconds(6))
+            if !Task.isCancelled, page == nil { loadGaveUp = true }
+        }
         .onAppear { SwipeBackGate.block += 1 }
         .onDisappear { SwipeBackGate.block = max(0, SwipeBackGate.block - 1) }
         #if DEBUG
@@ -236,13 +282,14 @@ struct TeamPageView: View {
             async let sb: Void = store.loadViews(leagues: [ref.leagueKey], day: .today)
             async let st: Void = store.loadStandings(ref.leagueKey)
             async let hub: Void = Self.loadHub(ref)
-            await store.loadTeamPage(ref.leagueKey, teamId: ref.teamId)
             // b35 (owner: Videos blank on first tap): the team's videos are read as the page opens, into the same
-            // per-team cache the Videos tab draws from, first picture decoded ahead.
-            if let n = page?.team.name ?? seed?.name {
-                await MediaStore.shared.loadVideos(key: MediaStore.teamKey(ref.leagueKey, n),
-                                                   query: TeamVideosCard.query(leagueKey: ref.leagueKey, teamName: n, teamId: ref.teamId), ttl: 600)
-            }
+            // per-team cache the Videos tab draws from. b35b: at once with the page (from the name the header
+            // already has), not after it — the Videos tab joins the bar as soon as the team has clips.
+            let early = seed?.name
+            async let vids: Void = Self.loadVideos(ref, early)
+            await store.loadTeamPage(ref.leagueKey, teamId: ref.teamId)
+            if let n = page?.team.name, n != early { await Self.loadVideos(ref, n) }
+            await vids
             await sb
             await st
             await hub
@@ -406,7 +453,10 @@ struct TeamPageView: View {
                 }
                 .padding(.vertical, 9)
             }
-            if page == nil { ForEach(0..<3, id: \.self) { _ in SkeletonGameRow() } }
+            if page == nil {
+                // b35b (owner: US Biskra opened on an endless skeleton): rows for the first ~6 s, then a retry.
+                if loadGaveUp { OfflineCard { retryPage() } } else { ForEach(0..<3, id: \.self) { _ in SkeletonGameRow() } }
+            }
             else if list.isEmpty {
                 Text(upcoming ? L.s("No Upcoming Events") : L.s("No results yet")).font(.rounded(16, .semibold))
                     .foregroundStyle(Theme.secondary).frame(maxWidth: .infinity).padding(.vertical, 25.5)
@@ -617,7 +667,7 @@ struct MediaTab: View {
     var body: some View {
         VStack(spacing: 11) {
             switch kind {
-            case .videos: TeamVideosCard(leagueKey: leagueKey, teamName: teamName, teamId: teamId, emptyText: L.s("No videos yet"))
+            case .videos: TeamVideosCard(leagueKey: leagueKey, teamName: teamName, teamId: teamId)
             case .news: NewsCard(leagueKey: leagueKey, names: [teamName], limit: 15, emptyText: L.s("No news right now"))
             }
         }

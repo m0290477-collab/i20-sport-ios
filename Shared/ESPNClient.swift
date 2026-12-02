@@ -1722,7 +1722,9 @@ public struct ESPNClient: Sendable {
         }
         // Build 20 (owner: which competition was it?): a club's games in every competition (cups, Europe), each
         // tagged with its own league key and name. Free public schedule; skipped silently when unavailable.
-        if leagueKey.hasPrefix("soccer") {
+        // b35b: not for our relay's own leagues (Algerian Ligue 1 …) — their team ids are not ESPN's, so ESPN's
+        // all-competitions schedule either fails slowly or returns another club's games.
+        if leagueKey.hasPrefix("soccer"), !Self.isRelayLeague(leagueKey) {
             async let allR: J? = try? getFast("soccer/all", "teams/\(teamId)/schedule")
             async let allF: J? = try? getFast("soccer/all", "teams/\(teamId)/schedule?fixture=true")
             var have = Set(sched.map(\.id))
