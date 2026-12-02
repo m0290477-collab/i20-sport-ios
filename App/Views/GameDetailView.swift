@@ -796,11 +796,7 @@ struct GameDetailView: View {
         }
     }
 
-    var body: some View { PerfHooks.body("game") { bodyCore } }
-
-    @ViewBuilder private var bodyCore: some View {
-        ScrollViewReader { proxy in
-        ScrollView {
+    @ViewBuilder private var pageStack: some View {
             LazyVStack(spacing: 12.5, pinnedViews: [.sectionHeaders]) {
                 header
                     .modifier(GameHeaderFade(hs: hs, reduceMotion: reduceMotion))
@@ -828,6 +824,28 @@ struct GameDetailView: View {
                 #endif
             }
             .padding(.bottom, 50.5 + bottomInset)
+    }
+
+    private func collapseValue(_ y: CGFloat) -> CGFloat {
+        let r = collapseRange
+        let span: CGFloat = r.upperBound - r.lowerBound
+        let f: CGFloat = min(max((y - r.lowerBound) / span, 0), 1)
+        return (f * 20).rounded() / 20
+    }
+
+    private func fadeValue(_ y: CGFloat) -> CGFloat {
+        let end: CGFloat = collapseRange.lowerBound
+        let start: CGFloat = end - 90
+        let f: CGFloat = min(max((y - start) / (end - start), 0), 1)
+        return ((1 - f) * 20).rounded() / 20
+    }
+
+    var body: some View { PerfHooks.body("game") { bodyCore } }
+
+    @ViewBuilder private var bodyCore: some View {
+        ScrollViewReader { proxy in
+        ScrollView {
+            pageStack
         }
         #if DEBUG
         .task(id: isCurrent) {
@@ -850,15 +868,11 @@ struct GameDetailView: View {
         .onScrollGeometryChange(for: CGFloat.self) { geo in
             // The compact bar stays fully transparent until the big header (score, crests, names) has scrolled
             // under it, then fades in over the last strip (scorer lines). No overlap at rest.
-            let y = geo.contentOffset.y + geo.contentInsets.top
-            let r = collapseRange
-            return ((min(max((y - r.lowerBound) / (r.upperBound - r.lowerBound), 0), 1)) * 20).rounded() / 20
+            collapseValue(geo.contentOffset.y + geo.contentInsets.top)
         } action: { _, v in if hs.collapse != v { hs.collapse = v } }
         .onScrollGeometryChange(for: CGFloat.self) { geo in
             // The big header fades out as it slides under the bar, so the two never show at once.
-            let y = geo.contentOffset.y + geo.contentInsets.top
-            let end = collapseRange.lowerBound, start = end - 90
-            return ((1 - min(max((y - start) / (end - start), 0), 1)) * 20).rounded() / 20
+            fadeValue(geo.contentOffset.y + geo.contentInsets.top)
         } action: { _, v in if hs.headerFade != v { hs.headerFade = v } }
         .onScrollGeometryChange(for: CGFloat.self) { $0.containerSize.height.rounded() } action: { _, v in
             if abs(v - viewH) >= 1 { viewH = v }
