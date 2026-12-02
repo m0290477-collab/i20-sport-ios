@@ -186,6 +186,19 @@ struct ScoreboardPage: View {
         .task(id: "warm|\(leagues.sorted())|\(onScreen)") {
             // Build 14: once Home has settled, the followed leagues' cached days and tables are read from disk
             // (a menu switch then draws its first frame from memory). Build 18: the who's-hot card is gone.
+            // b35 (owner: "the rest of the leagues" still stutter): every league page does what Home does — its saved
+            // Yesterday / Today / Upcoming lists (and table) come from disk into memory at once, then the two tabs not on
+            // show are read ahead in the background, so a tab switch draws its list in the first frame.
+            if case .league(let k) = kind, onScreen {
+                await store.warmFromDisk(leagues: [k])
+                try? await Task.sleep(for: .milliseconds(900))
+                guard !Task.isCancelled else { return }
+                for d in DayTab.allCases where d != day {
+                    guard !Task.isCancelled else { return }
+                    await store.loadScoreboard(k, d)
+                }
+                return
+            }
             guard case .home = kind, onScreen else { return }
             try? await Task.sleep(for: .seconds(2))
             guard !Task.isCancelled else { return }
