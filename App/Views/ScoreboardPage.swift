@@ -110,7 +110,7 @@ struct ScoreboardPage: View {
                         // Build 20 (owner): the day control is pinned above the list (see pinnedBar); the cards start
                         // here, each league its own card. Content without a league header opens with a plain top piece.
                         if let _ = pickedDay {
-                            datedBody
+                            datedSlot
                         } else {
                             // Build 11: the day lists swap instantly (cached per day); only the segment's lozenge
                             // slides. Animating the whole card's rows on a day switch made it feel heavy.
@@ -268,17 +268,52 @@ struct ScoreboardPage: View {
     // MARK: picked calendar day (build 11)
 
     private func loadDated() async {
-        guard let d = pickedDay else { dated = []; return }
-        datedLoading = true
-        dated = []
-        let r = await store.gamesOn(d, leagues: leagues)
+        guard let d = pickedDay else { dated = []; datedLoading = false; return }
+        let ls = leagues, cache = DayCache.shared
+        // b34 (owner: date picks froze on skeletons): a day read before shows at once; a settled past day is final.
+        if let hit = cache.cached(d, leagues: ls) {
+            dated = shapeDated(hit); datedLoading = false
+            if cache.settled(d, leagues: ls) { cache.prefetch(around: d, leagues: ls, store: store); return }
+        } else {
+            datedLoading = true   // the list on show stays (dimmed, small spinner) until this day lands
+        }
+        let r = await cache.load(d, leagues: ls, store: store)
         guard pickedDay == d else { return }
-        // Home's order, only leagues the app knows (a header never shows a raw key).
+        dated = shapeDated(r)
+        datedLoading = false
+        cache.prefetch(around: d, leagues: ls, store: store)
+    }
+
+    /// Home's order, only leagues the app knows (a header never shows a raw key).
+    private func shapeDated(_ r: [(String, [Game])]) -> [(String, [Game])] {
         let order = store.prefs.homeLeagues
-        dated = r.filter { LeagueCatalog.league($0.0) != nil }
+        return r.filter { LeagueCatalog.league($0.0) != nil }
             .sorted { (order.firstIndex(of: $0.0) ?? 999) < (order.firstIndex(of: $1.0) ?? 999) }
             .map { ($0.0, Self.sortedGames($0.1)) }
-        datedLoading = false
+    }
+
+    /// b34: while a picked day loads, the list on show stays (dimmed) with a small spinner above it; the
+    /// skeleton is only for a first pick with nothing at all to show.
+    @ViewBuilder
+    private var datedSlot: some View {
+        if datedLoading {
+            VStack(spacing: 0) {
+                DayLoadingLine()
+                Group { if dated.isEmpty { cardBody } else { datedList } }
+                    .opacity(0.5).allowsHitTesting(false)
+            }
+        } else {
+            datedBody
+        }
+    }
+
+    @ViewBuilder
+    private var datedList: some View {
+        ForEach(Array(dated.enumerated()), id: \.element.0) { i, sec in
+            if i > 0 { H3CardBreak() }
+            H3LeagueHeader(leagueKey: sec.0, live: sec.1.filter(\.isLive).count, subtitle: Self.commonNote(sec.1)).h3LeagueHead(sec.0)
+            BoardRows(games: sec.1, showLeague: false, day: day)
+        }
     }
 
     @ViewBuilder
@@ -302,11 +337,7 @@ struct ScoreboardPage: View {
             .h3Segment(.middle)
         } else {
             // Build 19 (owner, IMG_8962): each league is its own card with a clear gap, header on a lighter band.
-            ForEach(Array(dated.enumerated()), id: \.element.0) { i, sec in
-                if i > 0 { H3CardBreak() }
-                H3LeagueHeader(leagueKey: sec.0, live: sec.1.filter(\.isLive).count, subtitle: Self.commonNote(sec.1)).h3LeagueHead(sec.0)
-                BoardRows(games: sec.1, showLeague: false, day: day)
-            }
+            datedList
         }
     }
 
@@ -930,5 +961,16 @@ struct RowStaggerIn: ViewModifier {
                 Self.done.insert(key)
                 withAnimation(.easeOut(duration: 0.28).delay(Double(index) * 0.035)) { shown = true }
             }
+    }
+}
+
+/// b34: the small inline "loading this day" line shown above the dimmed list (no skeleton swap).
+private struct DayLoadingLine: View {
+    var body: some View {
+        HStack(spacing: 7) {
+            ProgressView().controlSize(.small).tint(Theme.secondary)
+            Text(L.s("Loading")).font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary)
+        }
+        .frame(maxWidth: .infinity).padding(.vertical, 6)
     }
 }

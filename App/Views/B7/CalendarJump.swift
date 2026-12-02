@@ -8,6 +8,7 @@ import SwiftUI
 
 struct CalendarDrawer: View {
     @Environment(Router.self) private var router
+    @Environment(DataStore.self) private var store
     @Environment(\.i20DrawerClose) private var close
     @State private var month: Date = Calendar.current.date(from: Calendar.current.dateComponents([.year, .month], from: Date())) ?? Date()
     @State private var picked: Date = Calendar.current.startOfDay(for: Date())
@@ -21,6 +22,8 @@ struct CalendarDrawer: View {
         }
         .padding(.bottom, 10.5)
         .onAppear {
+            // b34 (owner: date picks froze): the days around the one on show are read ahead while the drawer is open.
+            DayCache.shared.prefetch(around: router.homeDate ?? Date(), leagues: Array(Set(store.prefs.homeLeagues + store.myTeamLeagues)), store: store)
             // Open on the day Home shows. Build 19 (owner recording): without animation — this ran inside the drawer's
             // slide-in transaction, so the day grid re-laid out on its own and floated over Home before the panel.
             guard let d = router.homeDate else { return }
