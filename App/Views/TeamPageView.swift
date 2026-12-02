@@ -247,7 +247,7 @@ struct TeamPageView: View {
             let step = (L.isArabic ? -dir : dir)
             if let n = sections[safe: i + step] { Haptics.select(); withAnimation(DS.Motion.move) { section = n } }
         })
-        .onChange(of: section) { gamesAll = false; compFilter = nil }   // b40: each list tab opens short again
+        .onChange(of: section) { gamesAll = false }   // b40: each list tab opens short again
         .onChange(of: sections) { _, now in
             if !now.contains(section) { section = now.first ?? .schedule }
             #if DEBUG
