@@ -506,7 +506,7 @@ struct GolfRoundsView: View {
         HStack(spacing: 2.5) {
             ForEach(holes) { h in
                 VStack(spacing: 2) {
-                    Text("\(h.hole)").font(.num(9.5, .semibold)).foregroundStyle(Theme.tertiary)
+                    Text("\(h.hole)").font(.num(11, .semibold)).foregroundStyle(Theme.tertiary)
                     Text(h.strokes.map(String.init) ?? "–").font(.num(12.5, .bold)).monospacedDigit()
                         .frame(width: 22, height: 22)
                         .background(RoundedRectangle(cornerRadius: 6).fill(GolfMath.holeColor(h.scoreType).opacity(0.25)))

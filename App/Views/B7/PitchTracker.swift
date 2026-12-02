@@ -355,7 +355,7 @@ private struct EventTimeline: View {
                 let x = xAt(t, nil)
                 var p = Path(); p.move(to: CGPoint(x: x, y: mid - 5)); p.addLine(to: CGPoint(x: x, y: mid + 5))
                 ctx.stroke(p, with: .color(.white.opacity(0.35)), lineWidth: 1)
-                ctx.draw(Text("\(t)'").font(.rounded(9, .semibold)).foregroundColor(.white.opacity(0.45)), at: CGPoint(x: x, y: mid + 12))
+                ctx.draw(Text("\(t)'").font(.rounded(11, .semibold)).foregroundColor(.white.opacity(0.45)), at: CGPoint(x: x, y: mid + 12))
             }
             ctx.draw(Text(homeName).font(.rounded(10.5, .heavy)).foregroundColor(.white.opacity(0.75)), at: CGPoint(x: 15, y: mid - 18))
             ctx.draw(Text(awayName).font(.rounded(10.5, .heavy)).foregroundColor(.white.opacity(0.75)), at: CGPoint(x: 15, y: mid + 18))

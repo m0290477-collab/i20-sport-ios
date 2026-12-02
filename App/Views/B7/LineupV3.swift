@@ -328,10 +328,10 @@ struct BadgePitch: View {
                     if goals > 0 || own || assists > 0 {
                         HStack(spacing: 1) {
                             if goals > 0 { I20Icon(EventIcon.goal.symbol, size: 8, weight: .bold).foregroundStyle(.white) }
-                            if goals > 1 { Text("\(goals)").font(.system(size: 7.5, weight: .heavy)).foregroundStyle(.white) }
+                            if goals > 1 { Text("\(goals)").font(.system(size: 9, weight: .heavy)).foregroundStyle(.white) }
                             if own { I20Icon(EventIcon.ownGoal.symbol, size: 8, weight: .bold).foregroundStyle(DS.coral) }
                             if assists > 0 { I20Icon(EventIcon.assist.symbol, size: 7.5, weight: .bold).foregroundStyle(DS.mint) }
-                            if assists > 1 { Text("\(assists)").font(.system(size: 7.5, weight: .heavy)).foregroundStyle(.white) }
+                            if assists > 1 { Text("\(assists)").font(.system(size: 9, weight: .heavy)).foregroundStyle(.white) }
                         }
                         .padding(2).background(Capsule().fill(Color.black.opacity(0.65))).offset(x: 9, y: 4.5)
                     } else {
@@ -342,7 +342,7 @@ struct BadgePitch: View {
                     if let m = p.subOut {
                         HStack(spacing: 1) {
                             I20Icon("arrow.down", size: 6.0, weight: .heavy).foregroundStyle(DS.coral)
-                            Text("\(m)'").font(.system(size: 8.0, weight: .heavy)).monospacedDigit().foregroundStyle(DS.pearl)
+                            Text("\(m)'").font(.system(size: 9.5, weight: .heavy)).monospacedDigit().foregroundStyle(DS.pearl)
                         }
                         .padding(.horizontal, 3.0).frame(height: 11).background(Capsule().fill(Color.black.opacity(0.7)))
                         .offset(x: -11, y: 4.5)
@@ -355,7 +355,7 @@ struct BadgePitch: View {
                         .frame(width: 10, height: 10).background(Circle().fill(DS.champagne))
                 }
                 Text("\(p.number) \(p.name.split(separator: " ").last.map(String.init) ?? p.name)")
-                    .font(.system(size: 9, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                    .font(.system(size: 11, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
             }
             .frame(width: 72)
         }
@@ -374,7 +374,7 @@ struct BadgePitch: View {
     }
 
     private func pill(_ t: String, _ c: Color) -> some View {
-        Text(t).font(.system(size: 8, weight: .heavy)).monospacedDigit().foregroundStyle(.white)
+        Text(t).font(.system(size: 9.5, weight: .heavy)).monospacedDigit().foregroundStyle(.white)
             .padding(.horizontal, 3.5).padding(.vertical, 1).background(Capsule().fill(c))
             .fixedSize()
     }

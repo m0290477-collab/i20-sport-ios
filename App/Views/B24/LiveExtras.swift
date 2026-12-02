@@ -118,7 +118,7 @@ struct LiveTag: View {
     let text: String
     var tint: Color = DS.mint
     var body: some View {
-        Text(text).font(.system(size: 8.5, weight: .heavy)).foregroundStyle(tint)
+        Text(text).font(.system(size: 10, weight: .heavy)).foregroundStyle(tint)
             .padding(.horizontal, 3.5).padding(.vertical, 1)
             .background(Capsule().fill(tint.opacity(0.16)))
             .lineLimit(1).fixedSize()

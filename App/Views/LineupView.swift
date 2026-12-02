@@ -125,9 +125,9 @@ struct PlayerOnPitch: View {
             }
             .overlay(alignment: .topLeading) { NewBadge(name: player.name, size: 6.0).offset(x: -9, y: -3.5) }   // build 18
             Text("\(player.jersey) \(player.shortName.split(separator: " ").last.map(String.init) ?? player.shortName)")
-                .font(.system(size: 9, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                .font(.system(size: 11, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
             if player.position.uppercased().hasPrefix("G") {
-                Text("GK").font(.system(size: 7.5, weight: .bold)).foregroundStyle(.white.opacity(0.7))
+                Text("GK").font(.system(size: 9, weight: .bold)).foregroundStyle(.white.opacity(0.7))
             }
         }
         .task(id: player.id) { urls = await PlayerPhotos.shared.urls(name: player.name, espn: player.headshotURL) }

@@ -18,7 +18,7 @@ struct RatingBadge: View {
     var body: some View {
         HStack(spacing: 1) {
             if star { I20Icon("star.fill", size: 6.0) }
-            Text(String(format: "%.1f", rating)).font(.system(size: 8, weight: .heavy)).monospacedDigit()
+            Text(String(format: "%.1f", rating)).font(.system(size: 9.5, weight: .heavy)).monospacedDigit()
         }
         .padding(.horizontal, 3.5).padding(.vertical, 1)
         .background(Capsule().fill(ratingColor(rating)))
