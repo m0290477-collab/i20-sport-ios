@@ -120,11 +120,14 @@ struct ScoreboardPage: View {
                         Color.clear.frame(height: 18).h3Segment(.bottom)
                         // Build 21 (b20 audit): the newest official highlights of the league, under the games.
                         // b34 (owner): not on Home (it repeated on every day tab); league pages keep it.
-                        if day != .upcoming, pickedDay == nil, case .league(let k) = kind {
+                        // b34 (owner: no repeats): on the Today tab only, not again under Yesterday.
+                        if day == .today, pickedDay == nil, case .league(let k) = kind {
                             HomeHighlightsCard(leagues: [k])
                         }
                     }
-                    if case .league(let k) = kind, let def = LeagueCatalog.league(k) {
+                    // b34 (owner: no repeats): the table, leaders and alerts row live under the Today tab only
+                    // (they repeated identically under Yesterday / Today / Upcoming).
+                    if case .league(let k) = kind, day == .today, let def = LeagueCatalog.league(k) {
                         // Build 13 (owner: league pages stutter): each extra is its own lazy child (built when it
                         // scrolls in), not one big block built in a single frame.
                         if B13Legacy.on { leagueExtras(k, def) } else { leagueExtrasLazy(k, def) }

@@ -29,18 +29,7 @@ struct PreviewTab: View, Equatable {
             if game.sport == .baseball, let probs = detail?.probables, !probs.isEmpty {
                 ProbablesCard(game: game, probables: probs)
             }
-            if !game.sport.isTeamSport {
-                EmptyView()
-            } else if mc != nil || detail != nil {
-                H2HV2(game: game, mc: mc, detail: detail, homeColor: DS.pearl.opacity(0.85), awayColor: DS.sky)
-            } else if offline {
-                EmptyCard(title: L.s("No connection")).card()
-            } else if gaveUp {
-                FirstMeetingCard(game: game)
-            } else {
-                SkeletonCard(lines: 4)
-            }
-            TablePositionsCard(game: game, detail: detail, homeColor: homeColor, awayColor: awayColor)
+            // b34 (owner: no repeats): head-to-head lives only in the H2H tab and the table only in the Table tab.
             // Build 14 (owner items 2 + 3): what each side plays for + the runs they bring in.
             if game.sport.isTeamSport, game.competitors.count == 2 { StakesCard(game: game, detail: detail) }
             KeyPlayersCard(game: game, mc: mc, detail: detail, homeColor: homeColor, awayColor: awayColor)
@@ -56,19 +45,7 @@ struct PreviewTab: View, Equatable {
             if game.sport != .soccer, let odds = detail?.odds {
                 OddsCard(game: game, odds: odds)
             }
-            if game.sport == .soccer, let m = mc, let h = m.home, let a = m.away, h.starters.contains(where: { $0.x != nil }) {
-                VStack(alignment: .leading, spacing: 9) {
-                    V2CardHeader(symbol: "person.3.fill", tint: DS.mint,
-                                 title: h.lineupType == "predicted" || a.lineupType == "predicted" ? L.s("Predicted lineups") : L.s("Confirmed lineups"))
-                        .padding(.horizontal, 3.5)
-                    LineupTabV3(game: game, home: h, away: a, potm: nil, homeColor: homeColor, awayColor: awayColor, mc: m, espnLineups: detail?.lineups ?? [])
-                }
-            } else if game.sport == .soccer, let ls = detail?.lineups, !ls.isEmpty {
-                VStack(alignment: .leading, spacing: 9) {
-                    V2CardHeader(symbol: "person.3.fill", tint: DS.mint, title: L.s("Confirmed lineups")).padding(.horizontal, 3.5)
-                    LineupTab(game: game, lineups: ls, awayColor: awayColor, homeColor: homeColor)
-                }
-            }
+            // b34 (owner: no repeats): predicted / confirmed lineups live only in the Lineups tab.
         }
     }
 }
