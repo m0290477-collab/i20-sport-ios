@@ -842,7 +842,7 @@ struct GameDetailView: View {
 
     var body: some View { PerfHooks.body("game") { bodyCore } }
 
-    @ViewBuilder private var bodyCore: some View {
+    @ViewBuilder private var scrollArea: some View {
         ScrollViewReader { proxy in
         ScrollView {
             pageStack
@@ -888,6 +888,10 @@ struct GameDetailView: View {
             if abs(v - contentInsetTop) >= 1 { contentInsetTop = v }
         }
         }
+    }
+
+    @ViewBuilder private var framedPage: some View {
+        scrollArea
         .ignoresSafeArea(edges: topInset == nil ? [] : .vertical)
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY.rounded() } action: { v in
             // Ignore readings taken while the page is pulled down or mid-presentation.
@@ -939,6 +943,10 @@ struct GameDetailView: View {
         #if DEBUG
         .navigationDestination(item: $debugInfo) { InfoPage(ref: $0) }
         #endif
+    }
+
+    @ViewBuilder private var taskedPage: some View {
+        framedPage
         .task(id: isCurrent) {
             guard isCurrent else {
                 // Swiped away: coming back to this game lands on Summary again (build 11 rule).
@@ -1001,6 +1009,10 @@ struct GameDetailView: View {
                 await MatchCenterStore.shared.load(game)
             }
         }
+    }
+
+    @ViewBuilder private var bodyCore: some View {
+        taskedPage
         .onChange(of: store.scoreTick[game.id] ?? 0) { _, _ in
             if isCurrent && store.prefs.goalHaptics && !hidden { Haptics.goal() }
             // Build 9: a goal seen by polling (no relay event yet) also gets the flash + one-shot burst.
