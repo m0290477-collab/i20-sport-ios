@@ -11,7 +11,6 @@ extension L {
         "Every year's winners and each player's individual awards.": ["الفائزون في كل عام وجوائز كل لاعب الفردية.", "Her yılın kazananları ve her oyuncunun bireysel ödülleri.", "Les lauréats de chaque année et les récompenses individuelles de chaque joueur.", "Los ganadores de cada año y los premios individuales de cada jugador."],
         "Individual awards": ["الجوائز الفردية", "Bireysel ödüller", "Récompenses individuelles", "Premios individuales"],
         "%d awards": ["%d جائزة", "%d ödül", "%d récompenses", "%d premios"],
-        "Award of the year": ["جائزة العام", "Yılın ödülü", "Récompense de l'année", "Premio del año"],
         "Sources: Wikipedia and Wikidata. Photos: Wikimedia Commons, free licences.": ["المصادر: ويكيبيديا وويكي بيانات. الصور: ويكيميديا كومنز بتراخيص حرة.", "Kaynaklar: Wikipedia ve Wikidata. Fotoğraflar: Wikimedia Commons, ücretsiz lisanslar.", "Sources : Wikipédia et Wikidata. Photos : Wikimedia Commons, licences libres.", "Fuentes: Wikipedia y Wikidata. Fotos: Wikimedia Commons, licencias libres."],
         "Awards could not load": ["تعذّر تحميل الجوائز", "Ödüller yüklenemedi", "Impossible de charger les récompenses", "No se pudieron cargar los premios"],
         "No awards for this year yet": ["لا جوائز لهذا العام بعد", "Bu yıl için henüz ödül yok", "Pas encore de récompenses cette année", "Aún no hay premios este año"],

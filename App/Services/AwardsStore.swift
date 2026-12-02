@@ -38,12 +38,12 @@ struct AwardPlayer: Hashable, Sendable {
     }
     /// The player's page by source id (ESPN), or nil: no id, no link. b35: the photo and club the row showed go with
     /// it, so the page's header is drawn in its first frame with the same picture.
-    func ref(photo shown: URL?, club: String?) -> PlayerRef? {
+    func link(photo shown: URL?, club: String?) -> PlayerRef? {
         guard let e = espn, !e.isEmpty else { return nil }
         return PlayerRef(leagueKey: "soccer/all", athleteId: e, name: name.m["en"] ?? name.text, photo: shown ?? photo,
                          team: club, keepPhoto: shown != nil)
     }
-    var ref: PlayerRef? { ref(photo: nil, club: nil) }
+    var ref: PlayerRef? { link(photo: nil, club: nil) }
     /// b35 (owner: one photo per player): ESPN's headshot URL for this id (what the player page resolves from).
     var espnHeadshot: URL? { espn.flatMap { URL(string: "https://a.espncdn.com/i/headshots/soccer/players/full/\($0).png") } }
 }

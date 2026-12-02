@@ -2,9 +2,9 @@ import SwiftUI
 
 // MARK: - Build 34 (owner: "فخم"): Awards — every year's football award winners
 //
-// Gold / champagne accents, serif headings, a row of year chips, a hero card (the year's highest-ranked award: its
-// winner and the real trophy photo, large), then the rest of that year's awards as one list in prestige order. Every award row shows the real trophy photo
-// (Wikimedia Commons, cached by ImageCache) or a neutral placeholder — never an invented picture or a symbol.
+// b35 (owner: "like a magazine page", very light): plain serif year chips, the year as a big serif headline, then the
+// year's awards in prestige order as text entries between hairlines (award in small caps, winner in serif bold, a grey
+// nation · club line, the same round photo the player page shows). No hero, no cards, no gold blocks.
 // A player / club with a source id opens its page in-app (router.push); one without an id is plain text.
 
 enum AwardsLook {
@@ -55,25 +55,35 @@ struct TrophyGlyph: View {
 
 struct AwardsHomeView: View {
     @State private var store = AwardsStore.shared
+    /// The chip selected.
     @State private var year: Int?
-    @State private var loading = false
+    /// The year whose rows are on the page (b35: the old list stays, dimmed, until the picked year's rows are in).
+    @State private var shown: Int?
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14.5) {
+            LazyVStack(alignment: .leading, spacing: 0) {
                 MainTitle(title: L.s("Awards"), glyph: "trophy", tint: AwardsLook.gold, subtitle: L.s("Every year's winners · football"))
-                if !store.years.isEmpty { AwardsYearChips(years: store.years, selected: $year) }
-                AwardsYearBody(year: year, wins: year.flatMap { y in store.byYear[y]?.filter { $0.year == y } }, loading: loading, failed: store.failed,
-                               retry: { Task { await start() } })
+                    .padding(.bottom, 10)
+                if !store.years.isEmpty { AwardsYearChips(years: store.years, selected: $year).padding(.bottom, 6) }
+                AwardsPage(year: shown, wins: rows, pending: year != shown, failed: store.failed && store.years.isEmpty,
+                           retry: { Task { await start() } })
                 Text(L.s("Sources: Wikipedia and Wikidata. Photos: Wikimedia Commons, free licences."))
                     .font(.system(size: TypeScale.snap(11.5), weight: .medium)).foregroundStyle(DS.slate)
-                    .padding(.horizontal, 4).padding(.top, 4)
+                    .padding(.top, 18)
             }
-            .padding(.horizontal, 14.5).padding(.bottom, DS.S.tabBarClearance)
+            .padding(.horizontal, 18).padding(.bottom, DS.S.tabBarClearance)
         }
         .scrollIndicators(.hidden)
         .task { await start() }
         .task(id: year) { await loadYear() }
+        .onChange(of: year.flatMap { store.byYear[$0] }) { _, w in if w != nil, shown != year { shown = year } }
+    }
+
+    /// Only the shown year's own rows.
+    private var rows: [AwardWin]? {
+        guard let y = shown else { return nil }
+        return store.byYear[y]?.filter { $0.year == y }
     }
 
     private func start() async {
@@ -92,46 +102,50 @@ struct AwardsHomeView: View {
 
     private func loadYear() async {
         guard let y = year else { return }
-        loading = store.byYear[y] == nil
+        if store.byYear[y] != nil { shown = y }
         await store.load(year: y)
-        loading = false
-        // neighbours ahead (both sides), so the next chip opens at once
+        guard year == y else { return }
+        if store.byYear[y] != nil { shown = y }
+        // neighbours ahead (both sides), then the winners' pages, so a chip or a name opens at once
         await store.prefetch(around: y)
+        let refs = (store.byYear[y] ?? []).prefix(6).compactMap { $0.player.ref }
+        await PlayerLoader.warm(refs, limit: 6)
     }
 }
 
 // MARK: year chips
 
+/// Plain serif years; the selected one bold with a hairline under it (no pills, no gradients).
 struct AwardsYearChips: View {
     let years: [Int]
     @Binding var selected: Int?
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal) {
-                LazyHStack(spacing: 7.5) {
+                LazyHStack(spacing: 18) {
                     ForEach(years, id: \.self) { y in chip(y).id(y) }
                 }
-                .padding(.horizontal, 2).padding(.vertical, 2)
+                .padding(.horizontal, 2)
             }
             .scrollIndicators(.hidden)
+            .onAppear { if let y = selected { proxy.scrollTo(y, anchor: .center) } }
             .onChange(of: selected) { _, y in if let y { withAnimation(DS.Motion.move) { proxy.scrollTo(y, anchor: .center) } } }
         }
-        .frame(height: 40)
+        .frame(height: 34)
     }
 
     private func chip(_ y: Int) -> some View {
         let on = selected == y
         return Button {
             Haptics.tap()
-            withAnimation(DS.Motion.move) { selected = y }
+            selected = y
         } label: {
             Text(String(y))
-                .font(.serif(15.5, on ? .bold : .medium))
-                .foregroundStyle(on ? AwardsLook.ink : DS.pearl.opacity(0.86))
-                .padding(.horizontal, 14).frame(height: 34)
-                .background { if on { Capsule().fill(AwardsLook.foil) } else { Capsule().fill(Color.white.opacity(0.06)) } }
-                .overlay(Capsule().strokeBorder(on ? Color.clear : AwardsLook.gold.opacity(0.22), lineWidth: 1))
-                .contentShape(Capsule())
+                .font(.serif(15.5, on ? .bold : .regular))
+                .foregroundStyle(on ? DS.pearl : DS.mist)
+                .frame(height: 30)
+                .overlay(alignment: .bottom) { if on { Rectangle().fill(AwardsLook.gold).frame(height: 1.5) } }
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
@@ -145,17 +159,8 @@ struct AwardGroup: Identifiable {
     let award: AwardMeta
     let wins: [AwardWin]
     var id: String { award.id }
-}
 
-struct AwardsYearBody: View {
-    let year: Int?
-    let wins: [AwardWin]?
-    let loading: Bool
-    let failed: Bool
-    let retry: () -> Void
-
-    private var groups: [AwardGroup] {
-        guard let wins else { return [] }
+    static func of(_ wins: [AwardWin]) -> [AwardGroup] {
         var order: [String] = [], by: [String: [AwardWin]] = [:], meta: [String: AwardMeta] = [:]
         for w in wins {
             if by[w.award.id] == nil { order.append(w.award.id); meta[w.award.id] = w.award }
@@ -163,24 +168,151 @@ struct AwardsYearBody: View {
         }
         return order.compactMap { id in meta[id].map { AwardGroup(award: $0, wins: by[id] ?? []) } }
     }
+}
+
+/// b35 (owner: "like a magazine page", very light): the year as a big serif headline, then each award as a text
+/// entry between hairlines — no cards, no gold blocks, no hero.
+struct AwardsPage: View {
+    let year: Int?
+    let wins: [AwardWin]?
+    let pending: Bool
+    let failed: Bool
+    let retry: () -> Void
 
     var body: some View {
-        let g = groups
-        if let hero = g.first {
-            // Owner: one list in prestige order (the relay's order); the hero is the highest-ranked award given that year.
-            AwardHeroCard(group: hero)
-            AwardList(groups: Array(g.dropFirst()))
-        } else if wins != nil && !loading {
-            AwardsNote(text: L.s("No awards for this year yet"), retry: nil)
-        } else if failed && year == nil {
+        if let year, let wins {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(String(year)).font(.serif(44, .bold)).foregroundStyle(DS.pearl).padding(.top, 8).padding(.bottom, 4)
+                let groups = AwardGroup.of(wins)
+                if groups.isEmpty {
+                    Text(L.s("No awards for this year yet")).font(.serif(17, .regular)).foregroundStyle(DS.mist).padding(.vertical, 24)
+                }
+                ForEach(groups) { g in
+                    Rectangle().fill(DS.separator).frame(height: 0.5)
+                    AwardEntry(group: g)
+                }
+            }
+            .opacity(pending ? 0.45 : 1)
+            .allowsHitTesting(!pending)
+        } else if failed {
             AwardsNote(text: L.s("Awards could not load"), retry: retry)
         } else {
-            HStack(spacing: 9) {
-                ProgressView().tint(AwardsLook.gold)
-                Text(L.s("Loading")).font(.system(size: TypeScale.snap(13.5), weight: .medium)).foregroundStyle(DS.mist)
-            }
-            .frame(maxWidth: .infinity).padding(.vertical, 48)
+            AwardsSkeleton()
         }
+    }
+}
+
+/// Fixed-height loading shape (headline + entries), so nothing moves when the rows arrive.
+struct AwardsSkeleton: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SkeletonBlock(width: 110, height: 38).padding(.top, 12).padding(.bottom, 10)
+            ForEach(0..<7, id: \.self) { i in
+                Rectangle().fill(DS.separator).frame(height: 0.5)
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 7) {
+                        SkeletonBlock(width: 90, height: 9)
+                        SkeletonBlock(width: i % 2 == 0 ? 150 : 120, height: 15)
+                        SkeletonBlock(width: 100, height: 9)
+                    }
+                    Spacer()
+                    Circle().fill(Color.white.opacity(0.07)).frame(width: AwardEntry.avatar, height: AwardEntry.avatar)
+                }
+                .frame(height: AwardEntry.rowHeight)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// One award: its name in small caps, then each winner (serif name, a grey nation · club line, round avatar).
+struct AwardEntry: View {
+    let group: AwardGroup
+    static let avatar: CGFloat = 42
+    static let rowHeight: CGFloat = 76
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(L.isArabic ? group.award.title : group.award.title.uppercased())
+                    .font(.system(size: TypeScale.snap(11.5), weight: .semibold)).tracking(L.isArabic ? 0 : 1.1)
+                    .foregroundStyle(AwardsLook.gold).lineLimit(1).minimumScaleFactor(0.8)
+                Spacer(minLength: 4)
+                if let s = group.wins.first?.season { Text(s).font(.num(12, .medium)).foregroundStyle(DS.slate) }
+            }
+            ForEach(group.wins, id: \.id) { AwardWinnerRow(win: $0) }
+        }
+        .padding(.vertical, 12)
+        .frame(minHeight: Self.rowHeight)
+    }
+}
+
+/// A winner line: tap opens his page (by source id) with the same photo and club; no id = plain text.
+struct AwardWinnerRow: View {
+    let win: AwardWin
+    @State private var photos: [URL]
+    @Environment(Router.self) private var router
+
+    init(win: AwardWin) {
+        self.win = win
+        _photos = State(initialValue: AwardPhotos.known(win.player))
+    }
+
+    private var club: String? { win.clubs.first?.name.text }
+
+    var body: some View {
+        if let ref = win.player.link(photo: photos.first, club: club) {
+            Button { Haptics.tap(); router.push(ref) } label: { content }
+                .buttonStyle(.plain)
+                .accessibilityHint(L.s("Opens the player"))
+        } else {
+            content
+        }
+    }
+
+    private var content: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(win.player.name.text).font(.serif(19, .bold)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.8)
+                if let line = detail { Text(line).font(.system(size: TypeScale.snap(12.5), weight: .regular)).foregroundStyle(DS.mist).lineLimit(1) }
+            }
+            Spacer(minLength: 6)
+            AwardAvatar(name: win.player.name.text, photos: photos)
+        }
+        .contentShape(Rectangle())
+        .task(id: win.player.key) { let u = await AwardPhotos.urls(win.player); if u != photos { photos = u } }
+    }
+
+    private var detail: String? {
+        let parts: [String?] = [win.nation?.name.text] + win.clubs.prefix(2).map { Optional($0.name.text) }
+        let t = parts.compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+        return t.isEmpty ? nil : t
+    }
+}
+
+/// b35 (owner: one photo per player): the same chain the player page draws (the app's player photo resolver, which
+/// includes ESPN's headshot for his id); the free Wikimedia photo only when that chain has nothing.
+@MainActor
+enum AwardPhotos {
+    static func known(_ p: AwardPlayer) -> [URL] {
+        let k = PlayerPhotos.knownURLs(name: p.name.m["en"] ?? p.name.text, espn: p.espnHeadshot)
+        if !k.isEmpty { return k }
+        return p.espnHeadshot.map { [$0] } ?? (p.photo.map { [$0] } ?? [])
+    }
+    static func urls(_ p: AwardPlayer) async -> [URL] {
+        var u = await PlayerPhotos.shared.urls(name: p.name.m["en"] ?? p.name.text, espn: p.espnHeadshot)
+        if u.isEmpty, let e = p.espnHeadshot { u = [e] }
+        if let w = p.photo, !u.contains(w) { u.append(w) }
+        return u
+    }
+}
+
+struct AwardAvatar: View {
+    let name: String
+    let photos: [URL]
+    var body: some View {
+        PPFace(urls: photos, name: name, size: AwardEntry.avatar)
+            .accessibilityHidden(true)
     }
 }
 
@@ -200,161 +332,5 @@ struct AwardsNote: View {
         }
         .frame(maxWidth: .infinity).padding(.vertical, 36)
         .glassCard(radius: 23.5)
-    }
-}
-
-// MARK: hero
-
-struct AwardHeroCard: View {
-    let group: AwardGroup
-    @Environment(Router.self) private var router
-
-    private var win: AwardWin? { group.wins.first }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(L.isArabic ? L.s("Award of the year") : L.s("Award of the year").uppercased())
-                .font(.overline).tracking(L.isArabic ? 0 : 1.2).foregroundStyle(AwardsLook.gold)
-            HStack(alignment: .bottom, spacing: 12) {
-                portrait
-                TrophyPhoto(url: group.award.trophy, side: 148, radius: 22)
-            }
-            Text(group.award.title).font(.serif(25, .bold)).foregroundStyle(AwardsLook.foil).lineLimit(2).minimumScaleFactor(0.75)
-            if let win { AwardWinnerLine(win: win, big: true) }
-            ForEach(group.wins.dropFirst(), id: \.id) { AwardWinnerLine(win: $0, big: false) }
-        }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            RoundedRectangle(cornerRadius: 27, style: .continuous)
-                .fill(RadialGradient(colors: [AwardsLook.gold.opacity(0.22), AwardsLook.ink.opacity(0.0)], center: .topTrailing, startRadius: 10, endRadius: 320))
-        }
-        .glassCard(tint: AwardsLook.deep.opacity(0.18), radius: 27)
-        .overlay(RoundedRectangle(cornerRadius: 27, style: .continuous).strokeBorder(AwardsLook.rim, lineWidth: 1))
-    }
-
-    @ViewBuilder private var portrait: some View {
-        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
-        let p = win?.player
-        let pic = ZStack {
-            shape.fill(Color.white.opacity(0.06))
-            if let p, !p.photos.isEmpty {
-                CachedImage(urls: p.photos, contentMode: .fill, fillAlignment: .top, maxPixel: 600) { Color.clear }.plainFraming()
-            }
-        }
-        .frame(maxWidth: .infinity).frame(height: 190)
-        .clipShape(shape)
-        .overlay(shape.strokeBorder(AwardsLook.rim, lineWidth: 1))
-        if let ref = p?.ref {
-            Button { Haptics.tap(); router.push(ref) } label: { pic }
-                .buttonStyle(.plain)
-                .accessibilityLabel(p?.name.text ?? "").accessibilityHint(L.s("Opens the player"))
-        } else {
-            pic.accessibilityHidden(true)
-        }
-    }
-}
-
-// MARK: sections and rows
-
-/// The year's other awards, one card, in prestige order.
-struct AwardList: View {
-    let groups: [AwardGroup]
-    var body: some View {
-        if !groups.isEmpty {
-            VStack(spacing: 0) {
-                ForEach(Array(groups.enumerated()), id: \.element.id) { i, g in
-                    if i > 0 { Rectangle().fill(DS.separator).frame(height: 1).padding(.leading, 78) }
-                    AwardRow(group: g)
-                }
-            }
-            .padding(.vertical, 5)
-            .glassCard(radius: 23.5)
-        }
-    }
-}
-
-struct AwardRow: View {
-    let group: AwardGroup
-    var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            TrophyPhoto(url: group.award.trophy, side: 54)
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(group.award.title).font(.serif(15.5, .semibold)).foregroundStyle(AwardsLook.gold).lineLimit(2)
-                    Spacer(minLength: 4)
-                    if let s = group.wins.first?.season {
-                        Text(s).font(.num(11.5, .semibold)).foregroundStyle(DS.slate)
-                    }
-                }
-                ForEach(group.wins, id: \.id) { AwardWinnerLine(win: $0, big: false) }
-            }
-        }
-        .padding(.horizontal, 12).padding(.vertical, 10)
-    }
-}
-
-/// Player name (a link when he has an id) and a line with club(s) and nation.
-struct AwardWinnerLine: View {
-    let win: AwardWin
-    let big: Bool
-    @Environment(Router.self) private var router
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            name
-            if !win.clubs.isEmpty || win.nation != nil { detail }
-        }
-    }
-
-    @ViewBuilder private var name: some View {
-        let t = Text(win.player.name.text)
-            .font(big ? .serif(20, .semibold) : .system(size: TypeScale.snap(15), weight: .semibold))
-            .foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.8)
-        if let ref = win.player.ref {
-            Button { Haptics.tap(); router.push(ref) } label: {
-                HStack(spacing: 5) {
-                    t
-                    Glyph(name: "chev", size: big ? 13 : 11).foregroundStyle(AwardsLook.gold.opacity(0.7))
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityHint(L.s("Opens the player"))
-        } else { t }
-    }
-
-    private var detail: some View {
-        HStack(spacing: 6) {
-            if let n = win.nation {
-                if let f = n.flag {
-                    CachedImage(f, contentMode: .fit, maxPixel: 120) { Color.clear }
-                        .frame(width: 18, height: 12).clipShape(RoundedRectangle(cornerRadius: 2))
-                }
-                Text(n.name.text).lineLimit(1)
-            }
-            if win.nation != nil && !win.clubs.isEmpty { Text("·") }
-            ForEach(Array(win.clubs.prefix(2).enumerated()), id: \.offset) { i, c in
-                if i > 0 { Text("/") }
-                AwardClubLabel(club: c)
-            }
-        }
-        .font(.system(size: TypeScale.snap(12.5), weight: .medium))
-        .foregroundStyle(DS.mist)
-    }
-}
-
-struct AwardClubLabel: View {
-    let club: AwardClub
-    @Environment(Router.self) private var router
-    var body: some View {
-        if let ref = club.ref {
-            Button { Haptics.tap(); router.push(ref) } label: {
-                Text(club.name.text).lineLimit(1).underline(false).foregroundStyle(DS.pearl.opacity(0.9))
-            }
-            .buttonStyle(.plain)
-        } else {
-            Text(club.name.text).lineLimit(1)
-        }
     }
 }
