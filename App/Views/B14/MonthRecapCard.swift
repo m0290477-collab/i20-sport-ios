@@ -6,28 +6,69 @@ import UIKit
 // Team page → Results: the month in one card — W·D·L, goals for and against, every result as a chip, the top
 // scorer and the best moment (late winner / big night) — with a Share button that renders our own image.
 
+/// b36 (owner IMG_9161: the recap "freezes a bit"): both months are built once, together, off the main thread and
+/// kept for the session (per team and month, ~10 min for the running month); switching This month / Last month only
+/// picks the other ready recap — no rebuild, no skeleton, no re-layout of the page.
+@MainActor enum MonthRecapCache {
+    private static var items: [String: (MonthRecap?, Date)] = [:]
+    private static var running: [String: Task<MonthRecap?, Never>] = [:]
+    static func key(_ league: String, _ team: String, _ month: Date) -> String { league + "#" + team + "#" + B14.monthKey(month) }
+    static func cached(_ league: String, _ team: String, _ month: Date) -> MonthRecap?? {
+        let k = key(league, team, month)
+        guard let hit = items[k] else { return nil }
+        let current = B14.monthKey(month) == B14.monthKey(Date())
+        if Date().timeIntervalSince(hit.1) > (current ? 600 : 6 * 3600) { return nil }
+        return .some(hit.0)
+    }
+    static func get(_ league: String, _ team: String, _ month: Date) async -> MonthRecap? {
+        if let hit = cached(league, team, month) { return hit }
+        let k = key(league, team, month)
+        if let t = running[k] { return await t.value }
+        let t = Task.detached(priority: .userInitiated) { await MonthRecap.build(leagueKey: league, teamId: team, month: month) }
+        running[k] = t
+        let r = await t.value
+        running[k] = nil
+        items[k] = (r, Date())
+        if items.count > 40 { items = items.filter { Date().timeIntervalSince($0.value.1) < 3600 } }
+        return r
+    }
+}
+
 struct MonthRecapCard: View {
     let leagueKey: String
     let teamId: String
     let color: Color
     /// 0 = this month, 1 = last month.
     @State private var back = 0
-    @State private var recap: MonthRecap?
+    @State private var recaps: [Int: MonthRecap] = [:]
     @State private var loading = true
-    @State private var auto = true
 
-    private func month(_ back: Int) -> Date {
+    private static func month(_ back: Int) -> Date {
         Calendar.current.date(byAdding: .month, value: -back, to: Date()) ?? Date()
     }
 
+    init(leagueKey: String, teamId: String, color: Color) {
+        self.leagueKey = leagueKey; self.teamId = teamId; self.color = color
+        // A revisit draws from the session cache in its first frame.
+        var seed: [Int: MonthRecap] = [:]
+        var known = true
+        for b in [0, 1] {
+            if let hit = MonthRecapCache.cached(leagueKey, teamId, Self.month(b)) { if let r = hit { seed[b] = r } } else { known = false }
+        }
+        _recaps = State(initialValue: seed)
+        _loading = State(initialValue: !known)
+        _back = State(initialValue: (seed[0]?.rows.count ?? 0) < 2 && seed[1] != nil ? 1 : 0)
+    }
+
     var body: some View {
+        let r = recaps[back] ?? recaps[1 - back]
         Group {
-            if let r = recap {
+            if let r {
                 MonthRecapView(recap: r, color: color, crest: nil, forShare: false) {
                     HStack(spacing: 5.5) {
                         ForEach([0, 1], id: \.self) { b in
                             let on = b == back
-                            Button { auto = false; back = b } label: {
+                            Button { back = b } label: {
                                 Text(b == 0 ? L.s("This month") : L.s("Last month"))
                                     .font(.system(size: TypeScale.snap(12), weight: .bold))
                                     .foregroundStyle(on ? DS.night : DS.pearl)
@@ -35,6 +76,8 @@ struct MonthRecapCard: View {
                                     .background(Capsule().fill(on ? DS.pearl : Color.white.opacity(0.10)))
                             }
                             .buttonStyle(.plain)
+                            .disabled(recaps[b] == nil)
+                            .opacity(recaps[b] == nil ? 0.45 : 1)
                         }
                         Spacer(minLength: 6)
                         ShareLink(item: RecapImage(recap: r, color: color),
@@ -49,19 +92,23 @@ struct MonthRecapCard: View {
                         }
                     }
                 }
+                .transaction { $0.animation = nil }
             } else if loading {
                 SkeletonCard(lines: 3)
             }
         }
-        .task(id: "\(leagueKey)#\(teamId)#\(back)") {
-            loading = true
-            var r = await MonthRecap.build(leagueKey: leagueKey, teamId: teamId, month: month(back))
-            // Early in a month with no games yet: open on last month.
-            if auto, back == 0, (r?.rows.count ?? 0) < 2 {
-                if let prev = await MonthRecap.build(leagueKey: leagueKey, teamId: teamId, month: month(1)) { r = prev; back = 1 }
-            }
+        .task(id: leagueKey + "#" + teamId) {
+            // Both months at once, off the main thread.
+            async let a = MonthRecapCache.get(leagueKey, teamId, Self.month(0))
+            async let p = MonthRecapCache.get(leagueKey, teamId, Self.month(1))
+            let (now, prev) = await (a, p)
             guard !Task.isCancelled else { return }
-            recap = r
+            var out: [Int: MonthRecap] = [:]
+            if let now { out[0] = now }
+            if let prev { out[1] = prev }
+            // Early in a month with fewer than 2 games: open on last month (once, before anything is drawn).
+            if recaps.isEmpty, (now?.rows.count ?? 0) < 2, prev != nil { back = 1 }
+            if out != recaps { recaps = out }
             loading = false
         }
     }
@@ -97,19 +144,14 @@ struct MonthRecapView<Controls: View>: View {
                 tile("\(recap.l)", L.s("Lost"), DS.coralText)
                 tile("\u{2066}\(recap.gf)–\(recap.ga)\u{2069}", recap.leagueKey.hasPrefix("soccer/") || recap.leagueKey.hasPrefix("hockey/") ? L.s("Goals") : L.s("Points"), DS.pearl)
             }
-            // Every result.
-            FlowRow(spacing: 5.5) {
-                ForEach(recap.rows) { r in
-                    let c: Color = r.result == .w ? DS.mint : (r.result == .l ? DS.coralText : DS.mist)
-                    HStack(spacing: 4.5) {
-                        Text(r.result == .w ? L.s("W") : (r.result == .l ? L.s("L") : L.s("D")))
-                            .font(.system(size: TypeScale.snap(12), weight: .heavy)).foregroundStyle(c)
-                        Text("\u{2066}\(r.gf)–\(r.ga)\u{2069}").font(.num(13, .bold)).foregroundStyle(DS.pearl)
-                        Text((r.home ? "" : "@ ") + r.opponent).font(.system(size: TypeScale.snap(12), weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1)
+            // Every result. b36: a plain two-column grid of fixed-height chips (the flow layout measured all 14
+            // chips' ideal widths on every pass); a chip shrinks its text to fit its half instead of growing.
+            Grid(alignment: .leading, horizontalSpacing: 5.5, verticalSpacing: 5.5) {
+                ForEach(Array(stride(from: 0, to: recap.rows.count, by: 2)), id: \.self) { i in
+                    GridRow {
+                        chip(recap.rows[i])
+                        if i + 1 < recap.rows.count { chip(recap.rows[i + 1]) } else { Color.clear.frame(height: 25.5) }
                     }
-                    .padding(.horizontal, 8).frame(height: 25.5)
-                    .background(Capsule().fill(c.opacity(0.12)))
-                    .fixedSize()
                 }
             }
             if recap.topScorer != nil || recap.moment != nil {
@@ -141,12 +183,28 @@ struct MonthRecapView<Controls: View>: View {
         .overlay(RoundedRectangle(cornerRadius: DS.R.card, style: .continuous).strokeBorder(Color.white.opacity(0.10), lineWidth: 1))
     }
 
+    private func chip(_ r: MonthRecap.Row) -> some View {
+        let c: Color = r.result == .w ? DS.mint : (r.result == .l ? DS.coralText : DS.mist)
+        return HStack(spacing: 4.5) {
+            Text(r.result == .w ? L.s("W") : (r.result == .l ? L.s("L") : L.s("D")))
+                .font(.system(size: TypeScale.snap(12), weight: .heavy)).foregroundStyle(c)
+            Text("\u{2066}\(r.gf)–\(r.ga)\u{2069}").font(.num(13, .bold)).foregroundStyle(DS.pearl)
+            Text((r.home ? "" : "@ ") + r.opponent).font(.system(size: TypeScale.snap(12), weight: .semibold)).foregroundStyle(DS.mist)
+            Spacer(minLength: 0)
+        }
+        .lineLimit(1).minimumScaleFactor(0.7)
+        .padding(.horizontal, 8).frame(maxWidth: .infinity, minHeight: 25.5, maxHeight: 25.5, alignment: .leading)
+        .background(Capsule().fill(c.opacity(0.12)))
+    }
+
     private func tile(_ v: String, _ label: String, _ c: Color) -> some View {
         VStack(spacing: 2) {
-            Text(v).font(.num(24, .heavy)).foregroundStyle(c).lineLimit(1).minimumScaleFactor(0.6)
+            // b36 (owner: "1517–1583 Points" ran out of its tile): long values start smaller and shrink to fit.
+            Text(v).font(.num(v.count > 6 ? 18 : 24, .heavy)).foregroundStyle(c).lineLimit(1).minimumScaleFactor(0.4)
+                .allowsTightening(true).frame(maxWidth: .infinity)
             Text(label).font(.system(size: TypeScale.snap(12), weight: .semibold)).foregroundStyle(DS.slate).lineLimit(1).minimumScaleFactor(0.7)
         }
-        .frame(maxWidth: .infinity).padding(.vertical, 9)
+        .frame(maxWidth: .infinity).padding(.vertical, 9).padding(.horizontal, 4)
         .background(RoundedRectangle(cornerRadius: 12.5, style: .continuous).fill(Color.white.opacity(0.06)))
     }
 

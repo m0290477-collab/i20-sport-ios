@@ -418,14 +418,28 @@ struct MonthRecap: Hashable {
     let topScorerLine: String?
     let moment: String?
 
-    var w: Int { rows.filter { $0.result == .w }.count }
-    var d: Int { rows.filter { $0.result == .d }.count }
-    var l: Int { rows.filter { $0.result == .l }.count }
-    var gf: Int { rows.reduce(0) { $0 + $1.gf } }
-    var ga: Int { rows.reduce(0) { $0 + $1.ga } }
-    var monthTitle: String {
+    // b36 (owner: the recap card "freezes a bit"): totals and the title are worked out once, when the recap is
+    // built (off the main thread), not on every redraw of the card.
+    let w: Int
+    let d: Int
+    let l: Int
+    let gf: Int
+    let ga: Int
+    let monthTitle: String
+
+    init(leagueKey: String, teamId: String, teamName: String, teamLogo: URL?, colorHex: String?, month: Date, rows: [Row],
+         topScorer: String?, topScorerLine: String?, moment: String?) {
+        self.leagueKey = leagueKey; self.teamId = teamId; self.teamName = teamName; self.teamLogo = teamLogo
+        self.colorHex = colorHex; self.month = month; self.rows = rows
+        self.topScorer = topScorer; self.topScorerLine = topScorerLine; self.moment = moment
+        var w = 0, d = 0, l = 0, gf = 0, ga = 0
+        for r in rows {
+            switch r.result { case .w: w += 1; case .l: l += 1; default: d += 1 }
+            gf += r.gf; ga += r.ga
+        }
+        self.w = w; self.d = d; self.l = l; self.gf = gf; self.ga = ga
         let f = DateFormatter(); f.locale = L.language.locale; f.setLocalizedDateFormatFromTemplate("MMMM yyyy")
-        return f.string(from: month)
+        self.monthTitle = f.string(from: month)
     }
 
     static func build(leagueKey: String, teamId: String, month: Date) async -> MonthRecap? {
