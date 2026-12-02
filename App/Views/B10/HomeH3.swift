@@ -120,7 +120,7 @@ struct H3LeagueHeader: View {
                         Glyph(name: "chev", size: 13.5).foregroundStyle(DS.mist)
                     }
                     if let subtitle, !subtitle.isEmpty {
-                        Text(subtitle).font(.system(size: 11.0, weight: .medium)).foregroundStyle(DS.slate).lineLimit(1)
+                        Text(subtitle).font(.system(size: 12, weight: .medium)).foregroundStyle(DS.slate).lineLimit(1)
                     }
                 }
                 Spacer(minLength: 6)
@@ -159,7 +159,7 @@ struct H3GameRow: View, Equatable {
     var body: some View {
         VStack(spacing: 5.5) {
             if showLeague, let n = LeagueCatalog.league(game.leagueKey)?.name(L.language) {
-                Text(n).font(.system(size: 10.5, weight: .semibold)).foregroundStyle(DS.slate)
+                Text(n).font(.system(size: 12, weight: .semibold)).foregroundStyle(DS.slate)
                     .frame(maxWidth: .infinity, alignment: .center)
             }
             HStack(alignment: .center, spacing: 5.5) {
@@ -256,7 +256,7 @@ struct H3GameRow: View, Equatable {
                     if preSubIsDate {
                         Text(sub).font(.system(size: 17.5, weight: .semibold)).foregroundStyle(Color(hex: "FF453A")).lineLimit(1).minimumScaleFactor(0.6)
                     } else {
-                        Text(sub).font(.system(size: 11.0, weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1).minimumScaleFactor(0.7)
+                        Text(sub).font(.system(size: 12, weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1).minimumScaleFactor(0.7)
                     }
                 }
             case .postponed, .unknown:
@@ -290,13 +290,13 @@ struct H3GameRow: View, Equatable {
                 if game.isLive {
                     LiveClockPill(game: game, size: 12.5).pulseOnChange(game.competitors.map { $0.score ?? "" })
                 } else {
-                    Text(GameText.subStatus(game) ?? GameText.status(game)).font(.system(size: 11.0, weight: .semibold)).foregroundStyle(DS.slate)
+                    Text(GameText.subStatus(game) ?? GameText.status(game)).font(.system(size: 12, weight: .semibold)).foregroundStyle(DS.slate)
                         .lineLimit(1).minimumScaleFactor(0.6)
                 }
             }
             if game.isLive, game.sport == .baseball, let s = game.situation { BasesView(s: s) }
             if game.isLive, let dd = game.situation?.downDistance {
-                Text(dd).font(.system(size: 10.0, weight: .medium)).foregroundStyle(DS.slate).lineLimit(1).minimumScaleFactor(0.7)
+                Text(dd).font(.system(size: 12, weight: .medium)).foregroundStyle(DS.slate).lineLimit(1).minimumScaleFactor(0.7)
             }
         }
     }
@@ -348,7 +348,7 @@ struct H3GridBlock: View {
     var body: some View {
         let top = Array(game.competitors.sorted { ($0.order ?? 99) < ($1.order ?? 99) }.prefix(3))
         VStack(spacing: 5.5) {
-            Text(game.eventName ?? game.name).font(.system(size: 12.5, weight: .medium)).foregroundStyle(DS.mist).lineLimit(1)
+            Text(game.eventName ?? game.name).font(.system(size: 12, weight: .medium)).foregroundStyle(DS.mist).lineLimit(1)
             Text(sessionLine).font(.system(size: 15.0, weight: .bold)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.7)
             if !top.isEmpty {
                 Text(game.state == .pre ? L.s("Starting grid") : (game.isLive ? L.s("Running order") : L.s("Result"))).overlineStyle().padding(.top, 5.5)

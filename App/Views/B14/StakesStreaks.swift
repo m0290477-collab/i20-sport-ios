@@ -100,7 +100,7 @@ struct StakesCard: View {
                                 HStack(spacing: 7.5) {
                                     TeamLogo(url: c.logoURL, size: 21.5, fallbackText: c.abbreviation)
                                     Text(c.displayShort).font(.system(size: 14.5, weight: .bold)).foregroundStyle(DS.pearl).lineLimit(1)
-                                    if let st { Text(L.f("now %@", Ordinal.text(st.rank))).font(.system(size: 11.0, weight: .semibold)).foregroundStyle(DS.slate) }
+                                    if let st { Text(L.f("now %@", Ordinal.text(st.rank))).font(.system(size: 12, weight: .semibold)).foregroundStyle(DS.slate) }
                                     Spacer(minLength: 0)
                                 }
                                 if let st { StakesLine(stakes: st) }

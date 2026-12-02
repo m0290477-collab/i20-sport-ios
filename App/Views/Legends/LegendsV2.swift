@@ -236,7 +236,7 @@ struct LegendsHomeView: View {
     private var masthead: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 8) {
-                Text(L.s("Hall of Fame").uppercased()).font(.system(size: 11.5, weight: .heavy)).kerning(L.isArabic ? 0 : 2).foregroundStyle(HOF.gold)
+                Text(L.s("Hall of Fame").uppercased()).font(.system(size: 12, weight: .heavy)).kerning(L.isArabic ? 0 : 2).foregroundStyle(HOF.gold)
                 Rectangle().fill(HOF.gold.opacity(0.4)).frame(height: 1)
             }
             Text(L.s("Legends")).font(.system(size: 46, weight: .bold, design: .serif)).foregroundStyle(DS.pearl)
@@ -383,7 +383,7 @@ struct ListIssue: View {
                     .background(Circle().fill(LinearGradient(colors: [tint, tint.opacity(0.4)], startPoint: .top, endPoint: .bottom)))
                     .overlay(Circle().strokeBorder(HOF.gold.opacity(0.35)))
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(kicker.uppercased()).font(.system(size: 10.5, weight: .heavy)).kerning(L.isArabic ? 0 : 1.5).foregroundStyle(HOF.gold)
+                    Text(kicker.uppercased()).font(.system(size: 12, weight: .heavy)).kerning(L.isArabic ? 0 : 1.5).foregroundStyle(HOF.gold)
                         .lineLimit(1).minimumScaleFactor(0.8)
                     Text(title).font(.system(size: 21, weight: .semibold, design: .serif)).foregroundStyle(.white)
                         .lineLimit(2).minimumScaleFactor(0.75)
@@ -454,7 +454,7 @@ struct TodayCover: View {
                         }
                     }
                     HStack {
-                        Text(L.s("Legend of the day").uppercased()).font(.system(size: 11, weight: .heavy)).kerning(L.isArabic ? 0 : 1.4)
+                        Text(L.s("Legend of the day").uppercased()).font(.system(size: 12, weight: .heavy)).kerning(L.isArabic ? 0 : 1.4)
                             .foregroundStyle(.black).lineLimit(1).minimumScaleFactor(0.7)
                             .padding(.horizontal, 9).frame(height: 23).background(Capsule().fill(HOF.gold))
                         Spacer(minLength: 6)
@@ -798,7 +798,7 @@ struct LegendProfileView: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 5.5) {
                     Image(systemName: HOF.sportIcon(l.sport)).font(.system(size: 10, weight: .bold))
-                    Text(L.s("Hall of Fame").uppercased()).font(.system(size: 11, weight: .heavy)).kerning(L.isArabic ? 0 : 1.4)
+                    Text(L.s("Hall of Fame").uppercased()).font(.system(size: 12, weight: .heavy)).kerning(L.isArabic ? 0 : 1.4)
                         .lineLimit(1).minimumScaleFactor(0.8)
                 }
                 .foregroundStyle(.black).padding(.horizontal, 9).frame(height: 23).background(Capsule().fill(HOF.gold))
@@ -1795,7 +1795,7 @@ struct LeagueLegendsSection: View {
             VStack(alignment: .leading, spacing: 11) {
                 HStack(alignment: .center, spacing: 10) {
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(L.s("Hall of Fame").uppercased()).font(.system(size: 10.5, weight: .heavy)).kerning(L.isArabic ? 0 : 1.6)
+                        Text(L.s("Hall of Fame").uppercased()).font(.system(size: 12, weight: .heavy)).kerning(L.isArabic ? 0 : 1.6)
                             .foregroundStyle(HOF.gold).lineLimit(1).minimumScaleFactor(0.8)
                         Text(L.f("%@ legends", list.title)).font(.system(size: 21, weight: .semibold, design: .serif)).foregroundStyle(.white)
                             .lineLimit(2).minimumScaleFactor(0.75)

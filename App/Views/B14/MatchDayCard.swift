@@ -173,7 +173,7 @@ struct MatchDayCard: View {
             if g.state == .pre, let w = weather {
                 HStack(spacing: 4.5) {
                     Image(systemName: w.symbol).symbolRenderingMode(.multicolor).font(.system(size: 12.5, weight: .semibold))
-                    if let t = w.temp { Text(t).font(.num(14, .bold)).foregroundStyle(DS.pearl) } else { Text(w.text).font(.system(size: 11.0, weight: .semibold)).foregroundStyle(DS.pearl) }
+                    if let t = w.temp { Text(t).font(.num(14, .bold)).foregroundStyle(DS.pearl) } else { Text(w.text).font(.system(size: 12, weight: .semibold)).foregroundStyle(DS.pearl) }
                     if let r = w.rain, r >= 20 { Text("\(r)%").font(.num(12, .semibold)).foregroundStyle(DS.sky) }
                 }
                 .padding(.horizontal, 9).frame(height: 25.5)

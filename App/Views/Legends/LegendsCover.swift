@@ -381,7 +381,7 @@ struct CoverStats: View {
                                 .lineLimit(1).minimumScaleFactor(0.5)
                             if s.disputed == true { Image(systemName: "asterisk").font(.system(size: 8, weight: .bold)).foregroundStyle(.orange) }
                         }
-                        Text(s.label).font(.system(size: 11.5, weight: .semibold, design: .rounded)).foregroundStyle(.white.opacity(0.72))
+                        Text(s.label).font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundStyle(.white.opacity(0.72))
                             .lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)

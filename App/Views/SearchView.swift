@@ -85,7 +85,7 @@ struct SearchView: View {
                             Text(L.s("Recent searches")).overlineStyle()
                             Spacer()
                             Button { Haptics.select(); recentRaw = "" } label: {
-                                Text(L.s("Clear")).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(DS.mist)
+                                Text(L.s("Clear")).font(.system(size: 12, weight: .semibold)).foregroundStyle(DS.mist)
                             }
                             .buttonStyle(.plain)
                         }
@@ -137,7 +137,7 @@ struct SearchView: View {
                                         Glyph(name: "soccer", size: 18).foregroundStyle(DS.mist).frame(width: 25.5, height: 25.5)
                                         VStack(alignment: .leading, spacing: 1) {
                                             Text(t.name).font(.system(size: 14.5, weight: .semibold))
-                                            if let l = t.league { Text(l).font(.system(size: 11.0, weight: .medium)).foregroundStyle(DS.slate) }
+                                            if let l = t.league { Text(l).font(.system(size: 12, weight: .medium)).foregroundStyle(DS.slate) }
                                         }
                                         Spacer()
                                     }

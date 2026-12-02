@@ -30,7 +30,27 @@ extension Font {
         case .bold: w = .semibold
         default: w = weight
         }
-        return .system(size: size * DS.k, weight: w, design: .default)
+        return .system(size: TypeScale.snap(size) * DS.k, weight: w, design: .default)
+    }
+}
+
+/// Build 33 (owner): one type scale for the whole app, taken from Settings (the screen that reads right).
+/// Every `.rounded(size)` lands on one of these steps, so Home, profiles, leagues and stats share sizes:
+/// 13 secondary/caption floor · 15 value · 16 row · 17 emphasis · 20 section title · 22 · 28 · 34 hero.
+/// Sizes under 10 are badge glyphs inside fixed shapes and stay as written.
+enum TypeScale {
+    static func snap(_ s: CGFloat) -> CGFloat {
+        switch s {
+        case ..<10: return s
+        case ..<14: return 13
+        case ..<16: return 15
+        case ..<17: return 16
+        case ..<19: return 17
+        case ..<22: return 20
+        case ..<26: return 22
+        case ..<32: return 28
+        default: return 34
+        }
     }
 }
 

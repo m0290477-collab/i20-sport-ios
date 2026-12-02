@@ -40,10 +40,10 @@ struct SeasonPositionCard: View {
                     .frame(height: 135)
                     .environment(\.layoutDirection, .leftToRight)
                     HStack {
-                        Text(L.s("Games played")).font(.system(size: 10.0, weight: .semibold)).foregroundStyle(DS.slate)
+                        Text(L.s("Games played")).font(.system(size: 12, weight: .semibold)).foregroundStyle(DS.slate)
                         Spacer()
                         if let best = points.map(\.1).min() {
-                            Text(L.f("Best %d", best)).font(.system(size: 10.0, weight: .semibold)).foregroundStyle(DS.mist)
+                            Text(L.f("Best %d", best)).font(.system(size: 12, weight: .semibold)).foregroundStyle(DS.mist)
                         }
                     }
                 }

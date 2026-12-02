@@ -173,10 +173,10 @@ struct CentreLiveLine: View {
                 .lineLimit(1).minimumScaleFactor(0.6)
                 .accessibilityLabel(x.rz ? L.f("%@, red zone", dd) : dd)
         } else if game.sport == .baseball, let b = x.balls, let s = x.strikes {
-            Text(Self.baseball(x, b, s)).font(.system(size: 9.5, weight: .semibold)).foregroundStyle(Theme.tertiary)
+            Text(Self.baseball(x, b, s)).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.tertiary)
                 .lineLimit(1).minimumScaleFactor(0.6)
         } else if game.sport == .soccer, let a = x.added {
-            Text(L.f("Added time %@", a)).font(.system(size: 9.5, weight: .semibold)).foregroundStyle(Theme.tertiary).lineLimit(1)
+            Text(L.f("Added time %@", a)).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.tertiary).lineLimit(1)
         }
     }
     static func baseball(_ x: LiveX, _ b: Int, _ s: Int) -> String {

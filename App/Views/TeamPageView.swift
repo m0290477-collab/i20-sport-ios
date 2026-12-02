@@ -482,7 +482,7 @@ struct TeamPageView: View {
 struct CompetitionChip: View {
     let name: String
     var body: some View {
-        Text(name).font(.system(size: 10, weight: .bold)).tracking(L.isArabic ? 0 : 0.5).textCase(.uppercase)
+        Text(name).font(.system(size: 12, weight: .bold)).tracking(L.isArabic ? 0 : 0.5).textCase(.uppercase)
             .foregroundStyle(DS.mist).lineLimit(1)
             .padding(.horizontal, 7).frame(height: 17)
             .background(Capsule().fill(Color.white.opacity(0.08)))

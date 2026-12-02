@@ -105,7 +105,7 @@ struct MonthRecapView<Controls: View>: View {
                         Text(r.result == .w ? L.s("W") : (r.result == .l ? L.s("L") : L.s("D")))
                             .font(.system(size: 10, weight: .heavy)).foregroundStyle(c)
                         Text("\u{2066}\(r.gf)–\(r.ga)\u{2069}").font(.num(13, .bold)).foregroundStyle(DS.pearl)
-                        Text((r.home ? "" : "@ ") + r.opponent).font(.system(size: 11.0, weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1)
+                        Text((r.home ? "" : "@ ") + r.opponent).font(.system(size: 12, weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1)
                     }
                     .padding(.horizontal, 8).frame(height: 25.5)
                     .background(Capsule().fill(c.opacity(0.12)))
@@ -144,7 +144,7 @@ struct MonthRecapView<Controls: View>: View {
     private func tile(_ v: String, _ label: String, _ c: Color) -> some View {
         VStack(spacing: 2) {
             Text(v).font(.num(24, .heavy)).foregroundStyle(c).lineLimit(1).minimumScaleFactor(0.6)
-            Text(label).font(.system(size: 10.0, weight: .semibold)).foregroundStyle(DS.slate).lineLimit(1).minimumScaleFactor(0.7)
+            Text(label).font(.system(size: 12, weight: .semibold)).foregroundStyle(DS.slate).lineLimit(1).minimumScaleFactor(0.7)
         }
         .frame(maxWidth: .infinity).padding(.vertical, 9)
         .background(RoundedRectangle(cornerRadius: 12.5, style: .continuous).fill(Color.white.opacity(0.06)))

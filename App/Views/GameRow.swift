@@ -141,7 +141,7 @@ struct GameRow: View, Equatable {
                 if game.isLive {
                     MinuteBadge(game: game).pulseOnChange(game.competitors.map { $0.score ?? "" })
                 } else {
-                    Text(GameText.status(game)).font(.system(size: 10.0, weight: .semibold)).foregroundStyle(DS.slate)
+                    Text(GameText.status(game)).font(.system(size: 12, weight: .semibold)).foregroundStyle(DS.slate)
                         .lineLimit(1).minimumScaleFactor(0.6)
                 }
             }
@@ -149,7 +149,7 @@ struct GameRow: View, Equatable {
             if let x = liveX, CentreLiveLine.has(x, game) {
                 CentreLiveLine(game: game, x: x)
             } else if let sub = GameText.subStatus(game) {
-                Text(sub).font(.system(size: 10.0, weight: .medium)).foregroundStyle(Theme.tertiary).lineLimit(1).minimumScaleFactor(0.7)
+                Text(sub).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.tertiary).lineLimit(1).minimumScaleFactor(0.7)
             }
         }
     }

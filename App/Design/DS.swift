@@ -70,7 +70,7 @@ extension Font {
         .system(size: size * DS.k, weight: weight, design: .serif)
     }
     /// Overline: semibold caps with a little tracking (apply `.tracking(L.isArabic ? 0 : 0.8)` + uppercase text).
-    static let overline = Font.system(size: 11.0, weight: .semibold)
+    static let overline = Font.system(size: 12, weight: .semibold)
 }
 
 // MARK: - Surfaces

@@ -382,7 +382,7 @@ struct GameCardPeek: View {
                             }
                                 .font(.system(size: size, weight: .bold, design: .rounded)).monospacedDigit()
                                 .lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 5.5)
-                            Text(GameText.status(g)).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1)
+                            Text(GameText.status(g)).font(.system(size: 12, weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1)
                         }
                     }
                     .frame(maxWidth: .infinity).padding(.top, 16.5)
@@ -1123,7 +1123,7 @@ struct GameDetailView: View {
                                 .font(.num(30, .bold)).foregroundStyle(DS.pearl).multilineTextAlignment(.center)
                                 .lineLimit(1).minimumScaleFactor(0.6)
                             if g.state == .pre {
-                                Text(GameText.shortDate(g.date)).font(.system(size: 12.5, weight: .medium)).foregroundStyle(DS.mist)
+                                Text(GameText.shortDate(g.date)).font(.system(size: 12, weight: .medium)).foregroundStyle(DS.mist)
                             }
                         } else {
                             // Build 11: the score always fits BETWEEN the crests (the sides have a fixed width, the
@@ -1167,7 +1167,7 @@ struct GameDetailView: View {
                                     .background(Capsule().fill(Theme.gold.opacity(0.16)))
                                 }
                             } else {
-                                Text(GameText.status(g)).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(DS.mist)
+                                Text(GameText.status(g)).font(.system(size: 12, weight: .semibold)).foregroundStyle(DS.mist)
                                     .lineLimit(1).minimumScaleFactor(0.6)
                                 // nba-gaps: a finished game keeps its timeouts line (only that line renders post-game).
                                 if g.state == .post { BreakInfoLines(game: g) }
@@ -2454,7 +2454,7 @@ struct BoxHeadshot: View {
     let color: Color
     var body: some View {
         let dot = Circle().fill(color.opacity(0.85))
-            .overlay(Text(jersey ?? "").font(.system(size: 10, weight: .heavy, design: .rounded)).foregroundStyle(.white).minimumScaleFactor(0.6).padding(2))
+            .overlay(Text(jersey ?? "").font(.system(size: 12, weight: .heavy, design: .rounded)).foregroundStyle(.white).minimumScaleFactor(0.6).padding(2))
         Group {
             if let url {
                 CachedImage(urls: [url], contentMode: .fill, fillAlignment: .top) { dot }

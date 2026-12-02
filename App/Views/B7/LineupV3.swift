@@ -181,7 +181,7 @@ struct LineupTabV3: View, Equatable {
                         .background(Circle().fill(Color.white.opacity(0.9)))
                         .overlay(alignment: .bottomTrailing) { TeamLogo(url: team?.logoURL, size: 16.5).offset(x: 3.5, y: 2) }
                     HStack(spacing: 3.5) {
-                        if let f = c.flag { Text(f).font(.system(size: 10.5)) }
+                        if let f = c.flag { Text(f).font(.system(size: 12)) }
                         Text(c.name).font(.rounded(14, .bold)).lineLimit(2).multilineTextAlignment(.center)
                     }
                     .fixedSize(horizontal: false, vertical: true)

@@ -379,7 +379,7 @@ struct PlayerPageView: View {
                 Text(name).font(.rounded(32, .heavy)).lineLimit(2).minimumScaleFactor(0.6)
                 if signing != nil {
                     Button { withAnimation(Theme.ease) { showSigning.toggle() }; Haptics.select() } label: {
-                        Text(L.s("NEW")).font(.system(size: 10.5, weight: .heavy)).foregroundStyle(.black)
+                        Text(L.s("NEW")).font(.system(size: 12, weight: .heavy)).foregroundStyle(.black)
                             .padding(.horizontal, 6.0).padding(.vertical, 3.0).background(Capsule().fill(DS.mint))
                     }
                     .buttonStyle(.plain)
