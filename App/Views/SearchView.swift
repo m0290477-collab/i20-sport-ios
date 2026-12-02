@@ -169,8 +169,10 @@ struct SearchView: View {
                                     Button { store.toggleTeam(t) } label: {
                                         let on = store.prefs.isFollowing(teamId: t.id, leagueKey: t.leagueKey)
                                         Image(systemName: on ? "star.fill" : "star").foregroundStyle(on ? Theme.gold : Theme.secondary)
+                                            .frame(width: 44, height: 44).contentShape(Rectangle())   // b40: 44 pt target
                                     }
                                     .buttonStyle(.plain)
+                                    .accessibilityLabel(store.prefs.isFollowing(teamId: t.id, leagueKey: t.leagueKey) ? L.s("Unfollow") : L.s("Follow"))
                                 }
                                 .padding(.vertical, 7.5)
                                 Divider().overlay(Theme.hairline)
@@ -205,8 +207,10 @@ struct SearchView: View {
                                     Button { store.toggleLeague(l.key) } label: {
                                         let on = store.prefs.followedLeagues.contains(l.key)
                                         Image(systemName: on ? "star.fill" : "star").foregroundStyle(on ? Theme.gold : Theme.secondary)
+                                            .frame(width: 44, height: 44).contentShape(Rectangle())   // b40: 44 pt target
                                     }
                                     .buttonStyle(.plain)
+                                    .accessibilityLabel(store.prefs.followedLeagues.contains(l.key) ? L.s("Unfollow") : L.s("Follow"))
                                 }
                                 .padding(.vertical, 7.5)
                                 Divider().overlay(Theme.hairline)

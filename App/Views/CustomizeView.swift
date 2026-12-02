@@ -247,8 +247,9 @@ struct SearchField: View {
                 .textInputAutocapitalization(.never)
                 .submitLabel(.search)
             if !text.isEmpty {
-                Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.tertiary) }
+                Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.tertiary).frame(width: 36, height: 36).contentShape(Rectangle()) }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(L.s("Clear"))
             }
         }
         .padding(.horizontal, 14.5).padding(.vertical, 10.5)
