@@ -167,10 +167,17 @@ struct HeadToHeadCard: View {
     let detail: GameDetail
     /// Build 19 (owner, IMG_8966): never an empty "Head to Head" card.
     static func hasContent(_ d: GameDetail) -> Bool {
-        d.seriesSummary?.isEmpty == false || !d.previousMeetings.isEmpty || (d.form?.values.contains { !$0.isEmpty } ?? false)
+        d.seriesSummary?.isEmpty == false || d.previousMeetings.contains { $0.state == .post } || (d.form?.values.contains { !$0.isEmpty } ?? false)
     }
+    /// b37 (owner IMG_9166): the meetings are the shared Previous meetings card (past results only, same look as
+    /// football); this card keeps the series line and the form chips.
+    private var headContent: Bool { detail.seriesSummary?.isEmpty == false || (detail.form?.values.contains { !$0.isEmpty } ?? false) }
     var body: some View {
-        if Self.hasContent(detail) { card }
+        let m = PreviousMeetings.fromGames(game: game, games: detail.previousMeetings)
+        VStack(spacing: 12.5) {
+            if headContent { card }
+            if !m.rows.isEmpty { PreviousMeetingsCard(game: game, model: m) }
+        }
     }
     private var card: some View {
         VStack(alignment: .leading, spacing: 10.5) {
@@ -193,35 +200,6 @@ struct HeadToHeadCard: View {
                     }
                 }
             }
-            if !detail.previousMeetings.isEmpty {
-                Rectangle().fill(Theme.hairline).frame(height: 1).padding(.vertical, 2)
-                ForEach(detail.previousMeetings.prefix(5)) { m in
-                    let lt = GameText.tone(m.leftSide, in: m), rt = GameText.tone(m.rightSide, in: m)
-                    // Build 19 (owner, IMG_8964): fixed columns — date | abbr + crest | score | crest + abbr. The score
-                    // column fits 3–3 digits ("103–110"); a meeting still to come shows its time, never "0–0".
-                    HStack(spacing: 5.5) {
-                        Text(GameText.shortDate(m.date)).font(.rounded(13, .semibold)).foregroundStyle(Theme.tertiary)
-                            .lineLimit(1).minimumScaleFactor(0.8)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        Text(m.leftSide?.abbreviation ?? "").font(.rounded(14, lt.weight(.semibold))).opacity(lt.opacity)
-                            .lineLimit(1).minimumScaleFactor(0.7).frame(width: 39.5, alignment: .trailing)
-                        TeamLogo(url: m.leftSide?.logoURL, size: 18, fallbackText: m.leftSide?.abbreviation ?? "").frame(width: 19.5)
-                        Group {
-                            if m.state == .pre {
-                                Text(GameText.time(m.date)).font(.rounded(14, .bold)).foregroundStyle(Theme.secondary)
-                            } else {
-                                ToneScore(text: "\(m.leftSide?.score ?? "")–\(m.rightSide?.score ?? "")", size: 14.5, tones: lt == .plain ? nil : (lt, rt))
-                            }
-                        }
-                        .monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
-                        .frame(width: 77.5)
-                        TeamLogo(url: m.rightSide?.logoURL, size: 18, fallbackText: m.rightSide?.abbreviation ?? "").frame(width: 19.5)
-                        Text(m.rightSide?.abbreviation ?? "").font(.rounded(14, rt.weight(.semibold))).opacity(rt.opacity)
-                            .lineLimit(1).minimumScaleFactor(0.7).frame(width: 39.5, alignment: .leading)
-                    }
-                }
-            }
-        }
         .environment(\.layoutDirection, .leftToRight)
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()

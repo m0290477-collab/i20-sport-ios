@@ -834,36 +834,10 @@ struct H2HV2: View {
                 .environment(\.layoutDirection, .leftToRight)
                 .card()
             }
-            if let ms = mc?.h2hMatches, !ms.isEmpty {
-                VStack(alignment: .leading, spacing: 0) {
-                    V2CardHeader(symbol: "clock.arrow.circlepath", tint: Theme.brand, title: L.s("Previous meetings")).padding(.bottom, 7.5)
-                    if let n = mc?.nextMeeting {
-                        HStack(spacing: 7.5) {
-                            Text(n.date.map { $0.formatted(.dateTime.month(.abbreviated).day().year().locale(L.language.locale)) } ?? "").font(.rounded(13, .semibold))
-                                .foregroundStyle(Theme.tertiary).frame(width: 86.5, alignment: .leading)
-                            Text(ClubName.short(n.home, game: game)).font(.rounded(15, .semibold)).lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity, alignment: .trailing)
-                            Text(L.s("Next")).font(.rounded(11, .heavy)).foregroundStyle(.black)
-                                .padding(.horizontal, 7).frame(height: 20).background(Capsule().fill(Theme.gold)).frame(width: 50.5)
-                            Text(ClubName.short(n.away, game: game)).font(.rounded(15, .semibold)).lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                        .padding(.vertical, 10)
-                        Rectangle().fill(Theme.hairline).frame(height: 1)
-                    }
-                    ForEach(ms) { m in
-                        let t = ResultTone.pair(text: m.score)
-                        HStack(spacing: 7.5) {
-                            Text(m.date.map { $0.formatted(.dateTime.month(.abbreviated).day().year().locale(L.language.locale)) } ?? "").font(.rounded(13, .semibold))
-                                .foregroundStyle(Theme.tertiary).frame(width: 86.5, alignment: .leading)
-                            Text(ClubName.short(m.home, game: game)).font(.rounded(15, t.0.weight(.semibold))).lineLimit(1).minimumScaleFactor(0.8).opacity(t.0.opacity).frame(maxWidth: .infinity, alignment: .trailing)
-                            ToneScore(text: m.score, size: 15.0).frame(width: 50.5)
-                            Text(ClubName.short(m.away, game: game)).font(.rounded(15, t.1.weight(.semibold))).lineLimit(1).minimumScaleFactor(0.8).opacity(t.1.opacity).frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                        .padding(.vertical, 10)
-                        Rectangle().fill(Theme.hairline).frame(height: 1)
-                    }
-                }
-                .environment(\.layoutDirection, .leftToRight)
-                .card()
+            // b37 (owner IMG_9166): one Previous meetings card for every sport — past results only, summary strip,
+            // fixed columns. Match-centre rows (football) first, else the source's own previous games.
+            if let m = mcMeetings, !m.rows.isEmpty {
+                PreviousMeetingsCard(game: game, model: m)
             } else if let d = detail {
                 HeadToHeadCard(game: game, detail: d)
             }
@@ -877,6 +851,10 @@ struct H2HV2: View {
                 .card()
             }
         }
+    }
+    private var mcMeetings: MeetingsModel? {
+        guard let ms = mc?.h2hMatches, !ms.isEmpty else { return nil }
+        return PreviousMeetings.fromMatchCentre(game: game, meetings: ms)
     }
     private func stat(_ v: String, _ t: String, _ c: Color) -> some View {
         VStack(spacing: 2) {
@@ -970,6 +948,8 @@ enum ClubName {
         if let k = known[full] { return k }
         return full
     }
+    /// b37: whether a full / short club name from a names-only source is this competitor.
+    static func matches(_ name: String, _ c: Competitor) -> Bool { same(c.name, name) || same(c.shortName, name) || same(c.displayShort, name) }
     private static func norm(_ s: String) -> String {
         s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
             .replacingOccurrences(of: "fc", with: "").replacingOccurrences(of: "afc", with: "")
