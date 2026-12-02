@@ -202,17 +202,35 @@ struct C5Menu: View {
 
 struct NewsScreen: View {
     @Environment(DataStore.self) private var store
+    @State private var media = MediaStore.shared
+    /// b35: the screen's one ~6 s window; a league with nothing by then leaves the page (no stuck skeletons).
+    @State private var expired = false
+
+    private var keys: [String] { Array(store.prefs.homeLeagues.filter { LeagueCatalog.league($0) != nil }.prefix(10)) }
+
+    /// b35 (owner): fixed order, except that a league whose newest story is over 3 days old moves below the leagues
+    /// with fresh stories (so a stale section never sits above fresh ones).
+    private var ordered: [String] {
+        let cut = Date().addingTimeInterval(-3 * 86400)
+        let stale: (String) -> Bool = { k in
+            guard let n = NewsCard.newest(media.news[NewsCard.key(k, [], path: "x/news/latest")] ?? []) else { return false }
+            return n < cut
+        }
+        let ks = keys
+        return ks.filter { !stale($0) } + ks.filter(stale)
+    }
+
     var body: some View {
-        let keys = Array(store.prefs.homeLeagues.filter { LeagueCatalog.league($0) != nil }.prefix(10))
+        let ks = ordered
         ScrollView {
             LazyVStack(spacing: 11) {
                 MainTitle(title: L.s("News"), glyph: "sf:newspaper.fill", tint: DS.mint)
-                if keys.isEmpty {
+                if ks.isEmpty {
                     NewsCard(leagueKey: "", names: [], title: L.s("Latest"), limit: 15, path: "x/news/latest", emptyText: L.s("No news right now"))
                 }
-                ForEach(keys, id: \.self) { k in
+                ForEach(ks, id: \.self) { k in
                     NewsCard(leagueKey: k, names: [], title: LeagueCatalog.league(k)?.name(L.language) ?? L.s("News"),
-                             limit: 6, path: "x/news/latest", collapse: true)
+                             limit: 6, path: "x/news/latest", collapse: true, expired: expired, freshOnly: true)
                 }
                 Spacer(minLength: DS.S.tabBarClearance)
             }
@@ -220,5 +238,20 @@ struct NewsScreen: View {
         }
         .scrollIndicators(.hidden)
         .modifier(DebugScrollY())
+        // Every league asked at once (in parallel, not only the rows on screen); answers kept per league by MediaStore.
+        .task {
+            let ks = keys
+            await withTaskGroup(of: Void.self) { g in
+                for k in ks {
+                    g.addTask { @MainActor in
+                        await MediaStore.shared.loadNews(key: NewsCard.key(k, [], path: "x/news/latest"), query: ["league": k], path: "x/news/latest", ttl: 4.5)
+                    }
+                }
+            }
+        }
+        .task {
+            try? await Task.sleep(for: .seconds(6))
+            if !Task.isCancelled { withAnimation(.easeOut(duration: 0.2)) { expired = true } }
+        }
     }
 }
