@@ -39,7 +39,7 @@ struct PlayerAwardsCard: View {
                 .padding(14.5)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .glassCard(radius: 23.5)
-                .overlay(RoundedRectangle(cornerRadius: 23.5, style: .continuous).strokeBorder(AwardsLook.rim.opacity(0.7), lineWidth: 1))
+                .overlay(RoundedRectangle(cornerRadius: 23.5, style: .continuous).strokeBorder(AwardsLook.gold.opacity(0.3), lineWidth: 1))
                 .transition(.opacity)
             }
         }
