@@ -135,8 +135,16 @@ struct PlayerPageEntry {
     }
 
     /// b39: the player's last saved profile (soccer, by free-data id) as a stage-1 entry, or nil.
+    /// b40: other sports too — the saved bio answer (one small file) as a stage-1 entry.
     static func diskEntry(_ ref: PlayerRef) -> PlayerPageEntry? {
-        guard ref.leagueKey.hasPrefix("soccer"), let id = ref.fmId, let f = PP.peek("pp/player", ["id": id]), f["name"].string != nil else { return nil }
+        if !ref.leagueKey.hasPrefix("soccer") {
+            guard let core = PlayerService.peekCore(ref) else { return nil }
+            var urls: [URL] = []
+            if let h = core.headshot { urls.append(h) }
+            if urls.isEmpty, let p = ref.photo { urls.append(p) }
+            return PlayerPageEntry(espn: core, fm: nil, urls: urls, complete: false)
+        }
+        guard let id = ref.fmId, let f = PP.peek("pp/player", ["id": id]), f["name"].string != nil else { return nil }
         var urls: [URL] = []
         if let u = f["photo"].url { urls.append(u) }
         if urls.isEmpty, let p = ref.photo { urls.append(p) }
@@ -147,7 +155,24 @@ struct PlayerPageEntry {
     /// repaints in place when it lands (no skeleton, no fade).
     private static var revalidated: Set<String> = []
     static func revalidate(_ ref: PlayerRef) {
-        guard let id = ref.fmId, !revalidated.contains(ref.id) else { return }
+        guard !revalidated.contains(ref.id) else { return }
+        if !ref.leagueKey.hasPrefix("soccer") {
+            // b40: other sports — one fresh bio read; stage 2 reads the details from their own saved copies
+            // (each refreshed in the background when older than 30 minutes).
+            revalidated.insert(ref.id)
+            Task { @MainActor in
+                guard let core = await PlayerService.refreshCore(ref), var e = PlayerPageCache.items[ref.id] else { return }
+                if e.complete, let old = e.espn {
+                    var c = core; c.seasons = old.seasons; c.gamelog = old.gamelog; c.splits = old.splits; c.awards = old.awards
+                    e.espn = c
+                } else { e.espn = core }
+                if let h = core.headshot, !e.urls.contains(h) { e.urls.insert(h, at: 0) }
+                PlayerPageCache.store(ref.id, e)
+                NotificationCenter.default.post(name: .i20PeopleFresh, object: ref.id)
+            }
+            return
+        }
+        guard let id = ref.fmId else { return }
         revalidated.insert(ref.id)
         Task { @MainActor in
             guard let f = await PP.get("pp/player", ["id": id]), f["name"].string != nil,
@@ -219,7 +244,10 @@ struct PlayerPageEntry {
         }
         // Other sports: stage 1 is the bio answer alone (every hero fact lives in it); the three detail
         // answers are stage 2. A failed bio read is the old load's failure too — the read is empty.
+        // b40: a saved bio paints at once; one silent refresh runs behind it.
+        if let e = diskEntry(ref) { PlayerPageCache.store(ref.id, e); revalidate(ref); return }
         guard let core = await PlayerService.loadCore(ref) else { if !light { empty.insert(ref.id) }; return }
+        revalidated.insert(ref.id)   // b40: just read from the network — no second read this session
         var urls: [URL] = []
         if let h = core.headshot { urls.append(h) }
         if urls.isEmpty, let p = ref.photo { urls.append(p) }

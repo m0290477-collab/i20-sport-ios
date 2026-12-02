@@ -42,8 +42,30 @@ enum PlayerService {
     /// team + logo + colour, nationality, age, height, hand, experience, draft, headshot, injury), so the
     /// page's first paint waits for this one answer instead of all four (≈510 KB in total).
     static func loadCore(_ ref: PlayerRef) async -> PlayerProfile? {
-        let base = "\(web)/\(ref.leagueKey)/athletes/\(ref.athleteId)"
-        guard let bio = await fetch(base) else { return nil }
+        guard let bio = await fetch(bioURL(ref)) else { return nil }
+        return core(ref, bio)
+    }
+
+    static func bioURL(_ ref: PlayerRef) -> String { "\(web)/\(ref.leagueKey)/athletes/\(ref.athleteId)" }
+
+    /// b40 (owner: non-football player pages slow to open): the saved bio answer, parsed in the first frame
+    /// (synchronous disk read of one small file; the details still load from their own saved copies).
+    static func peekCore(_ ref: PlayerRef) -> PlayerProfile? {
+        guard !ref.athleteId.isEmpty, let u = URL(string: bioURL(ref)), let d = ProfileDiskCache.peek(u),
+              let bio = try? J(data: d), bio["athlete"].exists else { return nil }
+        return core(ref, bio)
+    }
+
+    /// One fresh bio read from the network (written to disk), for the silent refresh of a page drawn from disk.
+    static func refreshCore(_ ref: PlayerRef) async -> PlayerProfile? {
+        guard let u = URL(string: bioURL(ref)), (ProfileDiskCache.age(u) ?? .infinity) > 30 * 60,
+              let (d, r) = try? await Upstream.data(from: u), (r as? HTTPURLResponse)?.statusCode == 200,
+              let bio = try? J(data: d), bio["athlete"].exists else { return nil }
+        await ProfileDiskCache.shared.write(d, for: u)
+        return core(ref, bio)
+    }
+
+    private static func core(_ ref: PlayerRef, _ bio: J) -> PlayerProfile {
         let a = bio["athlete"]
         var p = PlayerProfile(name: a["displayName"].string ?? ref.name)
         p.jersey = a["jersey"].string; p.position = a["position"]["displayName"].string
@@ -152,19 +174,28 @@ enum PlayerService {
 actor ProfileDiskCache {
     static let shared = ProfileDiskCache()
 
+    private nonisolated static let folder: URL = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("i20-profiles", isDirectory: true)
     private let dir: URL
     private var writes = 0
 
     init() {
-        dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("i20-profiles", isDirectory: true)
+        dir = Self.folder
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     }
 
     /// Same name hash ImageCache uses for its files.
-    private func file(_ url: URL) -> URL {
+    private nonisolated static func file(_ url: URL) -> URL {
         let h = url.absoluteString.unicodeScalars.reduce(UInt64(5381)) { ($0 << 5) &+ $0 &+ UInt64($1.value) }
-        return dir.appendingPathComponent(String(h))
+        return folder.appendingPathComponent(String(h))
+    }
+    private func file(_ url: URL) -> URL { Self.file(url) }
+
+    /// b40: the saved answer for `url`, read synchronously (first-frame paint of a page opened before).
+    nonisolated static func peek(_ url: URL) -> Data? { try? Data(contentsOf: file(url)) }
+    /// b40: how old the saved answer for `url` is (nil when none is saved).
+    nonisolated static func age(_ url: URL) -> TimeInterval? {
+        (try? file(url).resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate.map { Date().timeIntervalSince($0) }
     }
 
     func read(_ url: URL) -> (data: Data, savedAt: Date)? {
