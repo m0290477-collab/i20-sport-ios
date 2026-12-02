@@ -60,6 +60,7 @@ final class YTPlayerModel {
     }
 
     func play(_ id: String) {
+        ClipPlayback.shared.stopAll()   // b41: one video at a time (a game clip in the system player stops)
         if let other = Self.active, other !== self { other.release() }
         Self.active = self
         AudioSessionForVideo.activate()

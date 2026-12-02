@@ -220,11 +220,21 @@ struct PPChip: View {
 /// Simple wrapping layout for chips.
 struct FlowRow: Layout {
     var spacing: CGFloat = 7.5
+    /// b41 (owner IMG_9187): rows start at this screen edge (under a card's left / right team); nil = the language's
+    /// reading start, as before.
+    var edge: HorizontalEdge? = nil
+    /// b41: a chip wider than the row is offered the row's width (its text wraps inside it) instead of running past
+    /// the card's edge and being cut.
+    private func size(_ s: LayoutSubview, _ w: CGFloat) -> CGSize {
+        let ideal = s.sizeThatFits(.unspecified)
+        guard ideal.width > w, w > 0 else { return ideal }
+        return s.sizeThatFits(ProposedViewSize(width: w, height: nil))
+    }
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let w = proposal.width ?? 360
         var x: CGFloat = 0, y: CGFloat = 0, row: CGFloat = 0
         for s in subviews {
-            let z = s.sizeThatFits(.unspecified)
+            let z = size(s, w)
             if x > 0, x + z.width > w { x = 0; y += row + spacing; row = 0 }
             x += z.width + spacing; row = max(row, z.height)
         }
@@ -232,11 +242,11 @@ struct FlowRow: Layout {
     }
     func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         var x: CGFloat = 0, y: CGFloat = 0, row: CGFloat = 0
-        let rtl = L.isArabic
+        let fromRight = edge.map { $0 == .trailing } ?? L.isArabic
         for s in subviews {
-            let z = s.sizeThatFits(.unspecified)
+            let z = size(s, b.width)
             if x > 0, x + z.width > b.width { x = 0; y += row + spacing; row = 0 }
-            let px = rtl ? b.maxX - x - z.width : b.minX + x
+            let px = fromRight ? b.maxX - x - z.width : b.minX + x
             s.place(at: CGPoint(x: px, y: b.minY + y), proposal: ProposedViewSize(z))
             x += z.width + spacing; row = max(row, z.height)
         }

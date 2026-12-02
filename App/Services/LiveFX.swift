@@ -168,8 +168,11 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         // Build 22: a video alert opens the in-app player.
         if let kind = info["kind"] as? String, kind == "news" || kind == "video" {
             var c = URLComponents(); c.scheme = "i20sport"; c.host = kind
+            // b41: a goal-video / highlights alert carries the clip's own stream: played by the system player.
+            let clip = info["clip"] as? [String: Any]
             c.queryItems = [URLQueryItem(name: "url", value: info["url"] as? String), URLQueryItem(name: "id", value: info["videoId"] as? String),
-                            URLQueryItem(name: "title", value: info["title"] as? String)]
+                            URLQueryItem(name: "title", value: info["title"] as? String),
+                            URLQueryItem(name: "stream", value: (clip?["hls"] as? String) ?? (clip?["mp4"] as? String))]
             if let url = c.url { await MainActor.run { DeepLink.pending = url } }
             return
         }

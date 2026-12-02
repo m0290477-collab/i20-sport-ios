@@ -13,6 +13,16 @@ extension L {
         "Cards": ["البطاقات", "Kartlar", "Cartons", "Tarjetas"],
         "Subbed off": ["خرج بديلاً", "Oyundan çıktı", "Remplacé", "Sustituido"],
         "Related news": ["أخبار ذات صلة", "İlgili haberler", "À lire aussi", "Noticias relacionadas"],
+        // b41 videos + live
+        "Goal videos": ["فيديوهات الأهداف", "Gol videoları", "Vidéos des buts", "Vídeos de goles"],
+        "A clip of each goal and the full highlights of your teams' games": ["مقطع لكل هدف وملخص كامل لمباريات فرقك", "Takımlarının maçlarında her golün videosu ve maç özeti", "Une vidéo de chaque but et le résumé complet des matchs de tes équipes", "Un vídeo de cada gol y el resumen completo de los partidos de tus equipos"],
+        "Latest clip": ["آخر مقطع", "Son video", "Dernière vidéo", "Último vídeo"],
+        "Full highlights": ["الملخص الكامل", "Maç özeti", "Résumé complet", "Resumen completo"],
+        "Goal video": ["فيديو الهدف", "Gol videosu", "Vidéo du but", "Vídeo del gol"],
+        "Play goal video": ["شغّل فيديو الهدف", "Gol videosunu oynat", "Lire la vidéo du but", "Reproducir vídeo del gol"],
+        "Play": ["تشغيل", "Oynat", "Lire", "Reproducir"],
+        "More clips": ["مقاطع أخرى", "Diğer videolar", "Autres vidéos", "Más vídeos"],
+        "Updating live": ["يتحدّث مباشرة", "Canlı güncelleniyor", "Mise à jour en direct", "Actualizando en vivo"],
     ]
     static func b41(_ key: String) -> String? {
         guard let row = b41T[key] else { return nil }

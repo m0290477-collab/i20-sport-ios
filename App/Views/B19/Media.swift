@@ -124,6 +124,9 @@ final class MediaStore {
         let k = "v" + key
         guard Date().timeIntervalSince(fetched[k] ?? .distantPast) > ttl, !inFlight.contains(k) else { return }
         inFlight.insert(k); defer { inFlight.remove(k) }
+        // b41: the region lets the relay leave out game clips whose rights don't cover it.
+        var query = query
+        if let cc = ClipStore.cc { query["cc"] = cc }
         let res = await fetch(path, query, tag: k)
         switch res {
         case .failed: markFailed(k, ttl: ttl); return
@@ -291,7 +294,8 @@ struct ESPNClipsCard: View {
 extension GameHighlightsCard {
     /// The game's clips as every game surface shows them (hero + up to 5 more).
     @MainActor static func list(_ game: Game, _ media: MediaStore) -> [MediaVideo] {
-        VideoCuration.curate(media.videos[MediaStore.gameKey(game)] ?? [], scope: .game(home: game.home?.name, away: game.away?.name),
+        // b41: the game's own clips (ev…) are drawn by GameClipsCard with the system player, not repeated here.
+        VideoCuration.curate((media.videos[MediaStore.gameKey(game)] ?? []).filter { !$0.id.hasPrefix("ev") }, scope: .game(home: game.home?.name, away: game.away?.name),
                              media: media, cap: 6)
     }
     /// One lookup loop per open game (every ~5 s while on screen; 304 when nothing changed).

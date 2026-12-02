@@ -563,6 +563,8 @@ extension Array {
 
 enum DetailTab: String, Hashable {
     case preview, facts, stats, plays, lineup, box, table, series, results, h2h, tracker, highlights, news
+    /// b41: the tabs that refresh in place while the game is live (they carry the small pulsing mark).
+    static let liveTabs: Set<DetailTab> = [.facts, .stats, .plays, .lineup, .box, .table, .tracker, .highlights]
     var title: String {
         switch self {
         case .highlights: L.s("Highlights")
@@ -628,6 +630,8 @@ struct GameDetailView: View {
     /// Visible height of the page's scroll view (content is at least this tall, so the header can always fully collapse).
     @State private var viewH: CGFloat = 800
     @State private var headerH: CGFloat = 360
+    /// b41: the game was live while this page was open (its end triggers one final reload of every tab).
+    @State private var liveSeen = false
     @State private var gaveUp = false
     /// Scroll offsets (from rest) over which the compact bar fades in: starts once the big header's crests and
     /// names are under the bar, ends when the header is gone.
@@ -839,7 +843,8 @@ struct GameDetailView: View {
                         .frame(minHeight: max(420, viewH - barH - 60), alignment: .top)
                         .overlay(alignment: .top) { Color.clear.frame(height: 1).offset(y: 108).id("dbg-mid") }
                 } header: {
-                    PillTabs(items: tabs, selection: $tab) { $0.title }
+                    // b41 (owner): a small pulsing "Live" mark on the tabs that update during play.
+                    PillTabs(items: tabs, selection: $tab, title: { $0.title }, live: { t in g.isLive && DetailTab.liveTabs.contains(t) })
                         .padding(.bottom, 3.5)
                         // Build 21 (owner IMG_9003): no hard black strip — translucent glass tinted with the two teams'
                         // colours, flush under the compact bar (same surface), fading in as the header leaves.
@@ -1036,10 +1041,25 @@ struct GameDetailView: View {
             #endif
             await store.pollGame(game)
         }
+        .task(id: "\(isCurrent)|\(g.state.rawValue)") {
+            // b41 (owner: live tabs only updated when the game was already live at open): the summary poll starts when
+            // the game turns live while the page is open, and the moment it ends every tab is reloaded once (final
+            // score, stats, ratings, lineup marks). The store runs one poll per game, so this never doubles up.
+            guard isCurrent else { return }
+            if g.isLive {
+                if store.details[game.id]?.game.isLive != true { await store.loadDetail(game, force: true) }
+                await store.pollGame(game, startedLive: true)
+            } else if g.state == .post, liveSeen {
+                await store.loadDetail(game, force: true)
+                MatchCenterStore.shared.forget(game.id)
+                await MatchCenterStore.shared.load(g)
+            }
+        }
+        .onChange(of: g.isLive, initial: true) { _, live in if live { liveSeen = true } }
         .task(id: isCurrent && g.isLive) {
             // Match-centre extras refresh on their own slower cadence (cached on the relay).
             while isCurrent && g.isLive && !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(15 * Heat.factor)); await DataStore.shared.waitForForeground()
+                try? await Task.sleep(for: .seconds(10 * Heat.factor)); await DataStore.shared.waitForForeground()   // b41: 10 s (was 15)
                 await MatchCenterStore.shared.load(game)
             }
         }
@@ -1077,6 +1097,17 @@ struct GameDetailView: View {
             } else if LiveEventBus.shared.openEventId == game.eventId { LiveEventBus.shared.openEventId = nil }
         }
         .onDisappear { if LiveEventBus.shared.openEventId == game.eventId { LiveEventBus.shared.openEventId = nil } }
+        // b41 (owner: everything live): back in the foreground, a live game's page reloads at once (score, every tab,
+        // clips) instead of waiting out its poll's sleep.
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
+            guard isCurrent, g.isLive || g.state == .pre && g.date < Date() else { return }
+            Task { @MainActor in
+                await store.loadDetail(game, force: true)
+                MatchCenterStore.shared.forget(game.id)
+                await MatchCenterStore.shared.load(g)
+                await ClipStore.shared.load(g, maxAge: 0)
+            }
+        }
         .onChange(of: rawDetail != nil, initial: true) { _, has in if has, isCurrent { PerfNav.content("game") } }
         .onAppear {
             if isCurrent { PerfNav.appeared("game") }
@@ -1480,7 +1511,8 @@ struct GameDetailView: View {
                 // Build 21: live too, with the "coming soon" slot until the upload is out.
                 if g.sport != .soccer, g.state != .pre, !hidden { GameHighlightsCard(game: g, placeholder: false) }
                 // nba-gaps: the summary's own clips fill the highlights slot when YouTube has none.
-                if g.sport != .soccer, g.state != .pre, !hidden, let v = detail?.videos, !v.isEmpty { ESPNClipsCard(game: g, clips: v) }
+                // b41: the game's own clips (full highlight / latest clip + the rest, any length), played inline.
+                if g.sport != .soccer, g.state != .pre, !hidden { GameClipsCard(game: g, fallback: detail?.videos) }
                 // Build 14: US sports open on Stats (no Summary tab): the result facts sit on top.
                 if g.sport != .soccer, g.state == .post, !hidden, g.sport.isTeamSport, g.competitors.count == 2 { ResultFactsCard(game: g, detail: detail, mc: mc) }
                 if g.sport == .cricket, !hidden, let d = detail, d.potm != nil || d.chaseLine != nil || !(d.infoNotes ?? []).isEmpty { CricketInfoCard(detail: d) }
@@ -1546,6 +1578,7 @@ struct GameDetailView: View {
                 if g.sport != .soccer, g.state != .post { NewsCard(leagueKey: g.leagueKey, names: [g.home?.name, g.away?.name].compactMap { $0 }) }
             }
             .highlightsPoll(g)   // b25: videos asked for even while no card shows
+            .clipsPoll(g)        // b41: the game's own clips (every 30 s while live and 3 h after full time)
             })
         case .plays: AnyView(PlaysTab(game: g, plays: detail?.plays ?? [], detail: detail, awayColor: awayColor, homeColor: homeColor, hidden: hidden, names: detail?.athleteNames))
         case .lineup: AnyView(Group {
@@ -1569,7 +1602,8 @@ struct GameDetailView: View {
         case .table: AnyView(Group {
             StandingsSection(leagueKey: g.leagueKey, highlight: Set(g.competitors.map(\.id)),
                              tables: (detail?.standings.isEmpty == false) ? detail?.standings : nil, pushTeams: true,
-                             teamColors: [g.home?.id ?? "-": homeColor, g.away?.id ?? "--": awayColor])
+                             teamColors: [g.home?.id ?? "-": homeColor, g.away?.id ?? "--": awayColor],
+                             liveExtra: g.isLive ? [g] : [])
             })
         case .series: AnyView(SeriesTab(game: g, detail: detail))
         case .results: AnyView(ResultsTab(game: g, hidden: hidden))
@@ -1579,9 +1613,10 @@ struct GameDetailView: View {
                 else {
                     GameHighlightsCard(game: g, inTab: true)
                     // nba-gaps: the summary's own clips when YouTube has none for this game.
-                    if let v = detail?.videos, !v.isEmpty { ESPNClipsCard(game: g, clips: v) }
+                    GameClipsCard(game: g, fallback: detail?.videos)
                 }
             }
+            .clipsPoll(g)   // b41
             })
         case .news: AnyView(Group {
             LazyVStack(spacing: 12.5) {
@@ -1612,6 +1647,8 @@ extension GameDetailView {
             if !hiddenNow, let m = mc, LivePitchData.available(g, m) {
                 LivePitchMini(game: g, mc: m, homeColor: homeColor, awayColor: awayColor) { tab = .tracker }
             }
+            // b41 (owner): the game's own clips first — full highlight after full time, the latest clip while live.
+            if g.state != .pre, !hiddenNow { GameClipsCard(game: g, fallback: detail?.videos) }
             if g.state != .pre, !hiddenNow { GameHighlightsCard(game: g, placeholder: false) }
             // b35 (owner: heavy cards): the auto-written "The story" card is gone from Summary.
             // Build 14 (owner item 3): "First win vs X since 2019", the winner's run.
@@ -1637,6 +1674,7 @@ extension GameDetailView {
             if g.state != .post { NewsCard(leagueKey: g.leagueKey, names: [g.home?.name, g.away?.name].compactMap { $0 }) }
         }
         .highlightsPoll(g)   // b25: videos asked for even while no card shows
+        .clipsPoll(g)        // b41
     }
 }
 
@@ -2685,6 +2723,8 @@ struct KeyMomentsCard: View {
                         if let d = line.detail { Text(d).font(.rounded(13, .regular)).foregroundStyle(.white.opacity(0.7)).fixedSize(horizontal: false, vertical: true) }
                     }
                     Spacer(minLength: 0)
+                    // b41: a scoring moment's clip (soccer / hockey goal), when it is out.
+                    if p.isScoring, game.sport == .soccer || game.sport == .hockey { GoalClipButton(game: game, minute: Int(p.clock.prefix { $0.isNumber }), scorer: line.player) }
                     if let team { TeamLogo(url: team.logoURL, size: 16.5, fallbackText: team.abbreviation) }
                 }
             }

@@ -636,7 +636,8 @@ final class DataStore {
         var b = base
         // b25: live lists polled ~8 s as a safety net for a missed relay push. Build 29 (owner: app slow; hang hunt #2
         // item 13): 20 s — the relay pushes every change at once, this only catches a missed push.
-        if RelayClient.shared.isConnected && base < 30 { b = base < 10 ? 20 : 30 }
+        // b41 (owner 2026-12-02 13:56: everything live within seconds): 10 s safety net while something is live.
+        if RelayClient.shared.isConnected && base < 30 { b = base < 10 ? 10 : 30 }
         b = min(60, b * pow(2, Double(min(failures, 5)))) * Heat.factor
         return .milliseconds(Int(b * Double.random(in: 0.85...1.15) * 1000))
     }
@@ -649,22 +650,33 @@ final class DataStore {
             // b25c: a night game still live on yesterday's list (Home's featured card) is polled too.
             let liveY = leagues.filter { games($0, .yesterday).contains(where: \.isLive) }
             let anyLive = !liveY.isEmpty || leagues.contains { games($0, .today).contains(where: \.isLive) }
-            try? await Task.sleep(for: pollDelay(base: anyLive ? 5 : 60))
+            // b41: a game at / just past kick-off (not live on the list yet) is checked every ~5–10 s too, so the row
+            // turns live within seconds; otherwise 60 s as before.
+            let starting = leagues.contains { games($0, .today).contains { $0.state == .pre && $0.date.timeIntervalSinceNow < 120 && $0.date.timeIntervalSinceNow > -3 * 3600 } }
+            try? await Task.sleep(for: pollDelay(base: anyLive || starting ? 5 : 60))
             guard !Task.isCancelled else { return }
             await waitForForeground()
             let todayLive = leagues.filter { games($0, .today).contains(where: \.isLive) }
             // Build 29: a league the relay patched within the last 20 s is already fresh — no full reload for it.
             let relayFresh: (String) -> Bool = { k in RelayClient.shared.isConnected && Date().timeIntervalSince(self.lastDiffAt[k] ?? .distantPast) < 20 }
-            let targets = (anyLive ? todayLive : leagues).filter { !relayFresh($0) }
+            let startingL = leagues.filter { games($0, .today).contains { $0.state == .pre && $0.date.timeIntervalSinceNow < 120 && $0.date.timeIntervalSinceNow > -3 * 3600 } }
+            let targets = (anyLive ? Array(Set(todayLive + startingL)) : leagues).filter { !relayFresh($0) }
             if !targets.isEmpty { await loadViews(leagues: targets, day: .today, force: true) }
             if !liveY.isEmpty { await loadViews(leagues: liveY, day: .yesterday, force: true) }
         }
     }
 
     /// The open game page: every ~2 s while live (jitter + back-off), stops when it ends.
-    func pollGame(_ game: Game) async {
+    /// b41: games with a running summary poll (one loop per game, however many views ask).
+    @ObservationIgnored private var polling: Set<String> = []
+    /// `startedLive`: the caller saw the game go live (the saved summary may still say pre-game): poll at least once.
+    func pollGame(_ game: Game, startedLive: Bool = false) async {
+        guard !polling.contains(game.id) else { return }
+        polling.insert(game.id); defer { polling.remove(game.id) }
+        var first = startedLive
         while !Task.isCancelled {
-            let live = (details[game.id]?.game ?? game).isLive
+            let live = first || (details[game.id]?.game ?? game).isLive
+            first = false
             guard live else { return }
             // With the relay connected this is only a safety net (changes arrive over the one shared stream).
             // Build 9: ~2 s for every league with live data (same as football); the relay stream still pushes changes at once.

@@ -95,7 +95,9 @@ struct MatchCenterData: Hashable {
     var shootout: [MCShootoutKick] = []
     var officials: [MCOfficial] = []
     var matchId: String? = nil
-    static func == (a: Self, b: Self) -> Bool { a.potmName == b.potmName && a.shots == b.shots && a.topStats == b.topStats && a.events == b.events && a.statGroups == b.statGroups && a.momentum.count == b.momentum.count && a.playerStats == b.playerStats && a.periodStats == b.periodStats && a.attackZones == b.attackZones && a.pendingVAR == b.pendingVAR && a.shootout == b.shootout && a.officials == b.officials }
+    static func == (a: Self, b: Self) -> Bool { a.potmName == b.potmName && a.shots == b.shots && a.topStats == b.topStats && a.events == b.events && a.statGroups == b.statGroups && a.momentum.count == b.momentum.count && a.playerStats == b.playerStats && a.periodStats == b.periodStats && a.attackZones == b.attackZones && a.pendingVAR == b.pendingVAR && a.shootout == b.shootout && a.officials == b.officials
+        // b41 (owner: live tabs): lineup ratings / cards / subs and the info card change during play too.
+        && a.home == b.home && a.away == b.away && a.topPlayersHome == b.topPlayersHome && a.topPlayersAway == b.topPlayersAway && a.insights == b.insights }
     func hash(into h: inout Hasher) { h.combine(potmName); h.combine(shots.count); h.combine(events.count) }
 
     func xg(isHome: Bool) -> Double {
@@ -115,9 +117,12 @@ final class MatchCenterStore {
     /// Games the relay could not match (yet). Pages use this to stop waiting and show the basic version.
     private(set) var missing: Set<String> = []
 
+    /// b41: the next load asks the relay again at once (the final reload when a game ends).
+    func forget(_ id: String) { fetchedAt[id] = nil }
+
     func load(_ g: Game) async {
         guard g.sport == .soccer, let home = g.home, let away = g.away else { return }
-        let maxAge: TimeInterval = g.isLive ? 20 : 600
+        let maxAge: TimeInterval = g.isLive ? 8 : 600   // b41: live ~10 s (relay live cache 8 s)
         if let at = fetchedAt[g.id], Date().timeIntervalSince(at) < maxAge { return }
         fetchedAt[g.id] = Date()
         // Relay-served leagues ("soccer/fm.<id>") already use the match-centre id as their event id.

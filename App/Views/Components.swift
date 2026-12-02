@@ -251,8 +251,20 @@ struct PillTabs<T: Hashable>: View {
     let items: [T]
     @Binding var selection: T
     let title: (T) -> String
+    /// b41: tabs that update live right now get a small pulsing dot.
+    var live: (T) -> Bool = { _ in false }
     var body: some View {
-        UnderlineTabs(items: items, selection: $selection, title: title)
+        UnderlineTabs(items: items, selection: $selection, title: title, live: live)
+    }
+}
+
+/// b41 (owner): the small pulsing red dot on a tab whose content is updating live (still dot with Reduce Motion).
+struct LiveTabDot: View {
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    var body: some View {
+        Image(systemName: "circle.fill").font(.system(size: 5.5, weight: .bold)).foregroundStyle(Theme.live)
+            .symbolEffect(.pulse, options: .repeating, isActive: !reduce && !Heat.constrained)
+            .accessibilityLabel(L.s("Updating live"))
     }
 }
 

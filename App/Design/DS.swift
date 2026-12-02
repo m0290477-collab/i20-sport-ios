@@ -330,6 +330,7 @@ struct UnderlineTabs<T: Hashable>: View {
     let items: [T]
     @Binding var selection: T
     let title: (T) -> String
+    var live: (T) -> Bool = { _ in false }
     @Namespace private var ns
     @Environment(\.layoutDirection) private var dir
 
@@ -345,11 +346,14 @@ struct UnderlineTabs<T: Hashable>: View {
                             Haptics.select()
                         } label: {
                             VStack(spacing: 8) {
-                                Text(title(item))
-                                    .font(.system(size: 14.5, weight: item == selection ? .semibold : .medium))
-                                    .foregroundStyle(item == selection ? DS.pearl : DS.slate)
-                                    .lineLimit(1).fixedSize()
-                                    .transaction { $0.animation = nil }
+                                HStack(spacing: 4) {
+                                    Text(title(item))
+                                        .font(.system(size: 14.5, weight: item == selection ? .semibold : .medium))
+                                        .foregroundStyle(item == selection ? DS.pearl : DS.slate)
+                                        .lineLimit(1).fixedSize()
+                                    if live(item) { LiveTabDot() }
+                                }
+                                .transaction { $0.animation = nil }
                                 ZStack {
                                     Capsule().fill(Color.clear).frame(height: 3.0)
                                     if item == selection {

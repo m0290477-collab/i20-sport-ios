@@ -18,7 +18,7 @@ enum MediaAlerts {
         for t in p.followedTeams { add(t.leagueKey + "#" + t.teamId) }
         for k in p.followedLeagues { add(k) }
         for pl in p.followedPlayers { add("p:" + pl.playerId) }
-        return ["news": p.newsAlerts, "videos": p.videoAlerts, "items": items]
+        return ["news": p.newsAlerts, "videos": p.videoAlerts, "goalVideos": p.goalVideoAlerts, "items": items]
     }
 }
 
@@ -34,6 +34,10 @@ struct MediaAlertsGroup: View {
             RowDivider()
             toggleRow(symbol: "play.rectangle.fill", tint: Color(red: 1.0, green: 0.42, blue: 0.38), title: L.s("Videos"), sub: L.s("Highlights and official videos"),
                       isOn: Binding(get: { store.prefs.videoAlerts }, set: { store.prefs.videoAlerts = $0; MatchAlerts.scheduleSync() }))
+            RowDivider()
+            // Build 41 (owner): goal clips + the full highlight of your teams' games, with the clip's picture.
+            toggleRow(symbol: "soccerball", tint: DS.mint, title: L.s("Goal videos"), sub: L.s("A clip of each goal and the full highlights of your teams' games"),
+                      isOn: Binding(get: { store.prefs.goalVideoAlerts }, set: { store.prefs.goalVideoAlerts = $0; MatchAlerts.scheduleSync() }))
             RowDivider()
             Button { showTargets = true } label: {
                 HStack(spacing: 10.5) {

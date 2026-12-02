@@ -7,7 +7,11 @@ import SwiftUI
 /// One `Canvas` (no images, no layers), so it costs nothing in a scrolling list. Used everywhere a goal is shown.
 struct FootballMark: View {
     var size: CGFloat = 14.5
-    var body: some View {
+    /// b41 (owner IMG_9187: the scorer mark on game rows still looked like a flower): every scorer mark is the shared
+    /// realistic football on its green chip (MatchEventIcon .goal) — Home / league rows, the match-day card, the
+    /// game header scorers and every EventGlyph "goal". The older drawing stays below as `legacy` (unused).
+    var body: some View { MatchEventIcon(kind: .goal, size: size).accessibilityHidden(true) }
+    var legacy: some View {
         Canvas(rendersAsynchronously: false) { ctx, sz in
             let r = min(sz.width, sz.height) / 2 - 0.5
             let c = CGPoint(x: sz.width / 2, y: sz.height / 2)

@@ -403,6 +403,8 @@ struct EventsListCard: View {
                 }
             }
             Spacer(minLength: 4)
+            // b41 (owner): the goal's own clip, when it is out.
+            if e.type == "Goal" { GoalClipButton(game: game, minute: e.minute, scorer: e.player) }
             if e.type != "Half", let team { TeamLogo(url: team.logoURL, size: 19.5, fallbackText: team.abbreviation) }
         }
     }

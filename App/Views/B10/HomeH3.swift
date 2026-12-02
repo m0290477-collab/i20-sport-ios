@@ -213,10 +213,10 @@ struct H3GameRow: View, Equatable {
             let record = c.record.flatMap { $0.isEmpty ? nil : $0 }
             VStack(alignment: leading ? .leading : .trailing, spacing: 5.5) {
                 HStack(spacing: 9) {
-                    if !leading, let record, game.state != .post { recordText(record) }
+                    if !leading, let record { recordText(record) }
                     if !leading, let m = mark(c) { WinnerMark(outcome: m) }
                     crest
-                    if leading, let record, game.state != .post { recordText(record) }
+                    if leading, let record { recordText(record) }
                     if leading, let m = mark(c) { WinnerMark(outcome: m) }
                 }
                 Text(displayName(c))
@@ -313,31 +313,61 @@ struct H3GameRow: View, Equatable {
         return nil
     }
 
+    /// b41 (owner IMG_9188): each side's scorers on its own half (never across the centre or over the names), short
+    /// surnames, one entry per player ("Güler 71', 80'"), at most two lines and then "+N".
     private func scorers(_ goals: [RowGoal]) -> some View {
-        let l = game.leftSide?.id, r = game.rightSide?.id
-        func line(_ id: String?) -> String {
-            goals.filter { $0.teamId == id }.map { g in
-                g.name + " " + g.minute + (g.penalty ? " (" + L.s("pen") + ")" : "") + (g.ownGoal ? " (" + L.s("OG") + ")" : "")
-            }.joined(separator: ", ")
-        }
-        let a = line(l), b = line(r)
-        return HStack(alignment: .top, spacing: 7.5) {
-            if !a.isEmpty {
-                HStack(spacing: 5.5) {
-                    FootballMark(size: 12.5)
-                    Text(a).lineLimit(2)
+        let a = ScorerLine.text(goals, teamId: game.leftSide?.id), b = ScorerLine.text(goals, teamId: game.rightSide?.id)
+        return HStack(alignment: .top, spacing: 12) {
+            HStack(alignment: .top, spacing: 5.5) {
+                if !a.isEmpty {
+                    FootballMark(size: 12.5).padding(.top, 1)
+                    Text(a).lineLimit(2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                 }
             }
-            Spacer(minLength: 8)
-            if !b.isEmpty {
-                HStack(spacing: 5.5) {
-                    Text(b).lineLimit(2).multilineTextAlignment(.trailing)
-                    FootballMark(size: 12.5)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(alignment: .top, spacing: 5.5) {
+                if !b.isEmpty {
+                    Text(b).lineLimit(2).multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true)
+                    FootballMark(size: 12.5).padding(.top, 1)
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .font(.system(size: TypeScale.snap(12.5), weight: .medium)).foregroundStyle(DS.pearl.opacity(0.75))
-        .padding(.top, 2)
+        .padding(.top, 3.5)
+    }
+}
+
+/// b41 (owner IMG_9188): one side's scorers as a row shows them — short surname ("Camavinga", "Vinícius"), the same
+/// player's goals together ("Güler 71', 80'"), pen / OG marks on their minute, at most 4 players then "+N" (goals).
+enum ScorerLine {
+    static let suffixes: Set<String> = ["junior", "júnior", "jr", "jr.", "filho", "neto", "sobrinho", "ii", "iii"]
+    static func short(_ name: String) -> String {
+        let n = name.trimmingCharacters(in: .whitespaces)
+        guard n.unicodeScalars.contains(where: { $0.isASCII && CharacterSet.letters.contains($0) }) else { return n }
+        var parts = n.split(separator: " ").map(String.init)
+        // "E. Camavinga" → drop the initials
+        while parts.count > 1, let f = parts.first, f.count <= 3, f.hasSuffix(".") { parts.removeFirst() }
+        guard parts.count > 1 else { return parts.first ?? n }
+        if suffixes.contains(parts.last!.lowercased()) { return parts.count == 2 ? parts[0] : parts[parts.count - 2] }
+        // particles stay with the surname ("van Dijk", "De Bruyne")
+        let particles: Set<String> = ["van", "von", "de", "da", "di", "del", "der", "dos", "le", "la", "ben", "el", "al"]
+        if parts.count >= 2, particles.contains(parts[parts.count - 2].lowercased()) { return parts.suffix(2).joined(separator: " ") }
+        return parts.last!
+    }
+    static func text(_ goals: [RowGoal], teamId: String?, maxPlayers: Int = 4) -> String {
+        guard let teamId else { return "" }
+        var order: [String] = [], mins: [String: [String]] = [:], label: [String: String] = [:]
+        for g in goals where g.teamId == teamId {
+            let k = g.name.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+            if mins[k] == nil { order.append(k); mins[k] = []; label[k] = short(g.name) }
+            mins[k]!.append(g.minute + (g.penalty ? " (" + L.s("pen") + ")" : "") + (g.ownGoal ? " (" + L.s("OG") + ")" : ""))
+        }
+        let shown = order.prefix(maxPlayers)
+        var out = shown.map { (label[$0] ?? "") + " " + (mins[$0] ?? []).joined(separator: ", ") }.joined(separator: ", ")
+        let rest = order.dropFirst(maxPlayers).reduce(0) { $0 + (mins[$1]?.count ?? 0) }
+        if rest > 0 { out += " +\(rest)" }
+        return out
     }
 }
 

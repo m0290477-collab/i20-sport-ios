@@ -146,9 +146,11 @@ struct I20SportApp: App {
         case "video":
             if let id = q["id"], !id.isEmpty {
                 let title = q["title"] ?? ""
+                let stream = q["stream"].flatMap(URL.init(string:)).flatMap { $0.scheme == "https" ? $0 : nil }
                 Task { @MainActor in
                     try? await Task.sleep(for: .milliseconds(600))
-                    DrawerCenter.shared.present(height: 0.5) { PushVideoSheet(videoId: id, title: title) }
+                    if let stream { PushClip.present(id: id, title: title, stream: stream) }
+                    else { DrawerCenter.shared.present(height: 0.5) { PushVideoSheet(videoId: id, title: title) } }
                 }
             }
         default: break

@@ -136,7 +136,12 @@ struct MatchDayCard: View {
                     }
                 }
                 if g.state != .post, let lu = lineup(g) { lineupBlock(lu) }
-                if !featured { TeamStreakChips(leagueKey: g.leagueKey, teamId: teamId, sport: g.sport, max: 3) }
+                // b41 (owner IMG_9187): the chips are the followed team's, so they carry its crest and sit under its side.
+                if !featured {
+                    let mine = g.competitors.first { $0.id == teamId }
+                    TeamStreakChips(leagueKey: g.leagueKey, teamId: teamId, sport: g.sport, max: 3, team: mine,
+                                    edge: g.rightSide?.id == teamId ? .trailing : .leading, game: g)
+                }
             }
             .padding(16.5)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -185,9 +190,11 @@ struct MatchDayCard: View {
     }
 
     private func teams(_ g: Game) -> some View {
-        HStack(alignment: .center, spacing: 7.5) {
+        // b41 (owner IMG_9187: "Final" cut by the team names): the score column is top-aligned with the crests and its
+        // status line ends above the names' line, so the two never meet.
+        HStack(alignment: .top, spacing: 7.5) {
             side(g.leftSide)
-            VStack(spacing: 5.5) {
+            VStack(spacing: 2.5) {
                 switch g.state {
                 case .pre:
                     Text(GameText.time(g.date)).font(.num(26, .heavy)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.6)
@@ -209,9 +216,10 @@ struct MatchDayCard: View {
                     }
                     .fixedSize()
                     if g.isLive { LiveClockPill(game: g, size: 12.5) }
-                    else { Text(GameText.status(g)).font(.system(size: TypeScale.snap(12.0), weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1) }
+                    else { Text(GameText.status(g)).font(.system(size: TypeScale.snap(12.0), weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1).fixedSize() }
                 }
             }
+            .padding(.top, 1)
             .frame(width: 115.5)
             side(g.rightSide)
         }
@@ -222,11 +230,12 @@ struct MatchDayCard: View {
     @ViewBuilder
     private func scorers(_ g: Game) -> some View {
         if g.state != .pre, !hidden, let goals = g.goals, !goals.isEmpty {
-            let mine = goals.filter { $0.teamId == teamId }, theirs = goals.filter { $0.teamId != teamId }
-            let line = { (gs: [RowGoal]) in gs.map { $0.name + " " + $0.minute + ($0.ownGoal ? " (" + L.s("OG") + ")" : "") }.joined(separator: ", ") }
+            // b41 (owner IMG_9188): short surnames, one entry per player, "+N" when long — the rows' shared line.
+            let other = g.competitors.first { $0.id != teamId }?.id
+            let mine = ScorerLine.text(goals, teamId: teamId), theirs = ScorerLine.text(goals, teamId: other)
             VStack(alignment: .leading, spacing: 3.0) {
-                if !mine.isEmpty { Label { Text(line(mine)) } icon: { FootballMark(size: 12.0) }.foregroundStyle(DS.pearl) }
-                if !theirs.isEmpty { Label { Text(line(theirs)) } icon: { FootballMark(size: 12.0) }.foregroundStyle(DS.mist) }
+                if !mine.isEmpty { Label { Text(mine) } icon: { FootballMark(size: 12.0) }.foregroundStyle(DS.pearl) }
+                if !theirs.isEmpty { Label { Text(theirs) } icon: { FootballMark(size: 12.0) }.foregroundStyle(DS.mist) }
             }
             .font(.system(size: TypeScale.snap(12.0), weight: .medium)).lineLimit(2)
         }

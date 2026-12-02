@@ -388,7 +388,7 @@ public struct GameDetail: Codable, Hashable, Sendable {
     /// Soccer gaps #9: pre-match 1X2 probabilities (home, draw, away — normalized implied probabilities
     /// from the summary's odds line; the provider is never named in the UI). Nil when no line exists.
     public var oddsProbs: [Double]? = nil
-    /// Short official clips listed in the game JSON (≤ 150 s), played inline.
+    /// Official clips listed in the game JSON (b41: any length), played inline.
     public var videos: [VideoClip]? = nil
     /// Recent form per team id, newest first: "WDLWW" (soccer `lastFiveGames`).
     public var form: [String: String]? = nil
@@ -663,6 +663,8 @@ public struct VideoClip: Codable, Hashable, Sendable, Identifiable {
     public var thumbnail: URL?
     public var mp4: URL?
     public var web: URL?
+    /// b41: the adaptive stream (lighter on mobile data than the MP4), when the game JSON lists one.
+    public var hls: URL? = nil
 }
 
 // MARK: Teams

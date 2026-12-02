@@ -4,25 +4,36 @@ import SwiftUI
 
 struct StreakChip: View {
     let fact: StreakFact
+    /// b41 (owner IMG_9187): the team the fact is about, as a small crest at the chip's start (cards that show both
+    /// teams and no per-team header).
+    var team: Competitor? = nil
     var body: some View {
         let c: Color = fact.tone == .good ? DS.mint : (fact.tone == .bad ? DS.coralText : DS.mist)
         HStack(spacing: 5.5) {
+            if let t = team { TeamLogo(url: t.logoURL, size: 14.5, fallbackText: t.abbreviation) }
             I20Icon(fact.symbol, size: 10, weight: .bold)
-            Text(fact.text).font(.system(size: TypeScale.snap(12.0), weight: .semibold)).fixedSize()
+            // b41 (owner IMG_9187: "(4–0)" ran past the pill's edge): the pill sizes to its text and, when the line is
+            // narrower than the text, the text wraps inside the pill instead of being cut.
+            Text(fact.text).font(.system(size: TypeScale.snap(12.0), weight: .semibold))
+                .lineLimit(2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
         }
         .foregroundStyle(c)
-        .padding(.horizontal, 9).frame(height: 25.5)
-        .background(Capsule().fill(c.opacity(0.13)))
-        .overlay(Capsule().stroke(c.opacity(0.26), lineWidth: 1))
+        .padding(.horizontal, 9).padding(.vertical, 4.5).frame(minHeight: 25.5)
+        .background(RoundedRectangle(cornerRadius: 12.75, style: .continuous).fill(c.opacity(0.13)))
+        .overlay(RoundedRectangle(cornerRadius: 12.75, style: .continuous).stroke(c.opacity(0.26), lineWidth: 1))
         .accessibilityElement(children: .combine)
+        .accessibilityLabel(team.map { $0.displayShort + ": " + fact.text } ?? fact.text)
     }
 }
 
 /// Chips that wrap onto a second line instead of being cut off.
 struct StreakChips: View {
     let facts: [StreakFact]
+    var team: Competitor? = nil
+    /// The screen edge the chips start from (the team's side of the card); nil = reading start.
+    var edge: HorizontalEdge? = nil
     var body: some View {
-        FlowRow(spacing: 7.5) { ForEach(facts) { StreakChip(fact: $0) } }
+        FlowRow(spacing: 7.5, edge: edge) { ForEach(facts) { StreakChip(fact: $0, team: team) } }
     }
 }
 
@@ -33,9 +44,24 @@ struct TeamStreakChips: View {
     let teamId: String
     let sport: Sport
     var max: Int = 3
+    /// b41 (owner IMG_9187): on a card showing both teams, the chips carry this team's crest and sit on its side.
+    var team: Competitor? = nil
+    var edge: HorizontalEdge? = nil
+    /// The game on the card: its result counts in the run even before the team's schedule has it.
+    var game: Game? = nil
     var body: some View {
-        let facts = store.teamPage(leagueKey, teamId).map { StreakFacts.facts(teamId: teamId, schedule: $0.schedule, sport: sport, max: max) } ?? []
-        Group { if !facts.isEmpty { StreakChips(facts: facts) } }
+        let facts = store.teamPage(leagueKey, teamId).map { p -> [StreakFact] in
+            var s = p.schedule
+            if let g = game, g.state == .post, g.competitors.contains(where: { $0.id == teamId }) {
+                if let i = s.firstIndex(where: { $0.id == g.id }) { s[i] = g } else { s.append(g) }
+            }
+            return StreakFacts.facts(teamId: teamId, schedule: s, sport: sport, max: max)
+        } ?? []
+        Group {
+            if !facts.isEmpty {
+                StreakChips(facts: facts, team: team, edge: edge)
+            }
+        }
             .task(id: leagueKey + teamId) { await store.loadTeamPage(leagueKey, teamId: teamId) }
     }
 }

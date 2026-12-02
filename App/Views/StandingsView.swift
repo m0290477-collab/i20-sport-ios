@@ -12,11 +12,15 @@ struct StandingsSection: View {
     var teamColors: [String: Color] = [:]
     /// Build 13: league pages draw each table's rows lazily (they sit in the page's lazy stack).
     var lazy = false
+    /// b41 (owner: live table): games the caller knows are live with a fresher score than the day list (the open game
+    /// page's own copy); they replace the list's copy so the table moves with the score on screen.
+    var liveExtra: [Game] = []
 
     var body: some View {
         let list = tables ?? store.table(leagueKey) ?? []
         VStack(spacing: 12.5) {
-            let live = store.games(leagueKey, .today).filter(\.isLive)
+            let extra = liveExtra.filter { $0.isLive && $0.leagueKey == leagueKey }
+            let live = store.games(leagueKey, .today).filter { g in g.isLive && !extra.contains { $0.id == g.id } } + extra
             ForEach(list) { t in
                 StandingsCard(table: Self.memoTable(t, live: live, leagueKey: leagueKey, single: list.count == 1), leagueKey: leagueKey, highlight: highlight,
                               pushTeams: pushTeams, isLive: !live.isEmpty && leagueKey.hasPrefix("soccer"), teamColors: teamColors, lazyRows: lazy)

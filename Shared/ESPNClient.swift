@@ -902,11 +902,12 @@ public struct ESPNClient: Sendable {
                           }(),
                           videos: {
                               let v: [VideoClip] = j["videos"].array.compactMap { x in
-                                  guard let id = x["id"].string, let d = x["duration"].int, d <= 150 else { return nil }
-                                  return VideoClip(id: id, title: x["headline"].string ?? "", duration: d,
+                                  // b41 (owner: the game's clips never showed): every clip, any length (the full highlight runs > 150 s).
+                                  guard let id = x["id"].string else { return nil }
+                                  return VideoClip(id: id, title: x["headline"].string ?? "", duration: x["duration"].int ?? 0,
                                                    thumbnail: x["thumbnail"].url,
                                                    mp4: x["links"]["mobile"]["source"]["href"].url ?? x["links"]["source"]["HD"]["href"].url ?? x["links"]["source"]["href"].url,
-                                                   web: x["links"]["web"]["href"].url)
+                                                   web: x["links"]["web"]["href"].url, hls: x["links"]["source"]["HLS"]["href"].url)
                               }
                               return v.isEmpty ? nil : v
                           }(),
