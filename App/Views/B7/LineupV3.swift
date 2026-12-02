@@ -275,6 +275,7 @@ struct BadgePitch: View {
         let ev = p.events.compactMap(EventIcon.from)
         let goals = ev.filter { $0 == .goal }.count, assists = ev.filter { $0 == .assist }.count
         let own = ev.contains(.ownGoal)
+        let ownCount = ev.filter { $0 == .ownGoal }.count
         let card: EventIcon? = ev.contains(.red) ? .red : ev.contains(.secondYellow) ? .secondYellow : ev.contains(.yellow) ? .yellow : nil
         // Build 20 (owner IMG_8994): every badge has its own corner, never two on one: rating top-right, card
         // top-left, goals / assists / own goal together bottom-right, sub-off minute bottom-left.
@@ -289,16 +290,11 @@ struct BadgePitch: View {
                             .offset(x: -3.0, y: -2)
                     }
                 }
+                // Build 41: shared chips (green goal / red assist / OG), never over the name.
+                .lineupChips(goals: goals, assists: assists, ownGoals: ownCount)
                 .overlay(alignment: .bottomTrailing) {
                     if goals > 0 || own || assists > 0 {
-                        HStack(spacing: 1) {
-                            if goals > 0 { I20Icon(EventIcon.goal.symbol, size: 8, weight: .bold).foregroundStyle(.white) }
-                            if goals > 1 { Text("\(goals)").font(.system(size: 9, weight: .heavy)).foregroundStyle(.white) }
-                            if own { I20Icon(EventIcon.ownGoal.symbol, size: 8, weight: .bold).foregroundStyle(DS.coral) }
-                            if assists > 0 { I20Icon(EventIcon.assist.symbol, size: 7.5, weight: .bold).foregroundStyle(DS.mint) }
-                            if assists > 1 { Text("\(assists)").font(.system(size: 9, weight: .heavy)).foregroundStyle(.white) }
-                        }
-                        .padding(2.5).background(Capsule().fill(Color.black.opacity(0.7))).offset(x: 9, y: 4)
+                        EmptyView()
                     } else {
                         NewBadge(name: p.name, team: side.name, size: 6.0).offset(x: 14.5, y: 2)
                     }

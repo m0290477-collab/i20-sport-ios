@@ -315,6 +315,10 @@ public struct LineupPlayer: Codable, Hashable, Sendable, Identifiable {
     public var redCard: Bool
     public var goals: Int
     public var headshotURL: URL?
+    /// Build 41 (owner IMG_9184: Güler showed "3 goals" for 1 goal + 2 assists): the roster's own per-play flags —
+    /// `didScore` = a goal, `didAssist` = an assist, own goals apart. nil on copies saved by older builds.
+    public var assists: Int? = nil
+    public var ownGoals: Int? = nil
 }
 
 public struct Lineup: Codable, Hashable, Sendable {

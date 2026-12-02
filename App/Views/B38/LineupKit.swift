@@ -118,6 +118,8 @@ struct LineupPitchSurface<Content: View>: View {
             }
             .frame(height: height)
             .environment(\.layoutDirection, .leftToRight) // a left-back stays on the left in Arabic too
+            LineupLegend()   // build 41 (owner): what each mark on the pitch means, under every lineup pitch
+                .background(Color.black.opacity(0.18))
         }
         .background(LineupKit.grass)
         .padding(.horizontal, -LineupKit.bleed)

@@ -139,14 +139,10 @@ struct PlayerOnPitch: View {
                         .offset(x: -12, y: 4)
                     }
                 }
+                // Build 41: shared goal / assist / own-goal chips (green / red / OG), from the roster's own flags.
+                .lineupChips(goals: player.goals, assists: player.assists ?? 0, ownGoals: player.ownGoals ?? 0)
                 .overlay(alignment: .bottomTrailing) {
-                    if player.goals > 0 {
-                        HStack(spacing: 1) {
-                            I20Icon(EventIcon.goal.symbol, size: 8, weight: .bold).foregroundStyle(.white)
-                            if player.goals > 1 { Text("\(player.goals)").font(.system(size: 9, weight: .heavy)).foregroundStyle(.white) }
-                        }
-                        .padding(2.5).background(Capsule().fill(Color.black.opacity(0.7))).offset(x: 9, y: 4)
-                    } else {
+                    if player.goals + (player.assists ?? 0) + (player.ownGoals ?? 0) == 0 {
                         NewBadge(name: player.name, size: 6.0).offset(x: 14.5, y: 2)   // build 18
                     }
                 }

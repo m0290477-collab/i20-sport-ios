@@ -773,8 +773,10 @@ public struct ESPNClient: Sendable {
                     replacedName: replaced,
                     yellowCard: events.contains { $0["yellowCard"].bool == true },
                     redCard: events.contains { $0["redCard"].bool == true },
-                    goals: events.filter { $0["scoringPlay"].bool == true && $0["ownGoal"].bool != true }.count,
-                    headshotURL: a["headshot"]["href"].url)
+                    goals: LineupGoalCount.goals(events),
+                    headshotURL: a["headshot"]["href"].url,
+                    assists: LineupGoalCount.assists(events),
+                    ownGoals: LineupGoalCount.ownGoals(events))
             }
             return Lineup(teamId: r["team"]["id"].string ?? "", formation: r["formation"].string, players: players)
         }
@@ -1802,5 +1804,22 @@ public enum OnCourt {
         }
         guard on.count == size, on.isSubset(of: Set(ids)) else { return nil }
         return on
+    }
+}
+
+
+/// Build 41: a roster player's scoring plays are every goal he took part in — scorer AND assister (ESPN lists the
+/// play on both). `didScore` / `didAssist` say which; an entry with neither flag (older payloads) counts as a goal
+/// only when it is not an assist and not an own goal.
+enum LineupGoalCount {
+    static func goals(_ plays: [J]) -> Int {
+        plays.filter { $0["scoringPlay"].bool == true && $0["ownGoal"].bool != true
+            && ($0["didScore"].bool == true || ($0["didScore"].bool == nil && $0["didAssist"].bool != true)) }.count
+    }
+    static func assists(_ plays: [J]) -> Int {
+        plays.filter { $0["scoringPlay"].bool == true && $0["didAssist"].bool == true && $0["ownGoal"].bool != true }.count
+    }
+    static func ownGoals(_ plays: [J]) -> Int {
+        plays.filter { $0["scoringPlay"].bool == true && $0["ownGoal"].bool == true && $0["didAssist"].bool != true }.count
     }
 }

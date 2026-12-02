@@ -8,6 +8,10 @@ extension L {
         "Full story": ["القصة كاملة", "Haberin tamamı", "Article complet", "Noticia completa"],
         "From your teams": ["من فرقك", "Takımlarından", "De tes équipes", "De tus equipos"],
         "From your leagues": ["من دورياتك", "Liglerinden", "De tes ligues", "De tus ligas"],
+        "Assist: %@": ["تمريرة حاسمة: %@", "Asist: %@", "Passe déc. : %@", "Asistencia: %@"],
+        "%d own goals": ["%d أهداف عكسية", "%d kendi kalesine gol", "%d buts contre son camp", "%d goles en propia puerta"],
+        "Cards": ["البطاقات", "Kartlar", "Cartons", "Tarjetas"],
+        "Subbed off": ["خرج بديلاً", "Oyundan çıktı", "Remplacé", "Sustituido"],
         "Related news": ["أخبار ذات صلة", "İlgili haberler", "À lire aussi", "Noticias relacionadas"],
     ]
     static func b41(_ key: String) -> String? {

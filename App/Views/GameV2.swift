@@ -433,7 +433,7 @@ struct EventsListCard: View {
         case "Goal":
             var parts: [String] = []
             if let d = e.goalDesc { parts.append(d) }
-            if let a = e.assist { parts.append(L.s("Assist") + " " + a) }
+            if let a = e.assist { parts.append(L.f("Assist: %@", a)) }   // build 41: "scorer · Assist: name"
             if e.penalty { parts.append(L.s("Penalty")) }
             if e.ownGoal { parts.append(L.s("Own goal")) }
             if let h = e.homeScore, let a = e.awayScore { parts.append(e.isHome ? "\(h + 1)–\(a)" : "\(h)–\(a + 1)") }
