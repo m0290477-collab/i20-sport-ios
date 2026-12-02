@@ -211,6 +211,8 @@ struct PlayerPageView: View {
     }
 
     private var isSoccer: Bool { ref.leagueKey.hasPrefix("soccer") }
+    /// b34: his ESPN id when the page was opened by one (Awards lookups); free-data ids ("fm…") are not ESPN ids.
+    private var espnId: String? { ref.athleteId.allSatisfy(\.isNumber) && !ref.athleteId.isEmpty ? ref.athleteId : nil }
     private var tint: Color {
         // Build 29 (item 8): the colour the tapped row knew wins, so the header never changes colour when data lands.
         if let t = ref.tint { return t }
@@ -219,7 +221,8 @@ struct PlayerPageView: View {
     /// When the page appeared (item 32: data landing mid-push waits for the push to settle).
     @State private var appearedAt = Date()
     private var leagueKey: String? {
-        if ref.leagueKey.hasPrefix("soccer/") && ref.leagueKey != "soccer/fm" { return ref.leagueKey }
+        // b34: "soccer/all" (a page opened from Awards by ESPN id) names no league — the profile's own league is used.
+        if ref.leagueKey.hasPrefix("soccer/") && ref.leagueKey != "soccer/fm" && ref.leagueKey != "soccer/all" { return ref.leagueKey }
         return fm.flatMap { PP.fmLeagues[$0.j["league"]["id"].string ?? ""] ?? PP.leagueKey(named: $0.j["league"]["name"].string) }
     }
 
@@ -243,19 +246,21 @@ struct PlayerPageView: View {
                     if fm.keeper, !fm.j["shotsFaced"].array.isEmpty { ShotsFacedCard(shots: fm.j["shotsFaced"].array) }
                     LastGamesCard(fm: fm, leagueKey: leagueKey)
                     TrophyCard(items: fm.j["trophies"].array).id("trophies")
+                    PlayerAwardsCard(espn: espnId, name: fm.name).id("awards")
                     CareerCard(fm: fm, leagueKey: leagueKey)
                     ValueCard(values: fm.j["values"].array, tint: tint)
-                    NewsCard(leagueKey: ref.leagueKey, names: [fm.name], title: L.s("News"))
+                    NewsCard(leagueKey: leagueKey ?? ref.leagueKey, names: [fm.name], title: L.s("News"))
                 } else if let espn {
                     injury
                     // Profile split: while stage 2 fetches the detail answers, the sections area keeps
                     // the page's loading shape; the details replace it as one fade when they land.
                     if !complete { PPSkeleton() }
                     ESPNStoryCard(p: espn)
-                    if let g = espn.gamelog, !g.rows.isEmpty { ESPNGamesCard(t: g, leagueKey: ref.leagueKey, team: espn.team) }
+                    if let g = espn.gamelog, !g.rows.isEmpty { ESPNGamesCard(t: g, leagueKey: leagueKey ?? ref.leagueKey, team: espn.team) }
                     if let s = espn.seasons, !s.rows.isEmpty { ESPNTableCard(title: L.s("Seasons"), symbol: "calendar", t: s) }
                     if let s = espn.splits, !s.rows.isEmpty { ESPNTableCard(title: L.s("Splits"), symbol: "chart.bar.fill", t: s) }
-                    NewsCard(leagueKey: ref.leagueKey, names: [espn.name], title: L.s("News"))
+                    NewsCard(leagueKey: leagueKey ?? ref.leagueKey, names: [espn.name], title: L.s("News"))
+                    if isSoccer { PlayerAwardsCard(espn: espnId, name: espn.name).id("awards") }
                     if !espn.awards.isEmpty {
                         PPCard(symbol: "trophy.fill", title: L.s("Trophy cabinet"), trailing: L.f("%d titles", espn.awards.count), tint: Theme.gold) {
                             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 7.5), count: 3), spacing: 7.5) {
@@ -273,9 +278,9 @@ struct PlayerPageView: View {
         }
         #if DEBUG
         .task(id: loaded) {
-            guard loaded, UserDefaults.standard.string(forKey: "pscroll") == "trophies" else { return }
-            try? await Task.sleep(for: .seconds(2))
-            withAnimation(nil) { proxy.scrollTo("trophies", anchor: .top) }
+            guard loaded, let to = UserDefaults.standard.string(forKey: "pscroll"), to == "trophies" || to == "awards" else { return }
+            try? await Task.sleep(for: .seconds(to == "awards" ? 4 : 2))
+            withAnimation(nil) { proxy.scrollTo(to, anchor: .top) }
         }
         #endif
         }
