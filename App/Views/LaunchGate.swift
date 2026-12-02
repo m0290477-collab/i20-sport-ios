@@ -19,7 +19,9 @@ final class LaunchGate {
     /// data is not ready yet, and never past 1.5 s (the disk snapshot is shown when the network is slow).
     /// Build 25 (owner IMG_9070): the animated splash shows at least ~0.8 s and never past 2 s (data first).
     static let minShow: Double = 0.8
-    static let maxShow: Double = 2.0
+    /// b39 (owner: cold start slow): Home's saved boards open the gate at `minShow`; only a phone with nothing saved
+    /// waits for the network, and never past 1.2 s (was 2 s).
+    static let maxShow: Double = 1.2
     @ObservationIgnored private var backgroundAt: Date?
     @ObservationIgnored private var started = false
     @ObservationIgnored private(set) var shownAt = Date()
@@ -114,6 +116,8 @@ final class LaunchGate {
         let crests = store.prefs.followedTeams.prefix(8).compactMap(\.logoURL)
         ImageCache.warmCrests(crests)
         let ls = leagues
+        // b39: the last saved boards count as ready — Home draws them in its first frame and refreshes behind.
+        if ls.contains(where: { store.scoreboard($0, .today) != nil }) { firstData() }
         await withTaskGroup(of: Bool.self) { g in
             for k in ls { g.addTask { await store.loadScoreboard(k, .today); return true } }
             var fired = false

@@ -447,7 +447,6 @@ struct NewsCard: View {
                     ForEach(list.prefix(limit)) { n in
                         Button { Haptics.select(); InAppBrowser.open(n.link) } label: { row(n) }
                             .buttonStyle(PressableRowStyle())
-                            .transition(.move(edge: .top).combined(with: .opacity))
                         if n.id != list.prefix(limit).last?.id { Rectangle().fill(Theme.hairline).frame(height: 1) }
                     }
                 }
@@ -517,7 +516,6 @@ struct NewsThumbView: View {
             if let ready {
                 Color.clear.overlay { Image(uiImage: ready).resizable().interpolation(.high).scaledToFill() }.clipped()
                     .frame(width: 75.5, height: 50.5).clipShape(RoundedRectangle(cornerRadius: 7.5, style: .continuous))
-                    .transition(.opacity)
             } else if !failed {
                 Color.clear.frame(width: 75.5, height: 50.5)
             }
@@ -528,12 +526,12 @@ struct NewsThumbView: View {
             for u in urls {
                 if let x = await ImageCache.shared.image(u, maxPixel: NewsThumbs.px) {
                     if B25Legacy.perf { PerfImg.mark(thumb, CACurrentMediaTime() - t0, kind: "news") }
-                    if !Task.isCancelled { withAnimation(.easeOut(duration: 0.2)) { img = x } }
+                    if !Task.isCancelled { img = x }   // b39: no fade
                     return
                 }
                 if Task.isCancelled { return }
             }
-            if !Task.isCancelled { withAnimation(.easeOut(duration: 0.2)) { failed = true } }
+            if !Task.isCancelled { failed = true }
         }
     }
 }

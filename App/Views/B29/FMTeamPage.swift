@@ -24,8 +24,10 @@ struct FMTeamPage: View {
 
     init(ref: FMTeamRef) {
         self.ref = ref
-        _j = State(initialValue: FMTeamCache.items[ref.id])
+        // b39: memory, else the club's saved page (first frame filled; refreshed silently below).
+        _j = State(initialValue: FMTeamCache.items[ref.id] ?? PP.peek("pp/team", ["id": ref.id]))
     }
+    @MainActor private static var refreshed: Set<String> = []
 
     /// The colour the link knew wins, so the page never changes colour when its data lands (item 8 rule).
     private var tint: Color { Color(hex: ref.colorHex ?? j?["color"].string, fallback: Color(white: 0.16)) }
@@ -57,7 +59,7 @@ struct FMTeamPage: View {
         .scrollIndicators(.hidden)
         .background(ScreenBackground(tint: tint).ignoresSafeArea())
         .pageChrome(title: ref.name, crest: ref.crest)   // b37: shared collapsing top bar
-        .task { if j == nil { await load() } }
+        .task { if j == nil || !Self.refreshed.contains(ref.id) { await load() } }
         .task(id: j != nil) {
             // Item 7: the squad's first players are read ahead while the page is on screen.
             guard let j else { return }
@@ -68,10 +70,12 @@ struct FMTeamPage: View {
 
     private func load() async {
         if let r = await PP.get("pp/team", ["id": ref.id]), r["name"].string != nil {
+            Self.refreshed.insert(ref.id)
             FMTeamCache.items[ref.id] = r
             if FMTeamCache.items.count > 40 { FMTeamCache.items = [ref.id: r] }
-            j = r
-        } else { failed = true }
+            var t = Transaction(); t.disablesAnimations = true
+            withTransaction(t) { j = r }
+        } else if j == nil { failed = true }   // b39: a failed refresh keeps the saved page on screen
     }
 
     private func playerRef(_ p: J) -> PlayerRef? {
@@ -183,13 +187,29 @@ struct FMTeamPage: View {
         }
     }
 
+    /// b39 (owner: club pages heavy): the squad opens with its first 12 players; "Show all" lists the rest.
+    @State private var squadAll = false
+    private static let squadFirst = 12
+
     @ViewBuilder private func squad(_ groups: [J]) -> some View {
         if !groups.isEmpty {
+            let total = groups.reduce(0) { $0 + $1["players"].array.count }
+            let shown: [(J, [J])] = {
+                var left = squadAll ? Int.max : Self.squadFirst
+                var out: [(J, [J])] = []
+                for g in groups where left > 0 {
+                    let ps = Array(g["players"].array.prefix(left))
+                    left -= ps.count
+                    if !ps.isEmpty { out.append((g, ps)) }
+                }
+                return out
+            }()
             PPCard(symbol: "person.3.fill", title: L.s("Squad")) {
                 VStack(alignment: .leading, spacing: 0) {
-                    ForEach(Array(groups.enumerated()), id: \.offset) { _, grp in
+                    ForEach(Array(shown.enumerated()), id: \.offset) { _, pair in
+                        let grp = pair.0
                         Text(L.s(grp["group"].string ?? "Squad")).overlineStyle().padding(.top, 9).padding(.bottom, 4.5)
-                        ForEach(Array(grp["players"].array.enumerated()), id: \.offset) { _, p in
+                        ForEach(Array(pair.1.enumerated()), id: \.offset) { _, p in
                             if let r = playerRef(p), let pn = p["name"].string {
                                 PlayerLink(ref: r) {
                                     HStack(spacing: 10.5) {
@@ -206,6 +226,13 @@ struct FMTeamPage: View {
                                 }
                             }
                         }
+                    }
+                    if !squadAll, total > Self.squadFirst {
+                        Button { Haptics.select(); squadAll = true } label: {
+                            Text(L.f("Show all (%d more)", total - Self.squadFirst)).font(.rounded(14, .bold)).foregroundStyle(DS.mint)
+                                .frame(maxWidth: .infinity).padding(.vertical, 10).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
             }

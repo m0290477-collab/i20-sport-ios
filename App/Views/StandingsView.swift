@@ -14,7 +14,7 @@ struct StandingsSection: View {
     var lazy = false
 
     var body: some View {
-        let list = tables ?? store.standings[leagueKey] ?? []
+        let list = tables ?? store.table(leagueKey) ?? []
         VStack(spacing: 12.5) {
             let live = store.games(leagueKey, .today).filter(\.isLive)
             ForEach(list) { t in

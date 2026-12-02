@@ -224,6 +224,12 @@ struct GameSheet: View {
             }
             await pre.value
             for g in warm { ds.promoteWarm(g.id) }
+            // b39: the neighbours' match centre (soccer stats / lineups) is read ahead too, so a swipe lands on a page
+            // that already has everything (no cards popping in after it settles).
+            for n in [ci + 1, ci - 1] {
+                guard !Task.isCancelled, let g = games[safe: n], g.sport == .soccer else { continue }
+                await MatchCenterStore.shared.load(g)
+            }
             // Then warm the neighbours' data (no views).
             if B13PagingLegacy.on {
                 try? await Task.sleep(for: .milliseconds(700))
@@ -396,7 +402,12 @@ struct GameCardPeek: View {
             }
             // Build 15: real content while swiping (what the list knows), never grey blocks.
             VStack(spacing: 10.5) {
-                Color.clear.frame(height: 32.5)
+                // b39 (owner recording 03:59): the stand-in carries the same tab strip the page pins, so a page that
+                // becomes the full page never adds a tab row (no jump of the content under it).
+                let ts = GameDetailView.peekTabs(g)
+                PillTabs(items: ts, selection: .constant(ts.first ?? .stats)) { $0.title }
+                    .frame(height: 32.5)
+                    .transaction { $0.animation = nil }
                 BoardFactsCard(game: g, hidden: hidden)
             }
             .padding(.top, 12.5)
@@ -418,6 +429,11 @@ struct GameCardPeek: View {
                     .overlay(Circle().strokeBorder(DS.hairline))
                 Text(c.displayName).font(.system(size: TypeScale.snap(14.5), weight: tone.weight(.semibold))).opacity(tone.opacity)
                     .lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.75)
+                    .fixedSize(horizontal: false, vertical: true)
+                // b39: the record line the full page shows (12-9), so the header is the same height before and after.
+                if let r = c.record, !r.isEmpty {
+                    Text(r).font(.num(12.5, .medium)).foregroundStyle(DS.slate).monospacedDigit()
+                }
             }
         }
         .frame(width: GameDetailView.sideWidth)
@@ -677,7 +693,9 @@ struct GameDetailView: View {
     @State private var toast: LiveEvent?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var mc: MatchCenterData? { MatchCenterStore.shared.data[game.id] }
-    private var rawDetail: GameDetail? { store.details[game.id] }
+    /// b39 (owner recording 03:59: every game reloads on each swipe): memory first, else the game's last saved detail,
+    /// so a page is built with its content in the first frame and the load refreshes it silently.
+    private var rawDetail: GameDetail? { store.detailNow(game.id) }
     /// Freshest copy: summary header > latest scoreboard > the row we were opened from.
     private var rawG: Game {
         // Build 15: O(1) through the store's board index (was a scan of three day lists on every read of `g`).
@@ -771,6 +789,17 @@ struct GameDetailView: View {
         // the first tab (Summary, or Stats where there is no Summary); finished games also get the match News tab.
         // Build 24 (owner IMG_9048/9049): no Highlights tab — the highlights card lives only in Stats / Summary and
         // only when the match has videos.
+        if g.state == .post, !t.isEmpty { t.append(.news) }
+        return t
+    }
+
+    /// b39: the tab strip a game shows before its own data is in (the stand-in page draws it in the same place).
+    static func peekTabs(_ g: Game) -> [DetailTab] {
+        var t: [DetailTab]
+        if !g.sport.isTeamSport { t = g.state == .pre ? [.preview, .results] : [.results] }
+        else if g.sport == .soccer { t = g.state == .pre ? [.preview, .h2h, .lineup, .table] : [.facts, .stats, .lineup, .h2h, .table, .plays] }
+        else if g.sport == .baseball { t = g.state == .pre ? [.preview, .h2h, .lineup, .stats, .box, .plays, .table] : [.stats, .lineup, .box, .plays, .h2h, .table] }
+        else { t = g.state == .pre ? [.preview, .h2h, .stats, .box, .plays, .table] : [.stats, .box, .plays, .h2h, .table] }
         if g.state == .post, !t.isEmpty { t.append(.news) }
         return t
     }
@@ -1235,7 +1264,8 @@ struct GameDetailView: View {
                     bigSide(g.rightSide)
                 }
                 .environment(\.layoutDirection, .leftToRight)
-                .heroEntrance()   // build 9: crests + score settle in from the row's scale
+                // b39 (owner: "remove the effects, it jumps"): no entrance — crests, names and score draw in place at full
+                // strength in the first frame (the build-9 scale/fade-in replayed on every swipe to a game).
                 scorersLine
                 // Build 24: the last play, one line (every sport), from the relay's live extras.
                 if g.isLive { LastPlayLine(game: g).padding(.horizontal, 10.5) }

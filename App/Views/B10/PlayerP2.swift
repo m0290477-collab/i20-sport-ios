@@ -90,6 +90,8 @@ struct PlayerPageEntry {
         guard !Heat.constrained, PlayerPageCache.items[ref.id] == nil, stage1Tasks[ref.id] == nil,
               !prefetchQueue.contains(where: { $0.id == ref.id }) else { return }
         prefetchQueue.append(ref)
+        // b39: rows on screen read ahead (lineups, squads, leaders); only the newest 30 wait in line.
+        if prefetchQueue.count > 30 { prefetchQueue.removeFirst(prefetchQueue.count - 30) }
         guard !prefetching else { return }
         prefetching = true
         Task { @MainActor in
@@ -132,6 +134,31 @@ struct PlayerPageEntry {
         }
     }
 
+    /// b39: the player's last saved profile (soccer, by free-data id) as a stage-1 entry, or nil.
+    static func diskEntry(_ ref: PlayerRef) -> PlayerPageEntry? {
+        guard ref.leagueKey.hasPrefix("soccer"), let id = ref.fmId, let f = PP.peek("pp/player", ["id": id]), f["name"].string != nil else { return nil }
+        var urls: [URL] = []
+        if let u = f["photo"].url { urls.append(u) }
+        if urls.isEmpty, let p = ref.photo { urls.append(p) }
+        return PlayerPageEntry(espn: nil, fm: FMProfile(j: f), urls: urls, complete: false)
+    }
+
+    /// b39: one silent relay refresh per player per session for a profile drawn from its saved copy; the page
+    /// repaints in place when it lands (no skeleton, no fade).
+    private static var revalidated: Set<String> = []
+    static func revalidate(_ ref: PlayerRef) {
+        guard let id = ref.fmId, !revalidated.contains(ref.id) else { return }
+        revalidated.insert(ref.id)
+        Task { @MainActor in
+            guard let f = await PP.get("pp/player", ["id": id]), f["name"].string != nil,
+                  var e = PlayerPageCache.items[ref.id] else { return }
+            e.fm = FMProfile(j: f)
+            if let u = f["photo"].url, !e.urls.contains(u) { e.urls.insert(u, at: 0) }
+            PlayerPageCache.store(ref.id, e)
+            NotificationCenter.default.post(name: .i20PeopleFresh, object: ref.id)
+        }
+    }
+
     private static func dedup(_ urls: [URL]) -> [URL] { urls.reduce(into: []) { if !$0.contains($1) { $0.append($1) } } }
 
     /// Collects the soccer side-load started by stage 1, once.
@@ -148,6 +175,8 @@ struct PlayerPageEntry {
             if !light, !ref.athleteId.hasPrefix("fm"), espnWork[ref.id] == nil {
                 espnWork[ref.id] = Task { @MainActor in await PlayerService.load(ref) }
             }
+            // b39: a saved answer paints at once; the relay refresh runs behind it (revalidate).
+            if let e = diskEntry(ref) { PlayerPageCache.store(ref.id, e); revalidate(ref); return }
             var f: J? = nil
             if let id = ref.fmId { f = await PP.get("pp/player", ["id": id]) }
             if f == nil {
@@ -164,6 +193,7 @@ struct PlayerPageEntry {
                 if let u = f["photo"].url { urls.append(u) }
                 if urls.isEmpty, let p = ref.photo { urls.append(p) }
                 PlayerPageCache.store(ref.id, PlayerPageEntry(espn: nil, fm: FMProfile(j: f), urls: urls, complete: false))
+                revalidated.insert(ref.id)   // b39: just read from the relay — no second read this session
                 return
             }
             // No relay answer by id: the name attempt wants the feed's canonical name, so this rarer
@@ -238,7 +268,9 @@ struct PlayerPageView: View {
 
     init(ref: PlayerRef) {
         self.ref = ref
-        let hit = PlayerPageCache.items[ref.id]
+        var hit = PlayerPageCache.items[ref.id]
+        // b39: first open after a relaunch draws the saved profile in the first frame (refreshed silently).
+        if hit == nil, let e = PlayerLoader.diskEntry(ref) { PlayerPageCache.store(ref.id, e); hit = e }
         _espn = State(initialValue: hit?.espn)
         _fm = State(initialValue: hit?.fm)
         _loaded = State(initialValue: hit != nil || PlayerLoader.empty.contains(ref.id))
@@ -329,7 +361,13 @@ struct PlayerPageView: View {
         #if DEBUG
         .onAppear { PerfProbe.endAfterFrame("player_first_ms") }
         #endif
-        .task { if PlayerPageCache.items[ref.id]?.complete != true { await load() } }
+        .task {
+            PlayerLoader.revalidate(ref)
+            if PlayerPageCache.items[ref.id]?.complete != true { await load() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .i20PeopleFresh)) { n in
+            if (n.object as? String) == ref.id { apply() }
+        }
     }
 
     private func load() async {
@@ -362,7 +400,9 @@ struct PlayerPageView: View {
     /// Paints whatever stage the cache currently holds, as one fade.
     private func apply() {
         let hit = PlayerPageCache.items[ref.id]
-        withAnimation(.easeOut(duration: 0.2)) {
+        // b39 (owner: no fades): content lands in place in one frame.
+        var t = Transaction(); t.disablesAnimations = true
+        withTransaction(t) {
             espn = hit?.espn
             fm = hit?.fm
             if let u = hit?.urls, !u.isEmpty { photoURLs = u }

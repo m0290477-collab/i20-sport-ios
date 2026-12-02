@@ -972,20 +972,23 @@ private struct LaunchStagger: ViewModifier {
 }
 
 extension View {
-    func launchStagger(_ i: Int) -> some View { modifier(LaunchStagger(index: i)) }
+    /// b39 (owner: cold start feels slow): the first rows draw at once (no launch fade-up).
+    func launchStagger(_ i: Int) -> some View { self }
 }
 
 
 /// Build 25 (owner IMG_9060): rows fade + rise in once, staggered, on first load and on a day switch (each row once
 /// per day list, so scrolling back never replays it). Nothing with Reduce Motion.
 struct RowStaggerIn: ViewModifier {
+    static let appearFX = false   // b39: off (owner: no appear effects)
     let index: Int
     let key: String
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shown = false
     @MainActor static var done = Set<String>()
     func body(content: Content) -> some View {
-        let animate = !reduceMotion && index < 12 && !Self.done.contains(key)
+        // b39 (owner: "remove appear effects everywhere"): rows are drawn in place, never faded / risen in.
+        let animate = Self.appearFX && !reduceMotion && index < 12 && !Self.done.contains(key)
         content
             .opacity(animate && !shown ? 0 : 1)
             .offset(y: animate && !shown ? 9 : 0)

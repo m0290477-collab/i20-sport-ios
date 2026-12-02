@@ -95,7 +95,8 @@ private struct StaggerIn: ViewModifier {
 }
 
 extension View {
-    func staggerIn(_ list: String, index: Int) -> some View { modifier(StaggerIn(list: list, index: index)) }
+    /// b39 (owner: "remove appear effects everywhere"): rows draw in place in their first frame — no staggered rise.
+    func staggerIn(_ list: String, index: Int) -> some View { self }
 }
 
 /// Goal on a row: a team-colour flash across the row and a small "GOAL" chip for a few seconds.
@@ -322,7 +323,8 @@ struct HeroEntrance: ViewModifier {
 }
 
 extension View {
-    func heroEntrance() -> some View { modifier(HeroEntrance()) }
+    /// b39: no entrance (draws in place at full strength).
+    func heroEntrance() -> some View { self }
 }
 
 /// `.refreshable` with the rolling-ball indicator (apply to a ScrollView).

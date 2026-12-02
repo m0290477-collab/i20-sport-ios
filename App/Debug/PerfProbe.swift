@@ -58,7 +58,10 @@ enum PeekPager {
         if let v = UserDefaults.standard.object(forKey: "peekpager") as? Bool { return v }
         return defaultOn
     }
-    static let defaultOn = true   // build 16: on by default (lighter neighbours); `-peekpager NO` for the old pager
+    /// b39 (owner recording 03:59: every swipe re-opened the game — shell first, then tabs/records/content popping in,
+    /// visited games reloading): off by default. The game on show and its two neighbours are full pages, built at rest
+    /// with their data already read (memory / disk), so a swipe lands on a finished page. `-peekpager YES` for build 16's.
+    static let defaultOn = false
 }
 
 enum B13PagingLegacy {

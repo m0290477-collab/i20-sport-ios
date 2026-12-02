@@ -6,6 +6,11 @@ import SwiftUI
 // Dates of birth and contract ends arrive as date-only strings ("1990-11-07") and are shown as written:
 // parsed and formatted in UTC, never shifted into the phone's zone (the old one-day-early bug).
 
+extension Notification.Name {
+    /// b39: a people page's saved answer was refreshed in the background (object = the page's id).
+    static let i20PeopleFresh = Notification.Name("i20PeopleFresh")
+}
+
 enum PP {
     static func get(_ path: String, _ q: [String: String]) async -> J? {
         // Perf-rocket: two attempts, not three. RelayClient.get already retries a busy (503) relay up to 4 times
@@ -13,10 +18,44 @@ enum PP {
         // every people page (player / team / coach) by another relay round trip plus a 1.2 s sleep; the success
         // path is unchanged.
         for attempt in 0..<2 {
-            if let j = await RelayClient.shared.get(path, q, timeout: 10), j.exists, j["error"].string == nil { return j }
+            if let j = await RelayClient.shared.get(path, q, timeout: 10), j.exists, j["error"].string == nil {
+                save(path, q, j)
+                return j
+            }
             if attempt == 0 { try? await Task.sleep(for: .milliseconds(500)) }
         }
         return nil
+    }
+
+    // MARK: b39 (owner: player / club pages slow to open) — every /pp answer is kept on disk per id, so the next open
+    // (this session or after a relaunch) draws the page from it in the first frame and refreshes it silently.
+
+    static func diskKey(_ path: String, _ q: [String: String]) -> String {
+        "pp|" + path + "|" + q.sorted { $0.key < $1.key }.map { $0.key + "=" + $0.value }.joined(separator: "&")
+    }
+    @MainActor private static var memo: [String: J] = [:]
+    @MainActor private static var memoMiss: Set<String> = []
+
+    /// The last saved answer (any age), synchronous: memory first, then the disk copy (read once per session).
+    @MainActor static func peek(_ path: String, _ q: [String: String]) -> J? {
+        let k = diskKey(path, q)
+        if let j = memo[k] { return j }
+        if memoMiss.contains(k) { return nil }
+        guard let raw = DiskCache.peekRaw(k), let j = try? J(data: raw.data), j.exists, j["error"].string == nil else {
+            memoMiss.insert(k); return nil
+        }
+        memo[k] = j
+        return j
+    }
+
+    private static func save(_ path: String, _ q: [String: String], _ j: J) {
+        let k = diskKey(path, q)
+        Task { @MainActor in memo[k] = j; memoMiss.remove(k) }
+        Task.detached(priority: .utility) {
+            guard let raw = j.raw, JSONSerialization.isValidJSONObject(raw),
+                  let d = try? JSONSerialization.data(withJSONObject: raw) else { return }
+            DiskCache.writeRaw(d, key: k)
+        }
     }
 
     private static let dayIn: DateFormatter = {
@@ -141,7 +180,9 @@ struct PPFace: View {
     var size: CGFloat = 39.5
     var ring: Color = Color.white.opacity(0.25)
     var body: some View {
-        CachedImage(urls: urls, contentMode: .fill, fillAlignment: .top) {
+        // b39: decoded at the size it is drawn from the first frame (was measured after layout, so even a photo already
+        // in memory waited a frame or two and popped in).
+        CachedImage(urls: urls, contentMode: .fill, fillAlignment: .top, maxPixel: ImageCache.pixels(forSide: size)) {
             Circle().fill(LinearGradient(colors: [ring.opacity(0.6), DS.s3], startPoint: .top, endPoint: .bottom))
                 .overlay(Text(PlayerAvatar.initials(name)).font(.rounded(size / DS.k * 0.34, .heavy)).foregroundStyle(.white.opacity(0.9)))
         }

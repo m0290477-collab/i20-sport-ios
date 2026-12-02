@@ -250,7 +250,21 @@ final class DataStore {
 
     // MARK: - Reads
 
-    func scoreboard(_ league: String, _ day: DayTab) -> ESPNClient.Scoreboard? { scoreboards[sbKey(league, day)] }
+    /// b39 (owner: first open of every screen is slow): before the board is in memory, its last saved copy is drawn
+    /// in the first frame (synchronous disk peek, once per key); the load below refreshes it silently.
+    func scoreboard(_ league: String, _ day: DayTab) -> ESPNClient.Scoreboard? {
+        let key = sbKey(league, day)
+        return scoreboards[key] ?? DiskCache.peek(ESPNClient.Scoreboard.self, key: "sb|" + key)
+    }
+    /// b39: a league's team list now — memory, else the last saved copy (crests in the first frame).
+    func teamsNow(_ league: String) -> [TeamInfo]? {
+        if let t = teams[league] { return t }
+        return DiskCache.peek([TeamInfo].self, key: "tm|" + league).map { ClubPopularity.sort($0, leagueKey: league) }
+    }
+    /// b39: a league's tables now — memory, else the last saved copy.
+    func table(_ league: String) -> [StandingsTable]? { standings[league] ?? DiskCache.peek([StandingsTable].self, key: "st|" + league) }
+    /// b39: a game's detail now — memory, else its last saved copy (first frame of a game page, no skeleton).
+    func detailNow(_ id: String) -> GameDetail? { details[id] ?? DiskCache.peek(GameDetail.self, key: "gd|" + id) }
 
     func games(_ league: String, _ day: DayTab) -> [Game] { scoreboard(league, day)?.games ?? [] }
     /// When this day's scores were last fetched (or saved, for scores restored from disk).
@@ -265,13 +279,13 @@ final class DataStore {
     /// Nothing on screen yet for this league/day (no disk copy, no answer, no failure): show skeletons.
     func isLoading(_ league: String, _ day: DayTab) -> Bool {
         let key = sbKey(league, day)
-        return scoreboards[key] == nil && !failed.contains(key)
+        return scoreboard(league, day) == nil && !failed.contains(key)
     }
 
     /// The last attempt for this league/day failed and nothing is cached.
     func hasFailed(_ league: String, _ day: DayTab) -> Bool {
         let key = sbKey(league, day)
-        return scoreboards[key] == nil && failed.contains(key)
+        return scoreboard(league, day) == nil && failed.contains(key)
     }
 
     func isOffseason(_ league: String) -> Bool {
@@ -544,7 +558,10 @@ final class DataStore {
         }
     }
 
-    func teamPage(_ league: String, _ teamId: String) -> TeamPage? { teamPages[league + "#" + teamId] }
+    func teamPage(_ league: String, _ teamId: String) -> TeamPage? {
+        let id = league + "#" + teamId
+        return teamPages[id] ?? DiskCache.peek(TeamPage.self, key: "tp|" + id)   // b39: last saved page in the first frame
+    }
     var teamPagesSnapshot: [String: TeamPage] {
         var out: [String: TeamPage] = [:]
         for k in teamPages.keys { out[k] = teamPages[k] }

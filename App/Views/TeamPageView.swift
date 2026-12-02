@@ -14,6 +14,7 @@ struct TeamPageView: View {
         _section = State(initialValue: Self.sections(ref.leagueKey).first ?? .schedule)
     }
     @State private var calendarNote: String?
+    @State private var rosterAll = false
     @Environment(\.openURL) private var openURL
     /// Build 20: Results / Schedule competition filter (nil = all competitions).
     @State private var compFilter: String?
@@ -535,9 +536,23 @@ struct TeamPageView: View {
                   team: page?.team.name ?? seed?.name, teamLogo: page?.team.logoURL ?? seed?.logoURL, shirt: p.jersey, position: p.position)
     }
 
+    /// b39 (owner: club pages heavy): the squad tab opens with its first 20 players; "Show all" lists the rest.
+    private static let rosterFirst = 20
+    private var rosterShown: [(String, [RosterPlayer])] {
+        guard !rosterAll else { return rosterGroups }
+        var left = Self.rosterFirst
+        var out: [(String, [RosterPlayer])] = []
+        for g in rosterGroups where left > 0 {
+            let ps = Array(g.1.prefix(left)); left -= ps.count
+            if !ps.isEmpty { out.append((g.0, ps)) }
+        }
+        return out
+    }
+
     private var roster: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ForEach(rosterGroups, id: \.0) { grp in
+        let total = rosterGroups.reduce(0) { $0 + $1.1.count }
+        return VStack(alignment: .leading, spacing: 0) {
+            ForEach(rosterShown, id: \.0) { grp in
                 Text(grp.0).overlineStyle().padding(.top, 11).padding(.bottom, 4.5)
                 ForEach(grp.1) { p in
                 NavigationLink(value: playerRef(p)) {
@@ -564,6 +579,13 @@ struct TeamPageView: View {
                 .padding(.vertical, 7.5)
                 Divider().overlay(Theme.hairline)
                 }
+            }
+            if !rosterAll, total > Self.rosterFirst {
+                Button { Haptics.select(); rosterAll = true } label: {
+                    Text(L.f("Show all (%d more)", total - Self.rosterFirst)).font(.rounded(14, .bold)).foregroundStyle(DS.mint)
+                        .frame(maxWidth: .infinity).padding(.vertical, 10).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
             }
         }
         .card()

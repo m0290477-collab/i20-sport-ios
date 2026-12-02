@@ -418,10 +418,8 @@ struct CachedImage<Placeholder: View>: View {
                     Image(uiImage: image).resizable().interpolation(.high).scaledToFill()
                 }
                 .clipped()
-                .transition(.opacity)
         } else {
             Image(uiImage: image).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
-                .transition(.opacity)
         }
     }
 
@@ -435,10 +433,8 @@ struct CachedImage<Placeholder: View>: View {
                             Image(uiImage: image).resizable().interpolation(.high).scaledToFill()
                         }
                         .clipped()
-                        .transition(.opacity)
                 } else {
                     Image(uiImage: image).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
-                        .transition(.opacity)
                 }
             } else if holdPlaceholder {
                 Color.clear
@@ -467,7 +463,8 @@ struct CachedImage<Placeholder: View>: View {
                     guard faceMode else {
                         let had = ready != nil || CACurrentMediaTime() - started < 0.15   // b29: fast disk read: no fade
                         // Build 25: no fade when a picture of it is already showing (it only gets sharper).
-                        if had { image = img } else { withAnimation(.easeInOut(duration: 0.2)) { image = img } }
+                        _ = had   // b39 (owner: no fades): every picture just appears, network loads too
+                        image = img
                         if B25Legacy.perf, appearedAt > 0 { PerfImg.mark(u, CACurrentMediaTime() - appearedAt) }
                         return
                     }
@@ -478,8 +475,7 @@ struct CachedImage<Placeholder: View>: View {
                     let quick = await Task.detached(priority: .userInitiated) { FaceCrop.quick(img, url: u, maxPixel: mp) }.value
                     guard !Task.isCancelled else { return }
                     // Build 29: a photo from memory / disk (fast) just appears; only a network load fades in.
-                    if ready != nil || CACurrentMediaTime() - started < 0.15 { image = quick }
-                    else { withAnimation(.easeInOut(duration: 0.2)) { image = quick } }
+                    image = quick   // b39: no fade-in
                     let framed = await FaceCrop.framed(img, url: u, maxPixel: maxPixel)
                     if !Task.isCancelled { image = framed }
                     return

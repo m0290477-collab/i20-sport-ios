@@ -133,8 +133,10 @@ final class CentreStore {
          "soccer/usa.1", "soccer/ksa.1", "soccer/ned.1", "soccer/por.1", "soccer/eng.2", "soccer/mex.1"].contains(leagueKey)
     }
 
-    func league(_ key: String) -> LeagueCentre? { leagues[key] }
-    func team(_ key: String, _ name: String) -> TeamCentre? { teams[key + "#" + name] }
+    /// b39 (owner IMG_9176: Top scorers heavy on open): memory, else the last saved copy — the card draws filled in its
+    /// first frame and `loadLeague` refreshes it silently.
+    func league(_ key: String) -> LeagueCentre? { leagues[key] ?? DiskCache.peek(LeagueCentre.self, key: "lc|" + key) }
+    func team(_ key: String, _ name: String) -> TeamCentre? { teams[key + "#" + name] ?? DiskCache.peek(TeamCentre.self, key: "tc|" + key + "#" + name) }
 
     func loadLeague(_ key: String) async {
         guard Self.supports(key) else { return }

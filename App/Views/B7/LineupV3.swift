@@ -228,6 +228,12 @@ struct PlayerLink<Label: View>: View {
             NavigationLink(value: ref) { label() }
                 .buttonStyle(PressableRowStyle())
                 .simultaneousGesture(TapGesture().onEnded { Haptics.select() })
+                // b39 (owner: player pages slow to open): a player row that stays on screen reads his page ahead
+                // (one at a time, low priority, saved on disk), so the tap usually opens a finished page.
+                .task(id: ref.id) {
+                    try? await Task.sleep(for: .milliseconds(700))
+                    if !Task.isCancelled { PlayerLoader.prefetch(ref) }
+                }
         } else {
             label()
         }

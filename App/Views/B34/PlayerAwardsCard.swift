@@ -40,12 +40,11 @@ struct PlayerAwardsCard: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .glassCard(radius: 23.5)
                 .overlay(RoundedRectangle(cornerRadius: 23.5, style: .continuous).strokeBorder(AwardsLook.gold.opacity(0.3), lineWidth: 1))
-                .transition(.opacity)
             }
         }
         .task(id: (espn ?? "") + "|" + name) {
             let w = await AwardsStore.shared.awards(espn: espn, name: name)
-            withAnimation(DS.Motion.move) { wins = w }
+            wins = w   // b39: no fade-in
         }
     }
 }

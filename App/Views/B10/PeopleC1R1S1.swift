@@ -68,11 +68,19 @@ struct CoachPage: View {
         else { EmptyCard(title: L.s("No more details yet")).card() }
     }
 
-    init(coach: MCCoach, team: String, logo: URL?, color: Color) { self.coach = coach; self.team = team; self.logo = logo; self.color = color }
+    init(coach: MCCoach, team: String, logo: URL?, color: Color) {
+        self.coach = coach; self.team = team; self.logo = logo; self.color = color
+        // b39: the coach's saved page draws in the first frame; the relay refresh replaces it silently.
+        let saved = coach.id.flatMap { PP.peek("pp/coach", ["id": $0]) } ?? PP.peek("pp/coach", ["name": coach.name, "team": team])
+        _j = State(initialValue: saved)
+        _loaded = State(initialValue: saved != nil)
+    }
 
     private func load() async {
-        if let id = coach.id { j = await PP.get("pp/coach", ["id": id]) }
-        if j == nil { j = await PP.get("pp/coach", ["name": coach.name, "team": team]) }
+        var r: J? = nil
+        if let id = coach.id { r = await PP.get("pp/coach", ["id": id]) }
+        if r == nil { r = await PP.get("pp/coach", ["name": coach.name, "team": team]) }
+        if let r { j = r }
         loaded = true
     }
 

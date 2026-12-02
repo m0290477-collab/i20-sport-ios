@@ -23,7 +23,20 @@ struct LeagueLeadersCard: View {
                 Color.clear.frame(height: 1).accessibilityHidden(true)
             }
         }
-        .task { await CentreStore.shared.loadLeague(leagueKey); tried = true }
+        .task {
+            // b39: both lists' faces are decoded ahead (Goals ⇄ Assists switches draw at once), then a silent refresh.
+            if let c = centre { Self.warmFaces(c) }
+            await CentreStore.shared.loadLeague(leagueKey); tried = true
+            if let c = centre { Self.warmFaces(c) }
+        }
+    }
+
+    static func warmFaces(_ c: LeagueCentre) {
+        let urls = (c.scorers.prefix(LeadersMetrics.rows) + c.assists.prefix(LeadersMetrics.rows)).compactMap { CentrePhoto.url($0.id) }
+        let px = ImageCache.pixels(forSide: LeadersMetrics.avatar)
+        let todo = urls.filter { ImageCache.shared.cached($0, maxPixel: px) == nil }
+        guard !todo.isEmpty else { return }
+        Task.detached(priority: .utility) { for u in todo { _ = await ImageCache.shared.image(u, maxPixel: px) } }
     }
 }
 
@@ -32,6 +45,8 @@ private enum LeadersMetrics {
     static let row: CGFloat = 40
     static let avatar: CGFloat = 28
     static let rows = 5
+    /// b39: the Goals / Assists toggle row, same in the placeholder.
+    static let toggle: CGFloat = 28
 }
 
 private struct LeadersCompactCard: View {
@@ -47,10 +62,13 @@ private struct LeadersCompactCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 7.5) {
             header
-            if !scorers.isEmpty && !assists.isEmpty { toggle }
+            // b39: the toggle row keeps its place (and the card its height) whatever the lists hold.
+            Group { if !scorers.isEmpty && !assists.isEmpty { toggle } else { Color.clear } }
+                .frame(height: LeadersMetrics.toggle)
             rows
         }
         .card()
+        .transaction { $0.animation = nil }
         .task { if store.teams[leagueKey] == nil { await store.loadTeams(leagueKey) } }
     }
 
@@ -79,11 +97,13 @@ private struct LeadersCompactCard: View {
     private var rows: some View {
         let top = Array(list.prefix(LeadersMetrics.rows))
         let ranks = LeaderRanks.of(top)
-        let teams = store.teams[leagueKey] ?? []
+        let teams = store.teamsNow(leagueKey) ?? []
         return VStack(spacing: 0) {
             ForEach(Array(top.enumerated()), id: \.element.id) { i, p in
                 LeaderRow(leagueKey: leagueKey, player: p, rank: ranks[i], crests: LeaderCrest.urls(p, teams))
             }
+            // b39: always five rows tall (a shorter list never shrinks the card).
+            if top.count < LeadersMetrics.rows { Color.clear.frame(height: CGFloat(LeadersMetrics.rows - top.count) * LeadersMetrics.row) }
         }
         .transaction { $0.animation = nil }
     }
@@ -178,7 +198,7 @@ private struct LeadersPlaceholder: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 7.5) {
             SkeletonBlock(width: 126, height: 16.5).frame(height: 22, alignment: .leading)
-            SkeletonBlock(width: 200, height: 24).frame(maxWidth: .infinity)
+            SkeletonBlock(width: 200, height: 24).frame(maxWidth: .infinity).frame(height: LeadersMetrics.toggle)
             VStack(spacing: 0) {
                 ForEach(0..<LeadersMetrics.rows, id: \.self) { i in
                     HStack(spacing: 9) {
