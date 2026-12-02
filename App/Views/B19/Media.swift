@@ -333,11 +333,6 @@ struct TeamVideosCard: View {
     /// Build 27 (owner IMG_9078 / IMG_9080, News screen): a section with nothing to show disappears — no "nothing"
     /// line, and its skeleton only for the first ~4 s (a league whose answer never comes is dropped, not left loading).
     var collapse = false
-    /// b35 (owner: two skeletons stuck forever on News): set by the screen once its ~6 s window has passed; a section
-    /// with nothing by then is removed. Held by the screen (a lazy row's own timer was lost when it was recycled).
-    var expired = false
-    /// b35: News screen — stories older than 3 days are dropped when the section has fresher ones.
-    var freshOnly = false
     @State private var media = MediaStore.shared
     @State private var gaveUp = false
     var body: some View {
@@ -381,6 +376,11 @@ struct NewsCard: View {
     /// Build 27 (owner IMG_9078 / IMG_9080, News screen): a section with nothing to show disappears — no "nothing"
     /// line, and its skeleton only for the first ~4 s (a league whose answer never comes is dropped, not left loading).
     var collapse = false
+    /// b35 (owner: two skeletons stuck forever on News): set by the screen once its ~6 s window has passed; a section
+    /// with nothing by then is removed. Held by the screen (a lazy row's own timer was lost when it was recycled).
+    var expired = false
+    /// b35: News screen — stories older than 3 days are dropped when the section has fresher ones.
+    var freshOnly = false
     @State private var media = MediaStore.shared
     @State private var gaveUp = false
     /// Stories from the last 3 days when there are any; otherwise the list as it is.
