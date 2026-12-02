@@ -13,7 +13,7 @@ struct InfoChip: Identifiable {
 }
 
 struct InfoOfficial: Identifiable {
-    var id: String { role + "|" + name }
+    var id: String { (role ?? "") + "|" + name }
     let name: String
     let role: String?
     /// Opens the referee page (only when the source gave the referee's own record).
