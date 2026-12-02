@@ -110,7 +110,8 @@ struct EventLegend: View {
     var body: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), alignment: .leading)], alignment: .leading, spacing: 5.5) {
             ForEach(EventIcon.allCases, id: \.self) { e in
-                Label { Text(e.title).font(.rounded(11, .regular)) } icon: { I20Icon(e.symbol, size: 10, weight: .regular).foregroundStyle(e.color) }
+                // Build 41: the shared realistic icon set (MatchEventIcon), bigger than the old glyphs.
+                Label { Text(e.title).font(.rounded(12, .medium)) } icon: { MatchEventIcon(kind: e, size: 16) }
             }
         }
         .card()

@@ -158,11 +158,18 @@ struct EventGlyph: View {
     var size: CGFloat = 19.5
     var body: some View {
         // Build 15 (owner IMG_8933): every goal mark is our own realistic football.
+        // Build 41 (owner IMG_9185): the shared realistic set (MatchEventIcon) for every timeline / player-row mark.
         switch name {
-        case "goal": FootballMark(size: size * 0.9).frame(width: size, height: size)
-        case "own_goal":
-            FootballMark(size: size * 0.9).frame(width: size, height: size)
-                .overlay(alignment: .bottomTrailing) { Circle().fill(DS.coral).frame(width: size * 0.36, height: size * 0.36).overlay(Circle().strokeBorder(DS.night, lineWidth: 1)) }
+        case "goal": MatchEventIcon(kind: .goal, size: size)
+        case "assist": MatchEventIcon(kind: .assist, size: size)
+        case "own_goal": MatchEventIcon(kind: .ownGoal, size: size * 0.9).frame(width: size, height: size)
+        case "pen_miss": MatchEventIcon(kind: .missedPenalty, size: size * 0.92).frame(width: size, height: size)
+        case "pen_saved", "saved": MatchEventIcon(kind: .savedPenalty, size: size)
+        case "sub": MatchEventIcon(kind: .sub, size: size * 0.9).frame(width: size, height: size)
+        case "yellow": MatchEventIcon(kind: .yellow, size: size)
+        case "red": MatchEventIcon(kind: .red, size: size)
+        case "second_yellow": MatchEventIcon(kind: .secondYellow, size: size)
+        case "injured": MatchEventIcon(kind: .injured, size: size * 0.9).frame(width: size, height: size)
         case "pen_goal":
             FootballMark(size: size * 0.9).frame(width: size, height: size)
                 .overlay(alignment: .bottomTrailing) {

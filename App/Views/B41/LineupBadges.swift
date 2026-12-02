@@ -18,31 +18,22 @@ struct GoalAssistChips: View {
 
     var body: some View {
         HStack(spacing: 2.5) {
-            if goals > 0 { chip(LineupChip.goal, count: goals) { Image(systemName: "soccerball").font(.system(size: 11, weight: .bold)).foregroundStyle(.white) } }
-            if assists > 0 { chip(LineupChip.assist, count: assists) { Text("A").font(.system(size: 11, weight: .black)).foregroundStyle(.white) } }
-            if ownGoals > 0 {
-                chip(.white, count: ownGoals) {
-                    HStack(spacing: 0.5) {
-                        Image(systemName: "soccerball").font(.system(size: 9, weight: .bold)).foregroundStyle(LineupChip.assist)
-                        Text("OG").font(.system(size: 7.5, weight: .black)).foregroundStyle(LineupChip.assist)
-                    }
-                }
-            }
+            if goals > 0 { chip(count: goals) { MatchEventIcon(kind: .goal, size: LineupChip.size) } }
+            if assists > 0 { chip(count: assists) { MatchEventIcon(kind: .assist, size: LineupChip.size) } }
+            if ownGoals > 0 { chip(count: ownGoals) { MatchEventIcon(kind: .ownGoal, size: LineupChip.size - 2).padding(.trailing, 5) } }
         }
         .fixedSize()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Self.label(goals: goals, assists: assists, ownGoals: ownGoals))
     }
 
-    private func chip<C: View>(_ fill: Color, count: Int, @ViewBuilder mark: () -> C) -> some View {
+    private func chip<C: View>(count: Int, @ViewBuilder mark: () -> C) -> some View {
         HStack(spacing: 1.5) {
             mark()
-            if count > 1 { Text("\(count)").font(.system(size: 10.5, weight: .heavy)).monospacedDigit().foregroundStyle(fill == .white ? LineupChip.assist : .white) }
+            if count > 1 { Text("\(count)").font(.system(size: 11, weight: .heavy)).monospacedDigit().foregroundStyle(.white).padding(.trailing, 3) }
         }
-        .padding(.horizontal, count > 1 || fill == .white ? 4 : 0)
-        .frame(minWidth: LineupChip.size, minHeight: LineupChip.size)
-        .background(Capsule().fill(fill))
-        .overlay(Capsule().strokeBorder(Color.black.opacity(0.35), lineWidth: 0.8))
+        .padding(count > 1 ? 1.5 : 1)
+        .background(Capsule().fill(Color.black.opacity(0.72)))
         .shadow(color: .black.opacity(0.35), radius: 1.5, y: 0.5)
     }
 
@@ -52,35 +43,6 @@ struct GoalAssistChips: View {
         if assists > 0 { parts.append(assists == 1 ? L.s("Assist") : L.f("%d assists", assists)) }
         if ownGoals > 0 { parts.append(ownGoals == 1 ? L.s("Own goal") : L.f("%d own goals", ownGoals)) }
         return parts.joined(separator: ", ")
-    }
-}
-
-/// Small key under every lineup pitch: what each mark means.
-struct LineupLegend: View {
-    var body: some View {
-        let items: [(AnyView, String)] = [
-            (AnyView(GoalAssistChips(goals: 1, assists: 0).accessibilityHidden(true)), L.s("Goal")),
-            (AnyView(GoalAssistChips(goals: 0, assists: 1).accessibilityHidden(true)), L.s("Assist")),
-            (AnyView(GoalAssistChips(goals: 0, assists: 0, ownGoals: 1).accessibilityHidden(true)), L.s("Own goal")),
-            (AnyView(HStack(spacing: 2) { card(.yellow); card(.red) }), L.s("Cards")),
-            (AnyView(Image(systemName: "arrow.down").font(.system(size: 10, weight: .heavy)).foregroundStyle(DS.coral)), L.s("Subbed off")),
-        ]
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 12) { ForEach(0..<items.count, id: \.self) { i in item(items[i]) } }
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 12) { ForEach(0..<3, id: \.self) { i in item(items[i]) } }
-                HStack(spacing: 12) { ForEach(3..<items.count, id: \.self) { i in item(items[i]) } }
-            }
-        }
-        .padding(.horizontal, 12).padding(.vertical, 8)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
-    }
-    private func item(_ x: (AnyView, String)) -> some View {
-        HStack(spacing: 5) { x.0; Text(x.1).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1) }
-    }
-    private func card(_ c: Color) -> some View {
-        RoundedRectangle(cornerRadius: 1.5).fill(c).frame(width: 8, height: 11)
     }
 }
 
