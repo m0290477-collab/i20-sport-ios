@@ -28,14 +28,14 @@ final class YTPlayerModel {
     var phase: Phase = .idle
     /// The video the slot shows (thumbnail / player).
     private(set) var videoId: String?
-    /// The webview exists (first play happened).
+    /// The slot shows the player (first play happened on this card).
     private(set) var started = false
-    @ObservationIgnored weak var web: WKWebView?
-    @ObservationIgnored var ready = false
     @ObservationIgnored private var watchdog: Task<Void, Never>?
 
     /// Build 25c (owner: light media): one player in the whole app. Starting this one tears down any other card's
-    /// player (its WKWebView is removed; that card goes back to its thumbnail).
+    /// player (that card goes back to its thumbnail). b35b (owner: freezing): the app also owns ONE WKWebView
+    /// (`YTShared`) that moves into whichever card plays — no web view (and no web content process) is created per
+    /// card or per clip, and a clip switch is a `loadVideoById` on the page that is already loaded.
     private static weak var active: YTPlayerModel?
 
     /// Game-page stutter fix (item 3): the one playing player in the app is torn down (its WKWebView removed, the
@@ -50,11 +50,12 @@ final class YTPlayerModel {
     /// Pauses the playing video (no teardown) when a pull-to-close starts; it may still spring back.
     static func pauseActive() {
         guard let a = active, a.phase == .playing || a.phase == .loading else { return }
-        a.web?.evaluateJavaScript("window.__i24pause && window.__i24pause()") { _, _ in }
+        YTShared.shared.js("window.__i24pause && window.__i24pause()")
     }
     func release() {
         stop()
-        started = false; ready = false
+        if YTShared.shared.owner === self { YTShared.shared.owner = nil }
+        if started { started = false }
         if case .idle = phase {} else { phase = .idle }
     }
 
@@ -62,15 +63,10 @@ final class YTPlayerModel {
         if let other = Self.active, other !== self { other.release() }
         Self.active = self
         AudioSessionForVideo.activate()
-        let switching = videoId != nil && videoId != id
         videoId = id
         phase = .loading
-        if !started { started = true }   // the representable loads the page with this id
-        else if let web, ready {
-            // Same player: the next video replaces the current one (no second webview, no reload).
-            web.evaluateJavaScript("window.__i24load && window.__i24load('\\(id)')") { _, _ in }
-        } else if let web { YTWebView.load(web, id) }
-        _ = switching
+        if !started { started = true }   // the slot's representable attaches the shared web view and loads this id
+        else if YTShared.shared.owner === self { YTShared.shared.load(id) }
         armWatchdog()
     }
 
@@ -82,15 +78,14 @@ final class YTPlayerModel {
     func show(_ id: String) { if !started { videoId = id } }
 
     func stop() {
-        web?.evaluateJavaScript("window.__i24stop && window.__i24stop()") { _, _ in }
+        if YTShared.shared.owner === self { YTShared.shared.js("window.__i24stop && window.__i24stop()") }
         watchdog?.cancel()
     }
 
     func message(_ m: String) {
         if m == "ready" {
-            ready = true
             // Autoplay on the user's tap: start it from here too (covers the embed page's own player).
-            web?.evaluateJavaScript("window.__i24play && window.__i24play()") { _, _ in }
+            YTShared.shared.js("window.__i24play && window.__i24play()")
             return
         }
         #if DEBUG
@@ -98,14 +93,15 @@ final class YTPlayerModel {
         #endif
         if m.hasPrefix("error") {
             watchdog?.cancel()
-            phase = .failed(String(m.dropFirst(6)))
+            let f = Phase.failed(String(m.dropFirst(6)))
+            if phase != f { phase = f }
             return
         }
         guard m.hasPrefix("state:"), let n = Int(m.dropFirst(6)) else { return }
         switch n {
-        case 1: phase = .playing; watchdog?.cancel()
+        case 1: if phase != .playing { phase = .playing }; watchdog?.cancel()
         case 2: if phase == .playing { phase = .paused }
-        case 0: phase = .ended
+        case 0: if phase != .ended { phase = .ended }
         default: break   // -1 unstarted, 3 buffering, 5 cued: keep the cover + spinner until it plays
         }
     }
@@ -121,21 +117,146 @@ final class YTPlayerModel {
     }
 }
 
+/// b35b (owner: freezing when opening / switching videos): `AVAudioSession.setCategory` / `setActive` are blocking
+/// IPC calls into the media server (tens to hundreds of ms) — they now run on their own serial queue, never on the
+/// main thread, in the order they were asked.
 enum AudioSessionForVideo {
+    private static let queue = DispatchQueue(label: "i24.video.audio", qos: .userInitiated)
     /// Video sound plays even with the ringer switch on silent (like YouTube / Safari).
-    @MainActor static func activate() {
-        let s = AVAudioSession.sharedInstance()
-        try? s.setCategory(.playback, mode: .moviePlayback, options: [])
-        try? s.setActive(true)
+    static func activate() {
+        queue.async {
+            let s = AVAudioSession.sharedInstance()
+            try? s.setCategory(.playback, mode: .moviePlayback, options: [])
+            try? s.setActive(true)
+        }
     }
-    @MainActor static func release() {
-        try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
-        try? AVAudioSession.sharedInstance().setCategory(.ambient)
+    static func release() {
+        queue.async {
+            try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
+            try? AVAudioSession.sharedInstance().setCategory(.ambient)
+        }
     }
 }
 
-/// The YouTube player (one WKWebView). Loads the relay's https embed page; our user script replaces its player
-/// set-up with autoplay + JS control.
+/// b35b: the app's one YouTube web view. Created on the first play, then moved between cards (a card's slot hosts it
+/// while that card plays). Leaving a card stops the video and detaches the view; after ~45 s with no card showing
+/// it, the page is unloaded (memory back) — the next play loads it again.
+@MainActor
+final class YTShared {
+    static let shared = YTShared()
+    private(set) var web: WKWebView?
+    /// The card whose player the web view is (messages go to it).
+    weak var owner: YTPlayerModel?
+    /// The embed page is loaded and its player said "ready" (a new clip is a `loadVideoById`, no page load).
+    private var ready = false
+    private var idle: Task<Void, Never>?
+    /// WebKit's delegate callbacks (a plain object, as in build 22), forwarded here on the main actor.
+    private let delegate = YTDelegate()
+
+    private func make() -> WKWebView {
+        if let web { return web }
+        let cfg = WKWebViewConfiguration()
+        cfg.allowsInlineMediaPlayback = true
+        cfg.allowsPictureInPictureMediaPlayback = true
+        cfg.mediaTypesRequiringUserActionForPlayback = []
+        cfg.preferences.isElementFullscreenEnabled = true   // b25: the player's own fullscreen button works
+        cfg.websiteDataStore = .nonPersistent()
+        cfg.userContentController.add(delegate, name: "i20")
+        cfg.userContentController.addUserScript(WKUserScript(source: YTWebView.script, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        let w = WKWebView(frame: .zero, configuration: cfg)
+        w.isOpaque = false; w.backgroundColor = .black; w.scrollView.isScrollEnabled = false
+        w.scrollView.contentInsetAdjustmentBehavior = .never
+        w.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        w.navigationDelegate = delegate; w.uiDelegate = delegate
+        web = w
+        return w
+    }
+
+    /// The card `model` shows the player in `container`: the one web view moves there and plays the model's clip.
+    func attach(_ model: YTPlayerModel, to container: UIView) {
+        idle?.cancel()
+        let w = make()
+        owner = model
+        if w.superview !== container {
+            w.removeFromSuperview()
+            w.frame = container.bounds
+            container.addSubview(w)
+        }
+        if let id = model.videoId { load(id) }
+    }
+
+    /// The slot in `container` left the screen: only when it still hosts the web view (another card may have taken it).
+    func detach(from container: UIView) {
+        guard let w = web, w.superview === container else { return }
+        js("window.__i24stop && window.__i24stop()")
+        w.removeFromSuperview()
+        owner = nil
+        idle?.cancel()
+        idle = Task { @MainActor [weak self] in
+            // Audio back to ambient only when no card took the player in the meantime.
+            try? await Task.sleep(for: .milliseconds(400))
+            guard let self, !Task.isCancelled, self.web?.superview == nil else { return }
+            AudioSessionForVideo.release()
+            try? await Task.sleep(for: .seconds(45))
+            guard !Task.isCancelled, let w = self.web, w.superview == nil else { return }
+            w.stopLoading()
+            w.loadHTMLString("", baseURL: nil)
+            self.ready = false
+        }
+    }
+
+    func load(_ id: String) {
+        guard let w = web else { return }
+        if ready { js("window.__i24load && window.__i24load('\(id)')") }
+        else { YTWebView.load(w, id) }
+    }
+
+    func js(_ code: String) { web?.evaluateJavaScript(code) { _, _ in } }
+
+    func message(_ s: String) {
+        if s == "ready" { ready = true }
+        owner?.message(s)
+    }
+    func pageChanged() { ready = false }
+}
+
+/// WebKit callbacks for the shared player (navigation limited to our embed page and YouTube's own frames).
+final class YTDelegate: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
+    func userContentController(_ u: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard let s = message.body as? String else { return }
+        Task { @MainActor in YTShared.shared.message(s) }
+    }
+    private static let allowed = ["srv.irqus.com", "i24i.com", "youtube.com", "youtube-nocookie.com", "ytimg.com", "googlevideo.com", "google.com", "gstatic.com", "doubleclick.net", "googleapis.com"]
+    func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        guard let url = a.request.url else { return decisionHandler(.cancel) }
+        let host = url.host ?? ""
+        if url.scheme == "about" || url.scheme == "data" { return decisionHandler(.allow) }
+        let ok = Self.allowed.contains { host == $0 || host.hasSuffix("." + $0) }
+        let main = a.targetFrame?.isMainFrame ?? true
+        // Our embed page is the only top document; the player's own frames load inside it. b35 (owner: no outside
+        // links): a tap that would leave the player (YouTube logo, title) does nothing — the app is never left.
+        if main && host != "i24i.com" && host != "srv.irqus.com" { return decisionHandler(.cancel) }
+        if main { Task { @MainActor in YTShared.shared.pageChanged() } }   // a new embed page reports ready again
+        decisionHandler(ok ? .allow : .cancel)
+    }
+    func webView(_ w: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        return nil   // b35: no new windows, no hand-off to YouTube / Safari
+    }
+    func webView(_ w: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        if (error as NSError).code == NSURLErrorCancelled { return }
+        Task { @MainActor in YTShared.shared.message("error:net") }
+    }
+    func webView(_ w: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        if (error as NSError).code == NSURLErrorCancelled { return }
+        Task { @MainActor in YTShared.shared.message("error:net") }
+    }
+    func webViewWebContentProcessDidTerminate(_ w: WKWebView) {
+        // The web content process was killed (memory): the page is gone; the next play loads it again.
+        Task { @MainActor in YTShared.shared.pageChanged(); YTShared.shared.message("error:net") }
+    }
+}
+
+/// The slot's host for the shared YouTube web view (a plain container; the web view moves in and out).
 struct YTWebView: UIViewRepresentable {
     let model: YTPlayerModel
 
@@ -144,9 +265,9 @@ struct YTWebView: UIViewRepresentable {
         c?.queryItems = [URLQueryItem(name: "v", value: id)]
         return c?.url
     }
-    static func load(_ w: WKWebView, _ id: String) { if let u = url(id) { w.load(URLRequest(url: u)) } }
+    @MainActor static func load(_ w: WKWebView, _ id: String) { if let u = url(id) { w.load(URLRequest(url: u)) } }
 
-    private static let script = """
+    static let script = """
     (function(){
       function post(m){try{window.webkit.messageHandlers.i20.postMessage(m)}catch(e){}}
       var vid=(new URLSearchParams(location.search)).get('v');
@@ -170,61 +291,16 @@ struct YTWebView: UIViewRepresentable {
     })();
     """
 
-    func makeCoordinator() -> Coordinator { Coordinator(model: model) }
-    func makeUIView(context: Context) -> WKWebView {
-        let cfg = WKWebViewConfiguration()
-        cfg.allowsInlineMediaPlayback = true
-        cfg.allowsPictureInPictureMediaPlayback = true
-        cfg.mediaTypesRequiringUserActionForPlayback = []
-        cfg.preferences.isElementFullscreenEnabled = true   // b25: the player's own fullscreen button works
-        cfg.websiteDataStore = .nonPersistent()
-        cfg.userContentController.add(context.coordinator, name: "i20")
-        cfg.userContentController.addUserScript(WKUserScript(source: Self.script, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
-        let w = WKWebView(frame: .zero, configuration: cfg)
-        w.isOpaque = false; w.backgroundColor = .black; w.scrollView.isScrollEnabled = false
-        w.scrollView.contentInsetAdjustmentBehavior = .never
-        w.navigationDelegate = context.coordinator; w.uiDelegate = context.coordinator
-        model.web = w
-        if let id = model.videoId { Self.load(w, id) }
-        return w
+    func makeUIView(context: Context) -> UIView {
+        let v = UIView(frame: .zero)
+        v.backgroundColor = .black
+        v.clipsToBounds = true
+        YTShared.shared.attach(model, to: v)
+        return v
     }
-    func updateUIView(_ uiView: WKWebView, context: Context) {}
-    static func dismantleUIView(_ uiView: WKWebView, coordinator: Coordinator) {
-        uiView.evaluateJavaScript("window.__i24stop && window.__i24stop()") { _, _ in }
-        uiView.configuration.userContentController.removeScriptMessageHandler(forName: "i20")
-        uiView.configuration.userContentController.removeAllUserScripts()
-        uiView.stopLoading()
-        uiView.loadHTMLString("", baseURL: nil)
-        Task { @MainActor in AudioSessionForVideo.release() }
-    }
-
-    final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
-        let model: YTPlayerModel
-        init(model: YTPlayerModel) { self.model = model }
-        func userContentController(_ u: WKUserContentController, didReceive message: WKScriptMessage) {
-            guard let s = message.body as? String else { return }
-            Task { @MainActor in self.model.message(s) }
-        }
-        private static let allowed = ["srv.irqus.com", "i24i.com", "youtube.com", "youtube-nocookie.com", "ytimg.com", "googlevideo.com", "google.com", "gstatic.com", "doubleclick.net", "googleapis.com"]
-        func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-            guard let url = a.request.url else { return decisionHandler(.cancel) }
-            let host = url.host ?? ""
-            if url.scheme == "about" || url.scheme == "data" { return decisionHandler(.allow) }
-            let ok = Self.allowed.contains { host == $0 || host.hasSuffix("." + $0) }
-            let main = a.targetFrame?.isMainFrame ?? true
-            // Our embed page is the only top document; the player's own frames load inside it. b35 (owner: no outside
-            // links): a tap that would leave the player (YouTube logo, title) does nothing — the app is never left.
-            if main && host != "i24i.com" && host != "srv.irqus.com" { return decisionHandler(.cancel) }
-            decisionHandler(ok ? .allow : .cancel)
-        }
-        func webView(_ w: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-            return nil   // b35: no new windows, no hand-off to YouTube / Safari
-        }
-        func webView(_ w: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { Task { @MainActor in self.model.message("error:net") } }
-        func webView(_ w: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-            if (error as NSError).code == NSURLErrorCancelled { return }
-            Task { @MainActor in self.model.message("error:net") }
-        }
+    func updateUIView(_ uiView: UIView, context: Context) {}
+    static func dismantleUIView(_ uiView: UIView, coordinator: Void) {
+        MainActor.assumeIsolated { YTShared.shared.detach(from: uiView) }
     }
 }
 
@@ -300,8 +376,176 @@ struct VideoSlot: View {
 
 }
 
-/// A card of videos: the slot on top (one player), the current title (always two lines tall), then every video in
-/// a fixed order with the current one marked — tapping a row plays it in the same player; nothing moves.
+/// b35b (owner: "repetition"): one list rule for every video surface (game, team, league / Home).
+///  • only clips that play inside the app: the relay's `embeddable` flag (false = gone), minus any this phone saw
+///    refuse, minus any YouTube's public oEmbed check says can't be embedded (see `EmbedCheck`);
+///  • one copy per clip: the same id, the same title once folded (case, accents, punctuation, "| Full Game
+///    Highlights", dates), or a near-identical title;
+///  • one recap per game: a game's list keeps one "full game highlights" style recap (the league's and the club's
+///    uploads of the same game are the same thing); a team's list keeps one per ~12 h (the league's and the club's uploads land within hours; back-to-back games are ~24 h apart);
+///  • relevance: a game's list only clips naming one of its two teams (title or channel); a team's list only clips
+///    naming the team. A title in a non-Latin script (Arabic) can't be checked and is kept.
+@MainActor
+enum VideoCuration {
+    enum Scope {
+        case game(home: String?, away: String?)
+        case team(String)
+        case league
+    }
+
+    static func curate(_ raw: [MediaVideo], scope: Scope, media: MediaStore, cap: Int) -> [MediaVideo] {
+        var out: [MediaVideo] = []
+        var ids = Set<String>()
+        var keys: [Set<String>] = []
+        var recapAt: [Date?] = []
+        let isGame: Bool = { if case .game = scope { return true }; return false }()
+        let isTeam: Bool = { if case .team = scope { return true }; return false }()
+        for v in raw {
+            guard out.count < cap else { break }
+            guard !v.title.isEmpty, v.embed, !media.noEmbed.contains(v.id), !media.blocked.contains(v.id),
+                  ids.insert(v.id).inserted else { continue }
+            switch scope {
+            case .game(let h, let a):
+                let names = [h, a].compactMap { $0 }.filter { !$0.isEmpty }
+                if !names.isEmpty, !names.contains(where: { mentions($0, v) }) { continue }
+            case .team(let n):
+                if !mentions(n, v) { continue }
+            case .league: break
+            }
+            let k = key(v.title)
+            if !k.isEmpty, keys.contains(where: { similar($0, k) }) { continue }
+            if isRecap(v.title) {
+                if isGame, recapAt.count > 0 { continue }
+                if isTeam, let d = v.published,
+                   recapAt.contains(where: { r in r.map { abs($0.timeIntervalSince(d)) < 12 * 3600 } ?? false }) { continue }
+                recapAt.append(v.published)
+            }
+            keys.append(k)
+            out.append(v)
+        }
+        return out
+    }
+
+    // MARK: relevance
+    private static let generic: Set<String> = ["united", "city", "real", "club", "sporting", "athletic", "atletico",
+        "football", "olympique", "racing", "deportivo", "union", "town", "rovers", "county", "wanderers", "albion",
+        "inter", "manchester", "madrid", "milan", "sport", "sports", "team", "the"]
+    private static func fold(_ s: String) -> String {
+        s.folding(options: [.diacriticInsensitive, .caseInsensitive, .widthInsensitive], locale: nil)
+    }
+    private static func hasLatin(_ s: String) -> Bool {
+        s.unicodeScalars.contains { $0.isASCII && CharacterSet.letters.contains($0) }
+    }
+    /// The clip names the team: its full name, or its last word ("Pacers", "Biskra") when that word is distinctive,
+    /// in the title or as the uploading channel (a club's own channel).
+    static func mentions(_ team: String, _ v: MediaVideo) -> Bool {
+        let n = fold(team).trimmingCharacters(in: .whitespaces)
+        guard !n.isEmpty else { return true }
+        let t = fold(v.title), c = fold(v.channel ?? "")
+        if !hasLatin(v.title) { return true }
+        if t.contains(n) || (!c.isEmpty && (c.contains(n) || n.contains(c) && c.count >= 5)) { return true }
+        for nick in nicknames(n) {
+            let re = "\\b" + NSRegularExpression.escapedPattern(for: nick) + "\\b"
+            if t.range(of: re, options: .regularExpression) != nil || c.range(of: re, options: .regularExpression) != nil { return true }
+        }
+        return false
+    }
+    /// Short names titles use: the last word when distinctive ("Pacers", "Biskra"), else the name without its generic
+    /// words ("Newcastle", "West Ham"), plus the handful of well-known forms no rule finds ("Man Utd", "PSG").
+    private static func nicknames(_ n: String) -> [String] {
+        var out = aliases[n] ?? []
+        let words = n.split(whereSeparator: { $0 == " " }).map(String.init)
+        if let last = words.last, last.count >= 4, !generic.contains(last) { out.append(last) }
+        else {
+            let core = words.filter { !generic.contains($0) && $0.count > 2 && $0 != "fc" && $0 != "afc" }.joined(separator: " ")
+            if core.count >= 4 { out.append(core) }
+        }
+        return out
+    }
+    private static let aliases: [String: [String]] = [
+        "manchester united": ["man utd", "man united"], "manchester city": ["man city"],
+        "tottenham hotspur": ["spurs", "tottenham"], "paris saint-germain": ["psg", "paris sg"],
+        "wolverhampton wanderers": ["wolves"], "brighton & hove albion": ["brighton"],
+        "bayern munich": ["bayern"], "borussia dortmund": ["dortmund", "bvb"],
+        "atletico madrid": ["atletico", "atleti"], "internazionale": ["inter"], "inter milan": ["inter"],
+        "ac milan": ["milan"], "barcelona": ["barca"], "philadelphia 76ers": ["sixers"],
+        "cleveland cavaliers": ["cavs"], "portland trail blazers": ["blazers"], "minnesota timberwolves": ["wolves"],
+    ]
+
+    // MARK: duplicates
+    private static let stop: Set<String> = ["highlights", "highlight", "full", "game", "match", "official", "extended",
+        "video", "hd", "4k", "the", "vs", "v", "at", "and", "of", "in", "a", "|", "resumen", "resume", "ملخص",
+        "january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december",
+        "jan", "feb", "mar", "apr", "jun", "jul", "aug", "sep", "sept", "oct", "nov", "dec"]
+    private static var keyMemo: [String: Set<String>] = [:]
+    /// The title's meaningful words (folded, no punctuation / filler / dates / years).
+    static func key(_ title: String) -> Set<String> {
+        if let k = keyMemo[title] { return k }
+        let f = fold(title)
+        let words = f.components(separatedBy: CharacterSet.alphanumerics.inverted).filter { w in
+            guard !w.isEmpty, !stop.contains(w) else { return false }
+            if let n = Int(w), n >= 1900, n <= 2100 { return false }   // years
+            return true
+        }
+        let k = Set(words)
+        if keyMemo.count > 600 { keyMemo.removeAll() }
+        keyMemo[title] = k
+        return k
+    }
+    private static func similar(_ a: Set<String>, _ b: Set<String>) -> Bool {
+        if a == b { return true }
+        let small = min(a.count, b.count)
+        guard small >= 3 else { return false }
+        // Nearly the same words (a title carried over with a different suffix / punctuation / channel tag).
+        return Double(a.intersection(b).count) / Double(a.union(b).count) >= 0.8
+    }
+    private static let recapWords = ["highlights", "highlight", "resumen", "resume", "melhores momentos", "sintesi",
+                                     "zusammenfassung", "ملخص", "extended"]
+    /// A whole-game recap (as opposed to one player's or one moment's clip).
+    static func isRecap(_ title: String) -> Bool {
+        let t = fold(title)
+        guard recapWords.contains(where: { t.contains($0) }) else { return false }
+        if t.contains("full game") || t.contains("game highlights") || t.contains("match highlights") || t.contains("ملخص") { return true }
+        // One player's clip ("Kevin Durant (15 points) Highlights vs. Lakers") is not the game's recap.
+        if t.range(of: "\\(\\d+|\\b(points|pts|rebounds|assists|saves)\\b", options: .regularExpression) != nil { return false }
+        if t.range(of: "\\b(vs?|at|contre|contra)\\b\\.?", options: .regularExpression) != nil { return true }
+        return t.range(of: "\\d+\\s*[-–:]\\s*\\d+", options: .regularExpression) != nil
+    }
+}
+
+/// b35b: clips the relay hasn't marked embeddable yet are asked once (per session) through YouTube's public oEmbed
+/// endpoint — a 401 / 403 means the channel turned embedding off (it would only play on YouTube), a 404 that it is
+/// gone — and leave every list before anyone taps them. Background, a few at a time, no main-thread work.
+@MainActor
+enum EmbedCheck {
+    private static var asked = Set<String>()
+    static func check(_ list: [MediaVideo]) {
+        let todo = list.prefix(10).filter { !$0.embedChecked && asked.insert($0.id).inserted }.map(\.id)
+        guard !todo.isEmpty else { return }
+        Task.detached(priority: .utility) {
+            await withTaskGroup(of: (String, Int).self) { g in
+                for id in todo {
+                    g.addTask {
+                        var c = URLComponents(string: "https://www.youtube.com/oembed")
+                        c?.queryItems = [URLQueryItem(name: "url", value: "https://www.youtube.com/watch?v=" + id), URLQueryItem(name: "format", value: "json")]
+                        guard let u = c?.url else { return (id, 0) }
+                        var r = URLRequest(url: u); r.timeoutInterval = 6
+                        let code = ((try? await URLSession.shared.data(for: r))?.1 as? HTTPURLResponse)?.statusCode ?? 0
+                        return (id, code)
+                    }
+                }
+                for await r in g {
+                    let id = r.0, code = r.1
+                    if code == 401 || code == 403 || code == 404 { await MainActor.run { MediaStore.shared.markNoEmbed(id) } }
+                }
+            }
+        }
+    }
+}
+
+/// A card of videos: the slot on top (one player) with the playing clip's title, then the OTHER clips (b35b: the
+/// clip in the slot is never repeated as a row) — tapping a row plays it in the same player and the clip that was
+/// playing goes back to its place in the list.
 struct VideoListCard: View {
     let title: String
     /// QA `-playseq`: Home's highlights card never takes part (it sits behind game / team pages).
@@ -313,10 +557,10 @@ struct VideoListCard: View {
     @State private var media = MediaStore.shared
     /// b35 (owner: "plays only on YouTube" breaks the no-outside-links rule): only videos that play inside the app are
     /// listed — the relay's embeddable flag, minus any this phone saw refuse; the rest never show.
-    private var videos: [MediaVideo] { VideoListCard.playable(input, media) }
     static func playable(_ list: [MediaVideo], _ media: MediaStore) -> [MediaVideo] {
         list.filter { $0.embed && !media.noEmbed.contains($0.id) }
     }
+    /// Already curated by the surface (`VideoCuration`).
     private let input: [MediaVideo]
     /// b35 (owner: a black tile with only a play button): the card shows once its first video's picture is decoded;
     /// until then nothing (or, on a Videos tab, a skeleton of the card).
@@ -329,14 +573,10 @@ struct VideoListCard: View {
     /// Build 25: the embed of `failed` refused — play the next video of this card that can play here, in the same
     /// tile; when there is none the player is torn down (b35: no YouTube hand-off).
     /// Build 26: at most 2 automatic swaps per card; a network that YouTube refuses for every video (a data-centre
-    /// VPN gets its bot wall = error 150 everywhere) stops on the labelled choice instead of failing down the list.
+    /// VPN gets its bot wall = error 150 everywhere) stops instead of failing down the list.
     @State private var swaps = 0
-    private func swap(from failed: MediaVideo) {
+    private func swap(from failed: MediaVideo, in videos: [MediaVideo]) {
         swaps += 1
-        // Build 26 (owner: "before Build 25 these videos played in the app"): Build 24 opened YouTube's own mobile
-        // page in the in-app sheet the moment an embed refused, so the clip still played inside the app. Build 25
-        // stopped on a "plays only on YouTube" overlay instead — the regression. With no playable copy left, the
-        // in-app sheet opens again (the overlay stays under it as the way back in).
         guard swaps <= 2, let next = videos.first(where: { $0.id != failed.id }) else {
             // Nothing else plays here: the player is torn down and the card shows its list (or leaves, when empty).
             model.release(); current = nil; return
@@ -346,8 +586,9 @@ struct VideoListCard: View {
     }
 
     var body: some View {
+        let videos = Self.playable(input, media)
         if let cur = current.flatMap({ c in videos.first { $0.id == c.id } }) ?? videos.first {
-            if thumbReady || Self.thumbCached(cur) { card(cur) }
+            if thumbReady || Self.thumbCached(cur) { card(cur, videos) }
             else {
                 Group { if skeleton { SkeletonCard(lines: 3) } else { Color.clear.frame(height: 0) } }
                     .task(id: cur.id) {
@@ -365,10 +606,11 @@ struct VideoListCard: View {
         return VideoThumbs.urls(v.thumb, points: VideoThumbs.slotPoints).contains { ImageCache.shared.cached($0, maxPixel: px) != nil }
     }
 
-    @ViewBuilder private func card(_ cur: MediaVideo) -> some View {
+    @ViewBuilder private func card(_ cur: MediaVideo, _ videos: [MediaVideo]) -> some View {
+        let rest = videos.filter { $0.id != cur.id }
         VStack(alignment: .leading, spacing: 10.5) {
             V2CardHeader(symbol: "play.rectangle.fill", tint: DS.coral, title: title)
-            VideoSlot(video: cur, model: model, onPlay: { model.play(cur.id) }, onFail: { _ in swap(from: cur) })
+            VideoSlot(video: cur, model: model, onPlay: { model.play(cur.id) }, onFail: { _ in swap(from: cur, in: videos) })
             if swapped {
                 Text(L.s("That clip only plays on YouTube, so another clip is playing here"))
                     .font(.rounded(12, .medium)).foregroundStyle(Theme.secondary).lineLimit(2)
@@ -381,40 +623,22 @@ struct VideoListCard: View {
             Text(cur.title).font(.rounded(15, .semibold)).foregroundStyle(DS.pearl)
                 .lineLimit(2, reservesSpace: true)
                 .animation(nil, value: cur.id)
-            if videos.count > 1 {
-                ForEach(videos) { v in
-                    let on = v.id == cur.id
-                    Button {
-                        guard !on else { return }
-                        Haptics.select()
-                        current = v; swapped = false; swaps = 0
-                        model.play(v.id)
-                    } label: {
-                        HStack(spacing: 9) {
-                            CachedImage(urls: VideoThumbs.urls(v.thumb, points: 86.5), contentMode: .fill,
-                                        maxPixel: VideoThumbs.px(86.5)) { Rectangle().fill(Color.white.opacity(0.06)) }
-                                .frame(width: 86.5, height: 48.5).clipShape(RoundedRectangle(cornerRadius: 7.5, style: .continuous))
-                                .overlay(RoundedRectangle(cornerRadius: 7.5, style: .continuous).strokeBorder(on ? DS.coral : .clear, lineWidth: 2))
-                                .overlay(Image(systemName: on ? "waveform" : "play.fill").font(.system(size: 12.0, weight: .bold)).foregroundStyle(.white))
-                            VStack(alignment: .leading, spacing: 2) {
-                                if on { Text(L.s("Now playing")).font(.rounded(11.5, .heavy)).foregroundStyle(DS.coral) }
-                                Text(v.title).font(.rounded(14, .medium)).foregroundStyle(DS.pearl).lineLimit(2).multilineTextAlignment(.leading)
-                            }
-                            Spacer(minLength: 0)
-                        }
-                        .frame(height: 52)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(PressableRowStyle())
-                    .accessibilityAddTraits(on ? .isSelected : [])
-                }
+            ForEach(rest) { v in
+                Button {
+                    Haptics.select()
+                    var t = Transaction(); t.disablesAnimations = true   // rows swap in place, no list animation
+                    withTransaction(t) { current = v; swapped = false; swaps = 0 }
+                    model.play(v.id)
+                } label: { VideoRow(video: v) }
+                .buttonStyle(PressableRowStyle())
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()
         .onDisappear { model.release() }
-        .onChange(of: input.prefix(6).map(\.id), initial: true) { _, _ in
-            VideoThumbs.warm(input.prefix(6).map(\.thumb), slotFirst: current == nil)
+        .onChange(of: videos.prefix(6).map(\.id), initial: true) { _, _ in
+            VideoThumbs.warm(videos.prefix(6).map(\.thumb), slotFirst: current == nil)
+            EmbedCheck.check(videos)
         }
         #if DEBUG
         // QA (`-playseq YES`): the first card on screen plays its first three videos in a row, 10 s apart.
@@ -428,6 +652,25 @@ struct VideoListCard: View {
             }
         }
         #endif
+    }
+}
+
+/// One list row (its own small view: a row only redraws when its own clip changes).
+struct VideoRow: View {
+    let video: MediaVideo
+    var body: some View {
+        HStack(spacing: 9) {
+            CachedImage(urls: VideoThumbs.urls(video.thumb, points: 86.5), contentMode: .fill,
+                        maxPixel: VideoThumbs.px(86.5)) { Rectangle().fill(Color.white.opacity(0.06)) }
+                .frame(width: 86.5, height: 48.5).clipShape(RoundedRectangle(cornerRadius: 7.5, style: .continuous))
+                .overlay(Image(systemName: "play.fill").font(.system(size: 12.0, weight: .bold)).foregroundStyle(.white))
+            Text(video.title).font(.rounded(14, .medium)).foregroundStyle(DS.pearl).lineLimit(2).multilineTextAlignment(.leading)
+            Spacer(minLength: 0)
+        }
+        .frame(height: 52)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(L.f("Play %@", video.title))
     }
 }
 
@@ -455,11 +698,17 @@ struct YouTubeEmbed: View {
 /// fallback. A list row (86 pt) gets a ~6 KB 320 px picture instead of the 480 × 360 hqdefault (~20–40 KB, letterboxed).
 enum VideoThumbs {
     nonisolated static let buckets = [160, 240, 320, 480, 640]
+    /// b35b: read once (they were looked up through every connected scene on each row's every redraw).
+    @MainActor private static var screenW: CGFloat?
+    @MainActor private static var screenScale: CGFloat?
     @MainActor static var slotPoints: CGFloat {
-        let w = (UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.screen.bounds.width }.first ?? 402)
-        return max(200, w - 32)
+        if screenW == nil { screenW = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.screen.bounds.width }.first }
+        return max(200, (screenW ?? 402) - 32)
     }
-    @MainActor static var scale: CGFloat { UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.screen.scale }.first ?? 3 }
+    @MainActor static var scale: CGFloat {
+        if screenScale == nil { screenScale = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.screen.scale }.first }
+        return screenScale ?? 3
+    }
     @MainActor static func px(_ points: CGFloat) -> Int {
         let want = Int((points * scale).rounded(.up))
         return buckets.first { $0 >= want } ?? 640
