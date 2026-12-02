@@ -393,7 +393,26 @@ enum VideoCuration {
         case league
     }
 
+    /// Results by input (clip ids + titles, scope, cap, and the phone's refused-clip sets): view bodies ask for the
+    /// same list on every redraw (a team page's tab bar during a scroll), so the matching runs once per change.
+    private static var memo: [Int: [MediaVideo]] = [:]
     static func curate(_ raw: [MediaVideo], scope: Scope, media: MediaStore, cap: Int) -> [MediaVideo] {
+        var h = Hasher()
+        for v in raw { h.combine(v.id); h.combine(v.title); h.combine(v.embed) }
+        switch scope {
+        case .game(let a, let b): h.combine(0); h.combine(a); h.combine(b)
+        case .team(let n): h.combine(1); h.combine(n)
+        case .league: h.combine(2)
+        }
+        h.combine(cap); h.combine(media.noEmbed.count); h.combine(media.blocked.count)
+        let mk = h.finalize()
+        if let hit = memo[mk] { return hit }
+        let out = curateCore(raw, scope: scope, media: media, cap: cap)
+        if memo.count > 64 { memo.removeAll() }
+        memo[mk] = out
+        return out
+    }
+    private static func curateCore(_ raw: [MediaVideo], scope: Scope, media: MediaStore, cap: Int) -> [MediaVideo] {
         var out: [MediaVideo] = []
         var ids = Set<String>()
         var keys: [Set<String>] = []
