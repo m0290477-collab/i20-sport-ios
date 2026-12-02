@@ -189,7 +189,7 @@ extension L {
         "No teams found": "لا توجد فرق",
         "Star the leagues and teams you follow. Drag to set the order on Home. Tap any row to see its teams.": "ضع نجمة على الدوريات والفرق التي تتابعها. اسحب لترتيبها في الرئيسية. اضغط أي صف لرؤية فرقه.",
         "Welcome to": "أهلاً بك في",
-        "Fast, simple scores for the teams and leagues you love. No news. No noise.": "نتائج سريعة وبسيطة للفرق والدوريات التي تحبها. بلا أخبار. بلا ضجيج.",
+        "Fast scores, news and highlights for the teams and leagues you love.": "نتائج سريعة وأخبار وملخصات للفرق والدوريات التي تحبها.",
         "Real-time scores": "نتائج لحظية",
         "Live clock, scorers and stats in seconds.": "الوقت المباشر والهدافون والإحصائيات خلال ثوانٍ.",
         "Your games on the Lock Screen and Dynamic Island.": "مبارياتك على شاشة القفل والجزيرة التفاعلية.",

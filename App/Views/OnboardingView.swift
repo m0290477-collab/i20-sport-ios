@@ -112,7 +112,7 @@ struct OnboardingView: View {
                     }
                     .padding(.bottom, 16.5)
 
-                    Text(L.s("Fast, simple scores for the teams and leagues you love. No news. No noise."))
+                    Text(L.s("Fast scores, news and highlights for the teams and leagues you love."))
                         .font(.rounded(19, .semibold)).foregroundStyle(.white.opacity(0.72))
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.bottom, 19.5)
