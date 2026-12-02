@@ -4,108 +4,110 @@ import SwiftUI
 
 struct LeagueLeadersCard: View {
     let leagueKey: String
+    @State private var tried = false
+    @State private var showAssists = false
     private var centre: LeagueCentre? { CentreStore.shared.league(leagueKey) }
 
-    // Build 10 (approved G2): top scorers and top assists, each with the leader in a big photo and the next four
-    // below; every photo/name opens the player, every crest the team.
+    // b35 (owner: heavy, and "why last? should be first"): one compact card at the top of the league's Today tab —
+    // goals / assists behind a small toggle, the top 5 as identical rows (no big #1 hero). While the first load runs
+    // the card keeps its final height (placeholder rows), so the games below never jump when it fills in.
     var body: some View {
-        VStack(spacing: 12.5) {
+        Group {
             if let c = centre, !(c.scorers.isEmpty && c.assists.isEmpty) {
-                if !c.scorers.isEmpty { LeadersList(title: L.s("Top scorers"), symbol: "soccerball", unit: L.s("goals"), list: c.scorers, leagueKey: leagueKey) }
-                if !c.assists.isEmpty { LeadersList(title: L.s("Top assists"), symbol: "arrow.turn.up.right", unit: L.s("assists"), list: c.assists, leagueKey: leagueKey) }
+                LeadersCompactCard(leagueKey: leagueKey, scorers: c.scorers, assists: c.assists, showAssists: $showAssists)
+                    .padding(.bottom, 12.5)
+            } else if !tried {
+                LeadersPlaceholder().padding(.bottom, 12.5)
             } else {
-                // Keeps the stack non-empty so .task below actually runs.
+                // Keeps the view non-empty so .task below actually runs.
                 Color.clear.frame(height: 1).accessibilityHidden(true)
             }
         }
-        .task { await CentreStore.shared.loadLeague(leagueKey) }
+        .task { await CentreStore.shared.loadLeague(leagueKey); tried = true }
     }
 }
 
-private struct LeadersList: View {
-    let title: String
-    let symbol: String
-    let unit: String
-    let list: [CentrePlayer]
+/// Fixed row height shared by the real rows and the placeholder (same card height before and after the load).
+private enum LeadersMetrics {
+    static let row: CGFloat = 40
+    static let avatar: CGFloat = 28
+    static let rows = 5
+}
+
+private struct LeadersCompactCard: View {
     let leagueKey: String
-    @Environment(Router.self) private var router
+    let scorers: [CentrePlayer]
+    let assists: [CentrePlayer]
+    @Binding var showAssists: Bool
     @Environment(DataStore.self) private var store
 
+    private var assistsOn: Bool { scorers.isEmpty || (showAssists && !assists.isEmpty) }
+    private var list: [CentrePlayer] { assistsOn ? assists : scorers }
+
     var body: some View {
-        let league = LeagueCatalog.league(leagueKey)?.name(L.language)
-        VStack(alignment: .leading, spacing: 9) {
-            V2CardHeader(symbol: symbol, tint: Theme.brand, title: title, trailing: league)
-            if let first = list.first {
-                Button { open(first) } label: {
-                    HStack(spacing: 12.5) {
-                        ZStack(alignment: .bottomTrailing) {
-                            PPFace(urls: CentrePhoto.url(first.id).map { [$0] } ?? [], name: first.name, size: 86.5, ring: Theme.gold)
-                            // Build 27 (owner IMG_9076): the fixtures' own crest (ESPN) first, FotMob's second, nothing at all
-                            // when neither loads (no empty dark dot).
-                            let fc = crestURLs(first)
-                            if !fc.isEmpty {
-                                CachedImage(urls: fc, maxPixel: 96) { Color.clear }
-                                    .frame(width: 21.5, height: 21.5)
-                                    .padding(3.5)
-                                    // the dark disc only behind a crest we know exists (the league's own crest list)
-                                    .background(Circle().fill(Color.black.opacity(hasESPN(first) ? 0.75 : 0)))
-                            }
-                        }
-                        VStack(alignment: .leading, spacing: 3.0) {
-                            Text("#1").font(.rounded(14, .heavy)).foregroundStyle(Theme.gold)
-                            Text(first.name).font(.rounded(22, .heavy)).lineLimit(2).minimumScaleFactor(0.7)
-                            Text(first.team ?? "").font(.rounded(14, .semibold)).foregroundStyle(Theme.secondary).lineLimit(1)
-                        }
-                        Spacer(minLength: 4)
-                        VStack(alignment: .trailing, spacing: 0) {
-                            Text("\(Int(first.value))").font(.num(44, .heavy)).monospacedDigit()
-                            Text(unit).font(.rounded(13, .bold)).foregroundStyle(Theme.secondary)
-                            if let m = first.matches { Text(L.f("in %d games", m)).font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary) }
-                        }
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(PressableRowStyle())
-            }
-            ForEach(Array(list.dropFirst().prefix(4).enumerated()), id: \.element.id) { i, p in
-                Button { open(p) } label: {
-                    HStack(spacing: 9) {
-                        Text("\(rank(of: p, at: i + 1))").font(.rounded(15, .heavy)).foregroundStyle(Theme.secondary).frame(width: 19.5)
-                        PPFace(urls: CentrePhoto.url(p.id).map { [$0] } ?? [], name: p.name, size: 41.5)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(p.name).font(.rounded(16, .bold)).lineLimit(1)
-                            HStack(spacing: 4.5) {
-                                let pc = crestURLs(p)
-                                if !pc.isEmpty { CachedImage(urls: pc, maxPixel: 96) { Color.clear }.frame(width: 14.5, height: 14.5) }
-                                Text(p.team ?? "").font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary).lineLimit(1)
-                            }
-                        }
-                        Spacer()
-                        VStack(alignment: .trailing, spacing: 0) {
-                            Text("\(Int(p.value))").font(.num(22, .heavy)).monospacedDigit()
-                            if let m = p.matches { Text(L.f("in %d games", m)).font(.rounded(11, .semibold)).foregroundStyle(Theme.tertiary) }
-                        }
-                    }
-                    .padding(.vertical, 3.5).contentShape(Rectangle())
-                }
-                .buttonStyle(PressableRowStyle())
-            }
+        VStack(alignment: .leading, spacing: 7.5) {
+            header
+            if !scorers.isEmpty && !assists.isEmpty { toggle }
+            rows
         }
         .card()
         .task { if store.teams[leagueKey] == nil { await store.loadTeams(leagueKey) } }
     }
 
-    /// Build 27: the club's crest from the league's team list (the same ESPN crests the fixtures draw), matched by name,
-    /// then FotMob's crest for the club id the leaders feed gives.
-    private func crestURLs(_ p: CentrePlayer) -> [URL] {
-        var out: [URL] = []
-        if let name = p.team, let t = Self.match(name, store.teams[leagueKey] ?? []), let u = t.logoURL { out += TeamLogo.candidates(u) }
-        if let id = p.teamId, let u = FMCrest.url(id) { out.append(u) }
+    private var header: some View {
+        HStack(spacing: 7.5) {
+            I20Icon(assistsOn ? "arrow.turn.up.right" : "soccerball", size: 12.5, weight: .bold).foregroundStyle(Theme.brand)
+            Text(L.s(assistsOn ? "Top assists" : "Top scorers")).font(.rounded(17, .bold)).lineLimit(1)
+            Spacer(minLength: 6)
+            if let n = LeagueCatalog.league(leagueKey)?.name(L.language) {
+                Text(n).font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary).lineLimit(1).minimumScaleFactor(0.75)
+            }
+        }
+        .frame(height: 22)
+    }
+
+    private var toggle: some View {
+        Picker("", selection: $showAssists) {
+            Text(L.s("Goals")).tag(false)
+            Text(L.s("Assists")).tag(true)
+        }
+        .pickerStyle(.segmented)
+        .controlSize(.small)
+        .labelsHidden()
+    }
+
+    private var rows: some View {
+        let top = Array(list.prefix(LeadersMetrics.rows))
+        let ranks = LeaderRanks.of(top)
+        let teams = store.teams[leagueKey] ?? []
+        return VStack(spacing: 0) {
+            ForEach(Array(top.enumerated()), id: \.element.id) { i, p in
+                LeaderRow(leagueKey: leagueKey, player: p, rank: ranks[i], crests: LeaderCrest.urls(p, teams))
+            }
+        }
+        .transaction { $0.animation = nil }
+    }
+}
+
+/// Competition ranking over the shown list: ties share a rank and the next rank skips (1, 1, 1, 4, 4).
+enum LeaderRanks {
+    static func of(_ list: [CentrePlayer]) -> [Int] {
+        var out: [Int] = []
+        for (i, p) in list.enumerated() {
+            if i > 0, list[i - 1].value == p.value { out.append(out[i - 1]) } else { out.append(i + 1) }
+        }
         return out
     }
-    private func hasESPN(_ p: CentrePlayer) -> Bool {
-        guard let name = p.team, let t = Self.match(name, store.teams[leagueKey] ?? []) else { return false }
-        return t.logoURL != nil
+}
+
+/// Build 27: the club's crest from the league's team list (the same ESPN crests the fixtures draw), matched by name,
+/// then FotMob's crest for the club id the leaders feed gives.
+enum LeaderCrest {
+    static func urls(_ p: CentrePlayer, _ teams: [TeamInfo]) -> [URL] {
+        var out: [URL] = []
+        if let name = p.team, let t = match(name, teams), let u = t.logoURL { out += TeamLogo.candidates(u) }
+        if let id = p.teamId, let u = FMCrest.url(id) { out.append(u) }
+        return out
     }
     static func fold(_ s: String) -> String {
         let f = s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en")).replacingOccurrences(of: "&", with: "and")
@@ -116,15 +118,82 @@ private struct LeadersList: View {
         if let t = teams.first(where: { fold($0.name) == n || fold($0.shortName) == n }) { return t }
         return teams.first { let a = fold($0.name), b = fold($0.shortName); return a.hasPrefix(n + " ") || n.hasPrefix(a + " ") || b.hasPrefix(n + " ") || n.hasPrefix(b + " ") }
     }
+}
 
-    /// Ties share a rank (6, 6, 6 → 3, 3, 3).
-    private func rank(of p: CentrePlayer, at i: Int) -> Int {
-        (list.firstIndex { $0.value == p.value } ?? i) + 1
+/// One compact leader row. Opens the player's page by his source id; a row without one is plain text.
+private struct LeaderRow: View {
+    let leagueKey: String
+    let player: CentrePlayer
+    let rank: Int
+    let crests: [URL]
+    @Environment(Router.self) private var router
+
+    private var hasId: Bool { TeamOverviewCards.isSourceId(player.id) }
+
+    var body: some View {
+        if hasId {
+            Button { open() } label: { content }.buttonStyle(PressableRowStyle())
+        } else {
+            content
+        }
     }
 
-    private func open(_ p: CentrePlayer) {
+    private var content: some View {
+        HStack(spacing: 9) {
+            Text("\(rank)").font(.rounded(13, .bold)).monospacedDigit().foregroundStyle(Theme.secondary).frame(width: 19.5)
+            avatar
+            VStack(alignment: .leading, spacing: 0) {
+                Text(player.name).font(.rounded(15, .semibold)).lineLimit(1)
+                if let t = player.team { Text(t).font(.rounded(13, .regular)).foregroundStyle(Theme.secondary).lineLimit(1) }
+            }
+            Spacer(minLength: 6)
+            VStack(alignment: .trailing, spacing: 0) {
+                Text("\(Int(player.value))").font(.num(17, .bold)).monospacedDigit()
+                if let m = player.matches { Text(L.f("in %d games", m)).font(.rounded(12, .regular)).foregroundStyle(Theme.tertiary).lineLimit(1) }
+            }
+        }
+        .frame(height: LeadersMetrics.row)
+        .contentShape(Rectangle())
+    }
+
+    private var avatar: some View {
+        PPFace(urls: CentrePhoto.url(player.id).map { [$0] } ?? [], name: player.name, size: LeadersMetrics.avatar)
+            .overlay(alignment: .bottomTrailing) {
+                if !crests.isEmpty {
+                    CachedImage(urls: crests, maxPixel: 48) { Color.clear }
+                        .frame(width: 13, height: 13)
+                        .offset(x: 3, y: 3)
+                }
+            }
+    }
+
+    private func open() {
         Haptics.tap()
-        router.push(PlayerRef(leagueKey: leagueKey, athleteId: "fm" + p.id, name: p.name, fmId: p.id))
+        router.push(PlayerRef(leagueKey: leagueKey, athleteId: "fm" + player.id, name: player.name, fmId: player.id))
+    }
+}
+
+/// Same height as the loaded card (header, toggle, five rows) so nothing below moves when it fills in.
+private struct LeadersPlaceholder: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 7.5) {
+            SkeletonBlock(width: 126, height: 16.5).frame(height: 22, alignment: .leading)
+            SkeletonBlock(width: 200, height: 24).frame(maxWidth: .infinity)
+            VStack(spacing: 0) {
+                ForEach(0..<LeadersMetrics.rows, id: \.self) { i in
+                    HStack(spacing: 9) {
+                        SkeletonBlock(width: 12, height: 11).frame(width: 19.5)
+                        Circle().fill(Color.white.opacity(0.08)).frame(width: LeadersMetrics.avatar, height: LeadersMetrics.avatar)
+                        SkeletonBlock(width: i % 2 == 0 ? 120 : 90, height: 11)
+                        Spacer()
+                        SkeletonBlock(width: 18, height: 13)
+                    }
+                    .frame(height: LeadersMetrics.row)
+                }
+            }
+        }
+        .card()
+        .accessibilityHidden(true)
     }
 }
 

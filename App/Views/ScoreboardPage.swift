@@ -101,6 +101,11 @@ struct ScoreboardPage: View {
                             .font(.system(size: TypeScale.snap(12.0), weight: .medium)).foregroundStyle(DS.mist)
                             .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 5.5).padding(.bottom, 7.5)
                     }
+                    // b35 (owner: "why last? should be first"): the compact leaders card opens the Today tab, before the
+                    // games. It holds its final height while loading (no jump of the list below).
+                    if case .league(let k) = kind, day == .today, pickedDay == nil, CentreStore.supports(k) {
+                        LeagueLeadersCard(leagueKey: k).id("leaders")
+                    }
                     if case .league(let k) = kind, store.isOffseason(k) {
                         EmptyCard(title: L.f("%@ Returns Next Season", LeagueCatalog.league(k)?.name(L.language) ?? ""))
                             .frame(maxWidth: .infinity)
@@ -468,7 +473,6 @@ struct ScoreboardPage: View {
                 .id("standings")
                 .padding(.top, 12.5)
         }
-        if CentreStore.supports(k) { LeagueLeadersCard(leagueKey: k).id("leaders").padding(.top, 12.5) }
     }
 
     @ViewBuilder
@@ -499,7 +503,6 @@ struct ScoreboardPage: View {
                 StandingsSection(leagueKey: k, highlight: Set(store.prefs.followedTeams.filter { $0.leagueKey == k }.map(\.teamId)))
                     .id("standings")
             }
-            if CentreStore.supports(k) { LeagueLeadersCard(leagueKey: k).id("leaders") }
         }
         .padding(.top, 12.5)
     }
