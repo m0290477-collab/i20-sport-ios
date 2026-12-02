@@ -462,12 +462,31 @@ struct StatusBarShield: View {
 struct HideOnScrollDown: ViewModifier {
     @Binding var hidden: Bool
     var active: Bool
+    /// b36 (owner recording 22:13, World Cup groups: the page jumped back near the bottom and the day bar flickered
+    /// on and off): hiding the bar makes the scroll view taller, which near the end of the content moves the offset by
+    /// itself — that read as a scroll up, the bar came back, the view shrank, and so on (a layout feedback loop).
+    /// Now only the finger moves the bar: changes count only while the user drags or the list glides, never in the
+    /// last ~140 pt above the bottom (where the resize clamps the offset), and not for 0.45 s after a toggle (the
+    /// bar's own animation resizes the view).
+    private struct Geo: Equatable { var y: CGFloat; var toBottom: CGFloat }
+    @State private var phase: ScrollPhase = .idle
+    @State private var lastToggle = Date.distantPast
     func body(content: Content) -> some View {
-        content.onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { old, new in
-            let d = new - old
-            if !active || new < 40 { if hidden { hidden = false }; return }
-            if d > 7, !hidden { hidden = true } else if d < -5, hidden { hidden = false }
-        }
+        content
+            .onScrollPhaseChange { _, p in phase = p }
+            .onScrollGeometryChange(for: Geo.self) { g in
+                let y = g.contentOffset.y + g.contentInsets.top
+                let maxY = g.contentSize.height + g.contentInsets.top + g.contentInsets.bottom - g.containerSize.height
+                return Geo(y: y.rounded(), toBottom: (maxY - (g.contentOffset.y + g.contentInsets.top)).rounded())
+            } action: { old, new in
+                if !active || new.y < 40 { if hidden { hidden = false }; return }
+                guard phase == .interacting || phase == .decelerating else { return }
+                guard new.toBottom > 140, old.toBottom > 140 else { return }
+                guard Date().timeIntervalSince(lastToggle) > 0.45 else { return }
+                let d = new.y - old.y
+                if d > 7, !hidden { hidden = true; lastToggle = Date() }
+                else if d < -5, hidden { hidden = false; lastToggle = Date() }
+            }
     }
 }
 
