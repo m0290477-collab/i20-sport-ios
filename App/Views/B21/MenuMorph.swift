@@ -229,17 +229,19 @@ struct HomeHighlightsCard: View {
     private static let words = ["highlight", "resumen", "résumé", "resume", "sintesi", "zusammenfassung", "melhores momentos",
                                 "recap", "extended", "all goals", "goals", "ملخص", "أهداف"]
     static func isHighlight(_ t: String) -> Bool { let l = t.lowercased(); return words.contains { l.contains($0) } }
+    /// b35b: newest first, then the shared list rule (playable in the app, one copy per clip — the same title from
+    /// two channels or with a different suffix is one clip); hero + up to 4.
     @MainActor static func merged(_ ls: [String], _ media: MediaStore) -> [MediaVideo] {
-        var seen = Set<String>()
-        return ls.flatMap { media.videos["l|" + $0] ?? [] }
-            .filter { !media.blocked.contains($0.id) && isHighlight($0.title) && seen.insert($0.id).inserted }
+        let all = ls.flatMap { media.videos["l|" + $0] ?? [] }
+            .filter { isHighlight($0.title) }
             .sorted { ($0.published ?? .distantPast) > ($1.published ?? .distantPast) }
+        return VideoCuration.curate(all, scope: .league, media: media, cap: 5)
     }
     var body: some View {
         let ls = Array(leagues.prefix(6))
         let list = Self.merged(ls, media)
         VStack(spacing: 0) {   // b25: a real view, so .task runs even while empty (an empty Group never runs it)
-            if !list.isEmpty { VideoListCard(title: L.s("Highlights"), videos: Array(list.prefix(5)), qaSeq: false).padding(.top, 10.5) }
+            if !list.isEmpty { VideoListCard(title: L.s("Highlights"), videos: list, qaSeq: false).padding(.top, 10.5) }
         }
         .task(id: ls.joined(separator: ",")) {
             while !Task.isCancelled {

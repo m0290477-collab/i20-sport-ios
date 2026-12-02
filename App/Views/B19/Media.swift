@@ -2,6 +2,8 @@ import SwiftUI
 import UIKit
 import WebKit
 import SafariServices
+import AVKit
+import AVFoundation
 
 // MARK: - Build 19 (owner 2026-11-30): official highlight videos + publisher headlines
 //
@@ -16,8 +18,10 @@ struct MediaVideo: Identifiable, Hashable {
     let channel: String?
     let published: Date?
     let thumb: URL?
-    /// Build 24: false when phones reported the channel blocks its embed — plays on the in-app watch page instead.
+    /// Build 24: false when the channel blocks its embed (b35: such a clip is never listed).
     var embed: Bool = true
+    /// b35b: the relay checked it and it embeds (`embeddable: true`); unchecked clips get one oEmbed check on the phone.
+    var embedChecked: Bool = false
     /// Build 26: the relay sends this copy in place of the official clip, which can't play in the app.
     var fallback: Bool = false
 }
@@ -128,8 +132,11 @@ final class MediaStore {
             fetched[k] = Date()
             let v = j["videos"].array.compactMap { (x: J) -> MediaVideo? in
                 guard let id = x["videoId"].string, let t = x["title"].string else { return nil }
+                // b35b: the relay's field is `embeddable` (true / false / absent = not checked yet); `embed` was never
+                // sent, so b35's filter let every clip through.
+                let e = x["embeddable"].bool ?? x["embed"].bool
                 return MediaVideo(id: id, title: t, channel: x["channel"].string, published: Self.date(x["published"].string), thumb: x["thumb"].url,
-                                  embed: x["embed"].bool != false, fallback: x["fallback"].bool == true)
+                                  embed: e != false, embedChecked: e == true, fallback: x["fallback"].bool == true)
             }
             if videos[key] != v { videos[key] = v }
             if !answered.contains(k) { answered.insert(k) }
@@ -177,9 +184,8 @@ struct GameHighlightsCard: View {
     var inTab: Bool = false
     @State private var media = MediaStore.shared
     var body: some View {
-        let key = MediaStore.gameKey(game)
-        // b35: only clips that play in the app and carry a title.
-        let list = VideoListCard.playable((media.videos[key] ?? []).filter { !media.blocked.contains($0.id) && !$0.title.isEmpty }, media)
+        // b35b: one curated list (playable in the app, one copy per clip, one recap, naming one of the two teams).
+        let list = Self.list(game, media)
         Group {
             if !list.isEmpty { VideoListCard(title: L.s("Highlights"), videos: list) }
             // Build 24 (owner IMG_9044): no big empty "coming soon" card while the game is live — highlights show
@@ -200,32 +206,47 @@ struct GameHighlightsCard: View {
 }
 
 /// nba-gaps: the summary's own highlight clips (parsed into GameDetail.videos all along, with zero
-/// readers). They fill the highlights slot only when the relay found no YouTube upload for the game;
-/// a tap opens the clip itself in the in-app browser, which plays it natively.
+/// readers). They fill the highlights slot only when the relay found no YouTube upload that plays in the app.
+/// b35b (owner: no outside links, no freezing): only clips with a video file, played by the system's own player
+/// inside the app (no web page); the same clip under two titles is listed once.
 struct ESPNClipsCard: View {
     let game: Game
     let clips: [VideoClip]
     @State private var media = MediaStore.shared
 
+    static func playable(_ clips: [VideoClip]) -> [VideoClip] {
+        var ids = Set<String>(), keys: [Set<String>] = [], out: [VideoClip] = []
+        for c in clips where c.mp4?.scheme == "https" && !c.title.isEmpty {
+            guard ids.insert(c.id).inserted, ids.insert(c.mp4!.absoluteString).inserted else { continue }
+            let k = VideoCuration.key(c.title)
+            if keys.contains(k) { continue }
+            keys.append(k); out.append(c)
+            if out.count == 6 { break }
+        }
+        return out
+    }
+
     var body: some View {
-        let yt = (media.videos[MediaStore.gameKey(game)] ?? []).filter { !media.blocked.contains($0.id) }
-        if yt.isEmpty, !clips.isEmpty {
+        let list = Self.playable(clips)
+        if GameHighlightsCard.list(game, media).isEmpty, !list.isEmpty {
             VStack(alignment: .leading, spacing: 10.5) {
                 V2CardHeader(symbol: "play.rectangle.fill", tint: DS.coral, title: L.s("Highlights"))
-                ForEach(clips) { c in
+                ForEach(list) { c in
                     Button {
                         Haptics.select()
-                        if let u = c.mp4 ?? c.web { InAppBrowser.open(u) }
+                        if let u = c.mp4 { NativeClipPlayer.present(u) }
                     } label: {
                         HStack(spacing: 9) {
-                            CachedImage(urls: [c.thumbnail].compactMap { $0 }, contentMode: .fill) { Rectangle().fill(Color.white.opacity(0.06)) }
+                            CachedImage(urls: [c.thumbnail].compactMap { $0 }, contentMode: .fill, maxPixel: VideoThumbs.px(86.5)) { Rectangle().fill(Color.white.opacity(0.06)) }
                                 .frame(width: 86.5, height: 48.5).clipShape(RoundedRectangle(cornerRadius: 7.5, style: .continuous))
                                 .overlay(Image(systemName: "play.fill").font(.system(size: 12.0, weight: .bold)).foregroundStyle(.white))
                                 .overlay(alignment: .bottomTrailing) {
-                                    Text(Self.dur(c.duration)).font(.num(10.5, .bold)).foregroundStyle(.white)
-                                        .padding(.horizontal, 4).padding(.vertical, 1.5)
-                                        .background(Capsule().fill(Color.black.opacity(0.65)))
-                                        .padding(3.5)
+                                    if c.duration > 0 {
+                                        Text(Self.dur(c.duration)).font(.num(10.5, .bold)).foregroundStyle(.white)
+                                            .padding(.horizontal, 4).padding(.vertical, 1.5)
+                                            .background(Capsule().fill(Color.black.opacity(0.65)))
+                                            .padding(3.5)
+                                    }
                                 }
                             Text(c.title).font(.rounded(14, .medium)).foregroundStyle(DS.pearl).lineLimit(2).multilineTextAlignment(.leading)
                             Spacer(minLength: 0)
@@ -244,7 +265,30 @@ struct ESPNClipsCard: View {
     static func dur(_ s: Int) -> String { "\(s / 60):\(String(format: "%02d", s % 60))" }
 }
 
+/// b35b: a league's own clip file (ESPN mp4) in the system player, full screen over the app — the YouTube player is
+/// stopped first (one video at a time) and the audio session set off the main thread.
+@MainActor enum NativeClipPlayer {
+    static func present(_ url: URL) {
+        guard url.scheme == "https" else { return }
+        YTPlayerModel.releaseActive()
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        guard var top = scenes.flatMap(\.windows).first(where: \.isKeyWindow)?.rootViewController else { return }
+        while let p = top.presentedViewController { top = p }
+        AudioSessionForVideo.activate()
+        let vc = AVPlayerViewController()
+        vc.player = AVPlayer(url: url)
+        vc.allowsPictureInPicturePlayback = false
+        vc.entersFullScreenWhenPlaybackBegins = true
+        top.present(vc, animated: true) { vc.player?.play() }
+    }
+}
+
 extension GameHighlightsCard {
+    /// The game's clips as every game surface shows them (hero + up to 5 more).
+    @MainActor static func list(_ game: Game, _ media: MediaStore) -> [MediaVideo] {
+        VideoCuration.curate(media.videos[MediaStore.gameKey(game)] ?? [], scope: .game(home: game.home?.name, away: game.away?.name),
+                             media: media, cap: 6)
+    }
     /// One lookup loop per open game (every ~5 s while on screen; 304 when nothing changed).
     @MainActor static func poll(_ game: Game) async {
         guard game.state == .post || game.isLive else { return }
@@ -307,52 +351,34 @@ struct HighlightsComingSoon: View {
     }
 }
 
-/// Recent official videos naming one club (team page).
+/// Recent official videos naming one club (team page Videos tab; the tab is shown only when this has clips).
 struct TeamVideosCard: View {
-    /// b35 (owner: the Rockets list showed other teams' clips): outside football a video must name the team in its
-    /// title — the full name or its nickname ("Houston Rockets" / "Rockets"). Football keeps the relay's own match.
     static func query(leagueKey: String, teamName: String, teamId: String) -> [String: String] {
         ["league": leagueKey, "team": teamName, "teamId": teamId, "lname": LeagueCatalog.league(leagueKey)?.nameEn ?? "",
          "cc": Locale.current.region?.identifier ?? ""]
     }
-    static func names(_ team: String, _ leagueKey: String, _ title: String) -> Bool {
-        if leagueKey.hasPrefix("soccer/") { return true }
-        let fold = { (x: String) in x.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil) }
-        let t = fold(title), n = fold(team)
-        if t.contains(n) { return true }
-        guard let nick = n.split(separator: " ").last.map(String.init), nick.count >= 4 else { return false }
-        return t.range(of: "\\b" + NSRegularExpression.escapedPattern(for: nick) + "\\b", options: .regularExpression) != nil
+    /// b35 / b35b (owner: other teams' clips; repeats): the team's clips as the Videos tab shows them — playable in the
+    /// app, naming this team (every sport, football too), one copy per clip, one recap per game; hero + up to 9.
+    @MainActor static func list(leagueKey: String, teamName: String, _ media: MediaStore) -> [MediaVideo] {
+        VideoCuration.curate(media.videos[MediaStore.teamKey(leagueKey, teamName)] ?? [], scope: .team(teamName), media: media, cap: 10)
     }
 
     let leagueKey: String
     let teamName: String
     /// Build 25: the team's id (its recent finished games' highlights come first on the server).
     var teamId: String = ""
-    /// Build 21: skeleton until the first answer, then this line when there is nothing (nil = hide when empty).
-    var emptyText: String? = nil
-    /// Build 27 (owner IMG_9078 / IMG_9080, News screen): a section with nothing to show disappears — no "nothing"
-    /// line, and its skeleton only for the first ~4 s (a league whose answer never comes is dropped, not left loading).
-    var collapse = false
     @State private var media = MediaStore.shared
-    @State private var gaveUp = false
     var body: some View {
         let key = MediaStore.teamKey(leagueKey, teamName)
-        // b35 (owner): only videos that play in the app, and (outside football) only ones naming this team.
-        let list = VideoListCard.playable((media.videos[key] ?? []).filter { !media.blocked.contains($0.id) && Self.names(teamName, leagueKey, $0.title) }, media)
+        let list = Self.list(leagueKey: leagueKey, teamName: teamName, media)
         VStack(spacing: 0) {   // b25: a real view, so .task runs even while empty (an empty Group never runs it)
-            if !list.isEmpty { VideoListCard(title: L.s("Videos"), videos: list, skeleton: emptyText != nil) }
-            else if let emptyText {
-                if media.hasAnswered(videos: key) {
-                    Text(emptyText).font(.rounded(15, .semibold)).foregroundStyle(Theme.secondary)
-                        .frame(maxWidth: .infinity).padding(.vertical, 22).card()
-                } else { SkeletonCard(lines: 3) }
-            }
+            if !list.isEmpty { VideoListCard(title: L.s("Videos"), videos: list) }
         }
-        .animation(.spring(response: 0.4, dampingFraction: 0.85), value: list.map(\.id))
         .task(id: key) {
+            // b35b: a club's uploads change a few times a day — asked every 60 s while the tab is open (was 5 s).
             while !Task.isCancelled {
-                await media.loadVideos(key: key, query: Self.query(leagueKey: leagueKey, teamName: teamName, teamId: teamId), ttl: 4.5)
-                try? await Task.sleep(for: .seconds(5))
+                await media.loadVideos(key: key, query: Self.query(leagueKey: leagueKey, teamName: teamName, teamId: teamId), ttl: 55)
+                try? await Task.sleep(for: .seconds(60))
             }
         }
     }
