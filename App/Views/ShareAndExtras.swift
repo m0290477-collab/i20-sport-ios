@@ -200,6 +200,7 @@ struct HeadToHeadCard: View {
                     }
                 }
             }
+        }
         .environment(\.layoutDirection, .leftToRight)
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()
