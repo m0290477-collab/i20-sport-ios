@@ -123,6 +123,7 @@ final class LiveEventBus {
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
+        MainActor.assumeIsolated { NotifActions.register() }   // build 41: Open game / Mute this game
         PerfRecorder.shared.start()   // build 16: TestFlight-only speed telemetry (before MetricKit, which feeds it)
         CrashLog.shared.start()
         return true
@@ -150,7 +151,21 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     /// Tapping an alert opens its game.
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         let info = response.notification.request.content.userInfo
-        // Build 22: a news alert opens the publisher's page, a video alert the in-app player.
+        if response.actionIdentifier == UNNotificationDismissActionIdentifier { return }
+        // Build 41: "Mute this game" from the long-press menu (the app may be running in the background).
+        if response.actionIdentifier == NotifActions.mute {
+            if let league = info["league"] as? String, let event = info["eventId"] as? String { await NotifActions.muteGame(league: league, event: event) }
+            return
+        }
+        // Build 41 (owner): a news alert opens our own article page straight away (no publisher website, no Home first).
+        if let kind = info["kind"] as? String, kind == "news" {
+            await MainActor.run {
+                if let ref = PushArticle.ref(from: info) { ArticleNav.pending = ref; LaunchGate.shared.dismissForDeepLink() }
+                DeepLink.pending = URL(string: "i20sport://article")
+            }
+            return
+        }
+        // Build 22: a video alert opens the in-app player.
         if let kind = info["kind"] as? String, kind == "news" || kind == "video" {
             var c = URLComponents(); c.scheme = "i20sport"; c.host = kind
             c.queryItems = [URLQueryItem(name: "url", value: info["url"] as? String), URLQueryItem(name: "id", value: info["videoId"] as? String),
@@ -221,6 +236,7 @@ enum MatchAlerts {
             "teamTitles": Dictionary(p.followedTeams.map { ($0.leagueKey + "#" + $0.teamId, $0.displayName) }, uniquingKeysWith: { a, _ in a }),
             "mutedLeagues": Array(p.mutedLeagues),
             "mutedPlayers": Array(p.mutedPlayers),
+            "mutedGames": NotifActions.syncList(p),   // build 41
             "media": MediaAlerts.body(p),
         ]
         if p.quietHours {

@@ -39,6 +39,7 @@ struct I20SportApp: App {
                 .onChange(of: store.prefs.followedTeams) { _, _ in MatchAlerts.scheduleSync() }
                 .onChange(of: store.prefs.followedLeagues) { _, _ in MatchAlerts.scheduleSync() }
                 .onChange(of: store.prefs.followedPlayers) { _, _ in MatchAlerts.scheduleSync() }
+                .onChange(of: store.prefs.language) { _, _ in NotifActions.register() }   // build 41: action titles
                 .task {
                     Task.detached(priority: .utility) { await TeamNamesLoader.refresh() }
                     AppIcons.resetRemoved()
@@ -134,9 +135,13 @@ struct I20SportApp: App {
                 if let (g, list) = today { router.open(list, at: g) } else { router.page = .myTeams }
             }
         // Build 22: news / video push alerts.
+        // Build 41 (owner): news opens our own article page at once (no Home first, no publisher website).
+        case "article":
+            if let ref = ArticleNav.pending { ArticleNav.pending = nil; ArticleNav.show(ref, router: router) }
         case "news":
-            if let u = q["url"].flatMap(URL.init(string:)) {
-                Task { @MainActor in try? await Task.sleep(for: .milliseconds(600)); InAppBrowser.open(u) }
+            if let u = q["url"].flatMap(URL.init(string:)), u.scheme == "https" {
+                let n = MediaNews(title: q["title"] ?? "", source: q["source"] ?? "", link: u, published: nil, thumb: nil)
+                ArticleNav.show(ArticleRef(news: n, leagueKey: q["league"] ?? "", names: [], path: "x/news/latest"), router: router)
             }
         case "video":
             if let id = q["id"], !id.isEmpty {

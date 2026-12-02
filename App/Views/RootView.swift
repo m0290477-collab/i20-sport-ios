@@ -347,6 +347,7 @@ extension View {
             .navigationDestination(for: Game.self) { g in GameDetailView(game: g, isCurrent: true).background(Theme.base).detailScreen() }
             .navigationDestination(for: InfoRef.self) { InfoPage(ref: $0).detailScreen() }
             .navigationDestination(for: FMTeamRef.self) { FMTeamPage(ref: $0).detailScreen() }
+            .navigationDestination(for: ArticleRef.self) { ArticlePage(ref: $0).detailScreen() }   // build 41
             .navigationDestination(for: DetailRoute.self) { r in
                 Group {
                     switch r {

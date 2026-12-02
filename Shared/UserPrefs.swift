@@ -129,6 +129,8 @@ public struct UserPrefs: Codable, Equatable, Sendable {
     /// Build 22: per-league and per-player Scores / Goals switches (followed teams keep `mutedTeams`).
     public var mutedLeagues: Set<String> = []
     public var mutedPlayers: Set<String> = []
+    /// Build 41: "Mute this game" (notification long-press): "league#eventId" → until (seconds since 1970).
+    public var mutedGames: [String: Double] = [:]
     public static func mediaDefault(_ type: MediaAlertType, id: String) -> Bool {
         let isLeague = !id.contains("#") && !id.hasPrefix("p:")
         return isLeague ? type == .videos : true
@@ -168,7 +170,7 @@ public struct UserPrefs: Codable, Equatable, Sendable {
              liveActivityTeams, liveActivityLeagues, goalHaptics, onboarded,
              matchAlerts, alertKinds, secondHalfKindAdded, restSportsKindsAdded, tennisSetKindAdded, quietHours, quietStart, quietEnd, onlyTeams, alertSubs, mutedTeams,
              leagueOrder, menuHidden, followedPlayers, playerAlertKinds, matchDay, onboardingVersion, soundMode,
-             lineupAlerts, kickoffReminder, newsAlerts, videoAlerts, mediaAlerts, mutedLeagues, mutedPlayers, notifOnboarded,
+             lineupAlerts, kickoffReminder, newsAlerts, videoAlerts, mediaAlerts, mutedLeagues, mutedPlayers, mutedGames, notifOnboarded,
              dismissedTips, alertSounds, inAppSounds
     }
 
@@ -227,6 +229,7 @@ public struct UserPrefs: Codable, Equatable, Sendable {
         mediaAlerts = (try? c.decodeIfPresent([String: Bool].self, forKey: .mediaAlerts)) ?? d.mediaAlerts
         mutedLeagues = (try? c.decodeIfPresent(Set<String>.self, forKey: .mutedLeagues)) ?? d.mutedLeagues
         mutedPlayers = (try? c.decodeIfPresent(Set<String>.self, forKey: .mutedPlayers)) ?? d.mutedPlayers
+        mutedGames = (try? c.decodeIfPresent([String: Double].self, forKey: .mutedGames)) ?? d.mutedGames
     }
 
     public func sub(_ scope: AlertSub.Scope, _ leagueKey: String, _ target: String) -> AlertSub? {

@@ -21,6 +21,8 @@ enum MatchReminders {
         var event: String
         var title: String
         var body: String
+        /// Build 41: the crest shown as the reminder's thumbnail (followed team, else home); nil = text only.
+        var crest: String? = nil
     }
 
     /// Build 29 (hang hunt #2 item 11): decoded once and kept in memory; a write updates memory and disk.
@@ -90,7 +92,11 @@ enum MatchReminders {
     private static func entry(_ g: Game, minutes: [Int]) -> Entry {
         let names = g.competitors.count == 2 ? "\(g.leftSide?.shortName ?? "") – \(g.rightSide?.shortName ?? "")" : (g.eventName ?? g.name)
         let body = [LeagueCatalog.league(g.leagueKey)?.name(L.language), g.venue].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
-        return Entry(minutes: minutes, start: g.date.timeIntervalSince1970, league: g.leagueKey, event: g.eventId, title: names, body: body)
+        let p = DataStore.shared.prefs
+        let mine = g.competitors.first { p.isFollowing(teamId: $0.id, leagueKey: g.leagueKey) }
+        let crest = g.sport.isTeamSport ? (mine ?? g.home ?? g.competitors.first)?.logoURL : LeagueCatalog.league(g.leagueKey)?.logoURL
+        return Entry(minutes: minutes, start: g.date.timeIntervalSince1970, league: g.leagueKey, event: g.eventId, title: names, body: body,
+                     crest: crest.flatMap { $0.scheme == "https" ? $0.absoluteString : nil })
     }
 
     private static func plan(id: String, _ e: Entry?) async {
@@ -107,6 +113,8 @@ enum MatchReminders {
             c.sound = .default
             c.threadIdentifier = e.event
             c.userInfo = ["league": e.league, "eventId": e.event]
+            c.categoryIdentifier = NotifActions.gameCategory   // build 41: Open game / Mute this game
+            if let u = e.crest.flatMap(URL.init(string:)), let att = await ReminderImage.attachment(u) { c.attachments = [att] }
             let comps = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: fire)
             try? await center.add(UNNotificationRequest(identifier: prefix + id + "." + String(m), content: c,
                                                         trigger: UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)))
@@ -169,5 +177,27 @@ struct MatchReminderRow: View {
         .accessibilityLabel(label(m))
         .accessibilityValue(isOn ? L.s("On") : L.s("Off"))
         .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+/// Build 41: a local reminder carries its crest like the pushed alerts (attachment files are moved into the system's
+/// store when the request is added, so each request gets its own copy). Real crest only; none = text only.
+enum ReminderImage {
+    static func attachment(_ url: URL) async -> UNNotificationAttachment? {
+        guard let img = await ImageCache.shared.image(url, maxPixel: 300) else { return nil }
+        let side: CGFloat = 300, inset: CGFloat = 48
+        let r = UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: { let f = UIGraphicsImageRendererFormat(); f.scale = 1; f.opaque = true; return f }())
+        let tile = r.image { ctx in
+            UIColor.white.setFill(); ctx.fill(CGRect(x: 0, y: 0, width: side, height: side))
+            let box = side - 2 * inset, k = min(box / max(img.size.width, 1), box / max(img.size.height, 1))
+            let w = img.size.width * k, h = img.size.height * k
+            img.draw(in: CGRect(x: (side - w) / 2, y: (side - h) / 2, width: w, height: h))
+        }
+        guard let data = tile.jpegData(compressionQuality: 0.88) else { return nil }
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let f = dir.appendingPathComponent("crest.jpg")
+        guard (try? data.write(to: f)) != nil else { return nil }
+        return try? UNNotificationAttachment(identifier: "crest", url: f, options: nil)
     }
 }

@@ -45,6 +45,9 @@ targets:
       - target: I20Widgets
         embed: true
         codeSign: true
+      - target: I20Notifications
+        embed: true
+        codeSign: true
 
   I20Widgets:
     type: app-extension
@@ -62,12 +65,28 @@ targets:
         INFOPLIST_FILE: Config/Widgets-Info.plist
         SKIP_INSTALL: YES
 
+  # Build 41: notification service extension — downloads the alert's `image`, downsizes it, attaches it.
+  I20Notifications:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Notifications
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.i20i.sport.notifications
+        PRODUCT_NAME: I20Notifications
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: Config/Notifications-Info.plist
+        SKIP_INSTALL: YES
+
 schemes:
   I20Sport:
     build:
       targets:
         I20Sport: all
         I20Widgets: all
+        I20Notifications: all
     run:
       config: Debug
     archive:

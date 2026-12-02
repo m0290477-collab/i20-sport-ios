@@ -278,6 +278,48 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null, onThumb = 
     });
   }
   const sha = (x) => crypto.createHash('sha1').update(x).digest('base64url');
+  // Build 41: stories our lists handed out (link → item), so /x/article reads only those (not an open fetcher).
+  const known = new Map();
+  function b41Know(n) { if (!n || !n.link) return; known.delete(n.link); known.set(n.link, { title: n.title, source: n.source, published: n.published, thumb: n.thumb, desc: n.desc, seen: Date.now() });
+    while (known.size > 8000) known.delete(known.keys().next().value); }
+  const metaMem = new Map();   // link → Promise<{desc, image, title, published}|null>
+  /// og:description / og:image / og:title / article:published_time of the article page (head only, ≤512 KB, 5 s).
+  function pageMeta(link) {
+    if (metaMem.has(link)) return metaMem.get(link);
+    const p = (async () => {
+      if (!/^https:\/\//.test(link) || /^https:\/\/news\.google\.com\//.test(link) || blockedUntil(link)) return null;
+      const html = await new Promise((resolve) => {
+        const go = (u, hops) => {
+          const req = https.get(u, { maxHeaderSize: 262144, headers: { 'User-Agent': UA, Accept: 'text/html,application/xhtml+xml', 'Accept-Language': 'en-US,en;q=0.9', 'Accept-Encoding': 'gzip' } }, (r) => {
+            if (r.statusCode >= 300 && r.statusCode < 400 && r.headers.location && hops < 3) { r.resume(); return go(new URL(r.headers.location, u).href, hops + 1); }
+            if (r.statusCode !== 200) { r.resume(); return resolve(''); }
+            const z = /gzip/i.test(r.headers['content-encoding'] || '') ? r.pipe(zlib.createGunzip()) : r;
+            let b = ''; z.setEncoding('utf8');
+            z.on('data', (d) => { b += d; if (b.length > 512 * 1024 || /<\/head>/i.test(d)) { req.destroy(); resolve(b); } });
+            z.on('end', () => resolve(b)); z.on('error', () => resolve(b));
+          });
+          req.setTimeout(5000, () => { req.destroy(); resolve(''); }); req.on('error', () => resolve(''));
+        };
+        go(link, 0);
+      });
+      if (!html) return null;
+      const meta = (names) => { for (const nm of names) {
+        const re1 = new RegExp(`<meta[^>]+(?:property|name)=["']${nm}["'][^>]*content=["']([^"']*)["']`, 'i');
+        const re2 = new RegExp(`<meta[^>]+content=["']([^"']*)["'][^>]*(?:property|name)=["']${nm}["']`, 'i');
+        const m = html.match(re1) || html.match(re2); if (m && m[1].trim()) return unx(m[1]).replace(/&#(\d+);/g, (_, c) => String.fromCodePoint(+c)).trim(); } return ''; };
+      return { desc: meta(['og:description', 'twitter:description', 'description']), image: pageImage(html, link), title: meta(['og:title', 'twitter:title']), published: meta(['article:published_time']) };
+    })().catch(() => null);
+    metaMem.set(link, p); while (metaMem.size > 3000) metaMem.delete(metaMem.keys().next().value);
+    return p;
+  }
+  // Build 41: the feed's own summary for the app's article page (plain text; nothing written by us). Empty when it only
+  // repeats the headline or is a "read more" stub.
+  function cleanDesc(d, title) {
+    let x = String(d || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+    x = x.replace(/\s*(\[(…|\.\.\.)\]|(continue|read) (reading|more)\b.*|the post .* appeared first on .*)$/i, '').trim();
+    if (x.length < 25 || fold(x).startsWith(fold(title || '').slice(0, 80)) && x.length <= String(title || '').length + 10) return '';
+    return x.slice(0, 600);
+  }
 
   // ── article-page images (og:image …), fetched once per URL ─────────────────────────────────────────────────
   const THUMBS_FILE = dataDir && path.join(dataDir, 'thumbs.json');
@@ -388,7 +430,7 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null, onThumb = 
     }).filter((v) => v.videoId && v.title);
   }
   const newsKey = (n) => fold(n.title).slice(0, 60);
-  const pubNews = (n, f) => ({ id: sha(n.link).slice(0, 12), title: n.title, link: n.link, source: n.source, published: isoZ(n.published), thumb: n.thumb,
+  const pubNews = (n, f) => (b41Know(n), { id: sha(n.link).slice(0, 12), title: n.title, link: n.link, source: n.source, published: isoZ(n.published), thumb: n.thumb, desc: cleanDesc(n.desc, n.title),
     sport: f.sport, seen: n.seen ? isoZ(n.seen) : null });
   const LIVEISH = /🔴|\blive\b|livestream|watchalong|premiere/i;
   const pubVid = (v) => ({ videoId: v.videoId, title: v.title, published: v.published, channel: v.channel, channelId: v.channelId, leagues: chLeagues(v.channelId),
@@ -1177,10 +1219,10 @@ setTimeout(function(){if(!window.YT||!YT.Player)post('error:load')},8000);
         if (!teams.length && !q(url, 'player')) {
           // no team / player: the league's latest (same as /x/news/latest?league=), topped up with league headlines
           const lg = q(url, 'league', 40);
-          let n = latestNews(lg, 20).map(({ title, link, source, published, thumb }) => ({ title, link, source, published, thumb }));
+          let n = latestNews(lg, 20).map(({ title, link, source, published, thumb, desc }) => ({ title, link, source, published, thumb, desc }));
           // Build 24: ESPN's own stories for this competition, merged newest first (each story once).
           const es = (await within(espnNews(lg), 2500)).filter((x) => x.thumb && Date.now() - Date.parse(x.published || 0) < 10 * 864e5)
-            .map(({ title, link, source, published, thumb }) => ({ title, link, source, published, thumb }));
+            .map(({ title, link, source, published, thumb, desc }) => ({ title, link, source, published, thumb, desc: cleanDesc(desc, title) }));
           if (es.length) {
             const have = new Set(n.map((x) => fold(x.title).slice(0, 60)));
             n = n.concat(es.filter((x) => !have.has(fold(x.title).slice(0, 60))))
@@ -1192,12 +1234,29 @@ setTimeout(function(){if(!window.YT||!YT.Player)post('error:load')},8000);
             n = n.concat(extra.filter((x) => !have.has(fold(x.title).slice(0, 60)))).slice(0, 20);
           }
           n.sort((a, b) => Date.parse(b.published || 0) - Date.parse(a.published || 0));   // newest first, always
+          n.forEach(b41Know);
           return json(res, 200, { news: n }, 'public, max-age=15');
         }
         const n = await cached(`nw:${q(url, 'league', 40)}|${teams.map(fold).join(',')}|${fold(q(url, 'player'))}`, 10 * 60000,
           () => newsFor(q(url, 'league', 40), teams, q(url, 'player')), 5 * 60000, gen.news + ':' + gen.thumb);
-        json(res, 200, { news: n }, 'public, max-age=15');
+        n.forEach(b41Know);
+        json(res, 200, { news: n.map((x) => ({ ...x, desc: cleanDesc(x.desc, x.title) })) }, 'public, max-age=15');
       } catch (e) { log('b20m news', e.message); json(res, 200, { news: [] }, 'no-store'); }
+    },
+    // Build 41: one story for the app's article page — the feed's own fields; when the feed's summary is short, the
+    // article page's og:description (the publisher's own summary). Only stories our lists handed out.
+    'GET /x/article': async (req, res, url) => {
+      const link = String(url.searchParams.get('u') || '').slice(0, 800);
+      const k = known.get(link);
+      if (!k) return json(res, 404, { error: 'unknown story' }, 'max-age=60');
+      let desc = cleanDesc(k.desc, k.title), image = k.thumb || null;
+      if (desc.length < 140 || !image) {
+        const m = await within(pageMeta(link), 5500);
+        const md = m && !Array.isArray(m) ? cleanDesc(m.desc, k.title) : '';
+        if (md.length > desc.length) desc = md;
+        if (!image && m && m.image) image = m.image;
+      }
+      json(res, 200, { title: k.title, link, source: k.source || '', published: isoZ(k.published), thumb: /^https:\/\//.test(image || '') ? image : null, desc }, 'public, max-age=300');
     },
     'GET /x/news/latest': async (req, res, url) => {
       const lim = Math.max(1, Math.min(50, parseInt(url.searchParams.get('limit'), 10) || 20));

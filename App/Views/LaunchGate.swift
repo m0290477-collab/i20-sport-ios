@@ -45,6 +45,13 @@ final class LaunchGate {
         run(store: store)
     }
 
+    /// Build 41: a notification tap opens its page at once — the splash steps aside (and a cold launch skips it).
+    func dismissForDeepLink() {
+        if !started { skipNext = true }
+        if visible { withAnimation(.easeOut(duration: 0.15)) { visible = false } }
+    }
+    @ObservationIgnored private var skipNext = false
+
     func didEnterBackground() { backgroundAt = Date() }
 
     /// Warm resume: no gate under 10 minutes in the background; after that the gate refreshes once more.
@@ -62,6 +69,7 @@ final class LaunchGate {
     #endif
 
     private func run(store: DataStore) {
+        if skipNext { skipNext = false; Task { @MainActor in await Self.prefetch(store: store, firstData: {}); Self.afterFirstPaint(store: store); try? await Task.sleep(for: .seconds(1.2)); SearchIndex.shared.warm() }; return }
         visible = true; shownAt = Date(); fresh = false
         pendingStore = store
         Task { @MainActor in

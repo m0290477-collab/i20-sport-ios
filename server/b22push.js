@@ -28,6 +28,7 @@ const fs = require('fs'); const path = require('path');
 
 const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9\u0600-\u06ff ]/g, ' ').replace(/\s+/g, ' ').trim();
 const HOUR = 3600000, MAX_AGE = 30 * 60000;
+const THUMB = process.env.PUBLIC_BASE || 'https://i24i.com/srv/';   // build 41: public base of /x/thumb
 const SPORT_FEED_LEAGUE = { basketball: 'basketball/nba', football: 'football/nfl', hockey: 'hockey/nhl', baseball: 'baseball/mlb' };
 // Words that name a league in a headline (besides the league name the app sent).
 const LEAGUE_KW = {
@@ -51,7 +52,7 @@ function make({ apnsPush, apnsEnabled, APNS, tokens, inQuiet, aliases, send, rea
     const it = m.item || {};
     if (m.type === 'news') return { type: 'news', id: 'n' + (it.id || fold(it.title).slice(0, 40)), title: it.title, url: it.link, source: it.source,
       image: /^https:\/\//.test(it.thumb || '') ? it.thumb : null, published: Date.parse(it.published || it.seen || ''), sport: it.sport || m.sport,
-      leagues: m.leagues || [], feedLeague: SPORT_FEED_LEAGUE[it.sport || m.sport] || null };
+      leagues: m.leagues || [], feedLeague: SPORT_FEED_LEAGUE[it.sport || m.sport] || null, desc: String(it.desc || '').slice(0, 300), pubIso: it.published || null };
     if (m.type === 'video') return { type: 'video', id: 'v' + it.videoId, title: it.title, videoId: it.videoId, url: `https://www.youtube.com/watch?v=${it.videoId}`,
       image: /^https:\/\//.test(it.thumb || '') ? it.thumb : null, published: Date.parse(it.published || it.seen || ''), leagues: m.leagues || it.leagues || [], channel: it.channel };
     return null;
@@ -121,7 +122,11 @@ function make({ apnsPush, apnsEnabled, APNS, tokens, inQuiet, aliases, send, rea
     const aps = { alert: { title: t.name, ...(it.type === 'news' && it.source ? { subtitle: it.source } : {}), body }, sound: 'default',
       'thread-id': 'media-' + t.id, 'interruption-level': 'active' };
     if (it.image) aps['mutable-content'] = 1;
-    return { aps, kind: it.type, target: t.id, league: t.league || undefined, url: it.url, videoId: it.videoId || undefined, image: it.image || undefined, title: it.title };
+    // Build 41: the picture rides as our own small copy (480 px, https) with the original as the fallback; a news tap
+    // opens the app's own article page, drawn at once from these fields (source, time, the feed's summary).
+    const small = it.image ? THUMB + 'x/thumb?w=480&u=' + encodeURIComponent(it.image) : undefined;
+    return { aps, kind: it.type, target: t.id, league: t.league || undefined, url: it.url, videoId: it.videoId || undefined, image: small, image2: it.image || undefined, title: it.title,
+      ...(it.type === 'news' ? { source: it.source || undefined, published: it.pubIso || undefined, desc: it.desc || undefined, thumb: it.image || undefined } : {}) };
   }
 
   async function deliver(tok, d, t, it, more, why) {

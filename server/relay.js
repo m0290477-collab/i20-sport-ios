@@ -391,6 +391,7 @@ async function pollLeague(league) {
     const fmId = /^soccer\/fm\.(\d+)$/.exec(league);
     const j = fmId ? await fmsb.scoreboard(+fmId[1], day) : await fetchJSON(`${SITE}/${league}/scoreboard?dates=${day}&limit=300${grp}`);
     const changed = new Set(); let live = false;
+    { const lg0 = j.leagues?.[0]; const lo = (lg0?.logos || []).find((x) => /default/.test((x.rel || []).join(' '))) || lg0?.logos?.[0]; if (lo?.href) st.logo = lo.href; }   // build 41: league alerts' picture
     for (const e of j.events || []) {
       for (const u of unitsOf(league, e)) {
         const prev = st.snap.get(u.id);
@@ -452,9 +453,77 @@ function apnsJWT() {
 let apnsSession = null;
 const apnsStats = { sent: 0, codes: {}, last: [] };
 const last4 = (t) => String(t || '').slice(-4);
+// Build 41 (owner-approved notification mockups): every alert push carries mutable-content (the app's notification
+// service extension downloads `image`, else `image2`, downsizes it and attaches it as the thumbnail on the right;
+// without an image, or on builds <= 40 that have no extension, the alert shows exactly as before). Game alerts get
+// the "i24.game" category (long-press actions Open game / Mute this game). Images are real source URLs only.
+function b41Rich(payload, headers) {
+  try {
+    if (!payload || !payload.aps || !payload.aps.alert || (headers && headers['apns-push-type'] !== 'alert')) return;
+    for (const k of ['image', 'image2']) if (payload[k] && !/^https:\/\//.test(String(payload[k]))) delete payload[k];
+    if (!payload.image && payload.image2) { payload.image = payload.image2; delete payload.image2; }
+    if (payload.image2 === payload.image) delete payload.image2;
+    payload.aps['mutable-content'] = 1;
+    if (payload.eventId && payload.league && !payload.aps.category) payload.aps.category = 'i24.game';
+  } catch {}
+}
+/// A smaller copy of an ESPN image through ESPN's own resizer (https, same picture), anything else as it is.
+function b41Small(u, w, h) {
+  const s = String(u || ''); if (!/^https?:\/\//.test(s)) return null;
+  const m = s.match(/^https?:\/\/a\.espncdn\.com\/(i\/[^?#]+\.(?:png|jpg|jpeg))$/i);
+  if (m) return `https://a.espncdn.com/combiner/i?img=/${m[1]}&w=${w}&h=${h}`;
+  return /^https:\/\//.test(s) ? s : null;
+}
+const b41Crest = (x) => b41Small(x?.team?.logo || x?.team?.logos?.[0]?.href || '', 200, 200);
+/// An id-based headshot the source itself lists for this athlete (string or {href}); never guessed.
+const b41Head = (a) => { const h = a && (typeof a.headshot === 'string' ? a.headshot : a.headshot?.href); return h && /\/headshots\//.test(h) ? b41Small(h, 350, 254) : null; };
+const b41LeagueLogo = (league) => b41Small(leagueState.get(league)?.logo || '', 200, 200);
+/// Images for one match event: { pick(teamKeysFollowed) → [image, image2] }.
+function b41EventImages(league, u, kind, meta) {
+  const c = u.c || {}; const comp = c.competitors || []; const sport = sportOf(league);
+  const byId = (id) => comp.find((x) => String(x.id || x.team?.id) === String(id));
+  const home = comp.find((x) => x.homeAway === 'home') || comp[0] || {};
+  const leagueLogo = b41LeagueLogo(league);
+  if (INDIVIDUAL.test(league)) {
+    const w = comp.find((x) => x.winner);
+    const a = ['match', 'result', 'finish', 'set'].includes(kind) ? (w || null) : null;
+    const head = a ? b41Head(a.athlete) : null;
+    return () => [head || leagueLogo, head ? leagueLogo : null];
+  }
+  let player = null, team = null;
+  if (kind === 'goal' || kind === 'red') {
+    const ds = (c.details || []).filter((x) => (kind === 'goal' ? x.scoringPlay : x.redCard));
+    let d = null;
+    if (kind === 'goal' && meta?.after) { const n = meta.after.reduce((a, b) => a + (+b || 0), 0); d = ds[n - 1] || null; }
+    if (kind === 'red' && meta?.count) d = ds[meta.count - 1] || null;
+    d = d || ds[ds.length - 1] || null;
+    if (d) {
+      team = byId(d.team?.id) || null;
+      const a = d.athletesInvolved?.[0];
+      const own = /own goal/i.test(d.type?.text || '') || (a?.team?.id && d.team?.id && String(a.team.id) !== String(d.team.id));
+      if (!own) player = b41Head(a);
+    }
+  } else if (['td', 'fg', 'turnover', 'hr', 'goal'].includes(kind) || (sport !== 'soccer' && kind === 'try')) {
+    const lp = c.situation?.lastPlay;
+    if (lp) { team = byId(lp.team?.id) || null; player = b41Head(lp.athletesInvolved?.[0] || lp.athlete); }
+  }
+  const scorerCrest = team ? b41Crest(team) : null;
+  return (followed) => {
+    const mine = comp.find((x) => followed.includes(league + '#' + (x.id || x.team?.id)));
+    const crest = scorerCrest || b41Crest(mine || home) || leagueLogo;
+    return player ? [player, crest] : [crest, crest === leagueLogo ? null : leagueLogo];
+  };
+}
+/// Build 41: "Mute this game" (notification long-press action or the app): no alerts for this game on this device.
+function b41GameMuted(d, league, eventId) {
+  const m = d && d.mutedGames; if (!Array.isArray(m) || !m.length) return false;
+  const k = league + '#' + String(eventId); const now = Date.now();
+  return m.some((x) => x && x.k === k && !(x.until && x.until < now));
+}
 // Every send is logged with its status code and APNs reason (token shown by its last 4 characters only).
 function apnsPush(token, payload, headers, what = '') {
   if (!apnsEnabled()) return Promise.resolve({ status: 0, reason: 'apns off' });
+  b41Rich(payload, headers);
   return new Promise((resolve) => {
     try {
       if (!apnsSession || apnsSession.closed || apnsSession.destroyed) {
@@ -601,9 +670,11 @@ function onMatchEvent(league, u, kind, side, meta) {
   const teams = (c.competitors || []).map((x) => league + '#' + (x.id || x.team?.id));
   const devices = tokens.get().devices, allSubs = subsStore.get();
   const toks = new Set([...Object.keys(devices), ...Object.keys(allSubs)]);
+  let pickImg = null; try { pickImg = b41EventImages(league, u, kind, meta); } catch (x) { log('b41 img', x.message); }
   for (const tok of toks) {
     const d = devices[tok] || { teams: [], leagues: [], master: true };
     if (d.master === false) continue;
+    if (b41GameMuted(d, league, e.id)) continue;   // build 41: muted from the notification
     const sub = subFor(allSubs[tok], league, e.id, teams);
     let kinds;
     if (sub) kinds = sub.events;
@@ -628,8 +699,9 @@ function onMatchEvent(league, u, kind, side, meta) {
     // builds that bundle whistle.caf and flagged it at registration. soundMode stays untouched: an
     // explicit 'off' (silent banners) still wins, and unflagged devices keep exactly today's sound.
     if (d.whistleSound === true && d.soundMode !== 'off' && (key === 'soccer.kickoff' || key === 'soccer.secondhalf')) chosen = 'whistle.caf';
+    let im = []; try { im = pickImg ? pickImg((d.teams || []).filter((t) => !(d.muted || []).includes(t))) : []; } catch {}
     apnsPush(tok, { aps: { alert: { title, body: who || line }, ...(chosen ? { sound: chosen } : {}), 'thread-id': e.id, 'interruption-level': ['goal', 'red', 'td', 'hr'].includes(kind) ? 'time-sensitive' : 'active' },
-      kind, key, league, eventId: e.id }, { 'apns-topic': APNS.topic, 'apns-push-type': 'alert', 'apns-priority': '10', 'apns-collapse-id': (u.id + kind + (meta?.after ? ':' + meta.after.join('-') : meta?.count != null ? ':' + meta.count : '')).slice(0, 60) }, 'alert ' + key + ' ' + e.id);
+      kind, key, league, eventId: e.id, ...(im[0] ? { image: im[0] } : {}), ...(im[1] ? { image2: im[1] } : {}) }, { 'apns-topic': APNS.topic, 'apns-push-type': 'alert', 'apns-priority': '10', 'apns-collapse-id': (u.id + kind + (meta?.after ? ':' + meta.after.join('-') : meta?.count != null ? ':' + meta.count : '')).slice(0, 60) }, 'alert ' + key + ' ' + e.id);
   }
   if (['fulltime', 'final', 'finish', 'result', 'match'].includes(kind) && !INDIVIDUAL.test(league)) endGameSubs(league, e.id);
   if (sport === 'soccer' && ['goal', 'red', 'fulltime'].includes(kind)) playerAlerts(league, u, kind).catch((x) => log('player alerts', x.message));
@@ -1139,6 +1211,9 @@ const routes = {
       teamTitles: Object.fromEntries(Object.entries(b.teamTitles && typeof b.teamTitles === 'object' ? b.teamTitles : {}).slice(0, 80).map(([k, v]) => [clean(k), String(v || '').slice(0, 60)])),
       mutedLeagues: (Array.isArray(b.mutedLeagues) ? b.mutedLeagues : []).map((t) => clean(t, 40)).slice(0, 40),
       mutedPlayers: (Array.isArray(b.mutedPlayers) ? b.mutedPlayers : []).map((t) => clean(t, 20)).slice(0, 40),
+      // Build 41: per-game mute ("league#eventId", until ms); old apps send none → the relay keeps what /mute/game set.
+      mutedGames: Array.isArray(b.mutedGames) ? b.mutedGames.slice(0, 60).map((x) => ({ k: clean(x && x.k, 70), until: Math.min(+(x && x.until) || 0, Date.now() + 2 * 864e5) || Date.now() + 864e5 })).filter((x) => /^[a-z\-]+\/[a-z0-9.\-]+#[\w.-]+$/.test(x.k))
+        : (tokens.get().devices[tok]?.mutedGames || []),
       media: b.media && typeof b.media === 'object' ? { news: b.media.news !== false, videos: b.media.videos !== false,
         items: Object.fromEntries(Object.entries(b.media.items && typeof b.media.items === 'object' ? b.media.items : {}).slice(0, 200)
           .map(([k, v]) => [clean(k, 80), { ...(typeof v?.n === 'boolean' ? { n: v.n } : {}), ...(typeof v?.v === 'boolean' ? { v: v.v } : {}) }])) } : undefined }; tokens.save();
@@ -1171,6 +1246,20 @@ const routes = {
     const r = await apnsPush(tok, { aps: { alert: { title: I18N.t('testTitle', lg), body: I18N.t('testBody', lg) },
       ...(sound ? { sound } : {}), 'interruption-level': 'active' }, kind: 'test' }, { 'apns-topic': APNS.topic, 'apns-push-type': 'alert', 'apns-priority': '10' }, 'test');
     send(res, r.status === 200 ? 200 : 502, { ok: r.status === 200, status: r.status, reason: r.reason || null });
+  },
+  // Build 41: "Mute this game" from a notification's long-press menu (works with the app in the background).
+  'POST /mute/game': async (req, res) => {
+    const b = await readBody(req); const tok = clean(b.token, 200);
+    if (!/^[0-9a-f]{32,200}$/.test(tok)) return send(res, 400, { error: 'bad token' });
+    if (!allow('mute:' + tok, 30, 60000)) return send(res, 429, { error: 'slow down' });
+    const league = clean(b.league, 40), id = clean(b.id, 40);
+    if (!/^[a-z\-]+\/[a-z0-9.\-]+$/.test(league) || !/^[\w.-]+$/.test(id)) return send(res, 400, { error: 'bad game' });
+    const d = tokens.get().devices[tok]; if (!d) return send(res, 404, { error: 'unknown device' });
+    const k = league + '#' + id; const until = Date.now() + 18 * 3600e3;
+    d.mutedGames = (d.mutedGames || []).filter((x) => x && x.k !== k && !(x.until && x.until < Date.now())).concat([{ k, until }]).slice(-60);
+    if (b.on === false) d.mutedGames = d.mutedGames.filter((x) => x.k !== k);
+    tokens.save(); log('mute game …' + last4(tok), k, b.on === false ? 'off' : 'on');
+    send(res, 200, { ok: true, muted: b.on !== false });
   },
   'GET /apns/last': (req, res) => send(res, 200, { env: APNS.host, ...apnsStats }),
   // Bell subscriptions (keyed by push token; no account).
@@ -1544,7 +1633,8 @@ async function playerAlerts(league, u, kind) {
   if (kind === 'goal' || kind === 'red') {
     const d = lastDetail(c, (x) => (kind === 'goal' ? x.scoringPlay : x.redCard));
     const who = d?.athletesInvolved?.[0]?.displayName; if (!who) return;
-    hits = [{ name: who, kind: kind === 'goal' ? 'goal' : 'card', clock: d?.clock?.displayValue || '' }];
+    const tm = comp.find((x) => String(x.id || x.team?.id) === String(d?.team?.id));
+    hits = [{ name: who, kind: kind === 'goal' ? 'goal' : 'card', clock: d?.clock?.displayValue || '', image: b41Head(d?.athletesInvolved?.[0]), crest: tm ? b41Crest(tm) : null }];
   } else {
     // Full time: ratings from the match centre (one lookup per match, only when someone follows a player).
     const names = want.flatMap(([, d]) => d.players.map((p) => p.name));
@@ -1561,6 +1651,7 @@ async function playerAlerts(league, u, kind) {
   for (const [tok, d] of want) {
     if (inQuiet(d)) continue;
     if (spoilerHidden(d, teamKeys)) continue;   // notif-fix B1: the body carries the score line
+    if (b41GameMuted(d, league, u.e.id)) continue;   // build 41
     const kinds = d.playerKinds || ['goal', 'card', 'rating'];
     for (const h of hits) {
       const p = d.players.find((x) => samePlayer(x.name, h.name)); if (!p || !kinds.includes(h.kind)) continue;
@@ -1570,7 +1661,8 @@ async function playerAlerts(league, u, kind) {
       const title = h.kind === 'goal' ? I18N.t('goal', d.lang, { n: p.name }) : h.kind === 'card' ? I18N.t('card', d.lang, { n: p.name })
         : I18N.t('rated', d.lang, { n: p.name, r: h.rating });
       apnsPush(tok, { aps: { alert: { title, body: [line, h.clock].filter(Boolean).join(' · ') }, ...(() => { const snd = d.soundMode ? soundFor(d, 'player.' + h.kind, PLAYER_SOUND[h.kind]) : PLAYER_SOUND[h.kind]; return snd ? { sound: snd } : {}; })(),
-        'thread-id': u.e.id, 'interruption-level': h.kind === 'rating' ? 'passive' : 'time-sensitive' }, kind: 'player.' + h.kind, league, eventId: u.e.id },
+        'thread-id': u.e.id, 'interruption-level': h.kind === 'rating' ? 'passive' : 'time-sensitive' }, kind: 'player.' + h.kind, league, eventId: u.e.id,
+        ...((h.image || h.crest) ? { image: h.image || h.crest } : {}), ...(h.image && h.crest ? { image2: h.crest } : {}) },
         { 'apns-topic': APNS.topic, 'apns-push-type': 'alert', 'apns-priority': h.kind === 'rating' ? '5' : '10' }, 'player ' + h.kind + ' ' + u.e.id);
     }
   }
@@ -1653,10 +1745,13 @@ async function lineupsCheck(league, e) {
   for (const [tok, d] of want) {
     if (inQuiet(d)) continue;
     if (spoilerHidden(d, teamKeys)) continue;   // notif-fix B1: no pushes at all for a game this device hides
+    if (b41GameMuted(d, league, e.id)) continue;   // build 41
     sent[tok + '|' + e.id] = Date.now();
     const ar = d.lang === 'ar';
+    const mineT = comp.find((x) => (d.teams || []).includes(league + '#' + (x.id || x.team?.id)) && !(d.muted || []).includes(league + '#' + (x.id || x.team?.id)));
+    const luImg = b41Crest(mineT || home);
     apnsPush(tok, { aps: { alert: { title: I18N.t('lineups', d.lang), body: I18N.t('koIn', d.lang, { w: who, m: Math.round(mins) }) }, sound: 'default', 'thread-id': String(e.id) },
-      kind: 'lineups', league, eventId: String(e.id) }, { 'apns-topic': APNS.topic, 'apns-push-type': 'alert', 'apns-priority': '10', 'apns-collapse-id': ('lu' + e.id).slice(0, 60) }, 'lineups ' + e.id);
+      kind: 'lineups', league, eventId: String(e.id), ...(luImg ? { image: luImg } : {}) }, { 'apns-topic': APNS.topic, 'apns-push-type': 'alert', 'apns-priority': '10', 'apns-collapse-id': ('lu' + e.id).slice(0, 60) }, 'lineups ' + e.id);
   }
   for (const [k, t] of Object.entries(sent)) if (Date.now() - t > 3 * 864e5) delete sent[k];
   luSent.save(); log('lineups out', league, e.id, want.length);

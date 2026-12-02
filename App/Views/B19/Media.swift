@@ -33,6 +33,8 @@ struct MediaNews: Identifiable, Hashable {
     let link: URL
     let published: Date?
     let thumb: URL?
+    /// Build 41: the feed's own summary (relay `desc`; nil when the feed had none).
+    var summary: String? = nil
 }
 
 @MainActor
@@ -160,7 +162,9 @@ final class MediaStore {
             var seenLinks = Set<String>()
             let n = j["news"].array.compactMap { (x: J) -> MediaNews? in
                 guard let t = x["title"].string, let l = x["link"].url, l.scheme == "https" else { return nil }
-                return MediaNews(title: t, source: x["source"].string ?? "", link: l, published: Self.date(x["published"].string), thumb: x["thumb"].url)
+                let d = x["desc"].string?.trimmingCharacters(in: .whitespacesAndNewlines)
+                return MediaNews(title: t, source: x["source"].string ?? "", link: l, published: Self.date(x["published"].string), thumb: x["thumb"].url,
+                                 summary: (d?.isEmpty ?? true) ? nil : d)
             }.filter { seenLinks.insert($0.id).inserted }
             if news[key] != n { news[key] = n }
             if !answered.contains(k) { answered.insert(k) }
@@ -408,6 +412,9 @@ struct NewsCard: View {
     var expired = false
     /// b35: News screen — stories older than 3 days are dropped when the section has fresher ones.
     var freshOnly = false
+    /// Build 41: the story already open above this card (article page → related news) is left out.
+    var exclude: String? = nil
+    @Environment(Router.self) private var router
     @State private var media = MediaStore.shared
     @State private var gaveUp = false
     @State private var shownOnce = false
@@ -425,7 +432,8 @@ struct NewsCard: View {
     }
     var body: some View {
         let key = Self.key(leagueKey, names, path: path)
-        let list = freshOnly ? Self.fresh(media.news[key] ?? []) : (media.news[key] ?? [])
+        let all = freshOnly ? Self.fresh(media.news[key] ?? []) : (media.news[key] ?? [])
+        let list = exclude.map { ex in all.filter { $0.id != ex } } ?? all
         VStack(spacing: 0) {   // b25: a real view, so .task runs even while empty
             if list.isEmpty, collapse {
                 if !media.hasAnswered(news: key) && !gaveUp && !expired {
@@ -445,7 +453,8 @@ struct NewsCard: View {
                 VStack(alignment: .leading, spacing: 3.5) {
                     V2CardHeader(symbol: "newspaper.fill", tint: DS.mint, title: title).padding(.bottom, 5.5)
                     ForEach(list.prefix(limit)) { n in
-                        Button { Haptics.select(); InAppBrowser.open(n.link) } label: { row(n) }
+                        // Build 41 (owner): a story opens our own article page, never the publisher's website.
+                        Button { Haptics.select(); router.push(ArticleRef(news: n, leagueKey: leagueKey, names: names, path: path)) } label: { row(n) }
                             .buttonStyle(PressableRowStyle())
                         if n.id != list.prefix(limit).last?.id { Rectangle().fill(Theme.hairline).frame(height: 1) }
                     }

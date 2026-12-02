@@ -1383,6 +1383,7 @@ workflows:
       vars:
         BUNDLE_ID: com.i20i.sport
         WIDGET_BUNDLE_ID: com.i20i.sport.widgets
+        NOTIF_BUNDLE_ID: com.i20i.sport.notifications
         APP_STORE_APPLE_ID: "6840343776"
         APPLE_TEAM_ID: 3ATUP5SK5M
     triggering:
@@ -1402,6 +1403,7 @@ workflows:
           keychain initialize
           app-store-connect fetch-signing-files "$BUNDLE_ID" --type IOS_APP_STORE --create
           app-store-connect fetch-signing-files "$WIDGET_BUNDLE_ID" --type IOS_APP_STORE --create
+          app-store-connect fetch-signing-files "$NOTIF_BUNDLE_ID" --type IOS_APP_STORE --create
           keychain add-certificates
           xcode-project use-profiles
       - name: Increment build number
