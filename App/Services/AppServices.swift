@@ -3,13 +3,8 @@ import Foundation
 import UIKit
 
 enum Haptics {
-    /// A firm double tap when a score changes in the game you are watching.
-    @MainActor static func goal() {
-        let g = UIImpactFeedbackGenerator(style: .heavy)
-        g.prepare()
-        g.impactOccurred(intensity: 1)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { g.impactOccurred(intensity: 0.6) }
-    }
+    /// Build 34 (owner): no vibration when anyone scores, anywhere.
+    @MainActor static func goal() {}
     // Build 14 (audit: a new, cold generator per tap): one prepared generator of each kind, shared.
     @MainActor private static let sel: UISelectionFeedbackGenerator = { let g = UISelectionFeedbackGenerator(); g.prepare(); return g }()
     /// Build 15 (owner): no vibration on navigation at all — switching pages, sections, tabs, days or swiping between

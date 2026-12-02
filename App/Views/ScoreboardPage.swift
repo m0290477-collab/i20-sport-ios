@@ -872,7 +872,7 @@ extension View {
     /// Upcoming — no longer each carry a feedback generator.
     @ViewBuilder
     func goalHaptic(_ g: Game, tick: Int, on: Bool) -> some View {
-        if g.state == .pre { self } else { self.sensoryFeedback(.impact(weight: .heavy), trigger: tick) { _, _ in on } }
+        self   // Build 34 (owner): no vibration when a team scores
     }
 }
 

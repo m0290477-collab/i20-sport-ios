@@ -94,8 +94,6 @@ struct SettingsView: View {
                     GroupLabel(text: L.s("Watching"))
                     GroupCard {
                         toggleRow("eye.slash.fill", DS.lilac, L.s("Hide All Scores"), L.s("Scores stay hidden until you tap them"), $store.prefs.spoilerAll)
-                        RowDivider()
-                        toggleRow("iphone.radiowaves.left.and.right", Theme.brand, L.s("Goal Haptics"), L.s("A firm tap when someone scores"), $store.prefs.goalHaptics)
 
                     }
 
