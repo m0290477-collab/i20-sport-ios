@@ -24,7 +24,7 @@ enum TennisGrid {
     /// "RET" / "WO" for the player who did not finish (the status detail carries the word).
     static func endBadge(_ g: Game, _ i: Int) -> String? {
         guard g.state == .post, g.competitors.indices.contains(i), g.competitors[i].isWinner != true else { return nil }
-        let d = (g.statusDetail ?? "").lowercased()
+        let d = g.statusDetail.lowercased()
         if d.contains("walkover") { return "WO" }
         if d.contains("retir") { return "RET" }
         return nil

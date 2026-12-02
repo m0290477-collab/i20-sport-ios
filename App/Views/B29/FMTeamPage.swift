@@ -81,7 +81,6 @@ struct FMTeamPage: View {
         if let r = await PP.get("pp/team", ["id": ref.id]), r["name"].string != nil {
             Self.refreshed.insert(ref.id)
             FMTeamCache.store(ref.id, r)
-            if FMTeamCache.items.count > 40 { FMTeamCache.items = [ref.id: r] }
             var t = Transaction(); t.disablesAnimations = true
             withTransaction(t) { j = r }
         } else if j == nil { failed = true }   // b39: a failed refresh keeps the saved page on screen

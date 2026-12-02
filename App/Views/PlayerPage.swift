@@ -174,7 +174,7 @@ enum PlayerService {
 actor ProfileDiskCache {
     static let shared = ProfileDiskCache()
 
-    private nonisolated static let folder: URL = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+    private static let folder: URL = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("i20-profiles", isDirectory: true)
     private let dir: URL
     private var writes = 0
