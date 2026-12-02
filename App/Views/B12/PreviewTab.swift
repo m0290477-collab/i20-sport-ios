@@ -42,7 +42,9 @@ struct PreviewTab: View, Equatable {
                 InjuryListCard(game: game, injuries: injuries)
             }
             // nba-gaps odds: the feed's pickcenter line — only when the summary carries one, never invented.
-            if game.sport != .soccer, let odds = detail?.odds {
+            // b40 (audit): off — spread / money lines with the bookmaker's name break the owner's standing rules
+            // (no betting odds, 2026-11-29; no source names in the UI). The card is kept, not shown.
+            if OddsCard.enabled, game.sport != .soccer, let odds = detail?.odds {
                 OddsCard(game: game, odds: odds)
             }
             // b34 (owner: no repeats): predicted / confirmed lineups live only in the Lineups tab.
@@ -360,6 +362,8 @@ struct InjuryListCard: View {
 /// nba-gaps odds: the one pickcenter line from the summary (spread, total, money lines) with its
 /// provider named. Absent entirely when the feed carries no line for the game.
 struct OddsCard: View {
+    /// b40: betting lines stay hidden (owner rule: no betting odds anywhere).
+    static let enabled = false
     let game: Game
     let odds: GameOdds
 
