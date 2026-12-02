@@ -231,15 +231,38 @@ struct HomeHighlightsCard: View {
     static func isHighlight(_ t: String) -> Bool { let l = t.lowercased(); return words.contains { l.contains($0) } }
     /// b35b: newest first, then the shared list rule (playable in the app, one copy per clip — the same title from
     /// two channels or with a different suffix is one clip); hero + up to 4.
-    @MainActor static func merged(_ ls: [String], _ media: MediaStore) -> [MediaVideo] {
-        let all = ls.flatMap { media.videos["l|" + $0] ?? [] }
+    @MainActor static func merged(_ ls: [String], _ media: MediaStore, excluding games: [Game] = []) -> [MediaVideo] {
+        var all = ls.flatMap { media.videos["l|" + $0] ?? [] }
             .filter { isHighlight($0.title) }
             .sorted { ($0.published ?? .distantPast) > ($1.published ?? .distantPast) }
+        if !games.isEmpty { all = withoutListed(all, games) }
         return VideoCuration.curate(all, scope: .league, media: media, cap: 5)
     }
+    /// b36 (owner IMG_9158 "مكرر"): on a league page the card sat right under the score rows and repeated them — its
+    /// hero (CLIPPERS at SUNS) and most of its list were the recaps of the very games listed above it, which each open
+    /// their own highlights. A clip naming both teams of a game already on the page is left out here (it stays on that
+    /// game's page). Memoised by input, so a redraw never re-runs the matching.
+    @MainActor private static var listedMemo: [Int: [MediaVideo]] = [:]
+    @MainActor static func withoutListed(_ clips: [MediaVideo], _ games: [Game]) -> [MediaVideo] {
+        var h = Hasher()
+        for v in clips { h.combine(v.id) }
+        for g in games { h.combine(g.id) }
+        let k = h.finalize()
+        if let hit = listedMemo[k] { return hit }
+        let pairs: [(String, String)] = games.compactMap { g in
+            guard let a = g.home?.name, let b = g.away?.name, !a.isEmpty, !b.isEmpty else { return nil }
+            return (a, b)
+        }
+        let out = clips.filter { v in !pairs.contains { VideoCuration.mentions($0.0, v) && VideoCuration.mentions($0.1, v) } }
+        if listedMemo.count > 32 { listedMemo.removeAll() }
+        listedMemo[k] = out
+        return out
+    }
+    /// Games drawn as rows on the same page (their recaps are not repeated here).
+    var listed: [Game] = []
     var body: some View {
         let ls = Array(leagues.prefix(6))
-        let list = Self.merged(ls, media)
+        let list = Self.merged(ls, media, excluding: listed)
         VStack(spacing: 0) {   // b25: a real view, so .task runs even while empty (an empty Group never runs it)
             if !list.isEmpty { VideoListCard(title: L.s("Highlights"), videos: list, qaSeq: false).padding(.top, 10.5) }
         }

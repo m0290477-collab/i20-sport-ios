@@ -131,7 +131,7 @@ struct ScoreboardPage: View {
                         // b34 (owner): not on Home (it repeated on every day tab); league pages keep it.
                         // b34 (owner: no repeats): on the Today tab only, not again under Yesterday.
                         if day == .today, pickedDay == nil, case .league(let k) = kind {
-                            HomeHighlightsCard(leagues: [k])
+                            HomeHighlightsCard(leagues: [k], listed: store.games(k, .today))
                         }
                     }
                     // b34 (owner: no repeats): the table, leaders and alerts row live under the Today tab only
