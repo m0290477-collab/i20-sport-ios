@@ -35,6 +35,15 @@ enum PP {
     }
     @MainActor private static var memo: [String: J] = [:]
     @MainActor private static var memoMiss: Set<String> = []
+    /// b40 (audit): insertion order for `memo`, so a long session keeps the newest 120 answers instead of every
+    /// player / club / coach page ever opened (each is a full relay answer).
+    @MainActor private static var memoOrder: [String] = []
+    @MainActor private static func memoPut(_ k: String, _ j: J) {
+        if memo[k] == nil { memoOrder.append(k) }
+        memo[k] = j
+        memoMiss.remove(k)
+        while memoOrder.count > 120 { memo[memoOrder.removeFirst()] = nil }
+    }
 
     /// The last saved answer (any age), synchronous: memory first, then the disk copy (read once per session).
     @MainActor static func peek(_ path: String, _ q: [String: String]) -> J? {
@@ -44,13 +53,13 @@ enum PP {
         guard let raw = DiskCache.peekRaw(k), let j = try? J(data: raw.data), j.exists, j["error"].string == nil else {
             memoMiss.insert(k); return nil
         }
-        memo[k] = j
+        memoPut(k, j)
         return j
     }
 
     private static func save(_ path: String, _ q: [String: String], _ j: J) {
         let k = diskKey(path, q)
-        Task { @MainActor in memo[k] = j; memoMiss.remove(k) }
+        Task { @MainActor in memoPut(k, j) }
         Task.detached(priority: .utility) {
             guard let raw = j.raw, JSONSerialization.isValidJSONObject(raw),
                   let d = try? JSONSerialization.data(withJSONObject: raw) else { return }

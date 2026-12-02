@@ -12,7 +12,16 @@ struct FMTeamRef: Hashable {
     var colorHex: String? = nil
 }
 
-@MainActor enum FMTeamCache { static var items: [String: J] = [:] }
+@MainActor enum FMTeamCache {
+    private(set) static var items: [String: J] = [:]
+    /// b40 (audit): first-seen order, so the cache keeps the newest 30 clubs (it grew for the whole session).
+    private static var order: [String] = []
+    static func store(_ id: String, _ j: J) {
+        if items[id] == nil { order.append(id) }
+        items[id] = j
+        while order.count > 30 { items[order.removeFirst()] = nil }
+    }
+}
 
 struct FMTeamPage: View {
     let ref: FMTeamRef
@@ -71,7 +80,7 @@ struct FMTeamPage: View {
     private func load() async {
         if let r = await PP.get("pp/team", ["id": ref.id]), r["name"].string != nil {
             Self.refreshed.insert(ref.id)
-            FMTeamCache.items[ref.id] = r
+            FMTeamCache.store(ref.id, r)
             if FMTeamCache.items.count > 40 { FMTeamCache.items = [ref.id: r] }
             var t = Transaction(); t.disablesAnimations = true
             withTransaction(t) { j = r }
