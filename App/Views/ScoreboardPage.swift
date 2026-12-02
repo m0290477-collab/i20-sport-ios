@@ -118,13 +118,10 @@ struct ScoreboardPage: View {
                                 .transaction(value: day) { if !B11Legacy.on { $0.animation = nil } }
                         }
                         Color.clear.frame(height: 18).h3Segment(.bottom)
-                        // Build 21 (b20 audit): the newest official highlights of these leagues, under the games.
-                        if day != .upcoming, pickedDay == nil {
-                            switch kind {
-                            case .home: HomeHighlightsCard(leagues: store.prefs.homeLeagues)
-                            case .league(let k): HomeHighlightsCard(leagues: [k])
-                            case .myTeams: EmptyView()
-                            }
+                        // Build 21 (b20 audit): the newest official highlights of the league, under the games.
+                        // b34 (owner): not on Home (it repeated on every day tab); league pages keep it.
+                        if day != .upcoming, pickedDay == nil, case .league(let k) = kind {
+                            HomeHighlightsCard(leagues: [k])
                         }
                     }
                     if case .league(let k) = kind, let def = LeagueCatalog.league(k) {
