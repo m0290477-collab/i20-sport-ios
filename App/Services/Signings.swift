@@ -255,6 +255,8 @@ struct TeamSigningsCard: View {
     let color: Color
     @State private var items: [Signing]?
     @State private var open: String?
+    /// b40: the first 10 moves, then "Show all".
+    @State private var all = false
     @Environment(Router.self) private var router
 
     var body: some View {
@@ -268,10 +270,12 @@ struct TeamSigningsCard: View {
                     Text(L.s("No transfers in the last 6 months")).font(.rounded(14, .medium)).foregroundStyle(Theme.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 8)
                 } else {
-                    ForEach(items) { s in
+                    let shown = all ? items : Array(items.prefix(10))
+                    ForEach(shown) { s in
                         row(s)
-                        if s.id != items.last?.id { Rectangle().fill(Theme.hairline).frame(height: 1) }
+                        if s.id != shown.last?.id { Rectangle().fill(Theme.hairline).frame(height: 1) }
                     }
+                    if !all, items.count > 10 { ShowAllButton(more: items.count - 10) { all = true } }
                 }
             } else {
                 SkeletonCard(lines: 3)

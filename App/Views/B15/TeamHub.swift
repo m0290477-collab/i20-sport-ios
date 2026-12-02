@@ -261,6 +261,8 @@ struct TeamTransfersSection: View {
     @Environment(Router.self) private var router
     @Environment(DataStore.self) private var store
     @State private var incoming = true
+    /// b40: the first 12 moves per side, then "Show all".
+    @State private var all = false
     private var c: TeamCentre? { CentreStore.shared.team(leagueKey, teamName) }
 
     var body: some View {
@@ -271,11 +273,13 @@ struct TeamTransfersSection: View {
                 if list.isEmpty {
                     EmptyCard(title: L.s("No moves yet")).card()
                 } else {
+                    let shown = all ? list : Array(list.prefix(12))
                     VStack(spacing: 0) {
-                        ForEach(list) { t in
+                        ForEach(shown) { t in
                             row(t)
-                            if t.id != list.last?.id { Rectangle().fill(Theme.hairline).frame(height: 1) }
+                            if t.id != shown.last?.id { Rectangle().fill(Theme.hairline).frame(height: 1) }
                         }
+                        if !all, list.count > 12 { ShowAllButton(more: list.count - 12) { all = true } }
                     }
                     .card(padding: 12)
                 }

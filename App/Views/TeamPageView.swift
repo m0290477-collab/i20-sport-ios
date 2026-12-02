@@ -15,6 +15,8 @@ struct TeamPageView: View {
     }
     @State private var calendarNote: String?
     @State private var rosterAll = false
+    /// b40: results / fixtures open with their first `gamesFirst` games (a US season is 80+ full game rows).
+    @State private var gamesAll = false
     @Environment(\.openURL) private var openURL
     /// Build 20: Results / Schedule competition filter (nil = all competitions).
     @State private var compFilter: String?
@@ -457,7 +459,8 @@ struct TeamPageView: View {
         let all = (page?.schedule ?? []).map { store.freshest($0) }
         let raw = upcoming ? all.filter { $0.state != .post } : Array(all.filter { $0.state == .post }.reversed())
         let comps = Array(Set(raw.compactMap(\.competition))).sorted()
-        let list = compFilter.map { f in raw.filter { $0.competition == f } } ?? raw
+        let full = compFilter.map { f in raw.filter { $0.competition == f } } ?? raw
+        let list = gamesAll ? full : Array(full.prefix(Self.gamesFirst))
         VStack(spacing: 0) {
             // Build 20 (owner 11:02): "All competitions" filter when the club played in more than one.
             if comps.count > 1 {
@@ -505,9 +508,14 @@ struct TeamPageView: View {
                 }
                 .buttonStyle(PressableRowStyle())
             }
+            if !gamesAll, full.count > Self.gamesFirst {
+                Divider().overlay(Theme.hairline)
+                ShowAllButton(more: full.count - Self.gamesFirst) { gamesAll = true }
+            }
         }
         .card()
     }
+    private static let gamesFirst = 15
 
     /// Build 20 (owner, reference): the squad grouped — Goalkeepers, Defenders, Midfielders, Forwards (other sports
     /// by their own position names), each player with number, age and nationality.

@@ -127,8 +127,13 @@ struct FMTeamPage: View {
         .glassCard(radius: 19.5)
     }
 
-    @ViewBuilder private func games(_ list: [J], title: String, symbol: String) -> some View {
-        if !list.isEmpty {
+    /// b40: each games list opens with its first 8; "Show all" lists the rest (keyed by the card's title).
+    @State private var gamesOpen: Set<String> = []
+
+    @ViewBuilder private func games(_ all: [J], title: String, symbol: String) -> some View {
+        if !all.isEmpty {
+            let open = gamesOpen.contains(title)
+            let list = open ? all : Array(all.prefix(8))
             PPCard(symbol: symbol, title: title) {
                 VStack(spacing: 0) {
                     ForEach(Array(list.enumerated()), id: \.offset) { i, g in
@@ -151,6 +156,10 @@ struct FMTeamPage: View {
                             NavigationLink(value: FMTeamRef(id: oppId, name: g["opponent"].string ?? "", crest: g["opponentCrest"].url)) { row }
                                 .buttonStyle(PressableRowStyle())
                         }
+                    }
+                    if !open, all.count > 8 {
+                        Rectangle().fill(Theme.hairline).frame(height: 1)
+                        ShowAllButton(more: all.count - 8) { gamesOpen.insert(title) }
                     }
                 }
             }
