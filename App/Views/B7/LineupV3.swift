@@ -77,25 +77,25 @@ struct LineupTabV3: View, Equatable {
             if side.lineupType == "predicted" {
                 Label(L.s("Predicted lineup"), systemImage: "sparkles").font(.rounded(13, .heavy)).foregroundStyle(Theme.gold)
             }
-            VStack(spacing: 9) {
-                if modes.count > 1 {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 5.5) {
-                            ForEach(modes) { m in
-                                Button { withAnimation(Theme.ease) { badge = m }; Haptics.select() } label: {
-                                    Text(m.title).font(.rounded(13, .heavy)).padding(.horizontal, 10.5).frame(height: 28.5)
-                                        .foregroundStyle(mode == m ? Color.black : .white)
-                                        .background(Capsule().fill(mode == m ? Color.white : Color.white.opacity(0.10)))
-                                }
-                                .buttonStyle(.plain)
+            if modes.count > 1 {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 5.5) {
+                        ForEach(modes) { m in
+                            Button { withAnimation(Theme.ease) { badge = m }; Haptics.select() } label: {
+                                Text(m.title).font(.rounded(13, .heavy)).padding(.horizontal, 10.5).frame(height: 28.5)
+                                    .foregroundStyle(mode == m ? Color.black : .white)
+                                    .background(Capsule().fill(mode == m ? Color.white : Color.white.opacity(0.10)))
                             }
+                            .buttonStyle(.plain)
                         }
                     }
                 }
-                teamStrip(side, mode: mode, color: color)
-                BadgePitch(side: side, color: color, potm: potm, mode: mode, onPitch: OnPitch.ids(side, live: game.isLive)) { p in ref(p, teamId: teamId, side: side, color: color) }
             }
-            .card(padding: 10)
+            // Build 38 (owner FotMob reference): edge-to-edge pitch, team row on its top band, one height for both
+            // teams (the tallest formation) so switching team never jumps.
+            BadgePitch(side: side, color: color, potm: potm, mode: mode, onPitch: OnPitch.ids(side, live: game.isLive),
+                       lines: max(LineupKit.shape(home.starters).lines, LineupKit.shape(away.starters).lines),
+                       teamRow: teamStrip(side, mode: mode)) { p in ref(p, teamId: teamId, side: side, color: color) }
 
             coachCard
             // Build 19 (owner): one Bench card, two columns — players who came on first (arrow + minute + rating).
@@ -107,49 +107,37 @@ struct LineupTabV3: View, Equatable {
 
     // MARK: team strip
 
-    private func teamStrip(_ side: MCSide, mode: LineupBadge?, color: Color) -> some View {
+    private func teamStrip(_ side: MCSide, mode: LineupBadge?) -> LineupTeamRow {
         let team = showHome ? game.home : game.away
         let squad = showHome ? mc?.homeSquad : mc?.awaySquad
         let rated = side.starters.compactMap(\.rating)
         let values = side.starters.compactMap(\.value)
         let ages = side.starters.compactMap(\.age)
-        let agg: (String, String)? = {
+        let agg: (String, String, Color)? = {
             switch mode {
-            case .rating: return rated.isEmpty ? nil : (L.s("Avg rating"), String(format: "%.1f", rated.reduce(0, +) / Double(rated.count)))
+            case .rating:
+                guard !rated.isEmpty else { return nil }
+                let avg = rated.reduce(0, +) / Double(rated.count)
+                return (String(format: "%.1f", avg), L.s("Avg rating"), LineupKit.chipColor(.rating, rating: avg))
             case .value:
                 let v = values.isEmpty ? squad?.value : values.reduce(0, +)
-                return v.map { (L.s("Squad value"), MoneyShort.s($0)) }
+                return v.map { (MoneyShort.s($0), L.s("Squad value"), LineupKit.chipColor(.value)) }
             case .age:
                 let a = ages.isEmpty ? squad?.avgAge : Double(ages.reduce(0, +)) / Double(ages.count)
-                return a.map { (L.s("Avg age"), String(format: "%.1f", $0)) }
+                return a.map { (String(format: "%.1f", $0), L.s("Avg age"), LineupKit.chipColor(.age)) }
             case .country:
                 let n = Set(side.starters.compactMap(\.flag)).count
-                return n > 0 ? (L.s("Nations"), "\(n)") : nil
+                return n > 0 ? ("\(n)", L.s("Nations"), LineupKit.chipColor(.country)) : nil
             case .distance:
                 let ds = side.starters.compactMap(\.dist)
-                return ds.isEmpty ? nil : (L.s("Team distance"), String(format: "%.1f km", ds.reduce(0, +) / 1000))
+                return ds.isEmpty ? nil : (String(format: "%.1f km", ds.reduce(0, +) / 1000), L.s("Team distance"), LineupKit.chipColor(.distance))
             case .speed:
                 let ss = side.starters.compactMap(\.speed)
-                return ss.isEmpty ? nil : (L.s("Top speed"), String(format: "%.1f km/h", ss.max() ?? 0))
+                return ss.isEmpty ? nil : (String(format: "%.1f km/h", ss.max() ?? 0), L.s("Top speed"), LineupKit.chipColor(.speed))
             case nil: return nil
             }
         }()
-        return HStack(spacing: 9) {
-            TeamLogo(url: team?.logoURL, size: 23.5, fallbackText: team?.abbreviation ?? "")
-            Text(team?.shortName ?? side.name).font(.rounded(16, .heavy)).lineLimit(1).minimumScaleFactor(0.8)
-            Spacer(minLength: 6)
-            if let a = agg {
-                VStack(alignment: .trailing, spacing: 0) {
-                    Text(a.1).font(.num(16, .heavy)).monospacedDigit().contentTransition(.numericText())
-                    Text(a.0).font(.rounded(10, .bold)).foregroundStyle(Theme.tertiary)
-                }
-            }
-            if let f = side.formation {
-                Text(f).font(.num(13, .heavy)).monospacedDigit().padding(.horizontal, 8).frame(height: 23.5)
-                    .background(Capsule().fill(color.opacity(0.35)))
-            }
-        }
-        .padding(.horizontal, 5.5)
+        return LineupTeamRow(team: team, fallbackName: side.name, formation: side.formation, metric: agg)
     }
 
     // MARK: coaches
@@ -196,48 +184,16 @@ struct LineupTabV3: View, Equatable {
 
     // MARK: bench (came on first, then unused)
 
+    /// Build 38: the shared two-line bench (number + name, then position and the minute he came on).
     @ViewBuilder private func bench(_ side: MCSide, color: Color, teamId: String?) -> some View {
         let came = side.subs.filter { $0.subIn != nil }.sorted { ($0.subIn ?? 0) < ($1.subIn ?? 0) }
         let all = came + side.subs.filter { $0.subIn == nil }
         let onNow = OnPitch.ids(side, live: game.isLive)
-        if !all.isEmpty {
-            VStack(alignment: .leading, spacing: 9) {
-                Text(L.s("Bench")).font(.rounded(18, .heavy))
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 9, alignment: .leading), GridItem(.flexible(), spacing: 9, alignment: .leading)], spacing: 10.5) {
-                    ForEach(all) { p in
-                        PlayerLink(ref: ref(p, teamId: teamId, side: side, color: color)) {
-                            HStack(spacing: 7.5) {
-                                PlayerFaceAsync(name: p.name, number: p.number, color: color, size: 32.5, photoId: p.id)
-                                    .overlay(alignment: .topTrailing) {
-                                        if let r = p.rating { RatingBadge(rating: r).offset(x: 9, y: -3.5) }
-                                    }
-                                VStack(alignment: .leading, spacing: 1) {
-                                    HStack(spacing: 3.5) {
-                                        if onNow?.contains(p.id) == true { OnCourtDot(size: 7.5) }
-                                        Text((p.number.isEmpty ? "" : p.number + " ") + Self.short(p.name)).font(.rounded(14, .bold)).lineLimit(1).minimumScaleFactor(0.8)
-                                        NewBadge(name: p.name, team: side.name, size: 7.5)
-                                    }
-                                    HStack(spacing: 3.5) {
-                                        if let m = p.subIn {
-                                            I20Icon("arrow.up", size: 8, weight: .black).foregroundStyle(Theme.brand)
-                                            Text("\(m)'").font(.num(11, .heavy)).monospacedDigit().foregroundStyle(Theme.secondary)
-                                        }
-                                        if let pos = p.pos { Text(PositionName.text(pos)).font(.rounded(11, .semibold)).foregroundStyle(Theme.tertiary).lineLimit(1) }
-                                        if let d = p.dist { Text(String(format: "%.1f km", d / 1000) + (p.rankDist.map { " · #\($0)" } ?? "")).font(.rounded(11, .semibold)).foregroundStyle(Theme.tertiary).lineLimit(1) }
-                                        if let v = p.speed { Text(String(format: "%.0f km/h", v)).font(.rounded(11, .semibold)).foregroundStyle(Theme.tertiary).lineLimit(1) }
-                                    }
-                                }
-                                Spacer(minLength: 0)
-                            }
-                            .frame(minHeight: 39.5).contentShape(Rectangle())
-                        }
-                        .buttonStyle(PressableRowStyle())
-                    }
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .card()
-        }
+        BenchCard(entries: all.map { p in
+            BenchEntry(id: p.id, name: p.name, number: p.number, photoId: p.id, espn: nil, rating: p.rating,
+                       position: p.pos.map(PositionName.text), subIn: p.subIn.map { "\($0)'" },
+                       onNow: onNow?.contains(p.id) == true, team: side.name, ref: ref(p, teamId: teamId, side: side, color: color))
+        }, color: color)
     }
 
     static func short(_ n: String) -> String {
@@ -286,27 +242,30 @@ struct BadgePitch: View {
     let mode: LineupBadge?
     /// Build 25: ids on the pitch right now (live only; nil = no dots).
     var onPitch: Set<String>? = nil
+    /// Build 38: formation lines the pitch is sized for (the taller of the two teams) and the team row on its top band.
+    var lines: Int = 5
+    var teamRow: LineupTeamRow? = nil
     var playerRef: (MCPlayer) -> PlayerRef? = { _ in nil }
 
     var body: some View {
-        GeometryReader { geo in
-            ZStack {
-                RoundedRectangle(cornerRadius: 14.5).fill(LinearGradient(colors: [Color(red: 0.10, green: 0.36, blue: 0.20), Color(red: 0.07, green: 0.28, blue: 0.16)], startPoint: .top, endPoint: .bottom))
-                PitchMarkings().stroke(Color.white.opacity(0.22), lineWidth: 1.2)
+        let widest = LineupKit.shape(side.starters).widest
+        LineupPitchSurface(height: LineupKit.pitchHeight(lines: lines), teamRow: teamRow) {
+            GeometryReader { geo in
+                let nameW = LineupKit.nameWidth(total: geo.size.width, widest: widest)
+                let usable = geo.size.height - 2 * LineupKit.edge
                 ForEach(side.starters) { p in
-                    PlayerLink(ref: playerRef(p)) { face(p) }
-                        .position(x: (p.x ?? 0.5) * geo.size.width, y: (1 - (p.y ?? 0.5)) * (geo.size.height - 56) + 28)
+                    PlayerLink(ref: playerRef(p)) { face(p, nameW: nameW) }
+                        .position(x: min(max((p.x ?? 0.5) * geo.size.width, nameW / 2 + 2), geo.size.width - nameW / 2 - 2),
+                                  y: (1 - (p.y ?? 0.5)) * usable + LineupKit.edge)
                 }
             }
         }
-        .frame(height: 441)
-        .environment(\.layoutDirection, .leftToRight)
     }
 
     /// Build 19 (owner): event badges on the face, our own dark style. Goal ball bottom-right (count), assist boot
     /// bottom-left, own goal red ball, card top-left, sub-off arrow + minute above, captain "C" before the name,
     /// mode chip (rating by default; star for the player of the match) top-right.
-    private func face(_ p: MCPlayer) -> some View {
+    private func face(_ p: MCPlayer, nameW: CGFloat) -> some View {
         let ev = p.events.compactMap(EventIcon.from)
         let goals = ev.filter { $0 == .goal }.count, assists = ev.filter { $0 == .assist }.count
         let own = ev.contains(.ownGoal)
@@ -315,12 +274,12 @@ struct BadgePitch: View {
         // top-left, goals / assists / own goal together bottom-right, sub-off minute bottom-left.
         return VStack(spacing: 2) {
             Color.clear.frame(height: 4.5)
-            PlayerFaceAsync(name: p.name, number: p.number, color: color, size: 36, photoId: p.id)
-                .overlay(alignment: .topTrailing) { badge(p).offset(x: 12.5, y: -5.5) }
+            PlayerFaceAsync(name: p.name, number: p.number, color: color, size: LineupKit.face, photoId: p.id)
+                .overlay(alignment: .topTrailing) { badge(p).offset(x: mode == .country ? 5 : 14, y: mode == .country ? -1 : -6) }
                 .overlay(alignment: .topLeading) {
                     if let card {
                         RoundedRectangle(cornerRadius: 1.5).fill(card == .yellow ? Color.yellow : card == .secondYellow ? Color.orange : Color.red)
-                            .frame(width: 7.5, height: 10).overlay(RoundedRectangle(cornerRadius: 1.5).strokeBorder(Color.black.opacity(0.35), lineWidth: 0.6))
+                            .frame(width: 9, height: 12).overlay(RoundedRectangle(cornerRadius: 1.5).strokeBorder(Color.black.opacity(0.35), lineWidth: 0.6))
                             .offset(x: -3.0, y: -2)
                     }
                 }
@@ -333,7 +292,7 @@ struct BadgePitch: View {
                             if assists > 0 { I20Icon(EventIcon.assist.symbol, size: 7.5, weight: .bold).foregroundStyle(DS.mint) }
                             if assists > 1 { Text("\(assists)").font(.system(size: 9, weight: .heavy)).foregroundStyle(.white) }
                         }
-                        .padding(2).background(Capsule().fill(Color.black.opacity(0.65))).offset(x: 9, y: 4.5)
+                        .padding(2.5).background(Capsule().fill(Color.black.opacity(0.7))).offset(x: 9, y: 4)
                     } else {
                         NewBadge(name: p.name, team: side.name, size: 6.0).offset(x: 14.5, y: 2)
                     }
@@ -344,39 +303,37 @@ struct BadgePitch: View {
                             I20Icon("arrow.down", size: 6.0, weight: .heavy).foregroundStyle(DS.coral)
                             Text("\(m)'").font(.system(size: 9.5, weight: .heavy)).monospacedDigit().foregroundStyle(DS.pearl)
                         }
-                        .padding(.horizontal, 3.0).frame(height: 11).background(Capsule().fill(Color.black.opacity(0.7)))
-                        .offset(x: -11, y: 4.5)
+                        .padding(.horizontal, 3.5).frame(height: 13).background(Capsule().fill(Color.black.opacity(0.7)))
+                        .offset(x: -12, y: 4)
                     }
                 }
-            HStack(spacing: 2) {
-                if onPitch?.contains(p.id) == true { OnCourtDot(size: 6.5) }
+            HStack(spacing: 2.5) {
+                if onPitch?.contains(p.id) == true { OnCourtDot(size: 7) }
                 if p.captain {
-                    Text("C").font(.system(size: 7.5, weight: .black)).foregroundStyle(Color.black)
-                        .frame(width: 10, height: 10).background(Circle().fill(DS.champagne))
+                    Text("C").font(.system(size: 8.5, weight: .black)).foregroundStyle(Color.black)
+                        .frame(width: 12, height: 12).background(Circle().fill(DS.champagne))
                 }
-                Text("\(p.number) \(p.name.split(separator: " ").last.map(String.init) ?? p.name)")
-                    .font(.system(size: 11, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                Text(p.number.isEmpty ? LineupKit.surname(p.name) : "\(p.number) \(LineupKit.surname(p.name))")
+                    .font(.system(size: 12, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.65).allowsTightening(true)
             }
-            .frame(width: 72)
+            .frame(width: nameW)
         }
     }
 
     @ViewBuilder private func badge(_ p: MCPlayer) -> some View {
         switch mode {
-        case .rating: if let r = p.rating { RatingBadge(rating: r, star: p.name == potm).scaleEffect(1.15) }
-        case .value: if let v = p.value { pill(MoneyShort.s(v), Color(red: 0.2, green: 0.45, blue: 0.95)) }
-        case .age: if let a = p.age { pill("\(a)", Color(white: 0.25)) }
-        case .country: if let f = p.flag { Text(f).font(.system(size: TypeScale.snap(13.5))).shadow(color: .black.opacity(0.4), radius: 1) }
-        case .distance: if let d = p.dist { pill(String(format: "%.1fkm", d / 1000), Color(red: 0.15, green: 0.55, blue: 0.45)) }
-        case .speed: if let v = p.speed { pill(String(format: "%.0fkm/h", v), Color(red: 0.55, green: 0.3, blue: 0.85)) }
+        case .rating: if let r = p.rating { RatingBadge(rating: r, star: p.name == potm).scaleEffect(1.2) }
+        case .value: if let v = p.value { pill(MoneyShort.s(v), LineupKit.chipColor(.value)) }
+        case .age: if let a = p.age { pill("\(a)", LineupKit.chipColor(.age)) }
+        case .country: if let f = p.flag { Text(f).font(.system(size: TypeScale.snap(16))).shadow(color: .black.opacity(0.4), radius: 1) }
+        case .distance: if let d = p.dist { pill(String(format: "%.1fkm", d / 1000), LineupKit.chipColor(.distance)) }
+        case .speed: if let v = p.speed { pill(String(format: "%.0fkm/h", v), LineupKit.chipColor(.speed)) }
         case nil: EmptyView()
         }
     }
 
     private func pill(_ t: String, _ c: Color) -> some View {
-        Text(t).font(.system(size: 9.5, weight: .heavy)).monospacedDigit().foregroundStyle(.white)
-            .padding(.horizontal, 3.5).padding(.vertical, 1).background(Capsule().fill(c))
-            .fixedSize()
+        LineupChip(text: t, color: c, size: 10.5)
     }
 }
 
