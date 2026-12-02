@@ -114,7 +114,7 @@ struct TeamHubSection: View {
                         Text(s.short).font(.system(size: 12, weight: .bold)).foregroundStyle(DS.mist).lineLimit(1)
                         if let r = s.rank, let of = s.of {
                             Text(L.f("%@ of %d", Ordinal.text(r), of))
-                                .font(.system(size: 10.0, weight: .semibold))
+                                .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(r <= max(1, of / 5) ? DS.mint : (r > of - max(1, of / 5) ? DS.coral : DS.slate))
                                 .lineLimit(1).minimumScaleFactor(0.7)
                         }

@@ -81,7 +81,7 @@ struct LineupBuilderView: View {
                              onCaptain: { captain = $0; Haptics.select() })
                 tray
                 Text(L.s("Ratings = season average · red + = injured, can't be picked"))
-                    .font(.system(size: 11.0, weight: .medium)).foregroundStyle(DS.slate).padding(.horizontal, 5.5)
+                    .font(.system(size: 12, weight: .medium)).foregroundStyle(DS.slate).padding(.horizontal, 5.5)
             }
             .padding(.horizontal, 10.5).padding(.bottom, 36)
         }
@@ -320,7 +320,7 @@ struct LineupBuilderView: View {
                 Text(BuilderBoard.shortName(p.name)).font(.system(size: 12, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
                 Text(p.injured ? (p.back.map { L.f("Out · %@", L.returnText($0)) } ?? L.s("Out")) :
                         [p.number.isEmpty ? nil : "#" + p.number, p.rating.map { String(format: "%.2f", $0) }].compactMap { $0 }.joined(separator: " · "))
-                    .font(.system(size: 9.5, weight: .semibold)).monospacedDigit()
+                    .font(.system(size: 12, weight: .semibold)).monospacedDigit()
                     .foregroundStyle(p.injured ? Color(hex: "FF7A70") : DS.slate).lineLimit(1).minimumScaleFactor(0.7)
             }
             .frame(width: 63)
@@ -599,7 +599,7 @@ struct BuilderBoard: View {
                 }
             }
             Text(p.map { Self.shortName($0.name) } ?? L.s(String(s.role) == "G" ? "GK" : String(s.role) == "D" ? "DEF" : String(s.role) == "M" ? "MID" : "FWD"))
-                .font(.system(size: 10.0, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
+                .font(.system(size: 12, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
                 .foregroundStyle(p == nil ? DS.mint : DS.pearl)
                 .padding(.horizontal, 6.0).frame(height: 18).frame(maxWidth: 77.5)
                 .background(Capsule().fill(Color(hex: "060E0A").opacity(0.78)))

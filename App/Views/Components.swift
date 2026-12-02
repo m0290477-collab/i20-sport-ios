@@ -49,7 +49,7 @@ enum TypeScale {
         case ..<22: return 20
         case ..<26: return 22
         case ..<32: return 28
-        default: return 34
+        default: return max(s, 34)   // big score digits keep their size
         }
     }
 }

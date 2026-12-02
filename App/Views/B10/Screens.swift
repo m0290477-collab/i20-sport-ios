@@ -111,7 +111,7 @@ struct MyPlayersScreen: View {
                         .font(.system(size: 12.0, weight: .medium)).foregroundStyle(DS.mist).lineLimit(1)
                     if let g {
                         Text(g.isLive ? L.s("Live now") : (g.state == .post ? L.s("Played today") : L.s("Today") + " " + GameText.time(g.date)))
-                            .font(.system(size: 11.0, weight: .semibold)).foregroundStyle(g.isLive ? DS.coralText : DS.slate)
+                            .font(.system(size: 12, weight: .semibold)).foregroundStyle(g.isLive ? DS.coralText : DS.slate)
                     }
                 }
                 Spacer(minLength: 0)

@@ -169,7 +169,7 @@ struct CentreLiveLine: View {
     var body: some View {
         if game.sport == .football, let dd = x.dd {
             Text([dd, x.on].compactMap { $0 }.joined(separator: " · "))
-                .font(.system(size: 9.5, weight: .semibold)).foregroundStyle(x.rz ? DS.coral : Theme.tertiary)
+                .font(.system(size: 12, weight: .semibold)).foregroundStyle(x.rz ? DS.coral : Theme.tertiary)
                 .lineLimit(1).minimumScaleFactor(0.6)
                 .accessibilityLabel(x.rz ? L.f("%@, red zone", dd) : dd)
         } else if game.sport == .baseball, let b = x.balls, let s = x.strikes {

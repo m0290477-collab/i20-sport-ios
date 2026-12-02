@@ -413,7 +413,7 @@ struct LegendCoverCard: View {
                     .lineLimit(2).minimumScaleFactor(0.7).multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                 Text([legend.countryName, legend.eraText].compactMap { $0 }.joined(separator: " · "))
-                    .font(.system(size: 10.5, weight: .semibold, design: .rounded)).foregroundStyle(.white.opacity(0.7))
+                    .font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundStyle(.white.opacity(0.7))
                     .lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, 10).padding(.bottom, 10)
@@ -642,7 +642,7 @@ struct LegendStoryView: View {
             HStack(spacing: 10) {
                 let item = story.items[index]
                 Text((item.kicker ?? story.title).uppercased())
-                    .font(.system(size: 11.5, weight: .heavy)).kerning(L.isArabic ? 0 : 1.3)
+                    .font(.system(size: 12, weight: .heavy)).kerning(L.isArabic ? 0 : 1.3)
                     .foregroundStyle(.black).lineLimit(1).minimumScaleFactor(0.7)
                     .padding(.horizontal, 9).frame(height: 24)
                     .background(Capsule().fill(HOF.gold))

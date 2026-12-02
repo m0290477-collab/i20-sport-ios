@@ -139,7 +139,7 @@ private struct GoalFlash: ViewModifier {
             .overlay(alignment: .top) {
                 if let l = chipLeft {
                     Text(L.s("GOAL"))
-                        .font(.system(size: 9.5, weight: .heavy, design: .rounded)).tracking(L.isArabic ? 0 : 1)
+                        .font(.system(size: 12, weight: .heavy, design: .rounded)).tracking(L.isArabic ? 0 : 1)
                         .foregroundStyle(.black)
                         .padding(.horizontal, 6.0).padding(.vertical, 2.0)
                         .background(Capsule().fill(l ? leftColor : rightColor).overlay(Capsule().fill(.white.opacity(0.25))))

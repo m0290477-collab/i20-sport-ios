@@ -29,7 +29,7 @@ struct MonthRecapCard: View {
                             let on = b == back
                             Button { auto = false; back = b } label: {
                                 Text(b == 0 ? L.s("This month") : L.s("Last month"))
-                                    .font(.system(size: 11.0, weight: .bold))
+                                    .font(.system(size: 12, weight: .bold))
                                     .foregroundStyle(on ? DS.night : DS.pearl)
                                     .padding(.horizontal, 9).frame(height: 25.5)
                                     .background(Capsule().fill(on ? DS.pearl : Color.white.opacity(0.10)))
@@ -103,7 +103,7 @@ struct MonthRecapView<Controls: View>: View {
                     let c: Color = r.result == .w ? DS.mint : (r.result == .l ? DS.coralText : DS.mist)
                     HStack(spacing: 4.5) {
                         Text(r.result == .w ? L.s("W") : (r.result == .l ? L.s("L") : L.s("D")))
-                            .font(.system(size: 10, weight: .heavy)).foregroundStyle(c)
+                            .font(.system(size: 12, weight: .heavy)).foregroundStyle(c)
                         Text("\u{2066}\(r.gf)–\(r.ga)\u{2069}").font(.num(13, .bold)).foregroundStyle(DS.pearl)
                         Text((r.home ? "" : "@ ") + r.opponent).font(.system(size: 12, weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1)
                     }

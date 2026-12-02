@@ -35,7 +35,7 @@ struct GameRow: View, Equatable {
             if showLeagueLabel || (GameText.note(game) != nil && !hideNote) {
                 Text([showLeagueLabel ? LeagueCatalog.league(game.leagueKey)?.name(L.language) : nil, hideNote ? nil : GameText.note(game)]
                         .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
-                    .font(.system(size: 10.5, weight: .medium)).foregroundStyle(Theme.tertiary).lineLimit(1)
+                    .font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.tertiary).lineLimit(1)
             }
             HStack(spacing: 7.5) {
                 team(game.leftSide, leading: true)

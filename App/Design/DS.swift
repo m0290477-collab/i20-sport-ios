@@ -63,11 +63,11 @@ enum DS {
 extension Font {
     /// Numbers: SF Pro Rounded (scores, minutes, tables, counts).
     static func num(_ size: CGFloat, _ weight: Font.Weight = .semibold) -> Font {
-        .system(size: size * DS.k, weight: (weight == .black || weight == .heavy) ? .bold : weight, design: .rounded)
+        .system(size: TypeScale.snap(size) * DS.k, weight: (weight == .black || weight == .heavy) ? .bold : weight, design: .rounded)
     }
     /// Serif display, used only in Legends.
     static func serif(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
-        .system(size: size * DS.k, weight: weight, design: .serif)
+        .system(size: TypeScale.snap(size) * DS.k, weight: weight, design: .serif)
     }
     /// Overline: semibold caps with a little tracking (apply `.tracking(L.isArabic ? 0 : 0.8)` + uppercase text).
     static let overline = Font.system(size: 12, weight: .semibold)

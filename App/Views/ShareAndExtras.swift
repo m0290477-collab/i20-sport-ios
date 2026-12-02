@@ -49,7 +49,7 @@ struct ShareCardView: View {
                     I20Icon(game.sport == .soccer ? "soccerball" : "star.fill", size: 9, weight: .bold).opacity(0.6).frame(width: 27)
                     Text(scorersRight.prefix(4).joined(separator: "\n")).frame(maxWidth: .infinity)
                 }
-                .font(.system(size: 10.5, weight: .semibold, design: .rounded)).multilineTextAlignment(.center).opacity(0.9)
+                .font(.system(size: 12, weight: .semibold, design: .rounded)).multilineTextAlignment(.center).opacity(0.9)
                 .padding(.top, 14.5).padding(.horizontal, 9)
             }
             if !pre, !stats.isEmpty {
