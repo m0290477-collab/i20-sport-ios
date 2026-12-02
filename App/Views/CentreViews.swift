@@ -149,7 +149,7 @@ struct TeamOverviewCards: View {
                 if !c.upcoming.isEmpty { difficulty(c) }
                 news(c)
                 if let n = c.topScorerName, let goals = c.topScorerGoals, goals > 0 { topScorer(n, id: c.topScorerId, goals: goals, assists: c.topScorerAssists ?? 0) }
-                if let t = c.trophies, !t.isEmpty { TeamHonoursCard(trophies: t, color: color) }
+                // b34 (owner: no repeats): honours live in the Trophies tab only.
             } else if CentreStore.supports(leagueKey) {
                 SkeletonCard(lines: 3)
             }

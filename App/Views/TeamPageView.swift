@@ -79,9 +79,10 @@ struct TeamPageView: View {
     static func sections(_ leagueKey: String) -> [TeamSection] {
         // Build 18 (owner): every club page has its own transfers (new signings from the relay, all sports).
         // Build 20 (owner, team-profile reference): News and Videos tabs on every club; Trophies for football.
-        if CentreStore.supports(leagueKey) { return [.overview, .news, .videos, .results, .schedule, .roster, .transfers, .trophies] }
-        if TeamHub.supports(leagueKey) { return [.stats, .news, .videos, .results, .schedule, .roster, .transfers] }
-        return [.schedule, .results, .news, .videos, .roster, .transfers]
+        // b34 (owner): Videos before News.
+        if CentreStore.supports(leagueKey) { return [.overview, .videos, .news, .results, .schedule, .roster, .transfers, .trophies] }
+        if TeamHub.supports(leagueKey) { return [.stats, .videos, .news, .results, .schedule, .roster, .transfers] }
+        return [.schedule, .results, .videos, .news, .roster, .transfers]
     }
 
     #if DEBUG
@@ -101,12 +102,11 @@ struct TeamPageView: View {
                     case .overview:
                         if let n = page?.team.name ?? seed?.name {
                             VStack(spacing: 12.5) {
-                                // Build 20 (owner, team-profile reference): next match first, then videos, form,
-                                // fixture difficulty, top scorer, honours, headlines and the ground.
+                                // Build 20 (owner, team-profile reference): next match first, then form, fixture
+                                // difficulty, top scorer, the table and the ground. b34 (owner: no repeats): videos,
+                                // headlines and honours live only in their own tabs (Videos, News, Trophies).
                                 nextMatchCard
-                                TeamVideosCard(leagueKey: ref.leagueKey, teamName: n, teamId: ref.teamId)
                                 TeamOverviewCards(leagueKey: ref.leagueKey, teamName: n, color: color, teamLogo: page?.team.logoURL ?? seed?.logoURL, colorHex: page?.team.colorHex ?? seed?.colorHex)
-                                NewsCard(leagueKey: ref.leagueKey, names: [n])
                                 // Build 34 (owner IMG_9115-9123): the league table lives on Overview only, not under every tab.
                                 StandingsSection(leagueKey: ref.leagueKey, highlight: [ref.teamId], pushTeams: true)
                                 stadiumCard
