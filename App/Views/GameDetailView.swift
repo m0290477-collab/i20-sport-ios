@@ -1089,6 +1089,7 @@ struct GameDetailView: View {
     }
 
     private func prefetchNews() async {
+        for c in g.competitors { TeamSeeds.put(g.leagueKey, c) }
         try? await Task.sleep(for: .milliseconds(700))   // after the slide-in
         guard !Task.isCancelled else { return }
         let names = [g.home?.name, g.away?.name].compactMap { $0 }
@@ -1097,6 +1098,13 @@ struct GameDetailView: View {
         let key = NewsCard.key(g.leagueKey, names)
         await MediaStore.shared.loadNews(key: key, query: q, ttl: 600)
         NewsThumbs.warm((MediaStore.shared.news[key] ?? []).prefix(19).compactMap(\.thumb))
+        // b35 (owner: team pages opened empty): both teams' pages (and US teams' stats hub) read ahead, low priority.
+        guard g.sport.isTeamSport else { return }
+        for c in g.competitors.prefix(2) {
+            if Task.isCancelled { return }
+            await store.loadTeamPage(g.leagueKey, teamId: c.id)
+            if TeamHub.supports(g.leagueKey) { await TeamHubStore.shared.load(g.leagueKey, c.id) }
+        }
     }
 
     // MARK: header

@@ -178,7 +178,8 @@ struct GameHighlightsCard: View {
     @State private var media = MediaStore.shared
     var body: some View {
         let key = MediaStore.gameKey(game)
-        let list = (media.videos[key] ?? []).filter { !media.blocked.contains($0.id) }
+        // b35: only clips that play in the app and carry a title.
+        let list = VideoListCard.playable((media.videos[key] ?? []).filter { !media.blocked.contains($0.id) && !$0.title.isEmpty }, media)
         Group {
             if !list.isEmpty { VideoListCard(title: L.s("Highlights"), videos: list) }
             // Build 24 (owner IMG_9044): no big empty "coming soon" card while the game is live — highlights show
@@ -308,6 +309,21 @@ struct HighlightsComingSoon: View {
 
 /// Recent official videos naming one club (team page).
 struct TeamVideosCard: View {
+    /// b35 (owner: the Rockets list showed other teams' clips): outside football a video must name the team in its
+    /// title — the full name or its nickname ("Houston Rockets" / "Rockets"). Football keeps the relay's own match.
+    static func query(leagueKey: String, teamName: String, teamId: String) -> [String: String] {
+        ["league": leagueKey, "team": teamName, "teamId": teamId, "lname": LeagueCatalog.league(leagueKey)?.nameEn ?? "",
+         "cc": Locale.current.region?.identifier ?? ""]
+    }
+    static func names(_ team: String, _ leagueKey: String, _ title: String) -> Bool {
+        if leagueKey.hasPrefix("soccer/") { return true }
+        let fold = { (x: String) in x.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil) }
+        let t = fold(title), n = fold(team)
+        if t.contains(n) { return true }
+        guard let nick = n.split(separator: " ").last.map(String.init), nick.count >= 4 else { return false }
+        return t.range(of: "\\b" + NSRegularExpression.escapedPattern(for: nick) + "\\b", options: .regularExpression) != nil
+    }
+
     let leagueKey: String
     let teamName: String
     /// Build 25: the team's id (its recent finished games' highlights come first on the server).
@@ -326,9 +342,10 @@ struct TeamVideosCard: View {
     @State private var gaveUp = false
     var body: some View {
         let key = MediaStore.teamKey(leagueKey, teamName)
-        let list = (media.videos[key] ?? []).filter { !media.blocked.contains($0.id) }
+        // b35 (owner): only videos that play in the app, and (outside football) only ones naming this team.
+        let list = VideoListCard.playable((media.videos[key] ?? []).filter { !media.blocked.contains($0.id) && Self.names(teamName, leagueKey, $0.title) }, media)
         VStack(spacing: 0) {   // b25: a real view, so .task runs even while empty (an empty Group never runs it)
-            if !list.isEmpty { VideoListCard(title: L.s("Videos"), videos: list) }
+            if !list.isEmpty { VideoListCard(title: L.s("Videos"), videos: list, skeleton: emptyText != nil) }
             else if let emptyText {
                 if media.hasAnswered(videos: key) {
                     Text(emptyText).font(.rounded(15, .semibold)).foregroundStyle(Theme.secondary)
@@ -339,9 +356,7 @@ struct TeamVideosCard: View {
         .animation(.spring(response: 0.4, dampingFraction: 0.85), value: list.map(\.id))
         .task(id: key) {
             while !Task.isCancelled {
-                await media.loadVideos(key: key, query: ["league": leagueKey, "team": teamName, "teamId": teamId,
-                                                      "lname": LeagueCatalog.league(leagueKey)?.nameEn ?? "",
-                                                      "cc": Locale.current.region?.identifier ?? ""], ttl: 4.5)
+                await media.loadVideos(key: key, query: Self.query(leagueKey: leagueKey, teamName: teamName, teamId: teamId), ttl: 4.5)
                 try? await Task.sleep(for: .seconds(5))
             }
         }
@@ -349,7 +364,7 @@ struct TeamVideosCard: View {
 }
 
 // Build 22: VideoListCard, the player slot and the embed live in App/Views/B22/VideoPlayer.swift (one player
-// instance per card, clean switching, "Watch on YouTube" fallback).
+// instance per card, clean switching; only videos that play in the app).
 
 // MARK: news
 

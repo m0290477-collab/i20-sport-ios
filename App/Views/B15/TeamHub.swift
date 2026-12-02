@@ -68,12 +68,17 @@ struct TeamHubSection: View {
                 }
                 if !h.injuries.isEmpty { injuries(h) }
                 if !h.transactions.isEmpty { moves(h) }
+            } else if gaveUp {
+                // b35 (owner: no perpetual skeletons): after ~6 s without an answer, one quiet line.
+                EmptyCard(title: L.s("No stats yet")).card()
             } else {
                 SkeletonCard(lines: 4)
             }
         }
         .task(id: teamId) { await TeamHubStore.shared.load(leagueKey, teamId) }
+        .task(id: teamId) { try? await Task.sleep(for: .seconds(6)); if !Task.isCancelled, hub == nil { gaveUp = true } }
     }
+    @State private var gaveUp = false
 
     private func header(_ title: String, _ icon: String) -> some View {
         HStack(spacing: 7.5) {
@@ -308,5 +313,43 @@ struct TeamTransfersSection: View {
             out = next
         }
         return out.isEmpty ? String(n.prefix(14)) : out
+    }
+}
+
+
+/// b35 (owner: never contradict the Overview): a US team's Transfers tab — the same league transactions (signed,
+/// waived, traded) its Stats hub lists, in full, newest first.
+struct TeamMovesTab: View {
+    let leagueKey: String
+    let teamId: String
+    let color: Color
+    @State private var gaveUp = false
+    private var hub: TeamHub? { TeamHubStore.shared.hubs[leagueKey + "#" + teamId] }
+
+    var body: some View {
+        Group {
+            if let h = hub, !h.transactions.isEmpty {
+                VStack(alignment: .leading, spacing: 7.5) {
+                    HStack(spacing: 7.5) {
+                        I20Icon("arrow.left.arrow.right", size: 13.5, weight: .bold).foregroundStyle(color)
+                        Text(L.s("Transactions")).font(.rounded(17, .bold))
+                    }
+                    ForEach(h.transactions) { m in
+                        VStack(alignment: .leading, spacing: 2) {
+                            if let s = m.date, let d = MCDate.parse(s) { Text(GameText.shortDate(d)).font(.num(12, .bold)).foregroundStyle(DS.slate) }
+                            Text(m.text).font(.system(size: TypeScale.snap(13), weight: .medium)).foregroundStyle(DS.pearl.opacity(0.9))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .padding(.vertical, 3.5)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .card()
+            } else if hub == nil && !gaveUp {
+                SkeletonCard(lines: 4)
+            }
+        }
+        .task(id: teamId) { await TeamHubStore.shared.load(leagueKey, teamId) }
+        .task(id: teamId) { try? await Task.sleep(for: .seconds(6)); if !Task.isCancelled { gaveUp = true } }
     }
 }

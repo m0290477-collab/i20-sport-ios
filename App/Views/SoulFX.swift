@@ -269,11 +269,27 @@ extension View {
 struct RefreshBall: View {
     let pull: CGFloat           // points pulled past the top (0…)
     let refreshing: Bool
+    /// b35 (owner: a football on NBA pages): the page's own sport ball, or a neutral arrows mark on mixed pages.
+    var symbol: String = RefreshBall.neutral
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var spin = 0.0
+    static let neutral = "arrow.triangle.2.circlepath"
+    static func symbol(league: String?) -> String {
+        guard let l = league, let sport = Sport(rawValue: String(l.split(separator: "/").first ?? "")) else { return neutral }
+        switch sport {
+        case .soccer: return "soccerball"
+        case .basketball: return "basketball.fill"
+        case .football: return "football.fill"
+        case .hockey: return "hockey.puck.fill"
+        case .baseball: return "baseball.fill"
+        case .tennis: return "tennisball.fill"
+        case .volleyball: return "volleyball.fill"
+        default: return neutral
+        }
+    }
     var body: some View {
         let k = min(pull / 80, 1)
-        Image(systemName: "soccerball")
+        Image(systemName: symbol)
             .font(.system(size: 19.5, weight: .semibold))
             .foregroundStyle(DS.pearl)
             .rotationEffect(.degrees(reduce ? 0 : Double(pull) * 3 + spin))
@@ -312,18 +328,21 @@ extension View {
 /// `.refreshable` with the rolling-ball indicator (apply to a ScrollView).
 private struct BallRefreshable: ViewModifier {
     let action: @MainActor () async -> Void
+    var symbol: String = RefreshBall.neutral
     @State private var pullY: CGFloat = 0
     @State private var refreshing = false
     func body(content: Content) -> some View {
         content
             .onScrollGeometryChange(for: CGFloat.self) { g in max(0, -(g.contentOffset.y + g.contentInsets.top)).rounded() } action: { _, v in pullY = v }
             .overlay(alignment: .top) {
-                if pullY > 4 || refreshing { RefreshBall(pull: pullY, refreshing: refreshing).padding(.top, 2).allowsHitTesting(false) }
+                if pullY > 4 || refreshing { RefreshBall(pull: pullY, refreshing: refreshing, symbol: symbol).padding(.top, 2).allowsHitTesting(false) }
             }
             .refreshable { refreshing = true; await action(); refreshing = false }
     }
 }
 
 extension View {
-    func ballRefreshable(_ action: @escaping @MainActor () async -> Void) -> some View { modifier(BallRefreshable(action: action)) }
+    func ballRefreshable(symbol: String = RefreshBall.neutral, _ action: @escaping @MainActor () async -> Void) -> some View {
+        modifier(BallRefreshable(action: action, symbol: symbol))
+    }
 }

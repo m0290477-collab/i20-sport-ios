@@ -6,8 +6,6 @@ import Foundation
 
 extension L {
     static let trT: [String: String] = [
-        "The video didn't load": "Video yüklenmedi",
-        "This channel lets its video play only on YouTube": "Bu kanal videosunun yalnızca YouTube'da oynatılmasına izin veriyor",
         "That clip only plays on YouTube, so another clip is playing here": "Bu klip yalnızca YouTube'da oynuyor, bu yüzden burada başka bir klip oynatılıyor",
         "Alternative clip — the official one only plays on YouTube": "Alternatif klip — resmi klip yalnızca YouTube'da oynuyor",
         "On court": "Sahada",
@@ -1278,7 +1276,6 @@ extension L {
         "Wales": "Galler",
         "Walkouts are done": "Ringe çıkışlar tamam",
         "Watch on %@": "%@ üzerinde izle",
-        "Watch on YouTube": "YouTube'da izle",
         "Watching": "İzleniyor",
         "We'll show them as soon as they arrive.": "Gelir gelmez göstereceğiz.",
         "Weak connection": "Zayıf bağlantı",
@@ -1426,8 +1423,6 @@ extension L {
         "Day after tomorrow": "Öbür gün",
     ]
     static let frT: [String: String] = [
-        "The video didn't load": "La vidéo ne s'est pas chargée",
-        "This channel lets its video play only on YouTube": "Cette chaîne autorise la lecture de sa vidéo uniquement sur YouTube",
         "That clip only plays on YouTube, so another clip is playing here": "Ce clip ne se lit que sur YouTube, un autre clip est donc lu ici",
         "Alternative clip — the official one only plays on YouTube": "Autre clip — l'officiel ne se lit que sur YouTube",
         "On court": "Sur le terrain",
@@ -2698,7 +2693,6 @@ extension L {
         "Wales": "Pays de Galles",
         "Walkouts are done": "Les entrées sont terminées",
         "Watch on %@": "Regarder sur %@",
-        "Watch on YouTube": "Regarder sur YouTube",
         "Watching": "Suivi en cours",
         "We'll show them as soon as they arrive.": "On les affichera dès leur arrivée.",
         "Weak connection": "Connexion faible",
@@ -2846,8 +2840,6 @@ extension L {
         "Day after tomorrow": "Après-demain",
     ]
     static let esT: [String: String] = [
-        "The video didn't load": "El vídeo no se cargó",
-        "This channel lets its video play only on YouTube": "Este canal solo permite reproducir su vídeo en YouTube",
         "That clip only plays on YouTube, so another clip is playing here": "Ese clip solo se reproduce en YouTube, así que aquí se reproduce otro",
         "Alternative clip — the official one only plays on YouTube": "Clip alternativo: el oficial solo se reproduce en YouTube",
         "On court": "En pista",
@@ -4118,7 +4110,6 @@ extension L {
         "Wales": "Gales",
         "Walkouts are done": "Ya salieron los peleadores",
         "Watch on %@": "Ver en %@",
-        "Watch on YouTube": "Ver en YouTube",
         "Watching": "Viendo",
         "We'll show them as soon as they arrive.": "Los mostraremos en cuanto lleguen.",
         "Weak connection": "Conexión débil",

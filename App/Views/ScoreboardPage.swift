@@ -22,6 +22,9 @@ struct ScoreboardPage: View {
     @State private var dated: [(String, [Game])] = []
     @State private var datedLoading = false
 
+    /// b35: a league page pulls with its own sport's ball; Home / My Teams (mixed sports) with a neutral mark.
+    private var ballSymbol: String { if case .league(let k) = kind { return RefreshBall.symbol(league: k) }; return RefreshBall.neutral }
+
     private var pickedDay: Date? { if case .home = kind { return router.homeDate } else { return nil } }
 
     private var leagues: [String] {
@@ -211,7 +214,7 @@ struct ScoreboardPage: View {
         }
         .onScrollGeometryChange(for: CGFloat.self) { g in max(0, -(g.contentOffset.y + g.contentInsets.top)).rounded() } action: { _, v in pull.set(v) }
         .onScrollPhaseChange { _, phase in pull.setInteracting(phase == .interacting) }
-        .overlay(alignment: .top) { PullBallOverlay(pull: pull) }
+        .overlay(alignment: .top) { PullBallOverlay(pull: pull, symbol: ballSymbol) }
         .refreshable {
             HeaderWordmark.wakeUp()   // b29: the wordmark plays its shimmer once on pull
             // b35 (owner recording: the list jumped down and snapped back): the reload runs behind, so the pull
@@ -1003,10 +1006,11 @@ final class PullState {
 /// that bounces off the top (no finger) shows nothing.
 private struct PullBallOverlay: View {
     let pull: PullState
+    let symbol: String
     var body: some View {
         let y = pull.interacting ? pull.y : 0
         if y > 4 || pull.refreshing {
-            RefreshBall(pull: y, refreshing: pull.refreshing).padding(.top, 2).allowsHitTesting(false)
+            RefreshBall(pull: y, refreshing: pull.refreshing, symbol: symbol).padding(.top, 2).allowsHitTesting(false)
         }
     }
 }

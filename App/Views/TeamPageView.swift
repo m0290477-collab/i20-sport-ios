@@ -54,12 +54,13 @@ struct TeamPageView: View {
                 break
             }
         }
-        if let r = page?.team.record, !r.isEmpty { parts.append(r) }
+        if let r = page?.team.record ?? seed?.record, !r.isEmpty { parts.append(r) }
         return parts.joined(separator: " · ")
     }
     /// Build 14 (owner: pages open on skeletons): the team as the scoreboard already knows it (name, crest, colours),
     /// so the header is real in the first frame while the full page loads from disk / network.
     private var seed: Competitor? {
+        if let s = TeamSeeds.get(ref.leagueKey, ref.teamId) { return s }
         for d in DayTab.allCases {
             for g in store.games(ref.leagueKey, d) { if let c = g.competitors.first(where: { $0.id == ref.teamId }) { return c } }
         }
@@ -75,7 +76,15 @@ struct TeamPageView: View {
     }
     private var key: String { ref.leagueKey + "#" + ref.teamId }
     /// Build 15: football clubs get Overview + Transfers, US teams (NFL / NBA / NHL / MLB) a Stats hub first.
-    private var sections: [TeamSection] { Self.sections(ref.leagueKey) }
+    /// b35 (owner: Transfers said "no signings" while Overview listed transactions): a US team's Transfers tab draws
+    /// the same transactions as its Stats hub, and leaves the bar when the hub has none.
+    private var sections: [TeamSection] {
+        let all = Self.sections(ref.leagueKey)
+        if TeamHub.supports(ref.leagueKey), let h = TeamHubStore.shared.hubs[ref.leagueKey + "#" + ref.teamId], h.transactions.isEmpty {
+            return all.filter { $0 != .transfers }
+        }
+        return all
+    }
     static func sections(_ leagueKey: String) -> [TeamSection] {
         // Build 18 (owner): every club page has its own transfers (new signings from the relay, all sports).
         // Build 20 (owner, team-profile reference): News and Videos tabs on every club; Trophies for football.
@@ -83,6 +92,10 @@ struct TeamPageView: View {
         if CentreStore.supports(leagueKey) { return [.overview, .videos, .news, .results, .schedule, .roster, .transfers, .trophies] }
         if TeamHub.supports(leagueKey) { return [.stats, .videos, .news, .results, .schedule, .roster, .transfers] }
         return [.schedule, .results, .videos, .news, .roster, .transfers]
+    }
+
+    private static func loadHub(_ ref: TeamRef) async {
+        if TeamHub.supports(ref.leagueKey) { await TeamHubStore.shared.load(ref.leagueKey, ref.teamId) }
     }
 
     #if DEBUG
@@ -115,6 +128,8 @@ struct TeamPageView: View {
                     case .stats:
                         // Build 34: stats only (videos and news have their own tabs).
                         TeamHubSection(leagueKey: ref.leagueKey, teamId: ref.teamId, color: color)
+                    case .transfers where TeamHub.supports(ref.leagueKey):
+                        TeamMovesTab(leagueKey: ref.leagueKey, teamId: ref.teamId, color: color)
                     case .transfers:
                         if let n = page?.team.name ?? seed?.name {
                             VStack(spacing: 12.5) {
@@ -220,11 +235,19 @@ struct TeamPageView: View {
             #endif
             async let sb: Void = store.loadViews(leagues: [ref.leagueKey], day: .today)
             async let st: Void = store.loadStandings(ref.leagueKey)
+            async let hub: Void = Self.loadHub(ref)
             await store.loadTeamPage(ref.leagueKey, teamId: ref.teamId)
+            // b35 (owner: Videos blank on first tap): the team's videos are read as the page opens, into the same
+            // per-team cache the Videos tab draws from, first picture decoded ahead.
+            if let n = page?.team.name ?? seed?.name {
+                await MediaStore.shared.loadVideos(key: MediaStore.teamKey(ref.leagueKey, n),
+                                                   query: TeamVideosCard.query(leagueKey: ref.leagueKey, teamName: n, teamId: ref.teamId), ttl: 600)
+            }
             await sb
             await st
+            await hub
         }
-        .ballRefreshable { await store.loadTeamPage(ref.leagueKey, teamId: ref.teamId, force: true) }
+        .ballRefreshable(symbol: RefreshBall.symbol(league: ref.leagueKey)) { await store.loadTeamPage(ref.leagueKey, teamId: ref.teamId, force: true) }
         // Build 29 (item 7): while the squad is on screen, its first players' pages are read ahead (bounded, one at a
         // time, low priority; cancelled when the tab or the page is left), so a tap opens with content.
         .task(id: section == .roster && page != nil) {

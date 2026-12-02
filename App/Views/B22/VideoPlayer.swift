@@ -17,7 +17,7 @@ import AVFoundation
 // Now: one WKWebView per card, created on the first play and kept; another video is loaded into the same player
 // (`loadVideoById`) under a cross-fading thumbnail + spinner until it really plays; the 16:9 slot and the list
 // never change size or order (the current row is marked "Now playing"); the player autoplays, inline, with the
-// `.playback` audio session; an error shows "Watch on YouTube" (YouTube app / Safari) in the slot instead of a dead
+// `.playback` audio session; b35: a video that cannot play here leaves the list (no YouTube hand-off) instead of a dead
 // player or a vanishing row. The relay's https embed page stays the document (allowed origin + referrer for
 // YouTube); our script takes over its player set-up (autoplay, enablejsapi, origin) before the API loads.
 
@@ -212,17 +212,13 @@ struct YTWebView: UIViewRepresentable {
             if url.scheme == "about" || url.scheme == "data" { return decisionHandler(.allow) }
             let ok = Self.allowed.contains { host == $0 || host.hasSuffix("." + $0) }
             let main = a.targetFrame?.isMainFrame ?? true
-            // Our embed page is the only top document; the player's own frames load inside it. A tap that would
-            // leave the player (YouTube logo, "Watch on YouTube", title) opens YouTube / Safari instead.
-            if main && host != "i24i.com" && host != "srv.irqus.com" {
-                if a.navigationType == .linkActivated, ok { Task { @MainActor in UIApplication.shared.open(url) } }
-                return decisionHandler(.cancel)
-            }
+            // Our embed page is the only top document; the player's own frames load inside it. b35 (owner: no outside
+            // links): a tap that would leave the player (YouTube logo, title) does nothing — the app is never left.
+            if main && host != "i24i.com" && host != "srv.irqus.com" { return decisionHandler(.cancel) }
             decisionHandler(ok ? .allow : .cancel)
         }
         func webView(_ w: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-            if let url = a.request.url, url.scheme == "https" { Task { @MainActor in UIApplication.shared.open(url) } }
-            return nil
+            return nil   // b35: no new windows, no hand-off to YouTube / Safari
         }
         func webView(_ w: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { Task { @MainActor in self.model.message("error:net") } }
         func webView(_ w: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
@@ -233,7 +229,7 @@ struct YTWebView: UIViewRepresentable {
 }
 
 /// The fixed 16:9 slot: thumbnail + play button before the first tap; then the one player, covered by the current
-/// video's thumbnail + spinner until it plays (cross-fade); on an error, "Watch on YouTube".
+/// video's thumbnail + spinner until it plays (cross-fade); a network error offers Try again.
 struct VideoSlot: View {
     let video: MediaVideo
     let model: YTPlayerModel
@@ -258,23 +254,20 @@ struct VideoSlot: View {
                     case .loading:
                         Color.black.opacity(0.25)
                         ProgressView().controlSize(.large).tint(.white).accessibilityLabel(L.s("Loading video"))
-                    case .failed(let code):
-                        // Build 25 (owner recording 19:10): never a black sheet or a YouTube page out of the blue —
-                        // only when no version of this video can play here, a labelled choice to watch it on YouTube.
+                    case .failed(let code) where code == "net":
+                        // b35 (owner: no outside links): only a network failure shows a choice here — try again in the
+                        // app. A video whose channel blocks embedding leaves the list (the card plays the next one).
                         Color.black.opacity(0.6)
-                        VStack(spacing: 8) {
-                            Text(code == "net" ? L.s("The video didn't load") : L.s("This channel lets its video play only on YouTube"))
-                                .font(.rounded(13.5, .semibold)).foregroundStyle(.white).multilineTextAlignment(.center)
-                            Button { Haptics.select(); if code == "net" { onPlay() } else { YouTubeWatch.open(video.id) } } label: {
-                                Text(code == "net" ? L.s("Try again") : L.s("Watch on YouTube"))
-                                    .font(.rounded(13.5, .bold)).foregroundStyle(.black)
-                                    .padding(.horizontal, 14).frame(height: 34).background(Capsule().fill(Color.white))
-                            }
-                            .buttonStyle(.plain)
+                        Button { Haptics.select(); onPlay() } label: {
+                            Text(L.s("Try again"))
+                                .font(.rounded(13.5, .bold)).foregroundStyle(.black)
+                                .padding(.horizontal, 14).frame(height: 34).background(Capsule().fill(Color.white))
                         }
-                        .padding(.horizontal, 18)
+                        .buttonStyle(.plain)
+                    case .failed:
+                        Color.black.opacity(0.25)
                     default:
-                        Button { Haptics.select(); if video.embed && !MediaStore.shared.noEmbed.contains(video.id) { onPlay() } else { onFail("150") } } label: {
+                        Button { Haptics.select(); onPlay() } label: {
                             Circle().fill(Color.black.opacity(0.55)).frame(width: 54, height: 54)
                                 .overlay(Image(systemName: "play.fill").font(.system(size: 21.5, weight: .bold)).foregroundStyle(.white).offset(x: 2))
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -305,9 +298,6 @@ struct VideoSlot: View {
         }
     }
 
-    private func openOnYouTube() {
-        if let u = URL(string: "https://www.youtube.com/watch?v=\(video.id)") { UIApplication.shared.open(u) }
-    }
 }
 
 /// A card of videos: the slot on top (one player), the current title (always two lines tall), then every video in
@@ -321,16 +311,23 @@ struct VideoListCard: View {
 
     @State private var swapped = false
     @State private var media = MediaStore.shared
-    /// Build 25: videos that can play here first (a channel that blocks embedding goes last), order kept otherwise.
-    private var videos: [MediaVideo] {
-        let ok = { (v: MediaVideo) in v.embed && !media.noEmbed.contains(v.id) }
-        return input.filter(ok) + input.filter { !ok($0) }
+    /// b35 (owner: "plays only on YouTube" breaks the no-outside-links rule): only videos that play inside the app are
+    /// listed — the relay's embeddable flag, minus any this phone saw refuse; the rest never show.
+    private var videos: [MediaVideo] { VideoListCard.playable(input, media) }
+    static func playable(_ list: [MediaVideo], _ media: MediaStore) -> [MediaVideo] {
+        list.filter { $0.embed && !media.noEmbed.contains($0.id) }
     }
     private let input: [MediaVideo]
-    init(title: String, videos: [MediaVideo], qaSeq: Bool = true) { self.title = title; self.input = videos; self.qaSeq = qaSeq }
+    /// b35 (owner: a black tile with only a play button): the card shows once its first video's picture is decoded;
+    /// until then nothing (or, on a Videos tab, a skeleton of the card).
+    @State private var thumbReady = false
+    private let skeleton: Bool
+    init(title: String, videos: [MediaVideo], qaSeq: Bool = true, skeleton: Bool = false) {
+        self.title = title; self.input = videos; self.qaSeq = qaSeq; self.skeleton = skeleton
+    }
 
     /// Build 25: the embed of `failed` refused — play the next video of this card that can play here, in the same
-    /// tile; when there is none the tile keeps the labelled "Watch on YouTube" choice.
+    /// tile; when there is none the player is torn down (b35: no YouTube hand-off).
     /// Build 26: at most 2 automatic swaps per card; a network that YouTube refuses for every video (a data-centre
     /// VPN gets its bot wall = error 150 everywhere) stops on the labelled choice instead of failing down the list.
     @State private var swaps = 0
@@ -340,15 +337,35 @@ struct VideoListCard: View {
         // page in the in-app sheet the moment an embed refused, so the clip still played inside the app. Build 25
         // stopped on a "plays only on YouTube" overlay instead — the regression. With no playable copy left, the
         // in-app sheet opens again (the overlay stays under it as the way back in).
-        guard swaps <= 2, let next = videos.first(where: { $0.id != failed.id && $0.embed && !media.noEmbed.contains($0.id) }) else {
-            model.markNoEmbed(failed.id); YouTubeWatch.open(failed.id); return
+        guard swaps <= 2, let next = videos.first(where: { $0.id != failed.id }) else {
+            // Nothing else plays here: the player is torn down and the card shows its list (or leaves, when empty).
+            model.release(); current = nil; return
         }
         current = next; swapped = true
         model.play(next.id)
     }
 
     var body: some View {
-        let cur = current ?? videos[0]
+        if let cur = current.flatMap({ c in videos.first { $0.id == c.id } }) ?? videos.first {
+            if thumbReady || Self.thumbCached(cur) { card(cur) }
+            else {
+                Group { if skeleton { SkeletonCard(lines: 3) } else { Color.clear.frame(height: 0) } }
+                    .task(id: cur.id) {
+                        let urls = VideoThumbs.urls(cur.thumb, points: VideoThumbs.slotPoints)
+                        let px = VideoThumbs.px(VideoThumbs.slotPoints)
+                        for u in urls { if await ImageCache.shared.image(u, maxPixel: px) != nil { break } }
+                        thumbReady = true   // shown either way after the try (a missing picture never hides real videos)
+                    }
+            }
+        }
+    }
+
+    private static func thumbCached(_ v: MediaVideo) -> Bool {
+        let px = VideoThumbs.px(VideoThumbs.slotPoints)
+        return VideoThumbs.urls(v.thumb, points: VideoThumbs.slotPoints).contains { ImageCache.shared.cached($0, maxPixel: px) != nil }
+    }
+
+    @ViewBuilder private func card(_ cur: MediaVideo) -> some View {
         VStack(alignment: .leading, spacing: 10.5) {
             V2CardHeader(symbol: "play.rectangle.fill", tint: DS.coral, title: title)
             VideoSlot(video: cur, model: model, onPlay: { model.play(cur.id) }, onFail: { _ in swap(from: cur) })
@@ -371,7 +388,7 @@ struct VideoListCard: View {
                         guard !on else { return }
                         Haptics.select()
                         current = v; swapped = false; swaps = 0
-                        if v.embed && !media.noEmbed.contains(v.id) { model.play(v.id) } else { model.stop(); model.markNoEmbed(v.id); YouTubeWatch.open(v.id) }
+                        model.play(v.id)
                     } label: {
                         HStack(spacing: 9) {
                             CachedImage(urls: VideoThumbs.urls(v.thumb, points: 86.5), contentMode: .fill,
@@ -424,91 +441,13 @@ struct YouTubeEmbed: View {
     @State private var model = YTPlayerModel()
     var body: some View {
         VideoSlot(video: MediaVideo(id: videoId, title: "", channel: nil, published: nil, thumb: URL(string: "https://i.ytimg.com/vi/\(videoId)/hqdefault.jpg")),
-                  model: model, onPlay: { model.play(videoId) }, onFail: { _ in YouTubeWatch.open(videoId) })
+                  model: model, onPlay: { model.play(videoId) }, onFail: { _ in model.release() })
             .onAppear { model.play(videoId) }
             .onDisappear { model.release() }
     }
 }
 
 
-// MARK: - Build 24: YouTube watch page inside the app
-
-/// A channel that blocks its embed (error 101 / 150 / 152 / 153) still plays on YouTube's own mobile watch page.
-/// It opens full screen inside the app (WKWebView, inline playback, autoplay on the user's tap); only YouTube and
-/// Google sign-in / consent pages may load, every other link and the YouTube-app hand-off are cancelled, so the user
-/// never leaves the app. Close (top corner) or swipe down returns to the card.
-@MainActor enum YouTubeWatch {
-    static func open(_ id: String) {
-        guard let u = URL(string: "https://m.youtube.com/watch?v=\(id)&autoplay=1&playsinline=1") else { return }
-        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        guard var top = scenes.flatMap(\.windows).first(where: \.isKeyWindow)?.rootViewController else { return }
-        while let p = top.presentedViewController { if p is WatchController { return }; top = p }
-        let vc = WatchController(url: u)
-        vc.modalPresentationStyle = .pageSheet
-        if let sheet = vc.sheetPresentationController { sheet.detents = [.large()]; sheet.prefersGrabberVisible = true }
-        AudioSessionForVideo.activate()
-        top.present(vc, animated: true)
-    }
-
-    final class WatchController: UIViewController, WKNavigationDelegate, WKUIDelegate {
-        let url: URL
-        private var web: WKWebView!
-        init(url: URL) { self.url = url; super.init(nibName: nil, bundle: nil) }
-        required init?(coder: NSCoder) { fatalError() }
-        override func viewDidLoad() {
-            super.viewDidLoad()
-            view.backgroundColor = .black
-            let c = WKWebViewConfiguration()
-            c.allowsInlineMediaPlayback = true
-            c.mediaTypesRequiringUserActionForPlayback = []
-            c.allowsPictureInPictureMediaPlayback = true
-            web = WKWebView(frame: .zero, configuration: c)
-            web.navigationDelegate = self
-            web.uiDelegate = self
-            web.isOpaque = false
-            web.backgroundColor = .black
-            web.translatesAutoresizingMaskIntoConstraints = false
-            view.addSubview(web)
-            let close = UIButton(type: .system)
-            close.setImage(UIImage(systemName: "xmark", withConfiguration: UIImage.SymbolConfiguration(pointSize: 15, weight: .bold)), for: .normal)
-            close.tintColor = .white
-            close.backgroundColor = UIColor.black.withAlphaComponent(0.55)
-            close.layer.cornerRadius = 18
-            close.accessibilityLabel = L.s("Close")
-            close.translatesAutoresizingMaskIntoConstraints = false
-            close.addAction(UIAction { [weak self] _ in self?.dismiss(animated: true) }, for: .touchUpInside)
-            view.addSubview(close)
-            NSLayoutConstraint.activate([
-                web.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 8),
-                web.leadingAnchor.constraint(equalTo: view.leadingAnchor), web.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-                web.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-                close.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 14),
-                close.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -14),
-                close.widthAnchor.constraint(equalToConstant: 36), close.heightAnchor.constraint(equalToConstant: 36),
-            ])
-            web.load(URLRequest(url: url))
-        }
-        override func viewDidDisappear(_ animated: Bool) {
-            super.viewDidDisappear(animated)
-            if isBeingDismissed || presentingViewController == nil { web?.loadHTMLString("", baseURL: nil) }
-        }
-        static func allowed(_ u: URL?) -> Bool {
-            guard let u, let scheme = u.scheme?.lowercased() else { return false }
-            if scheme == "about" || scheme == "blob" || scheme == "data" { return true }
-            guard scheme == "https", let h = u.host?.lowercased() else { return false }
-            return ["youtube.com", "youtu.be", "google.com", "gstatic.com", "googlevideo.com", "ytimg.com", "youtube-nocookie.com"]
-                .contains { h == $0 || h.hasSuffix("." + $0) }
-        }
-        func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-            // Never hand off to the YouTube app or another site: the user stays in i24 Sports.
-            decisionHandler(Self.allowed(a.request.url) ? .allow : .cancel)
-        }
-        func webView(_ w: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-            if Self.allowed(a.request.url) { w.load(a.request) }
-            return nil
-        }
-    }
-}
 
 
 /// Build 25c (owner: light media app-wide): YouTube thumbnails come from our relay (`/x/thumb`, 16:9, JPEG) at the
