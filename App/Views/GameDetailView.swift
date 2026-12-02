@@ -1398,8 +1398,56 @@ struct GameDetailView: View {
 
     // MARK: tabs
 
-    @ViewBuilder
     private var content: some View {
+        // Perf (rebuild fix): gated — see DetailTabContent below.
+        DetailTabContent(tab: tab, g: g, detail: detail, mc: mc, gaveUp: gaveUp, hidden: hidden,
+                         homeColor: homeColor, awayColor: awayColor, mcPeriod: mcPeriod,
+                         mcPeriodSelection: $mcPeriod, tabSelection: $tab).equatable()
+    }
+}
+
+/// Perf (rebuild fix): the game page's tab content as its own Equatable view, in the PreviewTab / GameRow
+/// doctrine — `==` covers every VALUE input, so when GameDetailView's body re-evaluates because the league
+/// board changed for OTHER games (its `g` merges the board copy of the whole league), the selected tab's
+/// whole card tree is skipped while this game's inputs are unchanged; before, only Preview and a few cards
+/// were gated and the Summary / Stats / Plays trees rebuilt on every league poll. The store reads the body
+/// takes itself (`isOffline`, `scoreHidden`) invalidate this view's own node directly, so a parent-driven
+/// skip can never serve it stale. The two bindings are not value inputs: they only write the host's @State,
+/// which re-evaluates the host and re-enters here with fresh values. The game compare ignores `fetchedAt`
+/// and `clockSeconds` — poll-cadence noise; the ticking clock lives in the header, outside this gate, and
+/// the pitch mini's minute rides the mc / status cadence.
+struct DetailTabContent: View, Equatable {
+    @Environment(DataStore.self) private var store
+    let tab: DetailTab
+    let g: Game
+    let detail: GameDetail?
+    let mc: MatchCenterData?
+    let gaveUp: Bool
+    let hidden: Bool
+    let homeColor: Color
+    let awayColor: Color
+    let mcPeriod: Int
+    let mcPeriodSelection: Binding<Int>
+    let tabSelection: Binding<DetailTab>
+
+    nonisolated static func == (a: Self, b: Self) -> Bool {
+        MainActor.assumeIsolated {
+            a.tab == b.tab && a.gaveUp == b.gaveUp && a.hidden == b.hidden && a.mcPeriod == b.mcPeriod
+                && a.detail == b.detail && a.mc == b.mc
+                && a.homeColor == b.homeColor && a.awayColor == b.awayColor
+                && sameGame(a.g, b.g)
+        }
+    }
+
+    private static func sameGame(_ a: Game, _ b: Game) -> Bool {
+        var x = a, y = b
+        x.fetchedAt = nil; y.fetchedAt = nil
+        x.clockSeconds = nil; y.clockSeconds = nil
+        return x == y
+    }
+
+    @ViewBuilder
+    var body: some View {
         switch tab {
         case .preview: AnyView(Group {
             PreviewTab(game: g, mc: mc, detail: detail, gaveUp: gaveUp, homeColor: homeColor, awayColor: awayColor, offline: store.isOffline).equatable()
@@ -1442,7 +1490,7 @@ struct GameDetailView: View {
                 AnyView(Group {
                 if let m = mc, !hidden, !m.topStats.isEmpty {
                     if !m.periodStats.isEmpty {
-                        Segmented(items: [0, 1, 2], selection: $mcPeriod) { p in p == 1 ? L.s("1st half") : p == 2 ? L.s("2nd half") : L.s("Full match") }
+                        Segmented(items: [0, 1, 2], selection: mcPeriodSelection) { p in p == 1 ? L.s("1st half") : p == 2 ? L.s("2nd half") : L.s("Full match") }
                     }
                     MatchStatsCard(game: g, mc: m, homeColor: DS.pearl.opacity(0.85), awayColor: DS.sky, topStats: mcPeriod == 0 ? nil : m.periodStats[mcPeriod == 1 ? "fh" : "sh"]?.topStats)   // v3: pearl vs sky, team colour stays in the header halo
                     if !m.momentum.isEmpty { MomentumCanvasCard(points: m.momentum, homeColor: homeColor, awayColor: awayColor).equatable() }
@@ -1542,11 +1590,9 @@ struct GameDetailView: View {
             })
         }
     }
-}
 
-extension GameDetailView {
     @ViewBuilder
-    var factsTab: some View {
+    private var factsTab: some View {
         LazyVStack(spacing: 12.5) {   // build 17: cards build as they scroll in (tab switch)
             let hiddenNow = store.scoreHidden(g)
             // Build 18 (owner): the on-device story when this phone writes one, otherwise the 30-second catch-up — never both.
@@ -1555,7 +1601,7 @@ extension GameDetailView {
             // Build 30 (owner): a small live 2D pitch first on live soccer games (pressure zone, shots, key events), only
             // from real match data; tap opens the Pitch tab.
             if !hiddenNow, let m = mc, LivePitchData.available(g, m) {
-                LivePitchMini(game: g, mc: m, homeColor: homeColor, awayColor: awayColor) { tab = .tracker }
+                LivePitchMini(game: g, mc: m, homeColor: homeColor, awayColor: awayColor) { tabSelection.wrappedValue = .tracker }
             }
             if g.state != .pre, !hiddenNow { GameHighlightsCard(game: g, placeholder: false) }
             if g.state == .post, !hiddenNow { MatchStoryCard(game: g, detail: detail, mc: mc) }
