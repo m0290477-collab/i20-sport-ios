@@ -21,6 +21,8 @@ struct TeamPageView: View {
     @State private var pinned = false
     @State private var barHidden = false
     @State private var headerH: CGFloat = 300
+    /// b36: the header has scrolled far enough that the streak chips would pass under the back button.
+    @State private var chipsAway = false
 
     enum TeamSection: Hashable {
         case overview, stats, transfers, schedule, results, roster, news, videos, trophies
@@ -221,6 +223,7 @@ struct TeamPageView: View {
             .padding(.bottom, 36)
         }
         .onScrollGeometryChange(for: Bool.self) { g in g.contentOffset.y + g.contentInsets.top > headerH - 4 } action: { _, v in if pinned != v { pinned = v } }
+        .onScrollGeometryChange(for: Bool.self) { g in g.contentOffset.y + g.contentInsets.top > max(60, headerH - 165) } action: { _, v in if chipsAway != v { chipsAway = v } }
         .modifier(HideOnScrollDown(hidden: $barHidden, active: pinned))
         .overlay(alignment: .top) { StatusBarShield(on: pinned) }
         // Build 20 (owner): swipe left / right on the page switches the tabs (the underline follows).
@@ -373,9 +376,11 @@ struct TeamPageView: View {
             Text(page?.team.displayName ?? seed?.displayName ?? " ").font(.rounded(28, .bold)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8)
             Text(summaryLine).font(.rounded(15, .medium)).foregroundStyle(.white.opacity(0.75)).lineLimit(1).minimumScaleFactor(0.8)
             // Build 14 (owner item 3): the team's runs ("Unbeaten in 7", "Won 3 in a row").
+            // b36 (owner IMG_9162 / IMG_9163): the chips are worked out once per schedule change (not on every redraw —
+            // a tab switch redrew the header and re-ran the whole season's streak scan), and they fade out before
+            // they scroll under the back button.
             if let p = page {
-                let facts = StreakFacts.facts(teamId: ref.teamId, schedule: p.schedule.map { store.freshest($0) }, sport: p.schedule.first?.sport ?? .soccer, max: 3)
-                if !facts.isEmpty { StreakChips(facts: facts).padding(.horizontal, 18).fixedSize(horizontal: false, vertical: true) }
+                TeamStreakSlot(teamId: ref.teamId, schedule: p.schedule, sport: p.schedule.first?.sport ?? .soccer, hidden: chipsAway)
             }
             HStack(spacing: 9) {
                 if let t = page?.team {
@@ -689,5 +694,48 @@ struct TeamTrophiesTab: View {
             } else { SkeletonCard(lines: 4) }
         }
         .task { await CentreStore.shared.loadTeam(leagueKey, name: teamName) }
+    }
+}
+
+
+/// b36: the header's streak chips — computed once per schedule signature (memoised across redraws and revisits),
+/// faded out while the header is scrolled up under the back button.
+private struct TeamStreakSlot: View {
+    let teamId: String
+    let schedule: [Game]
+    let sport: Sport
+    let hidden: Bool
+    @Environment(DataStore.self) private var store
+    @State private var facts: [StreakFact]
+    @MainActor private static var memo: [Int: [StreakFact]] = [:]
+
+    init(teamId: String, schedule: [Game], sport: Sport, hidden: Bool) {
+        self.teamId = teamId; self.schedule = schedule; self.sport = sport; self.hidden = hidden
+        _facts = State(initialValue: Self.memo[Self.sig(teamId, schedule)] ?? [])
+    }
+
+    private static func sig(_ teamId: String, _ schedule: [Game]) -> Int {
+        var h = Hasher(); h.combine(teamId)
+        for g in schedule where g.state != .pre { h.combine(g.id); h.combine(g.state); h.combine(g.competitors.map { $0.score ?? "" }) }
+        return h.finalize()
+    }
+
+    var body: some View {
+        let k = Self.sig(teamId, schedule)
+        VStack(spacing: 0) {
+            if !facts.isEmpty {
+                StreakChips(facts: facts).padding(.horizontal, 18).fixedSize(horizontal: false, vertical: true)
+                    .opacity(hidden ? 0 : 1)
+                    .animation(.easeOut(duration: 0.15), value: hidden)
+                    .allowsHitTesting(!hidden)
+            }
+        }
+        .task(id: k) {
+            if let hit = Self.memo[k] { if hit != facts { facts = hit }; return }
+            let f = StreakFacts.facts(teamId: teamId, schedule: schedule.map { store.freshest($0) }, sport: sport, max: 3)
+            if Self.memo.count > 40 { Self.memo.removeAll() }
+            Self.memo[k] = f
+            if f != facts { facts = f }
+        }
     }
 }

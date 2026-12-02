@@ -62,8 +62,11 @@ struct TeamHubSection: View {
                     leaders(h)
                         // Item 7: the leaders' pages are read ahead while they are on screen.
                         .task(id: h.leaders.map(\.athleteId)) {
-                            try? await Task.sleep(for: .milliseconds(600))
-                            await PlayerLoader.warm(h.leaders.filter { !$0.athleteId.isEmpty }.map(leaderRef), limit: 8)
+                            // b36 (owner IMG_9162: Stats tab "freezes a bit"): read ahead after the tab has settled, and
+                            // fewer (the first 4 leaders), so it never competes with the tab's first frames.
+                            try? await Task.sleep(for: .milliseconds(1500))
+                            guard !Task.isCancelled else { return }
+                            await PlayerLoader.warm(h.leaders.filter { !$0.athleteId.isEmpty }.map(leaderRef), limit: 4)
                         }
                 }
                 if !h.injuries.isEmpty { injuries(h) }
@@ -109,29 +112,70 @@ struct TeamHubSection: View {
         }
     }
 
+    /// b36 (owner IMG_9162: the Season stats grid "freezes a bit"): every tile's texts and rank colour worked out once
+    /// per hub (memo keyed by the stats), drawn in a plain fixed 3-column Grid (no lazy grid nested in the page's
+    /// lazy stack, which re-measured while scrolling), each tile a fixed-height cell.
+    struct Tile: Hashable, Identifiable {
+        let id: String
+        let value: String
+        let short: String
+        let rank: String?
+        let tone: Int   // 1 top fifth, -1 bottom fifth, 0 middle
+    }
+    @MainActor private static var tileMemo: [Int: [Tile]] = [:]
+    @MainActor static func tiles(_ stats: [TeamHub.Stat]) -> [Tile] {
+        var hs = Hasher(); hs.combine(stats); hs.combine(L.language)
+        let k = hs.finalize()
+        if let hit = tileMemo[k] { return hit }
+        let out = stats.map { s -> Tile in
+            var rank: String?, tone = 0
+            if let r = s.rank, let of = s.of {
+                rank = L.f("%@ of %d", Ordinal.text(r), of)
+                let fifth = max(1, of / 5)
+                tone = r <= fifth ? 1 : (r > of - fifth ? -1 : 0)
+            }
+            return Tile(id: s.key, value: s.value, short: s.short, rank: rank, tone: tone)
+        }
+        if tileMemo.count > 24 { tileMemo.removeAll() }
+        tileMemo[k] = out
+        return out
+    }
+
     private func stats(_ h: TeamHub) -> some View {
-        VStack(alignment: .leading, spacing: 9) {
+        let tiles = Self.tiles(h.stats)
+        let rows = stride(from: 0, to: tiles.count, by: 3).map { Array(tiles[$0..<min($0 + 3, tiles.count)]) }
+        return VStack(alignment: .leading, spacing: 9) {
             header(L.s("Season stats"), "chart.bar.fill")
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 9), GridItem(.flexible(), spacing: 9), GridItem(.flexible(), spacing: 9)], spacing: 9) {
-                ForEach(h.stats) { s in
-                    VStack(spacing: 3.5) {
-                        Text(s.value).font(.num(22, .heavy)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.6)
-                        Text(s.short).font(.system(size: TypeScale.snap(12), weight: .bold)).foregroundStyle(DS.mist).lineLimit(1)
-                        if let r = s.rank, let of = s.of {
-                            Text(L.f("%@ of %d", Ordinal.text(r), of))
-                                .font(.system(size: TypeScale.snap(12), weight: .semibold))
-                                .foregroundStyle(r <= max(1, of / 5) ? DS.mint : (r > of - max(1, of / 5) ? DS.coral : DS.slate))
-                                .lineLimit(1).minimumScaleFactor(0.7)
-                        }
+            Grid(horizontalSpacing: 9, verticalSpacing: 9) {
+                ForEach(rows, id: \.first?.id) { row in
+                    GridRow {
+                        ForEach(row) { t in StatTile(tile: t) }
+                        ForEach(0..<(3 - row.count), id: \.self) { _ in Color.clear.frame(height: 1) }
                     }
-                    .frame(maxWidth: .infinity).padding(.vertical, 9)
-                    .background(RoundedRectangle(cornerRadius: 12.5, style: .continuous).fill(Color.white.opacity(0.05)))
-                    .accessibilityElement(children: .combine)
                 }
             }
             Text(L.s("Rank among the league's teams")).font(.system(size: TypeScale.snap(12), weight: .medium)).foregroundStyle(DS.slate)
         }
         .card()
+    }
+
+    private struct StatTile: View, Equatable {
+        let tile: Tile
+        var body: some View {
+            VStack(spacing: 3.5) {
+                Text(tile.value).font(.num(22, .heavy)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.6)
+                Text(tile.short).font(.system(size: TypeScale.snap(12), weight: .bold)).foregroundStyle(DS.mist).lineLimit(1)
+                if let r = tile.rank {
+                    Text(r)
+                        .font(.system(size: TypeScale.snap(12), weight: .semibold))
+                        .foregroundStyle(tile.tone > 0 ? DS.mint : (tile.tone < 0 ? DS.coral : DS.slate))
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 74).padding(.vertical, 9)
+            .background(RoundedRectangle(cornerRadius: 12.5, style: .continuous).fill(Color.white.opacity(0.05)))
+            .accessibilityElement(children: .combine)
+        }
     }
 
     /// Build 29 (item 8): the team colour and position go with the link.
