@@ -249,7 +249,7 @@ struct LAPreviewScreen: View {
                            startPoint: .top, endPoint: .bottom).ignoresSafeArea()
             VStack(spacing: 4) {
                 Text(Date.now, format: .dateTime.weekday(.abbreviated).month(.abbreviated).day())
-                    .font(.system(size: 20, weight: .semibold)).foregroundStyle(.white.opacity(0.85))
+                    .font(.system(size: TypeScale.snap(20), weight: .semibold)).foregroundStyle(.white.opacity(0.85))
                 Text("9:41").font(.system(size: 96, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(0.9))
                 Spacer().frame(height: 40)
                 if let attrs, let state {
@@ -263,14 +263,14 @@ struct LAPreviewScreen: View {
                         HStack(spacing: 4) {
                             laLogo(sides.left, 16)
                             (laScore(sides.left.score, state.hidden) + Text("-") + laScore(sides.right.score, state.hidden))
-                                .font(.system(size: 14, weight: .heavy, design: .rounded)).monospacedDigit().lineLimit(1).fixedSize()
+                                .font(.system(size: TypeScale.snap(14), weight: .heavy, design: .rounded)).monospacedDigit().lineLimit(1).fixedSize()
                         }
                         Spacer()
                         if state.isLive && !state.hidden {
                             LAClock(state: state, size: 13, league: attrs.leagueKey).foregroundStyle(LAGameBody.mint).frame(maxWidth: 64)
                         } else {
                             Text(state.isFinal ? "FT" : LAClock.compact(state.status, league: attrs.leagueKey))
-                                .font(.system(size: 13, weight: .bold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.5).frame(maxWidth: 64)
+                                .font(.system(size: TypeScale.snap(13), weight: .bold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.5).frame(maxWidth: 64)
                         }
                     }
                     .foregroundStyle(.white).padding(.horizontal, 14).frame(width: 250, height: 37)

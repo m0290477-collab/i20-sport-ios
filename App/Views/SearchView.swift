@@ -70,7 +70,7 @@ struct SearchView: View {
                     TextField(L.s("Teams, players, leagues"), text: $query).focused($focused).autocorrectionDisabled()
                         .submitLabel(.search).onSubmit { remember(query) }
                         .textInputAutocapitalization(.never)
-                        .font(.system(size: 14.5))
+                        .font(.system(size: TypeScale.snap(14.5)))
                     if !query.isEmpty {
                         Button { query = "" } label: { Glyph(name: "close", size: 14.5).foregroundStyle(DS.mist) }.buttonStyle(.plain)
                             .accessibilityLabel(L.s("Clear"))
@@ -85,7 +85,7 @@ struct SearchView: View {
                             Text(L.s("Recent searches")).overlineStyle()
                             Spacer()
                             Button { Haptics.select(); recentRaw = "" } label: {
-                                Text(L.s("Clear")).font(.system(size: 12, weight: .semibold)).foregroundStyle(DS.mist)
+                                Text(L.s("Clear")).font(.system(size: TypeScale.snap(12), weight: .semibold)).foregroundStyle(DS.mist)
                             }
                             .buttonStyle(.plain)
                         }
@@ -136,8 +136,8 @@ struct SearchView: View {
                                     HStack(spacing: 10.5) {
                                         Glyph(name: "soccer", size: 18).foregroundStyle(DS.mist).frame(width: 25.5, height: 25.5)
                                         VStack(alignment: .leading, spacing: 1) {
-                                            Text(t.name).font(.system(size: 14.5, weight: .semibold))
-                                            if let l = t.league { Text(l).font(.system(size: 12, weight: .medium)).foregroundStyle(DS.slate) }
+                                            Text(t.name).font(.system(size: TypeScale.snap(14.5), weight: .semibold))
+                                            if let l = t.league { Text(l).font(.system(size: TypeScale.snap(12), weight: .medium)).foregroundStyle(DS.slate) }
                                         }
                                         Spacer()
                                     }

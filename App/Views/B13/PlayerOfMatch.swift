@@ -20,10 +20,10 @@ struct PlayerOfMatchCard: View {
                                 .offset(x: 3.5, y: 3.5)
                         }
                     VStack(alignment: .leading, spacing: 3.5) {
-                        Text(L.s("Player of the match")).font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.gold)
+                        Text(L.s("Player of the match")).font(.system(size: TypeScale.snap(12), weight: .bold)).foregroundStyle(Theme.gold)
                             .textCase(.uppercase)
                         Text(p.name).font(.rounded(19, .heavy)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.75)
-                        Text(team?.displayName ?? side?.name ?? "").font(.system(size: 12, weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1)
+                        Text(team?.displayName ?? side?.name ?? "").font(.system(size: TypeScale.snap(12), weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1)
                     }
                     Spacer(minLength: 6)
                     if let r = p.rating { RatingBadge(rating: r, star: true).scaleEffect(1.25) }

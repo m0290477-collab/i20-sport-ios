@@ -8,7 +8,7 @@ import UIKit
 
 enum DS {
     /// Build 20: app-wide "zoomed out" scale (owner: everything ~80%, design unchanged). Font helpers multiply by it.
-    static let k: CGFloat = 0.9
+    static let k: CGFloat = 1.0   // build 34: real Apple sizes (was 0.9)
     // Neutrals
     static let ink = Color(hex: "07090B")        // Lock Screen / OLED
     static let night = Color(hex: "0C1013")      // app background
@@ -70,7 +70,7 @@ extension Font {
         .system(size: TypeScale.snap(size) * DS.k, weight: weight, design: .serif)
     }
     /// Overline: semibold caps with a little tracking (apply `.tracking(L.isArabic ? 0 : 0.8)` + uppercase text).
-    static let overline = Font.system(size: 12, weight: .semibold)
+    static let overline = Font.system(size: 13, weight: .semibold)
 }
 
 // MARK: - Surfaces

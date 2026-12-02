@@ -35,7 +35,7 @@ struct GameRow: View, Equatable {
             if showLeagueLabel || (GameText.note(game) != nil && !hideNote) {
                 Text([showLeagueLabel ? LeagueCatalog.league(game.leagueKey)?.name(L.language) : nil, hideNote ? nil : GameText.note(game)]
                         .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
-                    .font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.tertiary).lineLimit(1)
+                    .font(.system(size: TypeScale.snap(12), weight: .medium)).foregroundStyle(Theme.tertiary).lineLimit(1)
             }
             HStack(spacing: 7.5) {
                 team(game.leftSide, leading: true)
@@ -83,7 +83,7 @@ struct GameRow: View, Equatable {
         if let c {
             let tone = hidden ? ResultTone.plain : GameText.tone(c, in: game)
             let name = Text((c.seed.map { $0 + " " } ?? "") + c.shortName)
-                .font(.system(size: 14.0, weight: tone.weight(.medium)))
+                .font(.system(size: TypeScale.snap(14.0), weight: tone.weight(.medium)))
                 .foregroundStyle(DS.pearl).opacity(tone.opacity)
                 .lineLimit(1).minimumScaleFactor(0.72)
             let record = (game.state == .pre || game.state == .postponed) ? c.record : nil
@@ -141,7 +141,7 @@ struct GameRow: View, Equatable {
                 if game.isLive {
                     MinuteBadge(game: game).pulseOnChange(game.competitors.map { $0.score ?? "" })
                 } else {
-                    Text(GameText.status(game)).font(.system(size: 12, weight: .semibold)).foregroundStyle(DS.slate)
+                    Text(GameText.status(game)).font(.system(size: TypeScale.snap(12), weight: .semibold)).foregroundStyle(DS.slate)
                         .lineLimit(1).minimumScaleFactor(0.6)
                 }
             }
@@ -149,7 +149,7 @@ struct GameRow: View, Equatable {
             if let x = liveX, CentreLiveLine.has(x, game) {
                 CentreLiveLine(game: game, x: x)
             } else if let sub = GameText.subStatus(game) {
-                Text(sub).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.tertiary).lineLimit(1).minimumScaleFactor(0.7)
+                Text(sub).font(.system(size: TypeScale.snap(12), weight: .medium)).foregroundStyle(Theme.tertiary).lineLimit(1).minimumScaleFactor(0.7)
             }
         }
     }

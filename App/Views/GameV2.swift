@@ -380,7 +380,7 @@ struct EventsListCard: View {
                 default: Glyph(name: "clock", size: 16.5).foregroundStyle(Theme.secondary)
                 }
             }
-            .font(.system(size: 12.5, weight: .bold)).frame(width: 19.5)
+            .font(.system(size: TypeScale.snap(12.5), weight: .bold)).frame(width: 19.5)
             VStack(alignment: .leading, spacing: 2) {
                 if e.type == "Substitution", let inName = e.subIn, !inName.isEmpty {
                     // Build 15 (owner IMG_8933: "Karim Adeyemi ↔ Anthon…" cut off): in and out on their own lines.

@@ -221,7 +221,7 @@ struct SigningDetail: View {
         VStack(alignment: .leading, spacing: 8) {
             if showTitle {
                 HStack(spacing: 6) {
-                    Text(L.s("NEW")).font(.system(size: 12, weight: .heavy)).foregroundStyle(.black)
+                    Text(L.s("NEW")).font(.system(size: TypeScale.snap(12), weight: .heavy)).foregroundStyle(.black)
                         .padding(.horizontal, 6).padding(.vertical, 2).background(Capsule().fill(DS.mint))
                     Text(signing.name).font(.rounded(16, .heavy)).foregroundStyle(DS.pearl).lineLimit(1)
                 }
@@ -236,9 +236,9 @@ struct SigningDetail: View {
 
     private func line(_ title: String, value: String, crest: URL?, gold: Bool = false) -> some View {
         HStack(spacing: 8) {
-            Text(title).font(.system(size: 12, weight: .semibold)).foregroundStyle(DS.slate).frame(width: 64, alignment: .leading)
+            Text(title).font(.system(size: TypeScale.snap(12), weight: .semibold)).foregroundStyle(DS.slate).frame(width: 64, alignment: .leading)
             if let crest { TeamLogo(url: crest, size: 18, fallbackText: "") }
-            Text(value).font(.system(size: 14, weight: .semibold)).foregroundStyle(gold ? Theme.gold : DS.mist)
+            Text(value).font(.system(size: TypeScale.snap(14), weight: .semibold)).foregroundStyle(gold ? Theme.gold : DS.mist)
                 .lineLimit(2).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
@@ -296,14 +296,14 @@ struct TeamSigningsCard: View {
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 6) {
                             Text(s.name).font(.rounded(15, .bold)).foregroundStyle(DS.pearl).lineLimit(1)
-                            Text(L.s("NEW")).font(.system(size: 12, weight: .heavy)).foregroundStyle(.black)
+                            Text(L.s("NEW")).font(.system(size: TypeScale.snap(12), weight: .heavy)).foregroundStyle(.black)
                                 .padding(.horizontal, 5).padding(.vertical, 1.5).background(Capsule().fill(DS.mint)).fixedSize()
                         }
                         HStack(spacing: 5) {
-                            if let p = s.pos, !p.isEmpty { Text(p).font(.system(size: 12, weight: .semibold)).foregroundStyle(DS.slate) }
+                            if let p = s.pos, !p.isEmpty { Text(p).font(.system(size: TypeScale.snap(12), weight: .semibold)).foregroundStyle(DS.slate) }
                             if let f = s.from, !f.name.isEmpty {
                                 if let c = f.crest { TeamLogo(url: c, size: 14, fallbackText: "") }
-                                Text(L.f("from %@", f.name)).font(.system(size: 12, weight: .medium)).foregroundStyle(DS.slate).lineLimit(1)
+                                Text(L.f("from %@", f.name)).font(.system(size: TypeScale.snap(12), weight: .medium)).foregroundStyle(DS.slate).lineLimit(1)
                             }
                         }
                     }

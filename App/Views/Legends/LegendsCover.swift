@@ -163,7 +163,7 @@ struct LegendsTabs<T: Hashable>: View {
             ForEach(items, id: \.self) { it in
                 let on = it == selection
                 Button { withAnimation(reduce ? nil : .smooth(duration: 0.24)) { selection = it } } label: {
-                    Text(title(it)).font(.system(size: 15, weight: .semibold, design: .serif))
+                    Text(title(it)).font(.system(size: TypeScale.snap(15), weight: .semibold, design: .serif))
                         .foregroundStyle(on ? Color.black : Color.white.opacity(0.8))
                         .lineLimit(1).minimumScaleFactor(0.8)
                         .frame(maxWidth: .infinity).frame(height: 36)
@@ -409,11 +409,11 @@ struct LegendCoverCard: View {
                                    .init(color: DS.night.opacity(0.94), location: 1)], startPoint: .top, endPoint: .bottom)
             VStack(alignment: .leading, spacing: 1) {
                 GoldRank(rank: rank, tied: tied, size: 50, showLabel: false)
-                Text(legend.name).font(.system(size: 15.5, weight: .semibold, design: .serif)).foregroundStyle(.white)
+                Text(legend.name).font(.system(size: TypeScale.snap(15.5), weight: .semibold, design: .serif)).foregroundStyle(.white)
                     .lineLimit(2).minimumScaleFactor(0.7).multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                 Text([legend.countryName, legend.eraText].compactMap { $0 }.joined(separator: " · "))
-                    .font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundStyle(.white.opacity(0.7))
+                    .font(.system(size: TypeScale.snap(12), weight: .semibold, design: .rounded)).foregroundStyle(.white.opacity(0.7))
                     .lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, 10).padding(.bottom, 10)
@@ -642,12 +642,12 @@ struct LegendStoryView: View {
             HStack(spacing: 10) {
                 let item = story.items[index]
                 Text((item.kicker ?? story.title).uppercased())
-                    .font(.system(size: 12, weight: .heavy)).kerning(L.isArabic ? 0 : 1.3)
+                    .font(.system(size: TypeScale.snap(12), weight: .heavy)).kerning(L.isArabic ? 0 : 1.3)
                     .foregroundStyle(.black).lineLimit(1).minimumScaleFactor(0.7)
                     .padding(.horizontal, 9).frame(height: 24)
                     .background(Capsule().fill(HOF.gold))
                 Text(LX.f("Legend %d of %d", index + 1, story.items.count))
-                    .font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundStyle(.white.opacity(0.85))
+                    .font(.system(size: TypeScale.snap(12), weight: .semibold, design: .rounded)).foregroundStyle(.white.opacity(0.85))
                     .lineLimit(1).minimumScaleFactor(0.7)
                     .shadow(color: .black.opacity(0.5), radius: 4)
                 Spacer(minLength: 0)
@@ -674,7 +674,7 @@ struct LegendStoryView: View {
             }
             Button { onProfile(item.legend) } label: {
                 HStack(spacing: 6) {
-                    Text(LX.s("Open profile")).font(.system(size: 15, weight: .semibold, design: .serif)).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(LX.s("Open profile")).font(.system(size: TypeScale.snap(15), weight: .semibold, design: .serif)).lineLimit(1).minimumScaleFactor(0.8)
                     Image(systemName: rtl ? "arrow.left" : "arrow.right").font(.system(size: 12, weight: .bold))
                 }
                 .foregroundStyle(HOF.gold)
@@ -814,7 +814,7 @@ struct StoryPage: View {
             VStack(alignment: .leading, spacing: small ? 7 : 9) {
                 GoldRank(rank: item.rank, tied: item.tied, size: min(size.width * 0.4, size.height * (small ? 0.15 : 0.17)))
                 if item.rank == nil, item.list != nil {
-                    Text(LX.s("Selected").uppercased()).font(.system(size: 12, weight: .heavy)).kerning(L.isArabic ? 0 : 1.6).foregroundStyle(HOF.gold)
+                    Text(LX.s("Selected").uppercased()).font(.system(size: TypeScale.snap(12), weight: .heavy)).kerning(L.isArabic ? 0 : 1.6).foregroundStyle(HOF.gold)
                 }
                 if let e = l.epithet {
                     Text(LegendText.quoted(e)).font(.system(size: small ? 16 : 18, weight: .semibold, design: .serif)).italic().foregroundStyle(HOF.gold)
@@ -826,7 +826,7 @@ struct StoryPage: View {
                 HStack(spacing: 7) {
                     FlagView(url: l.flagURL, height: 12)
                     Text([l.countryName, l.positionText, l.eraText].compactMap { $0 }.joined(separator: " · "))
-                        .font(.system(size: 13.5, weight: .semibold, design: .rounded)).foregroundStyle(.white.opacity(0.82))
+                        .font(.system(size: TypeScale.snap(13.5), weight: .semibold, design: .rounded)).foregroundStyle(.white.opacity(0.82))
                         .lineLimit(1).minimumScaleFactor(0.7)
                 }
                 Rectangle().fill(HOF.gold.opacity(0.35)).frame(height: 1).padding(.vertical, small ? 2 : 4)

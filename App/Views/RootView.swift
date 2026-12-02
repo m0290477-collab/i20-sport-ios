@@ -646,14 +646,14 @@ struct MainTitle: View {
                         .frame(width: 32.5, height: 32.5)
                         .i20Glass(RoundedRectangle(cornerRadius: 10, style: .continuous), tint: tint.opacity(0.35))
                 }
-                Text(title).font(.system(size: 27, weight: .bold)).foregroundStyle(DS.pearl)
+                Text(title).font(.system(size: TypeScale.snap(27), weight: .bold)).foregroundStyle(DS.pearl)
                     .lineLimit(1).minimumScaleFactor(0.7)
                 if let tip { IntroInfoButton(tip: tip, size: 23.5) }
                 Spacer(minLength: 4)
                 if let trailing { trailing }
             }
             if let subtitle, !subtitle.isEmpty {
-                Text(subtitle).font(.system(size: 13.0, weight: .medium)).foregroundStyle(DS.mist)
+                Text(subtitle).font(.system(size: TypeScale.snap(13.0), weight: .medium)).foregroundStyle(DS.mist)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

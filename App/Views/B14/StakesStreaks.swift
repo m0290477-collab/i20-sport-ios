@@ -8,7 +8,7 @@ struct StreakChip: View {
         let c: Color = fact.tone == .good ? DS.mint : (fact.tone == .bad ? DS.coralText : DS.mist)
         HStack(spacing: 5.5) {
             I20Icon(fact.symbol, size: 10, weight: .bold)
-            Text(fact.text).font(.system(size: 12.0, weight: .semibold)).fixedSize()
+            Text(fact.text).font(.system(size: TypeScale.snap(12.0), weight: .semibold)).fixedSize()
         }
         .foregroundStyle(c)
         .padding(.horizontal, 9).frame(height: 25.5)
@@ -47,7 +47,7 @@ struct StakesLine: View {
     var body: some View {
         if stakes.settled {
             Text(L.f("Stays %@ whatever the result", Ordinal.text(stakes.rank)))
-                .font(.system(size: 12.5, weight: .semibold)).foregroundStyle(DS.mist)
+                .font(.system(size: TypeScale.snap(12.5), weight: .semibold)).foregroundStyle(DS.mist)
         } else {
             FlowRow(spacing: 5.5) {
                 ForEach(stakes.outcomes) { o in
@@ -99,8 +99,8 @@ struct StakesCard: View {
                             VStack(alignment: .leading, spacing: 7.5) {
                                 HStack(spacing: 7.5) {
                                     TeamLogo(url: c.logoURL, size: 21.5, fallbackText: c.abbreviation)
-                                    Text(c.displayShort).font(.system(size: 14.5, weight: .bold)).foregroundStyle(DS.pearl).lineLimit(1)
-                                    if let st { Text(L.f("now %@", Ordinal.text(st.rank))).font(.system(size: 12, weight: .semibold)).foregroundStyle(DS.slate) }
+                                    Text(c.displayShort).font(.system(size: TypeScale.snap(14.5), weight: .bold)).foregroundStyle(DS.pearl).lineLimit(1)
+                                    if let st { Text(L.f("now %@", Ordinal.text(st.rank))).font(.system(size: TypeScale.snap(12), weight: .semibold)).foregroundStyle(DS.slate) }
                                     Spacer(minLength: 0)
                                 }
                                 if let st { StakesLine(stakes: st) }
@@ -167,7 +167,7 @@ struct ResultFactsCard: View {
                             VStack(alignment: .leading, spacing: 5.5) {
                                 HStack(spacing: 7.5) {
                                     TeamLogo(url: r.0.logoURL, size: 18, fallbackText: r.0.abbreviation)
-                                    Text(r.0.displayShort).font(.system(size: 13.0, weight: .bold)).foregroundStyle(DS.mist).lineLimit(1)
+                                    Text(r.0.displayShort).font(.system(size: TypeScale.snap(13.0), weight: .bold)).foregroundStyle(DS.mist).lineLimit(1)
                                 }
                                 StreakChips(facts: r.1)
                             }

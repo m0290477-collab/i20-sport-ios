@@ -168,7 +168,7 @@ struct MatchDayCard: View {
             } else {
                 Text(g.state == .post ? L.s("Full time") : (featured ? L.s("Featured") : L.s("Match day"))).overlineStyle(g.state == .post ? DS.mist : DS.champagne)
             }
-            Text(LeagueCatalog.league(g.leagueKey)?.name(L.language) ?? "").font(.system(size: 12.0, weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1)
+            Text(LeagueCatalog.league(g.leagueKey)?.name(L.language) ?? "").font(.system(size: TypeScale.snap(12.0), weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1)
             Spacer(minLength: 6)
             if g.state == .pre, let w = weather {
                 HStack(spacing: 4.5) {
@@ -205,7 +205,7 @@ struct MatchDayCard: View {
                     }
                     .fixedSize()
                     if g.isLive { LiveClockPill(game: g, size: 12.5) }
-                    else { Text(GameText.status(g)).font(.system(size: 12.0, weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1) }
+                    else { Text(GameText.status(g)).font(.system(size: TypeScale.snap(12.0), weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1) }
                 }
             }
             .frame(width: 115.5)
@@ -224,7 +224,7 @@ struct MatchDayCard: View {
                 if !mine.isEmpty { Label { Text(line(mine)) } icon: { FootballMark(size: 12.0) }.foregroundStyle(DS.pearl) }
                 if !theirs.isEmpty { Label { Text(line(theirs)) } icon: { FootballMark(size: 12.0) }.foregroundStyle(DS.mist) }
             }
-            .font(.system(size: 12.0, weight: .medium)).lineLimit(2)
+            .font(.system(size: TypeScale.snap(12.0), weight: .medium)).lineLimit(2)
         }
     }
 
@@ -238,7 +238,7 @@ struct MatchDayCard: View {
                             Glyph(name: "star_on", size: 10.5).foregroundStyle(DS.mint).padding(3.0).background(Circle().fill(DS.night)).offset(x: 3.5, y: -2)
                         }
                     }
-                Text(c.displayShort).font(.system(size: 14.0, weight: .bold)).foregroundStyle(DS.pearl)
+                Text(c.displayShort).font(.system(size: TypeScale.snap(14.0), weight: .bold)).foregroundStyle(DS.pearl)
                     .lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.75)
             }
         }
@@ -272,7 +272,7 @@ struct MatchDayCard: View {
                 if let f = lu.formation { Text(f).font(.num(12, .bold)).foregroundStyle(DS.mist) }
             }
             Text(lu.names.joined(separator: " · "))
-                .font(.system(size: 12.5, weight: .medium)).foregroundStyle(DS.pearl.opacity(0.85))
+                .font(.system(size: TypeScale.snap(12.5), weight: .medium)).foregroundStyle(DS.pearl.opacity(0.85))
                 .lineLimit(3).fixedSize(horizontal: false, vertical: true)
         }
     }

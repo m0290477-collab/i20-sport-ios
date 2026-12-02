@@ -252,7 +252,7 @@ struct SeasonalBanner: View {
             HStack(spacing: 9) {
                 BannerGlyph(theme: t).frame(width: 22, height: 22)
                 Text(t.text)
-                    .font(.system(size: 13.5, weight: .semibold))
+                    .font(.system(size: TypeScale.snap(13.5), weight: .semibold))
                     .foregroundStyle(DS.pearl)
                     .lineLimit(1).minimumScaleFactor(0.75)
                 Spacer(minLength: 4)
@@ -439,7 +439,7 @@ struct SeasonalIconToggle: View {
                             tr: "Ramazan, bayramlar ve kış tatilinde simge değişir, sonra geri döner. iOS her seferinde sorar.",
                             fr: "Change l’icône pour le Ramadan, l’Aïd et les fêtes d’hiver, puis revient. iOS demande à chaque fois.",
                             es: "Cambia el icono en Ramadán, Eid y las fiestas de invierno, y luego vuelve. iOS pregunta cada vez."))
-                    .font(.system(size: 12)).foregroundStyle(DS.mist)
+                    .font(.system(size: TypeScale.snap(12))).foregroundStyle(DS.mist)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

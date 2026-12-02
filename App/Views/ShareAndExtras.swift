@@ -19,9 +19,9 @@ struct ShareCardView: View {
         let pre = game.state == .pre || game.state == .postponed
         VStack(spacing: 0) {
             VStack(spacing: 3.5) {
-                Text(LeagueCatalog.league(game.leagueKey)?.name(L.language) ?? "").font(.system(size: 15.0, weight: .bold, design: .rounded))
+                Text(LeagueCatalog.league(game.leagueKey)?.name(L.language) ?? "").font(.system(size: TypeScale.snap(15.0), weight: .bold, design: .rounded))
                 if let sub = [GameText.note(game), game.venue].compactMap({ $0 }).filter({ !$0.isEmpty }).first {
-                    Text(sub).font(.system(size: 12, weight: .semibold, design: .rounded)).opacity(0.7).lineLimit(1)
+                    Text(sub).font(.system(size: TypeScale.snap(12), weight: .semibold, design: .rounded)).opacity(0.7).lineLimit(1)
                 }
             }
             .padding(.top, 30.5)
@@ -30,12 +30,12 @@ struct ShareCardView: View {
                 side(game.leftSide, leftLogo)
                 VStack(spacing: 5.5) {
                     if pre {
-                        Text(GameText.time(game.date)).font(.system(size: 30.5, weight: .heavy, design: .rounded)).lineLimit(1).minimumScaleFactor(0.6)
-                        Text(GameText.shortDate(game.date)).font(.system(size: 12, weight: .semibold, design: .rounded)).opacity(0.75)
+                        Text(GameText.time(game.date)).font(.system(size: TypeScale.snap(30.5), weight: .heavy, design: .rounded)).lineLimit(1).minimumScaleFactor(0.6)
+                        Text(GameText.shortDate(game.date)).font(.system(size: TypeScale.snap(12), weight: .semibold, design: .rounded)).opacity(0.75)
                     } else {
                         GameText.toneScore(game, hidden: false, base: .white)   // build 13: winner bright, loser dimmed
                             .font(.system(size: 57.5, weight: .heavy, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
-                        Text(GameText.status(game)).font(.system(size: 13.5, weight: .bold, design: .rounded))
+                        Text(GameText.status(game)).font(.system(size: TypeScale.snap(13.5), weight: .bold, design: .rounded))
                             .padding(.horizontal, 9).padding(.vertical, 3.5)
                             .background(Capsule().fill(game.isLive ? Theme.live : Color.white.opacity(0.18)))
                     }
@@ -49,7 +49,7 @@ struct ShareCardView: View {
                     I20Icon(game.sport == .soccer ? "soccerball" : "star.fill", size: 9, weight: .bold).opacity(0.6).frame(width: 27)
                     Text(scorersRight.prefix(4).joined(separator: "\n")).frame(maxWidth: .infinity)
                 }
-                .font(.system(size: 12, weight: .semibold, design: .rounded)).multilineTextAlignment(.center).opacity(0.9)
+                .font(.system(size: TypeScale.snap(12), weight: .semibold, design: .rounded)).multilineTextAlignment(.center).opacity(0.9)
                 .padding(.top, 14.5).padding(.horizontal, 9)
             }
             if !pre, !stats.isEmpty {
@@ -57,10 +57,10 @@ struct ShareCardView: View {
                     ForEach(Array(stats.prefix(3).enumerated()), id: \.offset) { _, st in
                         HStack {
                             Text(st.1).frame(width: 54, alignment: .leading)
-                            Text(st.0).font(.system(size: 12, weight: .semibold, design: .rounded)).opacity(0.7).frame(maxWidth: .infinity)
+                            Text(st.0).font(.system(size: TypeScale.snap(12), weight: .semibold, design: .rounded)).opacity(0.7).frame(maxWidth: .infinity)
                             Text(st.2).frame(width: 54, alignment: .trailing)
                         }
-                        .font(.system(size: 13.5, weight: .heavy, design: .rounded)).monospacedDigit()
+                        .font(.system(size: TypeScale.snap(13.5), weight: .heavy, design: .rounded)).monospacedDigit()
                     }
                 }
                 .padding(12.5)
@@ -70,7 +70,7 @@ struct ShareCardView: View {
             Spacer(minLength: 18)
             HStack(spacing: 4.5) {
                 I20Logotype(size: 19.5)
-                Text("Sports").font(.system(size: 19.5, weight: .heavy, design: .rounded))
+                Text("Sports").font(.system(size: TypeScale.snap(19.5), weight: .heavy, design: .rounded))
             }
             .padding(.bottom, 27)
         }
@@ -94,11 +94,11 @@ struct ShareCardView: View {
                     Image(uiImage: img).resizable().scaledToFit().frame(width: 73.5, height: 73.5)
                         .shadow(color: .black.opacity(0.35), radius: 7.5, y: 3)
                 } else {
-                    Text(c?.abbreviation ?? "").font(.system(size: 23.5, weight: .heavy, design: .rounded))
+                    Text(c?.abbreviation ?? "").font(.system(size: TypeScale.snap(23.5), weight: .heavy, design: .rounded))
                 }
             }
-            Text(c?.displayShort ?? "").font(.system(size: 15.0, weight: .heavy, design: .rounded)).lineLimit(1).minimumScaleFactor(0.6)
-            if let r = c?.record, !r.isEmpty { Text(r).font(.system(size: 12, weight: .semibold, design: .rounded)).opacity(0.65) }
+            Text(c?.displayShort ?? "").font(.system(size: TypeScale.snap(15.0), weight: .heavy, design: .rounded)).lineLimit(1).minimumScaleFactor(0.6)
+            if let r = c?.record, !r.isEmpty { Text(r).font(.system(size: TypeScale.snap(12), weight: .semibold, design: .rounded)).opacity(0.65) }
         }
         .frame(maxWidth: .infinity)
     }

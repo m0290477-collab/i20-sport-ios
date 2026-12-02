@@ -181,7 +181,7 @@ struct LineupTabV3: View, Equatable {
                         .background(Circle().fill(Color.white.opacity(0.9)))
                         .overlay(alignment: .bottomTrailing) { TeamLogo(url: team?.logoURL, size: 16.5).offset(x: 3.5, y: 2) }
                     HStack(spacing: 3.5) {
-                        if let f = c.flag { Text(f).font(.system(size: 12)) }
+                        if let f = c.flag { Text(f).font(.system(size: TypeScale.snap(12))) }
                         Text(c.name).font(.rounded(14, .bold)).lineLimit(2).multilineTextAlignment(.center)
                     }
                     .fixedSize(horizontal: false, vertical: true)
@@ -366,7 +366,7 @@ struct BadgePitch: View {
         case .rating: if let r = p.rating { RatingBadge(rating: r, star: p.name == potm).scaleEffect(1.15) }
         case .value: if let v = p.value { pill(MoneyShort.s(v), Color(red: 0.2, green: 0.45, blue: 0.95)) }
         case .age: if let a = p.age { pill("\(a)", Color(white: 0.25)) }
-        case .country: if let f = p.flag { Text(f).font(.system(size: 13.5)).shadow(color: .black.opacity(0.4), radius: 1) }
+        case .country: if let f = p.flag { Text(f).font(.system(size: TypeScale.snap(13.5))).shadow(color: .black.opacity(0.4), radius: 1) }
         case .distance: if let d = p.dist { pill(String(format: "%.1fkm", d / 1000), Color(red: 0.15, green: 0.55, blue: 0.45)) }
         case .speed: if let v = p.speed { pill(String(format: "%.0fkm/h", v), Color(red: 0.55, green: 0.3, blue: 0.85)) }
         case nil: EmptyView()

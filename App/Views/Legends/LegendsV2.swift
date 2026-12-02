@@ -236,13 +236,13 @@ struct LegendsHomeView: View {
     private var masthead: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 8) {
-                Text(L.s("Hall of Fame").uppercased()).font(.system(size: 12, weight: .heavy)).kerning(L.isArabic ? 0 : 2).foregroundStyle(HOF.gold)
+                Text(L.s("Hall of Fame").uppercased()).font(.system(size: TypeScale.snap(12), weight: .heavy)).kerning(L.isArabic ? 0 : 2).foregroundStyle(HOF.gold)
                 Rectangle().fill(HOF.gold.opacity(0.4)).frame(height: 1)
             }
             Text(L.s("Legends")).font(.system(size: 46, weight: .bold, design: .serif)).foregroundStyle(DS.pearl)
                 .lineLimit(1).minimumScaleFactor(0.7)
             Text(L.f("%d legends · %d sports · %d great rivalries", store.all.count, sports.count, store.matchups.count))
-                .font(.system(size: 13, weight: .medium, design: .serif)).italic().foregroundStyle(DS.mist)
+                .font(.system(size: TypeScale.snap(13), weight: .medium, design: .serif)).italic().foregroundStyle(DS.mist)
                 .lineLimit(2).minimumScaleFactor(0.85)
         }
         .padding(.top, 7.5)
@@ -317,7 +317,7 @@ struct LegendsHomeView: View {
                 Image(systemName: "gamecontroller.fill").font(.system(size: 16, weight: .bold)).foregroundStyle(.black)
                     .frame(width: 38, height: 38).background(Circle().fill(HOF.gold))
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(L.s("Legends Quiz")).font(.system(size: 17, weight: .semibold, design: .serif)).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(L.s("Legends Quiz")).font(.system(size: TypeScale.snap(17), weight: .semibold, design: .serif)).lineLimit(1).minimumScaleFactor(0.8)
                     Text(L.s("4 game modes")).font(.rounded(12, .semibold)).foregroundStyle(Theme.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 0)
@@ -383,9 +383,9 @@ struct ListIssue: View {
                     .background(Circle().fill(LinearGradient(colors: [tint, tint.opacity(0.4)], startPoint: .top, endPoint: .bottom)))
                     .overlay(Circle().strokeBorder(HOF.gold.opacity(0.35)))
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(kicker.uppercased()).font(.system(size: 12, weight: .heavy)).kerning(L.isArabic ? 0 : 1.5).foregroundStyle(HOF.gold)
+                    Text(kicker.uppercased()).font(.system(size: TypeScale.snap(12), weight: .heavy)).kerning(L.isArabic ? 0 : 1.5).foregroundStyle(HOF.gold)
                         .lineLimit(1).minimumScaleFactor(0.8)
-                    Text(title).font(.system(size: 21, weight: .semibold, design: .serif)).foregroundStyle(.white)
+                    Text(title).font(.system(size: TypeScale.snap(21), weight: .semibold, design: .serif)).foregroundStyle(.white)
                         .lineLimit(2).minimumScaleFactor(0.75)
                 }
                 Spacer(minLength: 6)
@@ -454,12 +454,12 @@ struct TodayCover: View {
                         }
                     }
                     HStack {
-                        Text(L.s("Legend of the day").uppercased()).font(.system(size: 12, weight: .heavy)).kerning(L.isArabic ? 0 : 1.4)
+                        Text(L.s("Legend of the day").uppercased()).font(.system(size: TypeScale.snap(12), weight: .heavy)).kerning(L.isArabic ? 0 : 1.4)
                             .foregroundStyle(.black).lineLimit(1).minimumScaleFactor(0.7)
                             .padding(.horizontal, 9).frame(height: 23).background(Capsule().fill(HOF.gold))
                         Spacer(minLength: 6)
                         Text(Date().formatted(.dateTime.day().month(.wide).locale(L.language.locale)))
-                            .font(.system(size: 12, weight: .semibold, design: .serif)).italic().foregroundStyle(.white.opacity(0.85))
+                            .font(.system(size: TypeScale.snap(12), weight: .semibold, design: .serif)).italic().foregroundStyle(.white.opacity(0.85))
                             .lineLimit(1)
                     }
                 }
@@ -470,7 +470,7 @@ struct TodayCover: View {
                     GoldRank(rank: ranked ? placement?.entry.rank : nil,
                              tied: placement.map { ranked && store.isTied($0.list, $0.entry.rank) } ?? false, size: 92)
                     if let e = legend.epithet {
-                        Text(LegendText.quoted(e)).font(.system(size: 15, weight: .semibold, design: .serif)).italic().foregroundStyle(HOF.gold)
+                        Text(LegendText.quoted(e)).font(.system(size: TypeScale.snap(15), weight: .semibold, design: .serif)).italic().foregroundStyle(HOF.gold)
                             .lineLimit(1).minimumScaleFactor(0.75)
                     }
                     Text(legend.name).font(.system(size: 34, weight: .bold, design: .serif)).foregroundStyle(.white)
@@ -661,7 +661,7 @@ struct RivalryCard: View {
                     RivalryHalfPortrait(legend: a, left: true).clipShape(DiagonalHalf(left: true))
                     RivalryHalfPortrait(legend: b, left: false).clipShape(DiagonalHalf(left: false))
                     LinearGradient(colors: [.clear, .clear, DS.s1.opacity(0.85)], startPoint: .top, endPoint: .bottom)
-                    Text("VS").font(.system(size: 12.0, weight: .black, design: .rounded)).foregroundStyle(.black)
+                    Text("VS").font(.system(size: TypeScale.snap(12.0), weight: .black, design: .rounded)).foregroundStyle(.black)
                         .frame(width: 30.5, height: 30.5).background(Circle().fill(HOF.gold)).shadow(color: .black.opacity(0.5), radius: 5.5)
                         .frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 9)
                 }
@@ -725,7 +725,7 @@ struct LegendProfileView: View {
                     VStack(alignment: .leading, spacing: 0) {
                         hero(l)
                         VStack(alignment: .leading, spacing: 23.5) {
-                            Text(l.bio).font(.system(size: 15.0, weight: .regular, design: .serif)).foregroundStyle(.white.opacity(0.88))
+                            Text(l.bio).font(.system(size: TypeScale.snap(15.0), weight: .regular, design: .serif)).foregroundStyle(.white.opacity(0.88))
                                 .lineSpacing(3).fixedSize(horizontal: false, vertical: true)
                             facts(l)
                             placements(l)
@@ -806,7 +806,7 @@ struct LegendProfileView: View {
                     Button { if let i = p.list.entries.firstIndex(where: { $0.id == l.id }) { story = store.story(for: p.list, start: i) } } label: {
                         HStack(alignment: .lastTextBaseline, spacing: 10) {
                             GoldRank(rank: r, tied: store.isTied(p.list, r), size: 110)
-                            Text(store.listTitle(p.list)).font(.system(size: 14, weight: .semibold, design: .serif)).italic()
+                            Text(store.listTitle(p.list)).font(.system(size: TypeScale.snap(14), weight: .semibold, design: .serif)).italic()
                                 .foregroundStyle(.white.opacity(0.85)).lineLimit(2).minimumScaleFactor(0.8)
                                 .padding(.bottom, 14)
                         }
@@ -815,7 +815,7 @@ struct LegendProfileView: View {
                     .accessibilityHint(LX.s("Stories"))
                 }
                 if let e = l.epithet {
-                    Text(LegendText.quoted(e)).font(.system(size: 18, weight: .semibold, design: .serif)).italic().foregroundStyle(HOF.gold)
+                    Text(LegendText.quoted(e)).font(.system(size: TypeScale.snap(18), weight: .semibold, design: .serif)).italic().foregroundStyle(HOF.gold)
                         .lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
                 }
                 Text(l.name).font(.system(size: 42, weight: .bold, design: .serif)).lineLimit(2).minimumScaleFactor(0.5)
@@ -853,7 +853,7 @@ struct LegendProfileView: View {
                             }
                             .frame(width: 52, alignment: .leading)
                             VStack(alignment: .leading, spacing: 3) {
-                                Text(store.listTitle(list)).font(.system(size: 16, weight: .semibold, design: .serif)).lineLimit(2).minimumScaleFactor(0.8)
+                                Text(store.listTitle(list)).font(.system(size: TypeScale.snap(16), weight: .semibold, design: .serif)).lineLimit(2).minimumScaleFactor(0.8)
                                 LegendSourceLine(list: list)
                             }
                             Spacer(minLength: 4)
@@ -962,7 +962,7 @@ struct LegendProfileView: View {
                         }
                         .frame(width: 10.5)
                         VStack(alignment: .leading, spacing: 3.0) {
-                            Text(String(m.year)).font(.system(size: 19.5, weight: .black, design: .rounded)).foregroundStyle(HOF.gold).monospacedDigit()
+                            Text(String(m.year)).font(.system(size: TypeScale.snap(19.5), weight: .black, design: .rounded)).foregroundStyle(HOF.gold).monospacedDigit()
                             Text(m.text).font(.rounded(15, .semibold)).foregroundStyle(.white.opacity(0.88)).fixedSize(horizontal: false, vertical: true)
                         }
                         .padding(.bottom, 14.5)
@@ -1113,7 +1113,7 @@ enum LegendShare {
                 .frame(width: 540, height: 504).clipped()
                 LinearGradient(colors: [.clear, HOF.ink], startPoint: .center, endPoint: .bottom)
                 VStack(alignment: .leading, spacing: 5.5) {
-                    if let e = l.epithet { Text("“\(e)”").font(.system(size: 27, weight: .semibold, design: .serif)).italic().foregroundStyle(HOF.gold) }
+                    if let e = l.epithet { Text("“\(e)”").font(.system(size: TypeScale.snap(27), weight: .semibold, design: .serif)).italic().foregroundStyle(HOF.gold) }
                     Text(l.name).font(.system(size: 48.5, weight: .black, design: .rounded)).foregroundStyle(.white)
                 }
                 .padding(25.5)
@@ -1122,14 +1122,14 @@ enum LegendShare {
                 ForEach(l.shownStats.prefix(3)) { s in
                     VStack(alignment: .leading, spacing: 2) {
                         Text(s.display).font(.system(size: 36, weight: .black, design: .rounded)).foregroundStyle(HOF.gold)
-                        Text(s.label).font(.system(size: 14.5, weight: .semibold, design: .rounded)).foregroundStyle(.white.opacity(0.7)).lineLimit(2)
+                        Text(s.label).font(.system(size: TypeScale.snap(14.5), weight: .semibold, design: .rounded)).foregroundStyle(.white.opacity(0.7)).lineLimit(2)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
             .padding(.horizontal, 25.5)
             HStack {
-                Text("i24 Sports · " + L.s("Hall of Fame")).font(.system(size: 16.5, weight: .heavy, design: .rounded)).foregroundStyle(Theme.brand)
+                Text("i24 Sports · " + L.s("Hall of Fame")).font(.system(size: TypeScale.snap(16.5), weight: .heavy, design: .rounded)).foregroundStyle(Theme.brand)
                 Spacer()
             }
             .padding(.horizontal, 25.5).padding(.bottom, 21.5)
@@ -1420,7 +1420,7 @@ struct LegendsQuizView: View {
                             .clipShape(RoundedRectangle(cornerRadius: 23.5, style: .continuous))
                         VStack(spacing: 5.5) {
                             if picked != nil {
-                                Text(Self.format(v)).font(.system(size: 30.5, weight: .black, design: .rounded)).foregroundStyle(l.id == q.answer ? HOF.gold : .white)
+                                Text(Self.format(v)).font(.system(size: TypeScale.snap(30.5), weight: .black, design: .rounded)).foregroundStyle(l.id == q.answer ? HOF.gold : .white)
                                     .monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).frame(maxWidth: .infinity).transition(.opacity)
                                 Capsule().fill(l.id == q.answer ? HOF.gold : Color.white.opacity(0.4))
                                     .frame(width: 108 * CGFloat(v / mx) * reveal, height: 5.5)
@@ -1533,7 +1533,7 @@ struct LegendsQuizView: View {
                     Circle().stroke(Color.white.opacity(0.1), lineWidth: 12)
                     Circle().trim(from: 0, to: CGFloat(correct) / CGFloat(max(qs.count, 1))).stroke(HOF.gold, style: StrokeStyle(lineWidth: 12, lineCap: .round)).rotationEffect(.degrees(-90))
                     VStack(spacing: 0) {
-                        Text("\(correct)").font(.system(size: 57.5, weight: .black, design: .rounded)) + Text("/\(qs.count)").font(.system(size: 23.5, weight: .heavy, design: .rounded)).foregroundColor(Theme.secondary)
+                        Text("\(correct)").font(.system(size: 57.5, weight: .black, design: .rounded)) + Text("/\(qs.count)").font(.system(size: TypeScale.snap(23.5), weight: .heavy, design: .rounded)).foregroundColor(Theme.secondary)
                         if correct > prev { Text(L.s("New best")).font(.rounded(13, .heavy)).foregroundStyle(HOF.gold) }
                     }
                 }
@@ -1600,8 +1600,8 @@ struct LegendsQuizView: View {
             Image("trophy_\(rank.art)").resizable().scaledToFit().frame(height: 198)
             Text(rank.title).font(.system(size: 43.5, weight: .black, design: .rounded)).foregroundStyle(HOF.gold)
             Text("\(score) / \(qs.count * 10)").font(.system(size: 64.5, weight: .black, design: .rounded)).foregroundStyle(.white)
-            Text(m.title + " · " + L.f("Best streak %d", best)).font(.system(size: 19.5, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(0.7))
-            Text("i24 Sports · " + L.s("Legends Quiz")).font(.system(size: 18, weight: .heavy, design: .rounded)).foregroundStyle(Theme.brand).padding(.top, 9)
+            Text(m.title + " · " + L.f("Best streak %d", best)).font(.system(size: TypeScale.snap(19.5), weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(0.7))
+            Text("i24 Sports · " + L.s("Legends Quiz")).font(.system(size: TypeScale.snap(18), weight: .heavy, design: .rounded)).foregroundStyle(Theme.brand).padding(.top, 9)
         }
         .padding(36).frame(width: 540).background(HOF.ink)
         let r = ImageRenderer(content: card); r.scale = 2
@@ -1795,9 +1795,9 @@ struct LeagueLegendsSection: View {
             VStack(alignment: .leading, spacing: 11) {
                 HStack(alignment: .center, spacing: 10) {
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(L.s("Hall of Fame").uppercased()).font(.system(size: 12, weight: .heavy)).kerning(L.isArabic ? 0 : 1.6)
+                        Text(L.s("Hall of Fame").uppercased()).font(.system(size: TypeScale.snap(12), weight: .heavy)).kerning(L.isArabic ? 0 : 1.6)
                             .foregroundStyle(HOF.gold).lineLimit(1).minimumScaleFactor(0.8)
-                        Text(L.f("%@ legends", list.title)).font(.system(size: 21, weight: .semibold, design: .serif)).foregroundStyle(.white)
+                        Text(L.f("%@ legends", list.title)).font(.system(size: TypeScale.snap(21), weight: .semibold, design: .serif)).foregroundStyle(.white)
                             .lineLimit(2).minimumScaleFactor(0.75)
                     }
                     Spacer(minLength: 6)

@@ -137,7 +137,7 @@ struct C5Menu: View {
                 if let sub, hasSub {
                     HStack(spacing: 4) {
                         if live { LiveDot(size: 6) }
-                        Text(sub).font(.system(size: 12, weight: .semibold))
+                        Text(sub).font(.system(size: TypeScale.snap(12), weight: .semibold))
                             .foregroundStyle(live ? Color(hex: "FF6A60") : M.t3).lineLimit(1)
                     }
                 }

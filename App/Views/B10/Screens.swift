@@ -85,7 +85,7 @@ struct MyPlayersScreen: View {
                     Button { withAnimation(DS.Motion.move) { adding = true } } label: {
                         HStack(spacing: 7.5) {
                             Glyph(name: "plus", size: 16.5)
-                            Text(L.s("Add players")).font(.system(size: 14.5, weight: .semibold))
+                            Text(L.s("Add players")).font(.system(size: TypeScale.snap(14.5), weight: .semibold))
                         }
                         .foregroundStyle(DS.pearl)
                         .frame(maxWidth: .infinity).frame(height: 45)
@@ -106,12 +106,12 @@ struct MyPlayersScreen: View {
             HStack(spacing: 10.5) {
                 PlayerAvatar(player: p, size: 46.5, ring: g?.isLive == true ? DS.coral : Color.white.opacity(0.14))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(p.name).font(.system(size: 14.5, weight: .semibold)).foregroundStyle(DS.pearl).lineLimit(1)
+                    Text(p.name).font(.system(size: TypeScale.snap(14.5), weight: .semibold)).foregroundStyle(DS.pearl).lineLimit(1)
                     Text([p.team, p.position].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
-                        .font(.system(size: 12.0, weight: .medium)).foregroundStyle(DS.mist).lineLimit(1)
+                        .font(.system(size: TypeScale.snap(12.0), weight: .medium)).foregroundStyle(DS.mist).lineLimit(1)
                     if let g {
                         Text(g.isLive ? L.s("Live now") : (g.state == .post ? L.s("Played today") : L.s("Today") + " " + GameText.time(g.date)))
-                            .font(.system(size: 12, weight: .semibold)).foregroundStyle(g.isLive ? DS.coralText : DS.slate)
+                            .font(.system(size: TypeScale.snap(12), weight: .semibold)).foregroundStyle(g.isLive ? DS.coralText : DS.slate)
                     }
                 }
                 Spacer(minLength: 0)
@@ -157,7 +157,7 @@ struct WidgetHowToScreen: View {
         HStack(alignment: .top, spacing: 10.5) {
             Text("\(n)").font(.num(16, .bold)).foregroundStyle(DS.night)
                 .frame(width: 27, height: 27).background(Circle().fill(DS.lilac))
-            Text(text).font(.system(size: 14.0, weight: .medium)).foregroundStyle(DS.pearl)
+            Text(text).font(.system(size: TypeScale.snap(14.0), weight: .medium)).foregroundStyle(DS.pearl)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
@@ -170,8 +170,8 @@ struct WidgetHowToScreen: View {
             Glyph(name: glyph, size: 18).foregroundStyle(DS.lilac).frame(width: 30.5, height: 30.5)
                 .background(Circle().fill(DS.lilac.opacity(0.14)))
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.system(size: 14.0, weight: .semibold)).foregroundStyle(DS.pearl)
-                Text(sub).font(.system(size: 12.0, weight: .medium)).foregroundStyle(DS.mist).fixedSize(horizontal: false, vertical: true)
+                Text(title).font(.system(size: TypeScale.snap(14.0), weight: .semibold)).foregroundStyle(DS.pearl)
+                Text(sub).font(.system(size: TypeScale.snap(12.0), weight: .medium)).foregroundStyle(DS.mist).fixedSize(horizontal: false, vertical: true)
             }
         }
     }

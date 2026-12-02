@@ -116,18 +116,18 @@ struct H3LeagueHeader: View {
                 }
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 5.5) {
-                        Text(title ?? def?.name(L.language) ?? "").font(.system(size: 16.5, weight: .bold)).foregroundStyle(DS.pearl).lineLimit(1)
+                        Text(title ?? def?.name(L.language) ?? "").font(.system(size: TypeScale.snap(16.5), weight: .bold)).foregroundStyle(DS.pearl).lineLimit(1)
                         Glyph(name: "chev", size: 13.5).foregroundStyle(DS.mist)
                     }
                     if let subtitle, !subtitle.isEmpty {
-                        Text(subtitle).font(.system(size: 12, weight: .medium)).foregroundStyle(DS.slate).lineLimit(1)
+                        Text(subtitle).font(.system(size: TypeScale.snap(12), weight: .medium)).foregroundStyle(DS.slate).lineLimit(1)
                     }
                 }
                 Spacer(minLength: 6)
                 if live > 0 {
                     HStack(spacing: 5.5) {
                         LiveDot(size: 6.0)
-                        Text(L.f("%d LIVE", live)).font(.system(size: 12.0, weight: .heavy)).foregroundStyle(DS.coralText)
+                        Text(L.f("%d LIVE", live)).font(.system(size: TypeScale.snap(12.0), weight: .heavy)).foregroundStyle(DS.coralText)
                     }
                     .padding(.horizontal, 10).frame(height: 25.5)
                     .background(Capsule().fill(DS.coral.opacity(0.18)))
@@ -159,7 +159,7 @@ struct H3GameRow: View, Equatable {
     var body: some View {
         VStack(spacing: 5.5) {
             if showLeague, let n = LeagueCatalog.league(game.leagueKey)?.name(L.language) {
-                Text(n).font(.system(size: 12, weight: .semibold)).foregroundStyle(DS.slate)
+                Text(n).font(.system(size: TypeScale.snap(12), weight: .semibold)).foregroundStyle(DS.slate)
                     .frame(maxWidth: .infinity, alignment: .center)
             }
             HStack(alignment: .center, spacing: 5.5) {
@@ -220,7 +220,7 @@ struct H3GameRow: View, Equatable {
                     if leading, let m = mark(c) { WinnerMark(outcome: m) }
                 }
                 Text(displayName(c))
-                    .font(.system(size: 14.5, weight: tone.weight(.semibold)))
+                    .font(.system(size: TypeScale.snap(14.5), weight: tone.weight(.semibold)))
                     .foregroundStyle(DS.pearl).opacity(tone.opacity)
                     .lineLimit(1).minimumScaleFactor(0.72)
             }
@@ -254,9 +254,9 @@ struct H3GameRow: View, Equatable {
                 // so days never run together in one list. "in 12 min" / "Starting" keep the small grey line.
                 if let sub = preSub {
                     if preSubIsDate {
-                        Text(sub).font(.system(size: 17.5, weight: .semibold)).foregroundStyle(Color(hex: "FF453A")).lineLimit(1).minimumScaleFactor(0.6)
+                        Text(sub).font(.system(size: TypeScale.snap(17.5), weight: .semibold)).foregroundStyle(Color(hex: "FF453A")).lineLimit(1).minimumScaleFactor(0.6)
                     } else {
-                        Text(sub).font(.system(size: 12, weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1).minimumScaleFactor(0.7)
+                        Text(sub).font(.system(size: TypeScale.snap(12), weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1).minimumScaleFactor(0.7)
                     }
                 }
             case .postponed, .unknown:
@@ -290,13 +290,13 @@ struct H3GameRow: View, Equatable {
                 if game.isLive {
                     LiveClockPill(game: game, size: 12.5).pulseOnChange(game.competitors.map { $0.score ?? "" })
                 } else {
-                    Text(GameText.subStatus(game) ?? GameText.status(game)).font(.system(size: 12, weight: .semibold)).foregroundStyle(DS.slate)
+                    Text(GameText.subStatus(game) ?? GameText.status(game)).font(.system(size: TypeScale.snap(12), weight: .semibold)).foregroundStyle(DS.slate)
                         .lineLimit(1).minimumScaleFactor(0.6)
                 }
             }
             if game.isLive, game.sport == .baseball, let s = game.situation { BasesView(s: s) }
             if game.isLive, let dd = game.situation?.downDistance {
-                Text(dd).font(.system(size: 12, weight: .medium)).foregroundStyle(DS.slate).lineLimit(1).minimumScaleFactor(0.7)
+                Text(dd).font(.system(size: TypeScale.snap(12), weight: .medium)).foregroundStyle(DS.slate).lineLimit(1).minimumScaleFactor(0.7)
             }
         }
     }
@@ -336,7 +336,7 @@ struct H3GameRow: View, Equatable {
                 }
             }
         }
-        .font(.system(size: 12.5, weight: .medium)).foregroundStyle(DS.pearl.opacity(0.75))
+        .font(.system(size: TypeScale.snap(12.5), weight: .medium)).foregroundStyle(DS.pearl.opacity(0.75))
         .padding(.top, 2)
     }
 }
@@ -348,8 +348,8 @@ struct H3GridBlock: View {
     var body: some View {
         let top = Array(game.competitors.sorted { ($0.order ?? 99) < ($1.order ?? 99) }.prefix(3))
         VStack(spacing: 5.5) {
-            Text(game.eventName ?? game.name).font(.system(size: 12, weight: .medium)).foregroundStyle(DS.mist).lineLimit(1)
-            Text(sessionLine).font(.system(size: 15.0, weight: .bold)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.7)
+            Text(game.eventName ?? game.name).font(.system(size: TypeScale.snap(12), weight: .medium)).foregroundStyle(DS.mist).lineLimit(1)
+            Text(sessionLine).font(.system(size: TypeScale.snap(15.0), weight: .bold)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.7)
             if !top.isEmpty {
                 Text(game.state == .pre ? L.s("Starting grid") : (game.isLive ? L.s("Running order") : L.s("Result"))).overlineStyle().padding(.top, 5.5)
                 HStack(alignment: .top, spacing: 7.5) {
@@ -371,7 +371,7 @@ struct H3GridBlock: View {
                             }
                             HStack(spacing: 3.5) {
                                 Text("\(i + 1)").font(.num(15, .bold)).foregroundStyle(i == 0 ? DS.champagne : DS.pearl)
-                                Text(c.displayShort).font(.system(size: 13.0, weight: .semibold)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.7)
+                                Text(c.displayShort).font(.system(size: TypeScale.snap(13.0), weight: .semibold)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.7)
                             }
                         }
                         .frame(maxWidth: .infinity)

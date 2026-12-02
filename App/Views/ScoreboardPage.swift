@@ -98,7 +98,7 @@ struct ScoreboardPage: View {
                     }
                     if case .league(let k) = kind, LeagueCatalog.isResultsOnly(k) {
                         Label(L.s("Results only · final scores, no live updates"), systemImage: "flag.checkered")
-                            .font(.system(size: 12.0, weight: .medium)).foregroundStyle(DS.mist)
+                            .font(.system(size: TypeScale.snap(12.0), weight: .medium)).foregroundStyle(DS.mist)
                             .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 5.5).padding(.bottom, 7.5)
                     }
                     if case .league(let k) = kind, store.isOffseason(k) {
@@ -411,7 +411,7 @@ struct ScoreboardPage: View {
     private func leagueExtrasLazy(_ k: String, _ def: LeagueDef) -> some View {
         if AlertSubs.supports(k) {
             HStack(spacing: 9) {
-                Text(L.s("Alerts for this league")).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(DS.pearl)
+                Text(L.s("Alerts for this league")).font(.system(size: TypeScale.snap(13.5), weight: .semibold)).foregroundStyle(DS.pearl)
                 Spacer()
                 NotifyBellButton(target: .league(k), size: 36).id("bell-" + k)
             }
@@ -446,7 +446,7 @@ struct ScoreboardPage: View {
         VStack(spacing: 12.5) {
             if AlertSubs.supports(k) {
                 HStack(spacing: 9) {
-                    Text(L.s("Alerts for this league")).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(DS.pearl)
+                    Text(L.s("Alerts for this league")).font(.system(size: TypeScale.snap(13.5), weight: .semibold)).foregroundStyle(DS.pearl)
                     Spacer()
                     NotifyBellButton(target: .league(k), size: 36).id("bell-" + k)
                 }
@@ -787,7 +787,7 @@ struct WeakNetworkBanner: View {
             TimelineView(.periodic(from: .now, by: 60)) { ctx in
                 HStack(spacing: 7.5) {
                     I20Icon("wifi.slash", size: 12.0, weight: .bold)
-                    Text(text(ctx.date, offline: offline)).font(.system(size: 12.0, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(text(ctx.date, offline: offline)).font(.system(size: TypeScale.snap(12.0), weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
                 }
                 .foregroundStyle(DS.pearl)
                 .padding(.horizontal, 12.5).frame(height: 28.5)

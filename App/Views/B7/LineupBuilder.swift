@@ -81,7 +81,7 @@ struct LineupBuilderView: View {
                              onCaptain: { captain = $0; Haptics.select() })
                 tray
                 Text(L.s("Ratings = season average · red + = injured, can't be picked"))
-                    .font(.system(size: 12, weight: .medium)).foregroundStyle(DS.slate).padding(.horizontal, 5.5)
+                    .font(.system(size: TypeScale.snap(12), weight: .medium)).foregroundStyle(DS.slate).padding(.horizontal, 5.5)
             }
             .padding(.horizontal, 10.5).padding(.bottom, 36)
         }
@@ -174,7 +174,7 @@ struct LineupBuilderView: View {
     private func templateChip<V: View>(selected: Bool, action: @escaping () -> Void, @ViewBuilder label: () -> V) -> some View {
         Button { Haptics.select(); action() } label: {
             HStack(spacing: 7.5) { label() }
-                .font(.system(size: 13.5, weight: .semibold)).lineLimit(1)
+                .font(.system(size: TypeScale.snap(13.5), weight: .semibold)).lineLimit(1)
                 .foregroundStyle(selected ? Color(hex: "0C1013") : DS.pearl)
                 .padding(.horizontal, 12.5).frame(height: 36)
                 .background(Capsule().fill(selected ? DS.pearl : Color.clear))
@@ -221,7 +221,7 @@ struct LineupBuilderView: View {
             stat(ps.contains { $0.goals != nil } ? "\(goals)" : "–", L.s("Goals"), DS.pearl)
             divider
             VStack(alignment: .leading, spacing: 4.5) {
-                Text(L.s("Kit")).font(.system(size: 12, weight: .semibold)).foregroundStyle(DS.slate)
+                Text(L.s("Kit")).font(.system(size: TypeScale.snap(12), weight: .semibold)).foregroundStyle(DS.slate)
                 HStack(spacing: 5.5) {
                     ForEach(Self.kits, id: \.self) { k in
                         Button { Haptics.select(); withAnimation(DS.Motion.tap) { kit = k } } label: {
@@ -243,7 +243,7 @@ struct LineupBuilderView: View {
     private func stat(_ v: String, _ l: String, _ c: Color) -> some View {
         VStack(alignment: .leading, spacing: 3.0) {
             Text(v).font(.num(19, .heavy)).monospacedDigit().foregroundStyle(c)
-            Text(l).font(.system(size: 12, weight: .semibold)).foregroundStyle(DS.slate).lineLimit(1).minimumScaleFactor(0.7)
+            Text(l).font(.system(size: TypeScale.snap(12), weight: .semibold)).foregroundStyle(DS.slate).lineLimit(1).minimumScaleFactor(0.7)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -255,12 +255,12 @@ struct LineupBuilderView: View {
         VStack(alignment: .leading, spacing: 10.5) {
             HStack(spacing: 9) {
                 Text(squadName.isEmpty ? L.s("Squad") : L.f("%@ squad", TeamNames.display(squadName)))
-                    .font(.system(size: 14.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                    .font(.system(size: TypeScale.snap(14.5), weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
                 Spacer(minLength: 6)
                 HStack(spacing: 0) {
                     ForEach([("G", "GK"), ("D", "DEF"), ("M", "MID"), ("F", "FWD")], id: \.0) { r, t in
                         Button { Haptics.select(); withAnimation(DS.Motion.tap) { group = Character(r) } } label: {
-                            Text(L.s(t)).font(.system(size: 12, weight: .semibold))
+                            Text(L.s(t)).font(.system(size: TypeScale.snap(12), weight: .semibold))
                                 .foregroundStyle(group == Character(r) ? DS.pearl : DS.mist)
                                 .frame(width: 39.5, height: 25.5)
                                 .background(Capsule().fill(group == Character(r) ? DS.s3 : .clear))
@@ -284,7 +284,7 @@ struct LineupBuilderView: View {
                 } label: {
                     HStack(spacing: 9) {
                         Glyph(name: "search", size: 14.5).foregroundStyle(DS.mint)
-                        Text(L.s("Pick a team to fill the tray")).font(.system(size: 13.5, weight: .semibold))
+                        Text(L.s("Pick a team to fill the tray")).font(.system(size: TypeScale.snap(13.5), weight: .semibold))
                         Spacer()
                         Glyph(name: "chev", size: 12.0).foregroundStyle(DS.slate).flipsForRightToLeftLayoutDirection(true)
                     }
@@ -312,15 +312,15 @@ struct LineupBuilderView: View {
                 PPFace(urls: p.photo.map { [$0] } ?? [], name: p.name, size: 45)
                     .overlay(alignment: .topTrailing) {
                         if p.injured {
-                            Text("+").font(.system(size: 12.0, weight: .black)).foregroundStyle(.white)
+                            Text("+").font(.system(size: TypeScale.snap(12.0), weight: .black)).foregroundStyle(.white)
                                 .frame(width: 16.5, height: 16.5).background(Circle().fill(DS.coral))
                                 .overlay(Circle().strokeBorder(DS.s2, lineWidth: 2)).offset(x: 3.5, y: -2)
                         }
                     }
-                Text(BuilderBoard.shortName(p.name)).font(.system(size: 12, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                Text(BuilderBoard.shortName(p.name)).font(.system(size: TypeScale.snap(12), weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
                 Text(p.injured ? (p.back.map { L.f("Out · %@", L.returnText($0)) } ?? L.s("Out")) :
                         [p.number.isEmpty ? nil : "#" + p.number, p.rating.map { String(format: "%.2f", $0) }].compactMap { $0 }.joined(separator: " · "))
-                    .font(.system(size: 12, weight: .semibold)).monospacedDigit()
+                    .font(.system(size: TypeScale.snap(12), weight: .semibold)).monospacedDigit()
                     .foregroundStyle(p.injured ? Color(hex: "FF7A70") : DS.slate).lineLimit(1).minimumScaleFactor(0.7)
             }
             .frame(width: 63)
@@ -542,7 +542,7 @@ struct BuilderBoard: View {
             if forExport {
                 HStack {
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(title).font(.system(size: 17, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
+                        Text(title).font(.system(size: TypeScale.snap(17), weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
                         Text(formation).font(.num(13, .heavy)).foregroundStyle(DS.mist)
                     }
                     Spacer()
@@ -592,14 +592,14 @@ struct BuilderBoard: View {
             }
             .overlay(alignment: .bottomLeading) {
                 if p != nil, captain == s.id {
-                    Text("C").font(.system(size: 12, weight: .black)).foregroundStyle(Color(hex: "2A1E00"))
+                    Text("C").font(.system(size: TypeScale.snap(12), weight: .black)).foregroundStyle(Color(hex: "2A1E00"))
                         .frame(width: 18, height: 18).background(Circle().fill(DS.amber))
                         .overlay(Circle().strokeBorder(Color(hex: "103322"), lineWidth: 2))
                         .offset(x: -7.5, y: 2)
                 }
             }
             Text(p.map { Self.shortName($0.name) } ?? L.s(String(s.role) == "G" ? "GK" : String(s.role) == "D" ? "DEF" : String(s.role) == "M" ? "MID" : "FWD"))
-                .font(.system(size: 12, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
+                .font(.system(size: TypeScale.snap(12), weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
                 .foregroundStyle(p == nil ? DS.mint : DS.pearl)
                 .padding(.horizontal, 6.0).frame(height: 18).frame(maxWidth: 77.5)
                 .background(Capsule().fill(Color(hex: "060E0A").opacity(0.78)))
@@ -653,8 +653,8 @@ struct SquadTeamDrawer: View {
                             if t.id.isEmpty { Glyph(name: "star_on", size: 16.5).foregroundStyle(DS.champagne).frame(width: 27) }
                             else { TeamLogo(url: FMCrest.url(t.id), size: 27, fallbackText: String(t.name.prefix(3))) }
                             VStack(alignment: .leading, spacing: 1) {
-                                Text(t.name).font(.system(size: 14.5, weight: .semibold)).lineLimit(1)
-                                if let l = t.league { Text(l).font(.system(size: 12, weight: .medium)).foregroundStyle(DS.slate) }
+                                Text(t.name).font(.system(size: TypeScale.snap(14.5), weight: .semibold)).lineLimit(1)
+                                if let l = t.league { Text(l).font(.system(size: TypeScale.snap(12), weight: .medium)).foregroundStyle(DS.slate) }
                             }
                             Spacer()
                         }
@@ -793,7 +793,7 @@ struct SlotPicker: View {
             VStack(alignment: .leading, spacing: 3.0) {
                 HStack(spacing: 5.5) {
                     Text(r.name).font(.rounded(16, .bold)).lineLimit(1)
-                    if let f = r.flag { Text(f).font(.system(size: 12)) }
+                    if let f = r.flag { Text(f).font(.system(size: TypeScale.snap(12))) }
                 }
                 HStack(spacing: 4.5) {
                     if let t = r.teamId { TeamLogo(url: FMCrest.url(t), size: 14.5, fallbackText: "") }
@@ -855,7 +855,7 @@ struct TeamSquadPicker: View {
                                               number: p["number"].string ?? "", color: color, size: 36, name: name)
                                         .background(Circle().fill(Color.white.opacity(0.9)))
                                     Text(name).font(.rounded(16, .semibold)).lineLimit(1)
-                                    if let f = p["flag"].string { Text(f).font(.system(size: 12)) }
+                                    if let f = p["flag"].string { Text(f).font(.system(size: TypeScale.snap(12))) }
                                     Spacer()
                                     if let n = p["number"].string { Text("#" + n).font(.num(14, .heavy)).monospacedDigit().foregroundStyle(Theme.tertiary) }
                                 }

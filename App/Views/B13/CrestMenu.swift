@@ -29,7 +29,7 @@ private struct CrestMenuPreview: View {
                 Image(uiImage: img).resizable().interpolation(.high).scaledToFit().frame(width: 64.5, height: 64.5)
             } else {
                 Circle().fill(Color.white.opacity(0.12)).frame(width: 64.5, height: 64.5)
-                    .overlay(Text(c.abbreviation.prefix(3)).font(.system(size: 18, weight: .heavy, design: .rounded)).foregroundStyle(.white.opacity(0.9)))
+                    .overlay(Text(c.abbreviation.prefix(3)).font(.system(size: TypeScale.snap(18), weight: .heavy, design: .rounded)).foregroundStyle(.white.opacity(0.9)))
             }
             Text(c.displayName).font(.rounded(17, .heavy)).foregroundStyle(DS.pearl)
         }

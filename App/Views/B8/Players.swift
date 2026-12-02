@@ -173,7 +173,7 @@ struct FollowHitRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 5.5) {
                         Text(hit.player.name).font(.rounded(18, .bold)).lineLimit(1)
-                        if let f = hit.player.flag { Text(f).font(.system(size: 13.5)) }
+                        if let f = hit.player.flag { Text(f).font(.system(size: TypeScale.snap(13.5))) }
                     }
                     Text(subtitle).font(.rounded(14, .semibold)).foregroundStyle(Theme.secondary).lineLimit(1)
                 }
@@ -198,7 +198,7 @@ extension FollowHitRow {
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 5.5) {
                         Text(player.name).font(.rounded(16, .bold)).lineLimit(1)
-                        if let f = player.flag { Text(f).font(.system(size: 12.0)) }
+                        if let f = player.flag { Text(f).font(.system(size: TypeScale.snap(12.0))) }
                         NewBadge(name: player.name, team: player.team, size: 8.5)   // build 18: joined in the last 30 days
                     }
                     Text([player.team, player.position.map { L.s($0.prefix(1).uppercased() + $0.dropFirst()) }].compactMap { $0 }.joined(separator: " · "))

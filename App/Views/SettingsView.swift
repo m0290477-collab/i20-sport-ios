@@ -166,7 +166,7 @@ struct SettingsView: View {
                     HStack(spacing: 12.5) {
                         CircleIconButton(systemImage: "chevron.backward", size: 39.5) { dismiss() }
                             .accessibilityLabel(L.s("Back"))
-                        Text(L.s("Settings")).font(.system(size: 27, weight: .bold)).foregroundStyle(DS.pearl)
+                        Text(L.s("Settings")).font(.system(size: TypeScale.snap(27), weight: .bold)).foregroundStyle(DS.pearl)
                         Spacer()
                     }
                     .padding(.horizontal, 16.5).padding(.top, 12.5).padding(.bottom, 7.5)
@@ -284,7 +284,7 @@ struct LanguageSheet: View {
                         Task { try? await Task.sleep(for: .milliseconds(250)); dismiss() }
                     } label: {
                         HStack(spacing: 10.5) {
-                            Text(flag(lang)).font(.system(size: 21.5)).frame(width: 30.5)
+                            Text(flag(lang)).font(.system(size: TypeScale.snap(21.5))).frame(width: 30.5)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(name(lang)).font(.rounded(17, .bold))
                                 if lang == .system { Text(L.s("Follows your phone")).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary) }

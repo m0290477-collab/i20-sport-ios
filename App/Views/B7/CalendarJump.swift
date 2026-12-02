@@ -120,7 +120,7 @@ struct HomeDayBar: View {
                 HStack(spacing: 7.5) {
                     Glyph(name: "calendar", size: 16.5).foregroundStyle(DS.mint)
                     Text(date.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(L.language.locale)))
-                        .font(.system(size: 14.5, weight: .bold)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.8)
+                        .font(.system(size: TypeScale.snap(14.5), weight: .bold)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.8)
                     Glyph(name: "down", size: 10.5).foregroundStyle(DS.mist)
                 }
                 .padding(.horizontal, 12.5).frame(height: 36)
@@ -130,7 +130,7 @@ struct HomeDayBar: View {
             .buttonStyle(.plain)
             Spacer(minLength: 6)
             Button { Haptics.select(); withAnimation(DS.Motion.move) { router.homeDate = nil } } label: {
-                Text(L.s("Today")).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(DS.night)
+                Text(L.s("Today")).font(.system(size: TypeScale.snap(13.5), weight: .semibold)).foregroundStyle(DS.night)
                     .padding(.horizontal, 14.5).frame(height: 36)
                     .background(Capsule().fill(DS.pearl))
             }

@@ -29,7 +29,7 @@ struct MonthRecapCard: View {
                             let on = b == back
                             Button { auto = false; back = b } label: {
                                 Text(b == 0 ? L.s("This month") : L.s("Last month"))
-                                    .font(.system(size: 12, weight: .bold))
+                                    .font(.system(size: TypeScale.snap(12), weight: .bold))
                                     .foregroundStyle(on ? DS.night : DS.pearl)
                                     .padding(.horizontal, 9).frame(height: 25.5)
                                     .background(Capsule().fill(on ? DS.pearl : Color.white.opacity(0.10)))
@@ -41,7 +41,7 @@ struct MonthRecapCard: View {
                                   preview: SharePreview(L.f("%@ · %@", r.teamName, r.monthTitle), image: Image("BrandMark"))) {
                             HStack(spacing: 4.5) {
                                 I20Icon("square.and.arrow.up", size: 12.0, weight: .bold)
-                                Text(L.s("Share")).font(.system(size: 12.0, weight: .bold))
+                                Text(L.s("Share")).font(.system(size: TypeScale.snap(12.0), weight: .bold))
                             }
                             .foregroundStyle(DS.night)
                             .padding(.horizontal, 10.5).frame(height: 27)
@@ -86,7 +86,7 @@ struct MonthRecapView<Controls: View>: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(L.f("%@ recap", recap.monthTitle)).font(.rounded(20, .heavy)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.7)
                     Text([recap.teamName, LeagueCatalog.league(recap.leagueKey)?.name(L.language)].compactMap { $0 }.joined(separator: " · "))
-                        .font(.system(size: 12.0, weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1).minimumScaleFactor(0.8)
+                        .font(.system(size: TypeScale.snap(12.0), weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1).minimumScaleFactor(0.8)
                 }
                 Spacer(minLength: 0)
             }
@@ -103,9 +103,9 @@ struct MonthRecapView<Controls: View>: View {
                     let c: Color = r.result == .w ? DS.mint : (r.result == .l ? DS.coralText : DS.mist)
                     HStack(spacing: 4.5) {
                         Text(r.result == .w ? L.s("W") : (r.result == .l ? L.s("L") : L.s("D")))
-                            .font(.system(size: 12, weight: .heavy)).foregroundStyle(c)
+                            .font(.system(size: TypeScale.snap(12), weight: .heavy)).foregroundStyle(c)
                         Text("\u{2066}\(r.gf)–\(r.ga)\u{2069}").font(.num(13, .bold)).foregroundStyle(DS.pearl)
-                        Text((r.home ? "" : "@ ") + r.opponent).font(.system(size: 12, weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1)
+                        Text((r.home ? "" : "@ ") + r.opponent).font(.system(size: TypeScale.snap(12), weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1)
                     }
                     .padding(.horizontal, 8).frame(height: 25.5)
                     .background(Capsule().fill(c.opacity(0.12)))
@@ -123,7 +123,7 @@ struct MonthRecapView<Controls: View>: View {
             if forShare {
                 HStack {
                     Spacer()
-                    Text("i24 Sports").font(.system(size: 12.0, weight: .heavy, design: .rounded)).foregroundStyle(DS.mist)
+                    Text("i24 Sports").font(.system(size: TypeScale.snap(12.0), weight: .heavy, design: .rounded)).foregroundStyle(DS.mist)
                 }
             } else {
                 controls()
@@ -144,7 +144,7 @@ struct MonthRecapView<Controls: View>: View {
     private func tile(_ v: String, _ label: String, _ c: Color) -> some View {
         VStack(spacing: 2) {
             Text(v).font(.num(24, .heavy)).foregroundStyle(c).lineLimit(1).minimumScaleFactor(0.6)
-            Text(label).font(.system(size: 12, weight: .semibold)).foregroundStyle(DS.slate).lineLimit(1).minimumScaleFactor(0.7)
+            Text(label).font(.system(size: TypeScale.snap(12), weight: .semibold)).foregroundStyle(DS.slate).lineLimit(1).minimumScaleFactor(0.7)
         }
         .frame(maxWidth: .infinity).padding(.vertical, 9)
         .background(RoundedRectangle(cornerRadius: 12.5, style: .continuous).fill(Color.white.opacity(0.06)))
@@ -156,7 +156,7 @@ struct MonthRecapView<Controls: View>: View {
                 .frame(width: 27, height: 27).background(Circle().fill(DS.champagne.opacity(0.14)))
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).overlineStyle()
-                Text(text).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(DS.pearl).fixedSize(horizontal: false, vertical: true)
+                Text(text).font(.system(size: TypeScale.snap(13.5), weight: .semibold)).foregroundStyle(DS.pearl).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
         }

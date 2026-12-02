@@ -32,7 +32,7 @@ struct MatchupRowView: View {
     private func value(_ s: LegendStat?, win: Bool) -> some View {
         HStack(spacing: 3.0) {
             if s?.liveFrom != nil { Circle().fill(Theme.live).frame(width: 4.5, height: 4.5) }
-            Text(s?.display ?? "–").font(.system(size: 16.5, weight: .heavy)).fontWidth(.condensed).monospacedDigit()
+            Text(s?.display ?? "–").font(.system(size: TypeScale.snap(16.5), weight: .heavy)).fontWidth(.condensed).monospacedDigit()
                 .foregroundStyle(win ? Theme.gold : .white)
             if s?.disputed == true { I20Icon("asterisk", size: 7.5).foregroundStyle(Theme.tertiary) }
         }

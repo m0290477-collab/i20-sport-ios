@@ -11,7 +11,7 @@ struct IconChip: View {
         RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.white.opacity(0.06))
             .frame(width: 32.5, height: 32.5)
             .overlay {
-                if let text { Text(text).font(.system(size: 12, weight: .black, design: .rounded)).foregroundStyle(tint).minimumScaleFactor(0.6).padding(3.0) }
+                if let text { Text(text).font(.system(size: TypeScale.snap(12), weight: .black, design: .rounded)).foregroundStyle(tint).minimumScaleFactor(0.6).padding(3.0) }
                 else { I20Icon(symbol, size: 13.5, weight: .bold).foregroundStyle(tint) }
             }
     }

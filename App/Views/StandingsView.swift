@@ -156,7 +156,7 @@ struct StandingsCard: View, Equatable {
         return HStack(spacing: 0) {
             // Position pill: fixed width, monospaced, never wraps.
             Text("\(r.rank)")
-                .font(.system(size: 12.0, weight: .heavy, design: .rounded)).monospacedDigit()
+                .font(.system(size: TypeScale.snap(12.0), weight: .heavy, design: .rounded)).monospacedDigit()
                 .lineLimit(1).fixedSize()
                 .foregroundStyle(zone != nil ? Color.white : (leader ? Theme.gold : Theme.secondary))
                 .frame(width: 23.5, height: 19.5)

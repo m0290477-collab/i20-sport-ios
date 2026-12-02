@@ -39,14 +39,14 @@ struct MyTeamsSummaryCard: View {
                 TeamLogo(url: t.logoURL, size: 36, fallbackText: t.abbreviation).frame(width: 39.5, height: 39.5)
                 VStack(alignment: .leading, spacing: 3.0) {
                     HStack(spacing: 5.5) {
-                        Text(t.displayName).font(.system(size: 14.5, weight: .semibold)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.8)
+                        Text(t.displayName).font(.system(size: TypeScale.snap(14.5), weight: .semibold)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.8)
                         if let st = standing(t) { Text(st).font(.num(12, .medium)).foregroundStyle(DS.slate).lineLimit(1) }
                     }
-                    if let next { Text(nextLine(t, next)).font(.system(size: 12, weight: .medium)).foregroundStyle(DS.mist).lineLimit(1).minimumScaleFactor(0.8) }
+                    if let next { Text(nextLine(t, next)).font(.system(size: TypeScale.snap(12), weight: .medium)).foregroundStyle(DS.mist).lineLimit(1).minimumScaleFactor(0.8) }
                     if !last.isEmpty {
                         HStack(spacing: 3.5) {
                             ForEach(Array(last), id: \.id) { g in formChip(result(t, g)) }
-                            if let l = last.last { Text(lastLine(t, l)).font(.system(size: 12, weight: .medium)).foregroundStyle(DS.slate).lineLimit(1).padding(.leading, 3.5) }
+                            if let l = last.last { Text(lastLine(t, l)).font(.system(size: TypeScale.snap(12), weight: .medium)).foregroundStyle(DS.slate).lineLimit(1).padding(.leading, 3.5) }
                         }
                         .environment(\.layoutDirection, .leftToRight)
                     }
@@ -95,7 +95,7 @@ struct MyTeamsSummaryCard: View {
             case .l: return (L.s("L"), DS.coralText)
             }
         }()
-        return Text(txt).font(.system(size: 12, weight: .heavy)).foregroundStyle(col)
+        return Text(txt).font(.system(size: TypeScale.snap(12), weight: .heavy)).foregroundStyle(col)
             .frame(width: 16.5, height: 16.5)
             .background(RoundedRectangle(cornerRadius: 4.5, style: .continuous).fill(col.opacity(0.16)))
     }
@@ -119,10 +119,10 @@ struct MyTeamsSummaryCard: View {
                     Text(left > 0 ? String(format: "%d:%02d:%02d", left / 3600, left % 3600 / 60, left % 60) : GameText.time(g.date))
                         .font(.num(15, .bold)).foregroundStyle(DS.pearl).monospacedDigit()
                 }
-                Text(L.s("Today")).font(.system(size: 12, weight: .semibold)).foregroundStyle(DS.slate)
+                Text(L.s("Today")).font(.system(size: TypeScale.snap(12), weight: .semibold)).foregroundStyle(DS.slate)
             } else {
                 Text("\(days)").font(.num(20, .bold)).foregroundStyle(DS.pearl)
-                Text(days == 1 ? L.s("day") : L.s("days")).font(.system(size: 12, weight: .semibold)).foregroundStyle(DS.slate)
+                Text(days == 1 ? L.s("day") : L.s("days")).font(.system(size: TypeScale.snap(12), weight: .semibold)).foregroundStyle(DS.slate)
             }
         }
         .frame(minWidth: 39.5)

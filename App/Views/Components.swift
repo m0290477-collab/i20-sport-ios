@@ -39,17 +39,18 @@ extension Font {
 /// 13 secondary/caption floor · 15 value · 16 row · 17 emphasis · 20 section title · 22 · 28 · 34 hero.
 /// Sizes under 10 are badge glyphs inside fixed shapes and stay as written.
 enum TypeScale {
+    /// Build 34 (owner: "take the sizes from another app, everything"): Apple's own text-style ladder, the one
+    /// Apple Sports and the system apps use. 13 caption/column header · 15 secondary · 17 body/row · 20 · 22 · 28 · 34.
     static func snap(_ s: CGFloat) -> CGFloat {
         switch s {
-        case ..<10: return s
-        case ..<14: return 13
-        case ..<16: return 15
-        case ..<17: return 16
+        case ..<10: return s            // badge glyphs inside fixed shapes
+        case ..<12.5: return 13
+        case ..<14.5: return 15
         case ..<19: return 17
         case ..<22: return 20
         case ..<26: return 22
         case ..<32: return 28
-        default: return max(s, 34)   // big score digits keep their size
+        default: return max(s, 34)      // big score digits keep their size
         }
     }
 }

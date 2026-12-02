@@ -203,7 +203,7 @@ struct SectionPillLabel: View {
             .fixedSize()
             // Build 22: full name when it fits under the pill's cap, else the short name, then "…".
             // Build 24 (owner): the pill always shows the short name (PL, LaLiga, UCL, NBA …), never a truncated long one.
-            Text(Self.title(s)).font(.system(size: 14.5, weight: .bold)).lineLimit(1).minimumScaleFactor(0.75)
+            Text(Self.title(s)).font(.system(size: TypeScale.snap(14.5), weight: .bold)).lineLimit(1).minimumScaleFactor(0.75)
                 .layoutPriority(1)
             Glyph(name: "down", size: 12.5).opacity(0.8).fixedSize()
         }

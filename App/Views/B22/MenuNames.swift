@@ -101,7 +101,7 @@ extension LeagueDef {
 struct FitName: View {
     let full: String
     let short: String
-    var font: Font = .system(size: 17, weight: .semibold)
+    var font: Font = .system(size: TypeScale.snap(17), weight: .semibold)
     var body: some View {
         ViewThatFits(in: .horizontal) {
             Text(full).font(font).lineLimit(1).fixedSize(horizontal: true, vertical: false)
@@ -168,7 +168,7 @@ struct MenuIconBar: View {
         .overlay(Capsule(style: .continuous).strokeBorder(Color.white.opacity(0.14), lineWidth: 0.75).allowsHitTesting(false))
         .overlay(alignment: .bottom) {
             if let tip {
-                Text(tip).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
+                Text(tip).font(.system(size: TypeScale.snap(13), weight: .semibold)).foregroundStyle(.white)
                     .lineLimit(1)
                     .padding(.horizontal, 10).frame(height: 26)
                     .background(Capsule().fill(Color.black.opacity(0.55)))

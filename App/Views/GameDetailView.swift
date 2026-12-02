@@ -88,7 +88,7 @@ struct GameSheet: View {
                 // Build 20 (owner IMG_8993: "Today" was cut at the top): a fixed-height strip under the safe area
                 // that layout can never squeeze.
                 VStack(spacing: 5.5) {
-                    Text(dayTitle).font(.system(size: 15.0, weight: .semibold)).foregroundStyle(DS.mist)
+                    Text(dayTitle).font(.system(size: TypeScale.snap(15.0), weight: .semibold)).foregroundStyle(DS.mist)
                         .lineLimit(1).fixedSize()
                     GamePageDots(count: games.count, index: index)
                 }
@@ -355,7 +355,7 @@ struct GameCardPeek: View {
             HStack {
                 HStack(spacing: 7.5) {
                     LeagueLogo(league: LeagueCatalog.league(g.leagueKey), size: 18)
-                    Text(LeagueCatalog.league(g.leagueKey)?.name(L.language) ?? "").font(.system(size: 13.5, weight: .semibold)).lineLimit(1)
+                    Text(LeagueCatalog.league(g.leagueKey)?.name(L.language) ?? "").font(.system(size: TypeScale.snap(13.5), weight: .semibold)).lineLimit(1)
                 }
                 .padding(.horizontal, 10.5).frame(height: 36)
                 .background(Capsule().fill(Color.black.opacity(0.22)))
@@ -382,7 +382,7 @@ struct GameCardPeek: View {
                             }
                                 .font(.system(size: size, weight: .bold, design: .rounded)).monospacedDigit()
                                 .lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 5.5)
-                            Text(GameText.status(g)).font(.system(size: 12, weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1)
+                            Text(GameText.status(g)).font(.system(size: TypeScale.snap(12), weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1)
                         }
                     }
                     .frame(maxWidth: .infinity).padding(.top, 16.5)
@@ -414,7 +414,7 @@ struct GameCardPeek: View {
                     .frame(width: 70.5, height: 70.5)
                     .background(Circle().fill(DS.s1))
                     .overlay(Circle().strokeBorder(DS.hairline))
-                Text(c.displayName).font(.system(size: 14.5, weight: tone.weight(.semibold))).opacity(tone.opacity)
+                Text(c.displayName).font(.system(size: TypeScale.snap(14.5), weight: tone.weight(.semibold))).opacity(tone.opacity)
                     .lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.75)
             }
         }
@@ -1079,7 +1079,7 @@ struct GameDetailView: View {
                     } label: {
                         HStack(spacing: 7.5) {
                             LeagueLogo(league: LeagueCatalog.league(g.leagueKey), size: 19.5)
-                            Text(LeagueCatalog.league(g.leagueKey)?.name(L.language) ?? "").font(.system(size: 13.5, weight: .bold)).foregroundStyle(DS.pearl)
+                            Text(LeagueCatalog.league(g.leagueKey)?.name(L.language) ?? "").font(.system(size: TypeScale.snap(13.5), weight: .bold)).foregroundStyle(DS.pearl)
                                 .lineLimit(1).minimumScaleFactor(0.75)
                         }
                         .padding(.leading, 7.5).padding(.trailing, 12.5).frame(height: 36)
@@ -1110,7 +1110,7 @@ struct GameDetailView: View {
                 .accessibilityLabel(L.s("Share score"))
             }
             Text(([card ? nil : LeagueCatalog.league(g.leagueKey)?.name(L.language), GameText.note(g), g.venue].compactMap { $0 }.filter { !$0.isEmpty }).joined(separator: " · "))
-                .font(.system(size: 12.5, weight: .medium)).foregroundStyle(DS.mist).lineLimit(1).minimumScaleFactor(0.8)
+                .font(.system(size: TypeScale.snap(12.5), weight: .medium)).foregroundStyle(DS.mist).lineLimit(1).minimumScaleFactor(0.8)
                 .padding(.horizontal, 7.5)
             // Build 20 (owner 11:23): a great rivalry gets its name in champagne.
             if let r = Rivalry.of(g) { RivalryChip(rivalry: r).scaleEffect(1.2).padding(.vertical, 2) }
@@ -1123,7 +1123,7 @@ struct GameDetailView: View {
                                 .font(.num(30, .bold)).foregroundStyle(DS.pearl).multilineTextAlignment(.center)
                                 .lineLimit(1).minimumScaleFactor(0.6)
                             if g.state == .pre {
-                                Text(GameText.shortDate(g.date)).font(.system(size: 12, weight: .medium)).foregroundStyle(DS.mist)
+                                Text(GameText.shortDate(g.date)).font(.system(size: TypeScale.snap(12), weight: .medium)).foregroundStyle(DS.mist)
                             }
                         } else {
                             // Build 11: the score always fits BETWEEN the crests (the sides have a fixed width, the
@@ -1167,7 +1167,7 @@ struct GameDetailView: View {
                                     .background(Capsule().fill(Theme.gold.opacity(0.16)))
                                 }
                             } else {
-                                Text(GameText.status(g)).font(.system(size: 12, weight: .semibold)).foregroundStyle(DS.mist)
+                                Text(GameText.status(g)).font(.system(size: TypeScale.snap(12), weight: .semibold)).foregroundStyle(DS.mist)
                                     .lineLimit(1).minimumScaleFactor(0.6)
                                 // nba-gaps: a finished game keeps its timeouts line (only that line renders post-game).
                                 if g.state == .post { BreakInfoLines(game: g) }
@@ -1176,7 +1176,7 @@ struct GameDetailView: View {
                         if let x = LiveExtrasStore.shared.of(g), CentreLiveLine.has(x, g) {
                             CentreLiveLine(game: g, x: x).scaleEffect(1.2)
                         } else if let sub = GameText.subStatus(g) {
-                            Text(sub).font(.system(size: 12.0, weight: .medium)).foregroundStyle(DS.slate).lineLimit(1).minimumScaleFactor(0.7)
+                            Text(sub).font(.system(size: TypeScale.snap(12.0), weight: .medium)).foregroundStyle(DS.slate).lineLimit(1).minimumScaleFactor(0.7)
                         }
                         if g.isLive, g.sport == .baseball, let s = g.situation { BasesView(s: s) }
                     }
@@ -1280,7 +1280,7 @@ struct GameDetailView: View {
                     .overlay(Circle().strokeBorder(DS.hairline))
                 // Build 11 (owner): full names on the card ("Crystal Palace", not "C Palace").
                 let tone = hidden ? ResultTone.plain : GameText.tone(c, in: g)
-                Text((c.seed.map { $0 + " " } ?? "") + c.displayName).font(.system(size: 14.5, weight: tone.weight(.semibold))).foregroundStyle(DS.pearl)
+                Text((c.seed.map { $0 + " " } ?? "") + c.displayName).font(.system(size: TypeScale.snap(14.5), weight: tone.weight(.semibold))).foregroundStyle(DS.pearl)
                     .opacity(tone.opacity)
                     .lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.75)
                     .fixedSize(horizontal: false, vertical: true)
@@ -1306,7 +1306,7 @@ struct GameDetailView: View {
                 Text((d.scorers[g.rightSide?.id ?? ""] ?? []).joined(separator: "\n")).frame(maxWidth: .infinity)
                     .multilineTextAlignment(.center)
             }
-            .font(.system(size: 12.0, weight: .medium)).foregroundStyle(DS.mist)
+            .font(.system(size: TypeScale.snap(12.0), weight: .medium)).foregroundStyle(DS.mist)
             .padding(.horizontal, 0)
             .environment(\.layoutDirection, .leftToRight)
         }
@@ -2454,7 +2454,7 @@ struct BoxHeadshot: View {
     let color: Color
     var body: some View {
         let dot = Circle().fill(color.opacity(0.85))
-            .overlay(Text(jersey ?? "").font(.system(size: 12, weight: .heavy, design: .rounded)).foregroundStyle(.white).minimumScaleFactor(0.6).padding(2))
+            .overlay(Text(jersey ?? "").font(.system(size: TypeScale.snap(12), weight: .heavy, design: .rounded)).foregroundStyle(.white).minimumScaleFactor(0.6).padding(2))
         Group {
             if let url {
                 CachedImage(urls: [url], contentMode: .fill, fillAlignment: .top) { dot }

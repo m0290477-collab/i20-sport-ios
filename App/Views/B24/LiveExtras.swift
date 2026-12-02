@@ -169,14 +169,14 @@ struct CentreLiveLine: View {
     var body: some View {
         if game.sport == .football, let dd = x.dd {
             Text([dd, x.on].compactMap { $0 }.joined(separator: " · "))
-                .font(.system(size: 12, weight: .semibold)).foregroundStyle(x.rz ? DS.coral : Theme.tertiary)
+                .font(.system(size: TypeScale.snap(12), weight: .semibold)).foregroundStyle(x.rz ? DS.coral : Theme.tertiary)
                 .lineLimit(1).minimumScaleFactor(0.6)
                 .accessibilityLabel(x.rz ? L.f("%@, red zone", dd) : dd)
         } else if game.sport == .baseball, let b = x.balls, let s = x.strikes {
-            Text(Self.baseball(x, b, s)).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.tertiary)
+            Text(Self.baseball(x, b, s)).font(.system(size: TypeScale.snap(12), weight: .semibold)).foregroundStyle(Theme.tertiary)
                 .lineLimit(1).minimumScaleFactor(0.6)
         } else if game.sport == .soccer, let a = x.added {
-            Text(L.f("Added time %@", a)).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.tertiary).lineLimit(1)
+            Text(L.f("Added time %@", a)).font(.system(size: TypeScale.snap(12), weight: .semibold)).foregroundStyle(Theme.tertiary).lineLimit(1)
         }
     }
     static func baseball(_ x: LiveX, _ b: Int, _ s: Int) -> String {
@@ -195,7 +195,7 @@ struct LastPlayLine: View {
     var body: some View {
         Group {
             if let t = store.of(game)?.last, !t.isEmpty {
-                Text(t).font(.system(size: 12, weight: .medium)).foregroundStyle(DS.mist)
+                Text(t).font(.system(size: TypeScale.snap(12), weight: .medium)).foregroundStyle(DS.mist)
                     .lineLimit(1).truncationMode(.tail)
                     .frame(maxWidth: .infinity)
                     .accessibilityLabel(L.f("Last play: %@", t))

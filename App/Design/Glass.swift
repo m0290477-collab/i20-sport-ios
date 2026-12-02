@@ -71,7 +71,7 @@ struct GlassSegmented<T: Hashable>: View {
                     selection = item
                 } label: {
                     Text(title(item))
-                        .font(.system(size: 14.0, weight: on ? .semibold : .medium))
+                        .font(.system(size: TypeScale.snap(14.0), weight: on ? .semibold : .medium))
                         .foregroundStyle(on ? DS.pearl : DS.pearl.opacity(0.62))
                         .lineLimit(1).minimumScaleFactor(0.8)
                         .transaction { $0.animation = nil }

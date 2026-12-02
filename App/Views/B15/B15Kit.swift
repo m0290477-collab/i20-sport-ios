@@ -61,7 +61,7 @@ struct BoardFactsCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10.5) {
             if !hidden, let goals = game.goals, !goals.isEmpty {
-                Text(L.s("Goals")).font(.system(size: 15.0, weight: .semibold)).foregroundStyle(DS.pearl)
+                Text(L.s("Goals")).font(.system(size: TypeScale.snap(15.0), weight: .semibold)).foregroundStyle(DS.pearl)
                 ForEach(Array(goals.enumerated()), id: \.offset) { _, gl in
                     goalRow(gl)
                 }
@@ -89,7 +89,7 @@ struct BoardFactsCard: View {
         HStack(spacing: 9) {
             if !left { Spacer(minLength: 0) }
             if left { FootballMark(size: 14.5) }
-            Text(goalText(gl)).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(DS.pearl).lineLimit(1)
+            Text(goalText(gl)).font(.system(size: TypeScale.snap(13.5), weight: .semibold)).foregroundStyle(DS.pearl).lineLimit(1)
             Text(gl.minute).font(.num(14, .semibold)).foregroundStyle(DS.mist)
             if !left { FootballMark(size: 14.5) }
             if left { Spacer(minLength: 0) }
@@ -100,7 +100,7 @@ struct BoardFactsCard: View {
     private func line(_ icon: String, _ text: String) -> some View {
         HStack(spacing: 9) {
             I20Icon(icon, size: 12.5, weight: .semibold).foregroundStyle(DS.mist).frame(width: 18)
-            Text(text).font(.system(size: 13.5, weight: .medium)).foregroundStyle(DS.pearl.opacity(0.85)).lineLimit(2)
+            Text(text).font(.system(size: TypeScale.snap(13.5), weight: .medium)).foregroundStyle(DS.pearl.opacity(0.85)).lineLimit(2)
         }
     }
 }
