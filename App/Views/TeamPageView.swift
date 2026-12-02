@@ -101,7 +101,7 @@ struct TeamPageView: View {
     /// the same transactions as its Stats hub, and leaves the bar when the hub has none.
     private var sections: [TeamSection] {
         var all = Self.sections(ref.leagueKey)
-        if TeamHub.supports(ref.leagueKey), let h = TeamHubStore.shared.hubs[ref.leagueKey + "#" + ref.teamId], h.transactions.isEmpty {
+        if TeamHub.supports(ref.leagueKey), let h = TeamHubStore.shared.hub(ref.leagueKey, ref.teamId), h.transactions.isEmpty {
             all.removeAll { $0 == .transfers }
         }
         // b35b (owner: MB Rouissat's "No videos yet" tab): the Videos tab is on the bar only while the team has clips

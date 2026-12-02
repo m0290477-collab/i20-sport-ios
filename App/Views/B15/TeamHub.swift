@@ -30,6 +30,13 @@ final class TeamHubStore {
     @ObservationIgnored private var fetchedAt: [String: Date] = [:]
     @ObservationIgnored private var inFlight: Set<String> = []
 
+    /// b40 (owner: US team Stats tab opened on a skeleton): memory, else the saved hub, synchronously — the tab's
+    /// first frame is filled; `load` refreshes it behind.
+    func hub(_ leagueKey: String, _ teamId: String) -> TeamHub? {
+        let k = leagueKey + "#" + teamId
+        return hubs[k] ?? DiskCache.peek(TeamHub.self, key: "th|" + k)
+    }
+
     func load(_ leagueKey: String, _ teamId: String) async {
         let k = leagueKey + "#" + teamId, dk = "th|" + k
         if hubs[k] == nil, let disk = await DiskCache.shared.read(TeamHub.self, key: dk) { hubs[k] = disk.value; fetchedAt[k] = disk.savedAt }
@@ -51,7 +58,7 @@ struct TeamHubSection: View {
     let teamId: String
     let color: Color
     @Environment(Router.self) private var router
-    private var hub: TeamHub? { TeamHubStore.shared.hubs[leagueKey + "#" + teamId] }
+    private var hub: TeamHub? { TeamHubStore.shared.hub(leagueKey, teamId) }
 
     var body: some View {
         VStack(spacing: 12.5) {
@@ -372,7 +379,7 @@ struct TeamMovesTab: View {
     let teamId: String
     let color: Color
     @State private var gaveUp = false
-    private var hub: TeamHub? { TeamHubStore.shared.hubs[leagueKey + "#" + teamId] }
+    private var hub: TeamHub? { TeamHubStore.shared.hub(leagueKey, teamId) }
 
     var body: some View {
         Group {
