@@ -1488,7 +1488,8 @@ struct GameDetailView: View {
                 // nfl-gaps: every broadcast outlet the summary lists leads the news surface (the recap
                 // itself is the basketball round's RecapCard in the News tab).
                 if g.sport != .soccer, !hidden, let bs = detail?.broadcastNames, !bs.isEmpty { BroadcastCard(names: bs) }
-                if g.sport != .soccer { NewsCard(leagueKey: g.leagueKey, names: [g.home?.name, g.away?.name].compactMap { $0 }) }
+                // Build 34 (owner IMG_9123): after the game the News tab carries the headlines; no second copy here.
+                if g.sport != .soccer, g.state != .post { NewsCard(leagueKey: g.leagueKey, names: [g.home?.name, g.away?.name].compactMap { $0 }) }
             }
             .highlightsPoll(g)   // b25: videos asked for even while no card shows
             })
@@ -1577,12 +1578,9 @@ extension GameDetailView {
             // Build 15: never placeholders when the list already knows the game (goals, minute, venue).
             else if detail == nil { BoardFactsCard(game: g, hidden: hiddenNow) }
             if let m = mc, !hiddenNow { FanRatingsCard(game: g, mc: m, homeColor: homeColor, awayColor: awayColor) }
-            if let m = mc {
-                UnavailableGrid(title: (m.home?.name ?? "") + " · " + L.s("Injured and suspended"), players: m.home?.unavailable ?? [], color: homeColor, leagueKey: g.leagueKey)
-                UnavailableGrid(title: (m.away?.name ?? "") + " · " + L.s("Injured and suspended"), players: m.away?.unavailable ?? [], color: awayColor, leagueKey: g.leagueKey)
-            }
-            // Build 19: headlines naming either club (after the videos and the match data).
-            NewsCard(leagueKey: g.leagueKey, names: [g.home?.name, g.away?.name].compactMap { $0 })
+            // Build 34 (owner IMG_9123): injuries live in Lineups and headlines in the News tab (after the game),
+            // so Summary no longer repeats them.
+            if g.state != .post { NewsCard(leagueKey: g.leagueKey, names: [g.home?.name, g.away?.name].compactMap { $0 }) }
         }
         .highlightsPoll(g)   // b25: videos asked for even while no card shows
     }

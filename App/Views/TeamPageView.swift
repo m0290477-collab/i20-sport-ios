@@ -107,15 +107,14 @@ struct TeamPageView: View {
                                 TeamVideosCard(leagueKey: ref.leagueKey, teamName: n, teamId: ref.teamId)
                                 TeamOverviewCards(leagueKey: ref.leagueKey, teamName: n, color: color, teamLogo: page?.team.logoURL ?? seed?.logoURL, colorHex: page?.team.colorHex ?? seed?.colorHex)
                                 NewsCard(leagueKey: ref.leagueKey, names: [n])
+                                // Build 34 (owner IMG_9115-9123): the league table lives on Overview only, not under every tab.
+                                StandingsSection(leagueKey: ref.leagueKey, highlight: [ref.teamId], pushTeams: true)
                                 stadiumCard
                             }
                         } else { Color.clear.frame(height: 198) }
                     case .stats:
-                        VStack(spacing: 12.5) {
-                            if let n = page?.team.name ?? seed?.name { TeamVideosCard(leagueKey: ref.leagueKey, teamName: n, teamId: ref.teamId) }
-                            TeamHubSection(leagueKey: ref.leagueKey, teamId: ref.teamId, color: color)
-                            if let n = page?.team.name ?? seed?.name { NewsCard(leagueKey: ref.leagueKey, names: [n]) }
-                        }
+                        // Build 34: stats only (videos and news have their own tabs).
+                        TeamHubSection(leagueKey: ref.leagueKey, teamId: ref.teamId, color: color)
                     case .transfers:
                         if let n = page?.team.name ?? seed?.name {
                             VStack(spacing: 12.5) {
@@ -149,8 +148,6 @@ struct TeamPageView: View {
                 .padding(.horizontal, 10.5)
                 .id(section)
                 .transition(.opacity)
-                StandingsSection(leagueKey: ref.leagueKey, highlight: [ref.teamId], pushTeams: true)
-                    .padding(.horizontal, 10.5)
                 } header: {
                     // Build 20 (owner 10:59): the tab bar pins under the status bar; once pinned it carries the back
                     // button (the page is left only by that button — no swipe-back here).
