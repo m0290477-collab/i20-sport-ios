@@ -185,17 +185,17 @@ actor ProfileDiskCache {
     }
 
     /// Same name hash ImageCache uses for its files.
-    private nonisolated static func file(_ url: URL) -> URL {
+    private nonisolated static func fileURL(_ url: URL) -> URL {
         let h = url.absoluteString.unicodeScalars.reduce(UInt64(5381)) { ($0 << 5) &+ $0 &+ UInt64($1.value) }
         return folder.appendingPathComponent(String(h))
     }
-    private func file(_ url: URL) -> URL { Self.file(url) }
+    private func file(_ url: URL) -> URL { Self.fileURL(url) }
 
     /// b40: the saved answer for `url`, read synchronously (first-frame paint of a page opened before).
-    nonisolated static func peek(_ url: URL) -> Data? { try? Data(contentsOf: file(url)) }
+    nonisolated static func peek(_ url: URL) -> Data? { try? Data(contentsOf: fileURL(url)) }
     /// b40: how old the saved answer for `url` is (nil when none is saved).
     nonisolated static func age(_ url: URL) -> TimeInterval? {
-        (try? file(url).resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate.map { Date().timeIntervalSince($0) }
+        (try? fileURL(url).resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate.map { Date().timeIntervalSince($0) }
     }
 
     func read(_ url: URL) -> (data: Data, savedAt: Date)? {
