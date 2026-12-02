@@ -342,7 +342,7 @@ extension View {
     /// Registers every detail destination on the enclosing NavigationStack.
     func i20Destinations() -> some View {
         self
-            .navigationDestination(for: TeamRef.self) { TeamPageView(ref: $0).detailScreen() }
+            .navigationDestination(for: TeamRef.self) { TeamPageView(ref: TeamPrimaryLeague.resolve($0, store: DataStore.shared)).detailScreen() }
             .navigationDestination(for: PlayerRef.self) { PlayerPageView(ref: $0).detailScreen() }
             .navigationDestination(for: Game.self) { g in GameDetailView(game: g, isCurrent: true).background(Theme.base).detailScreen() }
             .navigationDestination(for: InfoRef.self) { InfoPage(ref: $0).detailScreen() }

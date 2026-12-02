@@ -44,19 +44,31 @@ struct TeamPageView: View {
     private var page: TeamPage? { store.teamPage(ref.leagueKey, ref.teamId) }
 
     /// "LaLiga · 3rd · 33 pts · 11-0-2" built from our own league name and the table.
+    /// b37 (owner IMG_9171): the header line's league — the team's domestic league when the page was opened from a
+    /// cup / international competition (Club World Cup, Champions League …), else the page's own league.
+    private var primaryKey: String {
+        if TeamPrimaryLeague.isDomestic(ref.leagueKey) { return ref.leagueKey }
+        return TeamPrimaryLeague.domestic(teamId: ref.teamId, store: store, schedule: page?.schedule ?? []) ?? ref.leagueKey
+    }
     private var summaryLine: String {
         var parts: [String] = []
-        if let n = LeagueCatalog.league(ref.leagueKey)?.name(L.language) { parts.append(n) }
-        let tables = store.standings[ref.leagueKey] ?? []
+        let key = primaryKey
+        if let n = LeagueCatalog.league(key)?.name(L.language) { parts.append(n) }
+        let tables = store.standings[key] ?? []
+        var record: String?
         for t in tables {
             if let row = t.rows.first(where: { $0.teamId == ref.teamId }) {
                 let f = NumberFormatter(); f.numberStyle = .ordinal; f.locale = L.language.locale
                 parts.append(f.string(from: NSNumber(value: row.rank)) ?? "\(row.rank)")
                 if let i = t.columns.firstIndex(of: "PTS"), let v = row.values[safe: i] { parts.append(L.f("%@ pts", v)) }
+                // b37: the record from the same table row, so W-D-L always matches the points beside it.
+                record = TeamPrimaryLeague.record(t, row)
                 break
             }
         }
-        if let r = page?.team.record ?? seed?.record, !r.isEmpty { parts.append(r) }
+        // The page's own record only when it is for that same league (a cup page's "0-0-0" never sits beside league points).
+        if record == nil, key == ref.leagueKey, let r = page?.team.record ?? seed?.record, !r.isEmpty { record = r }
+        if let record { parts.append(record) }
         return parts.joined(separator: " · ")
     }
     /// Build 14 (owner: pages open on skeletons): the team as the scoreboard already knows it (name, crest, colours),
@@ -315,6 +327,10 @@ struct TeamPageView: View {
             await sb
             await st
             await hub
+            // b37: the header line's domestic table, when the page is a cup's (the schedule read with the page
+            // names the league when nothing else did).
+            if !TeamPrimaryLeague.isDomestic(ref.leagueKey), let k = TeamPrimaryLeague.domestic(teamId: ref.teamId, store: store, schedule: page?.schedule ?? []),
+               store.standings[k] == nil { await store.loadStandings(k) }
         }
         .ballRefreshable(symbol: RefreshBall.symbol(league: ref.leagueKey)) { await store.loadTeamPage(ref.leagueKey, teamId: ref.teamId, force: true) }
         // Build 29 (item 7): while the squad is on screen, its first players' pages are read ahead (bounded, one at a

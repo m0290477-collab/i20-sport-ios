@@ -26,6 +26,8 @@ struct Signing: Codable, Hashable, Identifiable {
     var years: Int?
     var term: String?
     var value: String?
+    /// b37: a departure on a club's own list (the relay marks the club's players who left; the rest joined).
+    var out: Bool?
 
     var id: String { s + "|" + n + "|" + (to.id ?? to.name) }
     /// The player's name. Build 18: a transaction line the relay could not cut ("Alex Carrillo on minor league
@@ -257,11 +259,13 @@ struct TeamSigningsCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            V2CardHeader(symbol: "arrow.left.arrow.right", tint: DS.mint, title: L.s("New signings"), trailing: L.s("Last 30 days"))
+            // b37 (owner IMG_9171: "every 6 months, not just one"): arrivals and departures of the last 6 months,
+            // newest first (the relay's club list).
+            V2CardHeader(symbol: "arrow.left.arrow.right", tint: DS.mint, title: L.s("Transfers"), trailing: L.s("Last 6 months"))
                 .padding(.bottom, 4)
             if let items {
                 if items.isEmpty {
-                    Text(L.s("No new signings in the last 30 days")).font(.rounded(14, .medium)).foregroundStyle(Theme.secondary)
+                    Text(L.s("No transfers in the last 6 months")).font(.rounded(14, .medium)).foregroundStyle(Theme.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 8)
                 } else {
                     ForEach(items) { s in
@@ -295,15 +299,21 @@ struct TeamSigningsCard: View {
                     BoxHeadshot(url: s.photo ?? rosterPhoto(s), jersey: nil, color: color).scaleEffect(36 / 28).frame(width: 36, height: 36)
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 6) {
+                            I20Icon(s.out == true ? "arrow.up.right" : "arrow.down.left", size: 11, weight: .heavy)
+                                .foregroundStyle(s.out == true ? DS.coral : DS.mint)
                             Text(s.name).font(.rounded(15, .bold)).foregroundStyle(DS.pearl).lineLimit(1)
-                            Text(L.s("NEW")).font(.system(size: TypeScale.snap(12), weight: .heavy)).foregroundStyle(.black)
-                                .padding(.horizontal, 5).padding(.vertical, 1.5).background(Capsule().fill(DS.mint)).fixedSize()
+                            if s.out != true, let d = s.date, d > Date().addingTimeInterval(-30 * 86400) {
+                                Text(L.s("NEW")).font(.system(size: TypeScale.snap(12), weight: .heavy)).foregroundStyle(.black)
+                                    .padding(.horizontal, 5).padding(.vertical, 1.5).background(Capsule().fill(DS.mint)).fixedSize()
+                            }
                         }
                         HStack(spacing: 5) {
+                            if let d = s.date { Text(d.formatted(.dateTime.month(.abbreviated).day().locale(L.language.locale))).font(.system(size: TypeScale.snap(12), weight: .semibold)).foregroundStyle(DS.slate).fixedSize() }
                             if let p = s.pos, !p.isEmpty { Text(p).font(.system(size: TypeScale.snap(12), weight: .semibold)).foregroundStyle(DS.slate) }
-                            if let f = s.from, !f.name.isEmpty {
-                                if let c = f.crest { TeamLogo(url: c, size: 14, fallbackText: "") }
-                                Text(L.f("from %@", f.name)).font(.system(size: TypeScale.snap(12), weight: .medium)).foregroundStyle(DS.slate).lineLimit(1)
+                            // b37: the other club — where he came from, or where he went.
+                            if let o = s.out == true ? s.to : s.from, !o.name.isEmpty {
+                                if let c = o.crest { TeamLogo(url: c, size: 14, fallbackText: "") }
+                                Text(s.out == true ? L.f("to %@", o.name) : L.f("from %@", o.name)).font(.system(size: TypeScale.snap(12), weight: .medium)).foregroundStyle(DS.slate).lineLimit(1)
                             }
                         }
                     }
@@ -323,6 +333,16 @@ struct TeamSigningsCard: View {
                 if s.s == "soccer", let pid = s.pid, !pid.isEmpty {
                     Button { router.push(PlayerRef(leagueKey: leagueKey, athleteId: "fm" + pid, name: s.name, fmId: pid, photo: s.photo)) } label: {
                         Text(L.s("Player profile")).font(.rounded(13, .heavy)).foregroundStyle(DS.mint)
+                    }
+                    .buttonStyle(.plain)
+                }
+                // b37: the other club opens its page (football clubs by their source id).
+                if s.s == "soccer", let o = s.out == true ? s.to : s.from, let oid = o.id, !oid.isEmpty, !o.name.isEmpty {
+                    Button { router.push(FMTeamRef(id: oid, name: o.name, crest: o.crest)) } label: {
+                        HStack(spacing: 6) {
+                            if let c = o.crest { TeamLogo(url: c, size: 16, fallbackText: "") }
+                            Text(o.name).font(.rounded(13, .heavy)).foregroundStyle(DS.mint).lineLimit(1)
+                        }
                     }
                     .buttonStyle(.plain)
                 }

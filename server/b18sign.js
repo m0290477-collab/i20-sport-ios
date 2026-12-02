@@ -12,7 +12,9 @@ const path = require('path');
 const SITE = 'https://site.api.espn.com/apis/site/v2/sports';
 const US = ['basketball/nba', 'basketball/wnba', 'football/nfl', 'hockey/nhl', 'baseball/mlb'];
 const DAY = 86400000;
-const KEEP_DAYS = 35, SHOW_DAYS = 30;
+// b37 (owner: a club's Transfers tab covers the last 6 months, not one month): kept 190 days; the global feed
+// (NEW badges) still shows 30 days, a club's own list 183 days with its departures.
+const KEEP_DAYS = 190, SHOW_DAYS = 30, TEAM_DAYS = 183;
 const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
 
 function fold(s) {
@@ -183,6 +185,7 @@ function make({ fetchJSON, UA_MC, FM, fmDate, findTeamId, sim, broadcast, log, d
   setInterval(poll, 15 * 60000).unref();
 
   const recent = (x) => Date.parse(x.d) >= Date.now() - SHOW_DAYS * DAY;
+  const recentTeam = (x) => Date.parse(x.d) >= Date.now() - TEAM_DAYS * DAY;
   let body = null, bodyAt = 0;
   function all() {
     if (!body || Date.now() - bodyAt > 10 * 60000) {
@@ -206,10 +209,13 @@ function make({ fetchJSON, UA_MC, FM, fmDate, findTeamId, sim, broadcast, log, d
       if (league.startsWith('soccer/')) {
         let fid = null;
         try { fid = await findTeamId(league, name); } catch {}
-        items = state.soccer.filter(recent).filter((x) => (fid ? x.to.id === String(fid) : name && sim(x.to.name, name) >= 0.8));
+        const isTo = (c) => !!c && (fid ? c.id === String(fid) : !!name && sim(c.name, name) >= 0.8);
+        items = state.soccer.filter(recentTeam).filter((x) => isTo(x.to) || isTo(x.from)).map((x) => (isTo(x.to) ? x : { ...x, out: true }));
       } else {
-        items = state.us.filter(recent).filter((x) => x.s === league && x.to.id === team);
+        items = state.us.filter(recentTeam).filter((x) => x.s === league && (x.to.id === team || x.from?.id === team))
+          .map((x) => (x.to.id === team ? x : { ...x, out: true }));
       }
+      items.sort((a, b) => Date.parse(b.d) - Date.parse(a.d));
       const b = Buffer.from(JSON.stringify({ at: state.at, items }));
       res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Content-Length': b.length });
       res.end(b);
