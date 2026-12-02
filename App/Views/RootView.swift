@@ -35,7 +35,7 @@ enum Page: Hashable, Identifiable {
 /// Every main screen the pill menu can switch to.
 enum MainSection: Hashable {
     case home, myTeams, league(String), search, news
-    case awards, play, predict, myXI
+    case awards
     case myPlayers, customize, widgets, alerts, settings
 
     /// The round quick buttons of the menu (C5 glass mockup 34, 4 per page + a peek). Build 11: Home is a glass row
@@ -46,9 +46,8 @@ enum MainSection: Hashable {
     /// Build 34 (owner): Awards replaces Legends; the Legends Quiz left Play with it.
     /// Build 18 (owner): no Transfers section (each club page carries its own signings).
     /// Build 19 (owner): no Moments section (match highlight videos replace it).
-    static let quick: [MainSection] = [.awards, .play]
-    /// The games inside Play, in switch order.
-    static let playGames: [MainSection] = [.predict, .myXI]
+    /// b35 (owner: "I don't want it in the app"): Play (Predict, My XI) is gone.
+    static let quick: [MainSection] = [.awards]
 
     var title: String {
         switch self {
@@ -58,9 +57,6 @@ enum MainSection: Hashable {
         case .search: L.s("Search")
         case .news: L.s("News")
         case .awards: L.s("Awards")
-        case .play: L.s("Play")
-        case .predict: L.s("Predict")
-        case .myXI: L.s("My XI")
         case .myPlayers: L.s("Add players")   // build 13 (owner, IMG_8926)
         case .customize: L.s("Customize")
         case .widgets: L.s("Widget")
@@ -78,9 +74,6 @@ enum MainSection: Hashable {
         case .search: "search"
         case .news: "sf:newspaper.fill"
         case .awards: "trophy"
-        case .play: "play"
-        case .predict: "predict"
-        case .myXI: "builder"
         case .myPlayers: "shirt"
         case .customize: "filter"
         case .widgets: "pin"
@@ -92,11 +85,10 @@ enum MainSection: Hashable {
     /// Quick-button tint (v3 palette).
     var tintHex: String {
         switch self {
-        case .home, .myXI, .customize, .search, .news: "4BE3A8"
+        case .home, .customize, .search, .news: "4BE3A8"
         case .myPlayers, .alerts: "FF7A70"
         case .awards, .myTeams: "E9CF95"
-        case .play: "7CC4FF"
-        case .predict, .widgets: "B8A9FF"
+        case .widgets: "B8A9FF"
         case .league(let k): LeagueCatalog.league(k)?.colorHex ?? "4BE3A8"
         case .settings: "A9B3B7"
         }
@@ -104,13 +96,12 @@ enum MainSection: Hashable {
 
     var palette: Palette {
         switch self {
-        case .home, .myTeams, .customize, .myXI: .home
+        case .home, .myTeams, .customize: .home
         case .league(let k): .league(k)
         case .search, .news: .search
         case .myPlayers, .alerts: .moments
         case .awards: .awards
-        case .play, .widgets: .play
-        case .predict: .predict
+        case .widgets: .play
         case .settings: .neutral
         }
     }
@@ -122,9 +113,6 @@ enum MainSection: Hashable {
 
     var tip: FeatureTip? {
         switch self {
-        case .play: .play
-        case .predict: .predict
-        case .myXI: .builder
         case .customize: .customize
         case .widgets: .widgets
         case .alerts: .notifications
@@ -227,17 +215,8 @@ final class Router {
     func go(_ s: MainSection) {
         if showMenu { withAnimation(MenuMotion.close) { showMenu = false } }   // build 20: the panel springs back into the pill
         if !path.isEmpty { path = NavigationPath() }
-        // Build 12: Predict and My XI are panes of Play (no screens of their own).
-        if MainSection.playGames.contains(s) {
-            if playGame != s { playGame = s }
-            if main != .play { main = .play }
-            return
-        }
         if main != s { main = s }
     }
-
-    /// Build 12: the game shown inside Play (Predict · My XI).
-    var playGame: MainSection = .predict
 
     /// Push a detail screen (team, player, game, match-centre person …).
     func push<V: Hashable>(_ v: V) {
@@ -278,15 +257,13 @@ final class Router {
         get {
             switch main {
             case .awards: .awards
-            case .home, .myTeams, .league, .search: .scores
-            default: .play
+            default: .scores
             }
         }
         set {
             switch newValue {
             case .scores: if !main.isScores { go(.home) }
             case .awards: go(.awards)
-            case .play: go(.play)
             }
         }
     }
@@ -313,13 +290,6 @@ final class Router {
         }
     }
 
-    var tool: ToolSheet? {
-        get { nil }
-        set {
-            guard let t = newValue else { return }
-            switch t { case .predict: go(.predict); case .builder: go(.myXI) }
-        }
-    }
     var showSearch: Bool { get { main == .search } set { if newValue { go(.search) } } }
     var showSettings: Bool { get { main == .settings } set { if newValue { go(.settings) } } }
     var showCustomize: Bool { get { main == .customize } set { if newValue { go(.customize) } } }
@@ -328,7 +298,6 @@ final class Router {
     var bracketLeague: String? { get { nil } set { if let v = newValue { push(DetailRoute.bracket(v)) } } }
 }
 
-enum ToolSheet: String, Identifiable { case predict, builder; var id: String { rawValue } }
 struct GameSheetContext: Identifiable { let id = UUID(); var games: [Game]; var index: Int }
 struct TeamRef: Identifiable, Hashable { var id: String { leagueKey + "#" + teamId }; let leagueKey: String; let teamId: String }
 
@@ -542,9 +511,6 @@ struct MainShellScreen: View {
         case .search: SearchView()
         case .news: NewsScreen()
         case .awards: AwardsHomeView()
-        case .play: PlayHubView().featureIntro(.play)
-        case .predict: PredictView().featureIntro(.predict)
-        case .myXI: LineupBuilderView().featureIntro(.builder)
         case .myPlayers: MyPlayersScreen()
         case .customize: CustomizeView().featureIntro(.customize)
         case .widgets: WidgetHowToScreen().featureIntro(.widgets)

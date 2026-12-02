@@ -16,7 +16,6 @@ extension L {
         "No awards for this year yet": ["لا جوائز لهذا العام بعد", "Bu yıl için henüz ödül yok", "Pas encore de récompenses cette année", "Aún no hay premios este año"],
         "Try again": ["حاول مجدداً", "Tekrar dene", "Réessayer", "Reintentar"],
         "Opens the player": ["يفتح صفحة اللاعب", "Oyuncuyu açar", "Ouvre le joueur", "Abre el jugador"],
-        "My XI is here too.": ["تشكيلتي هنا أيضاً.", "İlk 11'im de burada.", "Mon XI est aussi là.", "Mi once también está aquí."],
         "Ballon d'Or": ["الكرة الذهبية", "Ballon d'Or", "Ballon d'Or", "Balón de Oro"],
         "The Best FIFA Men's Player": ["جائزة الأفضل من فيفا للاعبين", "The Best FIFA Erkek Oyuncu", "The Best FIFA joueur", "The Best FIFA jugador"],
         "European Golden Shoe": ["الحذاء الذهبي الأوروبي", "Avrupa Altın Ayakkabı", "Soulier d'or européen", "Bota de Oro europea"],

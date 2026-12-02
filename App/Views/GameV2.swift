@@ -148,7 +148,7 @@ struct PlayerStatsCard: View {
                         PlayerFaceAsync(name: p.name, number: p.number, color: color, size: 30.5, photoId: p.id)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(p.name).font(.rounded(15, .bold)).lineLimit(1)
-                            if let pos = p.pos { Text(SlotPicker.position(pos)).font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary).lineLimit(1) }
+                            if let pos = p.pos { Text(PositionName.text(pos)).font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary).lineLimit(1) }
                         }
                         Spacer(minLength: 6)
                         if let r = p.rating { RatingBadge(rating: r, star: p.name == mc.potmName).scaleEffect(1.3) }

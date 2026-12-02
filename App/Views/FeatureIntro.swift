@@ -7,7 +7,7 @@ import SwiftUI
 // it is opened, re-opened from the small "?" in that feature's header, and Settings → "Show tips again" resets all.
 
 enum FeatureTip: String, CaseIterable, Identifiable {
-    case play, predict, builder, customize, matchDay, widgets, notifications, favourites
+    case customize, matchDay, widgets, notifications, favourites
     var id: String { rawValue }
 
     /// Bump a feature's version when its intro changes; it then shows once more.
@@ -17,16 +17,6 @@ enum FeatureTip: String, CaseIterable, Identifiable {
 
     var cards: [Card] {
         switch self {
-        case .play: return [
-            .init(glyph: "predict", accents: ["soccer", "star"], tint: DS.mint, title: L.s("1 · Predict the scores"), body: L.s("Exact score 3 points, right result 1. Just for fun, no money.")),
-            .init(glyph: "builder", accents: ["shirt", "transfer"], tint: DS.mint, title: L.s("2 · More games"), body: L.s("My XI is here too.")) ]
-        case .predict: return [
-            .init(glyph: "predict", accents: ["calendar", "soccer"], tint: DS.mint, title: L.s("1 · Pick a score before kick-off"), body: L.s("Predictions lock when the game starts.")),
-            .init(glyph: "trophy", accents: ["star_on", "check"], tint: DS.mint, title: L.s("2 · Score points"), body: L.s("Exact score 3 points, right result 1. Just for fun, no money.")) ]
-        case .builder: return [
-            .init(glyph: "builder", accents: ["shirt", "lineup"], tint: DS.mint, title: L.s("1 · Pick a formation"), body: L.s("Tap a shape, then tap any spot on the pitch.")),
-            .init(glyph: "search", accents: ["shirt", "soccer"], tint: DS.mint, title: L.s("2 · Choose any player"), body: L.s("Search by name or pick from a team's squad, with photos.")),
-            .init(glyph: "share", accents: ["star_on", "builder"], tint: DS.mint, title: L.s("3 · Share your XI"), body: L.s("Save it as a picture and send it to friends.")) ]
         case .customize: return [
             .init(glyph: "star_on", accents: ["leagues", "check"], tint: DS.champagne, title: L.s("1 · Star a league to follow it"), body: L.s("Followed leagues make up your Home.")),
             .init(glyph: "drag", accents: ["leagues", "home"], tint: DS.champagne, title: L.s("2 · Drag to reorder"), body: L.s("Hold the handle and move a league up or down.")) ]

@@ -114,8 +114,6 @@ enum ScreenRouter {
         case "intro":
             // `-intro <feature>` opens that feature's intro cards over its screen.
             switch UserDefaults.standard.string(forKey: "intro") ?? "" {
-            case "play": router.section = .play
-            case "builder": router.tool = .builder
             default: break
             }
             try? await Task.sleep(for: .seconds(1.5))
@@ -134,9 +132,6 @@ enum ScreenRouter {
             // b34: a football player's page by ESPN id (`-pespn 45843 -pname "Lionel Messi"`), scrolled to its Awards card.
             router.playerSheet = PlayerRef(leagueKey: "soccer/all", athleteId: UserDefaults.standard.string(forKey: "pespn") ?? "45843",
                                            name: UserDefaults.standard.string(forKey: "pname") ?? "Lionel Messi")
-        case "play":
-            if let n = UserDefaults.standard.string(forKey: "nick") { PredictStore.shared.nickname = n }
-            router.section = .play
         case "leaguepage": router.page = .league(UserDefaults.standard.string(forKey: "league") ?? "soccer/esp.1")
         case "settings": router.showSettings = true
         case "menu": router.showMenu = true
@@ -151,10 +146,6 @@ enum ScreenRouter {
             router.jumpHome(to: Calendar.current.date(byAdding: .day, value: off, to: Date()) ?? Date())
         case "search": router.showSearch = true
         case "customize": router.showCustomize = true
-        case "predict":
-            if let n = UserDefaults.standard.string(forKey: "nick") { PredictStore.shared.nickname = n }
-            router.tool = .predict
-        case "builder": router.tool = .builder
         case "team":
             // `-teamleague football/nfl -teamid 12 -teamtab stats` any team page (default Real Madrid).
             router.teamSheet = TeamRef(leagueKey: UserDefaults.standard.string(forKey: "teamleague") ?? "soccer/esp.1",
@@ -167,11 +158,10 @@ enum ScreenRouter {
             } else {
                 router.playerSheet = PlayerRef(leagueKey: "basketball/nba", athleteId: "1966", name: "LeBron James")
             }
-        case "myxi": router.go(.myXI)
         case "section":
-            // `-section predict|awards|myXI|…` any main section by name.
+            // `-section awards|news|…` any main section by name.
             let n = UserDefaults.standard.string(forKey: "section") ?? ""
-            let all: [MainSection] = [.home, .myTeams, .search, .awards, .play, .predict, .myXI, .myPlayers,
+            let all: [MainSection] = [.home, .myTeams, .search, .awards, .myPlayers,
                                       .customize, .widgets, .alerts, .settings, .news]
             router.go(all.first { String(describing: $0) == n } ?? .home)
             // b25c speed table: `-openarticle YES` opens the first headline of the News screen in the in-app browser.

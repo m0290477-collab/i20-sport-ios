@@ -222,7 +222,7 @@ struct LineupTabV3: View, Equatable {
                                             I20Icon("arrow.up", size: 8, weight: .black).foregroundStyle(Theme.brand)
                                             Text("\(m)'").font(.num(11, .heavy)).monospacedDigit().foregroundStyle(Theme.secondary)
                                         }
-                                        if let pos = p.pos { Text(SlotPicker.position(pos)).font(.rounded(11, .semibold)).foregroundStyle(Theme.tertiary).lineLimit(1) }
+                                        if let pos = p.pos { Text(PositionName.text(pos)).font(.rounded(11, .semibold)).foregroundStyle(Theme.tertiary).lineLimit(1) }
                                         if let d = p.dist { Text(String(format: "%.1f km", d / 1000) + (p.rankDist.map { " · #\($0)" } ?? "")).font(.rounded(11, .semibold)).foregroundStyle(Theme.tertiary).lineLimit(1) }
                                         if let v = p.speed { Text(String(format: "%.0f km/h", v)).font(.rounded(11, .semibold)).foregroundStyle(Theme.tertiary).lineLimit(1) }
                                     }

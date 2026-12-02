@@ -11,8 +11,8 @@ struct PolicyView: View {
     static let privacyEn: [(String, String)] = [
         ("Who we are", "i24 Sports is a sports scores app for phones. This policy explains what the app and our own server handle, and what they never do."),
         ("No account", "You never create an account or sign in. The app never asks for your name, email, phone number or location."),
-        ("What stays on your phone", "Your followed teams and leagues, language, spoiler settings, alert choices, predictions and app icon choice are stored only on your phone, inside the app."),
-        ("What our server receives", "If you turn on alerts, the app sends our own server an anonymous push token (a random code from the phone's push service that lets us deliver a notification to this app), together with what you asked to be alerted about: teams, leagues or games, event types, sounds and quiet hours. If you pin a score to the Lock Screen, a Live Activity token for that game is sent the same way. A random install identifier is used for one-per-phone features (fan ratings and moment reactions) and to keep your score predictions. None of this identifies you."),
+        ("What stays on your phone", "Your followed teams and leagues, language, spoiler settings, alert choices and app icon choice are stored only on your phone, inside the app."),
+        ("What our server receives", "If you turn on alerts, the app sends our own server an anonymous push token (a random code from the phone's push service that lets us deliver a notification to this app), together with what you asked to be alerted about: teams, leagues or games, event types, sounds and quiet hours. If you pin a score to the Lock Screen, a Live Activity token for that game is sent the same way. A random install identifier is used for one-per-phone features (fan ratings and moment reactions). None of this identifies you."),
         ("How long it is kept", "Game alerts are deleted automatically after full time. Other alert choices are kept until you turn them off, delete the app, or the push service tells us the token is no longer valid, at which point it is removed."),
         ("Scores and statistics", "Scores, statistics and images are fetched from public sports data services. These requests contain no personal information."),
         ("No ads, no tracking", "i24 Sports shows no ads, uses no analytics or tracking SDKs, does not track you across apps or websites, and never sells or shares data with advertisers or data brokers."),
@@ -37,7 +37,7 @@ struct PolicyView: View {
     static let termsEn: [(String, String)] = [
         ("Using i24 Sports", "i24 Sports is free to use for personal, non-commercial purposes. By using the app you agree to these terms."),
         ("Information only", "Scores, statistics and other figures are shown for information and entertainment. They can be delayed or inaccurate. Do not rely on them for any financial decision."),
-        ("No betting or money", "The app has no betting, no payments and no prizes. Prediction games are for fun only."),
+        ("No betting or money", "The app has no betting, no payments and no prizes."),
         ("Fair use", "Do not misuse the app or our server, for example by automated scraping, overloading it, or interfering with other users."),
         ("Content and trademarks", "Team names, crests and competition names belong to their owners and are used only to identify teams and competitions. Award, trophy and player photos come from Wikimedia Commons under their free licences. Trophy illustrations are our own generic designs."),
         ("No warranty", "The app is provided as is, without warranties of any kind. To the extent allowed by law we are not liable for losses arising from its use."),
