@@ -50,6 +50,7 @@ enum NotifActions {
 }
 
 /// A news alert's story, carried from the notification to the article page.
+@MainActor
 enum PushArticle {
     static func ref(from info: [AnyHashable: Any]) -> ArticleRef? {
         guard let s = info["url"] as? String, let link = URL(string: s), link.scheme == "https" else { return nil }
