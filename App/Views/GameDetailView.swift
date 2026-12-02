@@ -2539,7 +2539,7 @@ struct BoxHeadshot: View {
             .overlay(Text(jersey ?? "").font(.system(size: TypeScale.snap(12), weight: .heavy, design: .rounded)).foregroundStyle(.white).minimumScaleFactor(0.6).padding(2))
         Group {
             if let url {
-                CachedImage(urls: [url], contentMode: .fill, fillAlignment: .top) { dot }
+                CachedImage(urls: [url], contentMode: .fill, fillAlignment: .top, maxPixel: ImageCache.pixels(forSide: 25.5)) { dot }
                     .background(Circle().fill(Color.white.opacity(0.08)))
             } else { dot }
         }

@@ -223,7 +223,7 @@ struct PlayerDot: View {
         return String((parts.first?.prefix(1) ?? "") + (parts.count > 1 ? parts.last!.prefix(1) : "")).uppercased()
     }
     var body: some View {
-        CachedImage(urls: urls, contentMode: .fill, fillAlignment: .top) {
+        CachedImage(urls: urls, contentMode: .fill, fillAlignment: .top, maxPixel: ImageCache.pixels(forSide: size)) {
             // Designed fallback: team-colour disc, shirt number, initials.
             ZStack {
                 Circle().fill(LinearGradient(colors: [color, color.opacity(0.65)], startPoint: .top, endPoint: .bottom))

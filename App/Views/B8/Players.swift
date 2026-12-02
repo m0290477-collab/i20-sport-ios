@@ -136,7 +136,7 @@ struct PlayerAvatar: View {
     var size: CGFloat = 50.5
     var ring: Color = Color.white.opacity(0.14)
     var body: some View {
-        CachedImage(urls: player.photoURL.map { [$0] } ?? [], contentMode: .fill, fillAlignment: .top) {
+        CachedImage(urls: player.photoURL.map { [$0] } ?? [], contentMode: .fill, fillAlignment: .top, maxPixel: ImageCache.pixels(forSide: size)) {
             Circle().fill(LinearGradient(colors: [Theme.brand.opacity(0.55), DS.s3], startPoint: .top, endPoint: .bottom))
                 .overlay(Text(Self.initials(player.name)).font(.rounded(size / DS.k * 0.32, .heavy)).foregroundStyle(.white.opacity(0.9)))
         }

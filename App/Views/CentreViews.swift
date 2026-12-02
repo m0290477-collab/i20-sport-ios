@@ -371,7 +371,7 @@ struct TeamOverviewCards: View {
 
     private func injuredRow(_ p: TeamNewsPlayer, photo: URL?) -> some View {
                 HStack(spacing: 9) {
-                    CachedImage(urls: photo.map { [$0] } ?? [], contentMode: .fill, fillAlignment: .top) { Circle().fill(Color.white.opacity(0.08)) }
+                    CachedImage(urls: photo.map { [$0] } ?? [], contentMode: .fill, fillAlignment: .top, maxPixel: ImageCache.pixels(forSide: 32.5)) { Circle().fill(Color.white.opacity(0.08)) }
                         .frame(width: 32.5, height: 32.5).clipShape(Circle())
                         .overlay(alignment: .bottomTrailing) {
                             Image(systemName: p.type == "suspension" ? "rectangle.portrait.fill" : "cross.fill")
@@ -403,7 +403,7 @@ struct TeamOverviewCards: View {
 
     private func topScorerCard(_ n: String, id: String?, goals: Int, assists: Int) -> some View {
         HStack(spacing: 10.5) {
-            CachedImage(urls: CentrePhoto.url(id).map { [$0] } ?? [], contentMode: .fill, fillAlignment: .top) { Circle().fill(color.opacity(0.4)) }
+            CachedImage(urls: CentrePhoto.url(id).map { [$0] } ?? [], contentMode: .fill, fillAlignment: .top, maxPixel: ImageCache.pixels(forSide: 46.5)) { Circle().fill(color.opacity(0.4)) }
                 .frame(width: 46.5, height: 46.5).clipShape(Circle())
             VStack(alignment: .leading, spacing: 2) {
                 Text(L.s("Top scorer")).font(.rounded(12, .semibold)).foregroundStyle(Theme.secondary)

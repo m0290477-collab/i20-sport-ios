@@ -355,7 +355,7 @@ struct H3GridBlock: View {
                 HStack(alignment: .top, spacing: 7.5) {
                     ForEach(Array(top.enumerated()), id: \.element.id) { i, c in
                         VStack(spacing: 7.5) {
-                            CachedImage(urls: [c.headshotURL, c.logoURL].compactMap { $0 }, contentMode: .fill, fillAlignment: .top) {
+                            CachedImage(urls: [c.headshotURL, c.logoURL].compactMap { $0 }, contentMode: .fill, fillAlignment: .top, maxPixel: ImageCache.pixels(forSide: 52.5)) {
                                 Circle().fill(Color.white.opacity(0.08)).overlay(Text(c.abbreviation).font(.num(13, .bold)).foregroundStyle(DS.mist))
                             }
                             .frame(width: 52.5, height: 52.5)
@@ -363,7 +363,7 @@ struct H3GridBlock: View {
                             .background(Circle().fill(Color.white.opacity(0.08)))
                             .overlay(alignment: .bottomTrailing) {
                                 if c.headshotURL != nil, let flag = c.logoURL {
-                                    CachedImage(urls: [flag], contentMode: .fill) { Color.clear }
+                                    CachedImage(urls: [flag], contentMode: .fill, maxPixel: ImageCache.pixels(forSide: 19.5)) { Color.clear }
                                         .frame(width: 19.5, height: 19.5).clipShape(Circle())
                                         .overlay(Circle().stroke(DS.night, lineWidth: 2))
                                         .offset(x: 3.0, y: 3.0)

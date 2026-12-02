@@ -258,7 +258,7 @@ struct KeyPlayersCard: View {
             ForEach(ps) { p in
                 PlayerLink(ref: p.ref) {
                 HStack(spacing: 9) {
-                    CachedImage(urls: p.photo.map { [$0] } ?? [], contentMode: .fill, fillAlignment: .top) {
+                    CachedImage(urls: p.photo.map { [$0] } ?? [], contentMode: .fill, fillAlignment: .top, maxPixel: ImageCache.pixels(forSide: 39.5)) {
                         Text(String(p.name.prefix(1))).font(.rounded(16, .heavy)).foregroundStyle(DS.pearl.opacity(0.6))
                             .frame(maxWidth: .infinity, maxHeight: .infinity).background(color.opacity(0.25))
                     }
@@ -474,7 +474,7 @@ private struct LeaderSheetRow: View {
     private var photoURLs: [URL] { leader.headshot.map { [$0] } ?? [] }
     private var row: some View {
         HStack(spacing: 9) {
-            CachedImage(urls: photoURLs, contentMode: .fill, fillAlignment: .top) { initial }
+            CachedImage(urls: photoURLs, contentMode: .fill, fillAlignment: .top, maxPixel: ImageCache.pixels(forSide: 30)) { initial }
                 .frame(width: 30, height: 30).clipShape(Circle())
             Text(leader.name).font(.rounded(14, .semibold)).lineLimit(1)
             Spacer(minLength: 4)

@@ -109,7 +109,7 @@ struct MediaTargetsView: View {
                         ForEach(Array(p.followedPlayers.enumerated()), id: \.element.id) { i, pl in
                             if i > 0 { RowDivider() }
                             row(name: pl.name, sub: pl.team, scores: !p.mutedPlayers.contains(pl.playerId), id: "p:" + pl.playerId) {
-                                CachedImage(urls: pl.photoURL.map { [$0] } ?? [], contentMode: .fill, fillAlignment: .top) {
+                                CachedImage(urls: pl.photoURL.map { [$0] } ?? [], contentMode: .fill, fillAlignment: .top, maxPixel: ImageCache.pixels(forSide: 32.5)) {
                                     Circle().fill(Color.white.opacity(0.08))
                                 }
                                 .frame(width: 32.5, height: 32.5).clipShape(Circle())
