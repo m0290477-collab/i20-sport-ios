@@ -131,6 +131,16 @@ struct TeamPageView: View {
                                            query: TeamVideosCard.query(leagueKey: ref.leagueKey, teamName: n, teamId: ref.teamId), ttl: 600)
     }
 
+    /// b36 (owner IMG_9163: switching to News froze): the team's headlines are read with the page, into the same
+    /// cache the News tab draws from, and their thumbnails decoded ahead (off the main thread, 240 px), so the tab
+    /// opens with its rows and pictures already there.
+    private static func loadNews(_ ref: TeamRef, _ name: String?) async {
+        guard let n = name, !n.isEmpty else { return }
+        let key = NewsCard.key(ref.leagueKey, [n])
+        await MediaStore.shared.loadNews(key: key, query: ["league": ref.leagueKey, "team": n], ttl: 4.5)
+        NewsThumbs.warm((MediaStore.shared.news[key] ?? []).prefix(15).compactMap(\.thumb))
+    }
+
     private static func loadHub(_ ref: TeamRef) async {
         if TeamHub.supports(ref.leagueKey) { await TeamHubStore.shared.load(ref.leagueKey, ref.teamId) }
     }
@@ -199,7 +209,10 @@ struct TeamPageView: View {
                 }
                 .padding(.horizontal, 10.5)
                 .id(section)
-                .transition(.opacity)
+                // b36 (owner IMG_9163: switching to News froze): a tab switch swaps the content in one frame — no
+                // animated cross-fade of the old and new tab inside the page's lazy stack (both were laid out at once
+                // for the whole animation). The tab bar's underline still slides.
+                .transaction(value: section) { $0.animation = nil }
                 } header: {
                     // Build 20 (owner 10:59): the tab bar pins under the status bar; once pinned it carries the back
                     // button (the page is left only by that button — no swipe-back here).
@@ -290,9 +303,15 @@ struct TeamPageView: View {
             // already has), not after it — the Videos tab joins the bar as soon as the team has clips.
             let early = seed?.name
             async let vids: Void = Self.loadVideos(ref, early)
+            async let news: Void = Self.loadNews(ref, early)
             await store.loadTeamPage(ref.leagueKey, teamId: ref.teamId)
-            if let n = page?.team.name, n != early { await Self.loadVideos(ref, n) }
+            if let n = page?.team.name, n != early {
+                async let v2: Void = Self.loadVideos(ref, n)
+                async let n2: Void = Self.loadNews(ref, n)
+                _ = await (v2, n2)
+            }
             await vids
+            await news
             await sb
             await st
             await hub
@@ -302,7 +321,7 @@ struct TeamPageView: View {
         // time, low priority; cancelled when the tab or the page is left), so a tap opens with content.
         .task(id: section == .roster && page != nil) {
             guard section == .roster, let all = page?.roster, !all.isEmpty else { return }
-            try? await Task.sleep(for: .milliseconds(600))   // let the tab settle first
+            try? await Task.sleep(for: .milliseconds(1200))   // let the tab settle first (b36: was 0.6 s)
             guard !Task.isCancelled else { return }
             await PlayerLoader.warm(rosterGroups.flatMap(\.1).map(playerRef), limit: 12)
         }

@@ -410,6 +410,7 @@ struct NewsCard: View {
     var freshOnly = false
     @State private var media = MediaStore.shared
     @State private var gaveUp = false
+    @State private var shownOnce = false
     /// Stories from the last 3 days when there are any; otherwise the list as it is.
     static func fresh(_ list: [MediaNews]) -> [MediaNews] {
         let cut = Date().addingTimeInterval(-3 * 86400)
@@ -468,7 +469,10 @@ struct NewsCard: View {
                 try? await Task.sleep(for: .seconds(5))
             }
         }
-        .animation(.spring(response: 0.4, dampingFraction: 0.85), value: list.map(\.id))
+        // b36: the first list lands in one frame (no spring of 15 rows sliding in on a tab switch); later changes
+        // still animate.
+        .animation(shownOnce ? .spring(response: 0.4, dampingFraction: 0.85) : nil, value: list.map(\.id))
+        .onChange(of: list.isEmpty, initial: true) { _, empty in if !empty, !shownOnce { DispatchQueue.main.async { shownOnce = true } } }
         .onChange(of: list.prefix(limit).map(\.id), initial: true) { _, _ in NewsThumbs.warm(list.prefix(limit + 4).compactMap(\.thumb)) }
         // b25c speed table: the News screen's own content signal (its 5 s refresh kept the network from ever going quiet)
         .onChange(of: list.isEmpty, initial: true) { _, empty in if !empty, path == "x/news/latest" { PerfNav.content("news") } }
