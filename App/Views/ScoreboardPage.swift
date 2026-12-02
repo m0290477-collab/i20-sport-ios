@@ -470,29 +470,8 @@ struct ScoreboardPage: View {
     /// Build 13: the same extras as separate lazy children; standings tables one child each, rows lazy inside.
     @ViewBuilder
     private func leagueExtrasLazy(_ k: String, _ def: LeagueDef) -> some View {
-        if AlertSubs.supports(k) {
-            HStack(spacing: 9) {
-                Text(L.s("Alerts for this league")).font(.system(size: TypeScale.snap(13.5), weight: .semibold)).foregroundStyle(DS.pearl)
-                Spacer()
-                NotifyBellButton(target: .league(k), size: 36).id("bell-" + k)
-            }
-            .padding(.horizontal, 14.5).padding(.vertical, 7.5)
-            .background(CardBackground(tint: tint, radius: 19.5))
-            .padding(.top, 12.5)
-        }
-        if def.hasBracket && BracketSeason.isActive(k) {
-            Button { router.push(DetailRoute.bracket(k)) } label: {
-                HStack(spacing: 10.5) {
-                    I20Icon("trophy.fill", size: 16.5, weight: .bold).foregroundStyle(Theme.gold)
-                    Text(L.s("Bracket")).font(.rounded(19, .heavy))
-                    Spacer()
-                    I20Icon("chevron.forward", size: 13.5, weight: .heavy).foregroundStyle(Theme.tertiary)
-                }
-                .card(padding: 18, tint: tint)
-            }
-            .buttonStyle(.plain)
-            .padding(.top, 12.5)
-        }
+        if AlertSubs.supports(k) { LeagueAlertsRow(leagueKey: k, tint: tint).padding(.top, 12.5) }
+        if def.hasBracket && BracketSeason.isActive(k) { BracketLink(leagueKey: k, tint: tint).padding(.top, 12.5) }
         if def.hasStandings {
             StandingsSection(leagueKey: k, highlight: Set(store.prefs.followedTeams.filter { $0.leagueKey == k }.map(\.teamId)), lazy: false)  // no lazy stack nested in the page's lazy stack (it re-measured while scrolling)
                 .id("standings")
@@ -503,27 +482,8 @@ struct ScoreboardPage: View {
     @ViewBuilder
     private func leagueExtras(_ k: String, _ def: LeagueDef) -> some View {
         VStack(spacing: 12.5) {
-            if AlertSubs.supports(k) {
-                HStack(spacing: 9) {
-                    Text(L.s("Alerts for this league")).font(.system(size: TypeScale.snap(13.5), weight: .semibold)).foregroundStyle(DS.pearl)
-                    Spacer()
-                    NotifyBellButton(target: .league(k), size: 36).id("bell-" + k)
-                }
-                .padding(.horizontal, 14.5).padding(.vertical, 7.5)
-                .background(CardBackground(tint: tint, radius: 19.5))
-            }
-            if def.hasBracket && BracketSeason.isActive(k) {
-                Button { router.push(DetailRoute.bracket(k)) } label: {
-                    HStack(spacing: 10.5) {
-                        I20Icon("trophy.fill", size: 16.5, weight: .bold).foregroundStyle(Theme.gold)
-                        Text(L.s("Bracket")).font(.rounded(19, .heavy))
-                        Spacer()
-                        I20Icon("chevron.forward", size: 13.5, weight: .heavy).foregroundStyle(Theme.tertiary)
-                    }
-                    .card(padding: 18, tint: tint)
-                }
-                .buttonStyle(.plain)
-            }
+            if AlertSubs.supports(k) { LeagueAlertsRow(leagueKey: k, tint: tint) }
+            if def.hasBracket && BracketSeason.isActive(k) { BracketLink(leagueKey: k, tint: tint) }
             if def.hasStandings {
                 StandingsSection(leagueKey: k, highlight: Set(store.prefs.followedTeams.filter { $0.leagueKey == k }.map(\.teamId)))
                     .id("standings")
@@ -1032,5 +992,41 @@ private struct DayLoadingLine: View {
             Text(L.s("Loading")).font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary)
         }
         .frame(maxWidth: .infinity).padding(.vertical, 6)
+    }
+}
+
+// MARK: - b40 (audit): the league page's alerts row and bracket link, one copy for both page builds
+
+/// "Alerts for this league" + its bell, on a league page.
+struct LeagueAlertsRow: View {
+    let leagueKey: String
+    let tint: Color
+    var body: some View {
+        HStack(spacing: 9) {
+            Text(L.s("Alerts for this league")).font(.system(size: TypeScale.snap(13.5), weight: .semibold)).foregroundStyle(DS.pearl)
+            Spacer()
+            NotifyBellButton(target: .league(leagueKey), size: 36).id("bell-" + leagueKey)
+        }
+        .padding(.horizontal, 14.5).padding(.vertical, 7.5)
+        .background(CardBackground(tint: tint, radius: 19.5))
+    }
+}
+
+/// The league's bracket card (knockout months only; callers check `BracketSeason.isActive`).
+struct BracketLink: View {
+    let leagueKey: String
+    let tint: Color
+    @Environment(Router.self) private var router
+    var body: some View {
+        Button { router.push(DetailRoute.bracket(leagueKey)) } label: {
+            HStack(spacing: 10.5) {
+                I20Icon("trophy.fill", size: 16.5, weight: .bold).foregroundStyle(Theme.gold)
+                Text(L.s("Bracket")).font(.rounded(19, .heavy))
+                Spacer()
+                I20Icon("chevron.forward", size: 13.5, weight: .heavy).foregroundStyle(Theme.tertiary)
+            }
+            .card(padding: 18, tint: tint)
+        }
+        .buttonStyle(.plain)
     }
 }
