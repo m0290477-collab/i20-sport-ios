@@ -761,6 +761,19 @@ final class DataStore {
         I20Shortcuts.updateAppShortcutParameters()
     }
 
+    /// Build 41: one club = one follow. A club already followed under ANY of its competitions (its league or a cup /
+    /// continental list) is unfollowed everywhere; otherwise it is followed once, under the competition tapped.
+    func toggleClub(_ t: TeamInfo) {
+        let idx = prefs.followIndices(teamId: t.id, leagueKey: t.leagueKey, name: t.name)
+        if idx.isEmpty { toggleTeam(t); return }
+        var p = prefs
+        for i in idx.sorted(by: >) { p.followedTeams.remove(at: i) }
+        prefs = p
+        Haptics.action()
+        I20Shortcuts.updateAppShortcutParameters()
+    }
+    func isFollowingClub(_ t: TeamInfo) -> Bool { prefs.isFollowingClub(teamId: t.id, leagueKey: t.leagueKey, name: t.name) }
+
     func toggleSpoiler(teamId: String, leagueKey: String) {
         let k = leagueKey + "#" + teamId
         if prefs.spoilerTeams.contains(k) { prefs.spoilerTeams.remove(k) } else { prefs.spoilerTeams.insert(k) }

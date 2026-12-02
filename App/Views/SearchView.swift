@@ -44,6 +44,14 @@ struct SearchView: View {
                     out.teams = Array(teams.values.flatMap { $0 }.filter {
                         $0.name.lowercased().contains(q) || $0.abbreviation.lowercased() == q || $0.shortName.lowercased().contains(q)
                     }.sorted { a, b in
+                        // Build 41: a club's domestic-league entry before its cup entries (the dedupe below keeps the first).
+                        let ca = LeagueCatalog.isCupOrContinental(a.leagueKey), cb = LeagueCatalog.isCupOrContinental(b.leagueKey)
+                        if ca != cb { return !ca }
+                        let ka = ClubPopularity.key(leagueKey: a.leagueKey, name: a.name), kb = ClubPopularity.key(leagueKey: b.leagueKey, name: b.name)
+                        return ka != kb ? ka < kb : a.name < b.name
+                    }.reduce(into: [TeamInfo]()) { acc, t in
+                        if !acc.contains(where: { UserPrefs.sameTeam($0.id, $0.leagueKey, $0.name, t.id, t.leagueKey, t.name) }) { acc.append(t) }
+                    }.sorted { a, b in
                         let ka = ClubPopularity.key(leagueKey: a.leagueKey, name: a.name), kb = ClubPopularity.key(leagueKey: b.leagueKey, name: b.name)
                         return ka != kb ? ka < kb : a.name < b.name
                     }.prefix(30))
@@ -110,7 +118,7 @@ struct SearchView: View {
                         Text(L.s("Your leagues")).overlineStyle()
                         leagueGrid(followed)
                     }
-                    let groups = Self.groups(LeagueCatalog.all.filter { !store.prefs.homeLeagues.contains($0.key) })
+                    let groups = Self.groups(LeagueCatalog.byPopularity.filter { !store.prefs.homeLeagues.contains($0.key) })   // build 41: most-followed first
                     ForEach(groups, id: \.0) { g in
                         Text(g.0).overlineStyle().padding(.top, 3.5)
                         leagueGrid(g.1)
@@ -166,13 +174,13 @@ struct SearchView: View {
                                         .contentShape(Rectangle())
                                     }
                                     .buttonStyle(.plain)
-                                    Button { store.toggleTeam(t) } label: {
-                                        let on = store.prefs.isFollowing(teamId: t.id, leagueKey: t.leagueKey)
+                                    Button { store.toggleClub(t) } label: {
+                                        let on = store.isFollowingClub(t)
                                         Image(systemName: on ? "star.fill" : "star").foregroundStyle(on ? Theme.gold : Theme.secondary)
                                             .frame(width: 44, height: 36).contentShape(Rectangle())   // b40: bigger target, row height unchanged
                                     }
                                     .buttonStyle(.plain)
-                                    .accessibilityLabel(store.prefs.isFollowing(teamId: t.id, leagueKey: t.leagueKey) ? L.s("Unfollow") : L.s("Follow"))
+                                    .accessibilityLabel(store.isFollowingClub(t) ? L.s("Unfollow") : L.s("Follow"))
                                 }
                                 .padding(.vertical, 7.5)
                                 Divider().overlay(Theme.hairline)

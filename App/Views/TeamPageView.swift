@@ -404,8 +404,8 @@ struct TeamPageView: View {
             }
             HStack(spacing: 9) {
                 if let t = page?.team {
-                    let following = store.prefs.isFollowing(teamId: t.id, leagueKey: t.leagueKey)
-                    Button { store.toggleTeam(t) } label: {
+                    let following = store.isFollowingClub(t)
+                    Button { store.toggleClub(t) } label: {
                         Label(following ? L.s("Following") : L.s("Follow"), systemImage: following ? "star.fill" : "star")
                             .font(.rounded(17, .bold))
                             .padding(.horizontal, 16.5).padding(.vertical, 9)

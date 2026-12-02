@@ -315,8 +315,8 @@ struct TeamPicker: View {
                     .frame(maxWidth: .infinity).padding(.vertical, 27).customRow()
             }
             ForEach(teams) { t in
-                Button { withAnimation(Theme.spring) { store.toggleTeam(t) } } label: {
-                    let on = store.prefs.isFollowing(teamId: t.id, leagueKey: t.leagueKey)
+                Button { withAnimation(Theme.spring) { store.toggleClub(t) } } label: {
+                    let on = store.isFollowingClub(t)
                     HStack(spacing: 12.5) {
                         StarDisc(on: on)
                         TeamLogo(url: t.logoURL, size: 30.5, fallbackText: t.abbreviation)

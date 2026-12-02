@@ -152,7 +152,35 @@ public struct UserPrefs: Codable, Equatable, Sendable {
         let all = LeagueCatalog.all.map(\.key)
         var out = leagueOrder.filter { all.contains($0) }
         if out.isEmpty { out = followedLeagues.filter { all.contains($0) } }
-        for k in all where !out.contains(k) { out.append(k) }
+        // Build 41: leagues outside the user's own order follow the shared popularity rank (was catalogue order).
+        for d in LeagueCatalog.byPopularity where !out.contains(d.key) { out.append(d.key) }
+        return out
+    }
+
+    // MARK: build 41 — one club = one follow (the same club listed under its league AND a cup / continental section)
+
+    /// The id space a team id belongs to: ESPN soccer ids are global across every ESPN soccer competition (Real
+    /// Madrid is 86 in LaLiga and in the Champions League); FotMob-fed leagues have their own ids; other sports keep
+    /// one id space per sport.
+    public static func teamSpace(_ leagueKey: String) -> String {
+        leagueKey.hasPrefix("soccer/fm.") ? "fm" : String(leagueKey.split(separator: "/").first ?? "")
+    }
+    /// Same club? Same id space + same id; outside soccer the name must match too (US leagues reuse small numbers).
+    public static func sameTeam(_ aId: String, _ aLeague: String, _ aName: String, _ bId: String, _ bLeague: String, _ bName: String) -> Bool {
+        guard aId == bId, teamSpace(aLeague) == teamSpace(bLeague) else { return false }
+        if aLeague == bLeague || aLeague.hasPrefix("soccer/") { return true }
+        return aName.caseInsensitiveCompare(bName) == .orderedSame
+    }
+    public func followIndices(teamId: String, leagueKey: String, name: String) -> [Int] {
+        followedTeams.indices.filter { Self.sameTeam(followedTeams[$0].teamId, followedTeams[$0].leagueKey, followedTeams[$0].name, teamId, leagueKey, name) }
+    }
+    public func isFollowingClub(teamId: String, leagueKey: String, name: String) -> Bool {
+        !followIndices(teamId: teamId, leagueKey: leagueKey, name: name).isEmpty
+    }
+    /// Followed clubs counted once each (Next button).
+    public var uniqueFollowedTeams: [FollowedTeam] {
+        var out: [FollowedTeam] = []
+        for t in followedTeams where !out.contains(where: { Self.sameTeam($0.teamId, $0.leagueKey, $0.name, t.teamId, t.leagueKey, t.name) }) { out.append(t) }
         return out
     }
     /// What Home and the page swipe show: followed leagues in order, minus those hidden with the eye in menu Edit.

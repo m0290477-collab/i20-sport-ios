@@ -135,7 +135,8 @@ struct LeaguePickStep: View {
     private var leagues: [LeagueDef] {
         let q = query.trimmingCharacters(in: .whitespaces).lowercased()
         // Results-only competitions (no live data) are not offered here; they stay reachable from the leagues menu.
-        let all = store.prefs.orderedLeagues.filter { !LeagueCatalog.isResultsOnly($0) }.compactMap(LeagueCatalog.league)
+        // Build 41 (owner): most-followed first (one shared rank, LeagueCatalog.popularity).
+        let all = LeagueCatalog.byPopularity.filter { !LeagueCatalog.isResultsOnly($0.key) }
         guard !q.isEmpty else { return all }
         return all.filter { $0.nameEn.lowercased().contains(q) || $0.nameAr.contains(query) || $0.shortEn.lowercased().contains(q) || L.s($0.group).lowercased().contains(q) || $0.group.lowercased().contains(q) }
     }
@@ -188,20 +189,37 @@ struct TeamPickStep: View {
                                      "soccer/fm.524", "soccer/fm.519", "soccer/fm.535", "soccer/fm.538", "soccer/fm.530", "soccer/uefa.champions",
                                      "soccer/usa.1", "basketball/nba", "football/nfl", "hockey/nhl", "baseball/mlb"]
 
+    /// Build 41: domestic leagues first (in follow order), then cups / continental / international competitions.
     private var teamLeagues: [String] {
-        store.prefs.followedLeagues.filter { LeagueCatalog.league($0)?.sport.isTeamSport == true }
+        let ks = store.prefs.followedLeagues.filter { LeagueCatalog.league($0)?.sport.isTeamSport == true }
+        return ks.filter { !LeagueCatalog.isCupOrContinental($0) } + ks.filter(LeagueCatalog.isCupOrContinental)
+    }
+
+    /// Build 41 (owner IMG_9182: Real Madrid under LaLiga AND the Champions League, one tap = "Next 2"): each club once,
+    /// under the first section that lists it; a later section keeps only clubs not shown above (none left = no section).
+    struct PickSection: Identifiable { let key: String; let teams: [TeamInfo]; let loading: Bool; var id: String { key } }
+    private func sections() -> [PickSection] {
+        var shown: [TeamInfo] = []
+        var out: [PickSection] = []
+        for k in teamLeagues {
+            guard let list = store.teams[k] else { out.append(PickSection(key: k, teams: [], loading: true)); continue }
+            let fresh = list.filter { t in !shown.contains { UserPrefs.sameTeam($0.id, $0.leagueKey, $0.name, t.id, t.leagueKey, t.name) } }
+            shown.append(contentsOf: fresh)
+            if !fresh.isEmpty { out.append(PickSection(key: k, teams: fresh, loading: false)) }
+        }
+        return out
     }
 
     var body: some View {
         let q = query.trimmingCharacters(in: .whitespaces)
         OnboardStepChrome(step: 2, title: L.s("Pick your teams"), subtitle: L.s("Their games come first on Home, with alerts if you want them."),
-                          count: store.prefs.followedTeams.count, nextTitle: L.s("Next"), query: $query, prompt: L.s("Search teams"),
+                          count: store.prefs.uniqueFollowedTeams.count, nextTitle: L.s("Next"), query: $query, prompt: L.s("Search teams"),
                           onBack: onBack, onSkip: onSkip, onNext: onNext) {
             if !store.prefs.followedTeams.isEmpty, q.isEmpty {
                 OnboardSection(title: L.s("My Teams"))
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 9) {
-                        ForEach(store.prefs.followedTeams) { t in
+                        ForEach(store.prefs.uniqueFollowedTeams) { t in
                             VStack(spacing: 5.5) {
                                 TeamLogo(url: t.logoURL, size: 36, fallbackText: t.abbreviation)
                                 Text(t.abbreviation).font(.rounded(12, .heavy)).lineLimit(1)
@@ -217,13 +235,16 @@ struct TeamPickStep: View {
                         .font(.rounded(16, .semibold)).foregroundStyle(Theme.secondary)
                         .frame(maxWidth: .infinity).padding(.vertical, 27)
                 }
-                ForEach(teamLeagues, id: \.self) { k in
-                    if let l = LeagueCatalog.league(k) {
+                ForEach(sections()) { sec in
+                    if let l = LeagueCatalog.league(sec.key) {
                         OnboardSection(title: l.name(L.language))
-                        teamGrid(store.teams[k] ?? [], loading: store.teams[k] == nil)
-                            .task { await store.loadTeams(k) }
+                        teamGrid(sec.teams, loading: sec.loading)
                     }
                 }
+                Color.clear.frame(height: 1)
+                    .task(id: teamLeagues) { await withTaskGroup(of: Void.self) { g in for k in teamLeagues { g.addTask { await store.loadTeams(k) } } } }
+                    // Build 41: the players step's personal lists are fetched while the user is still picking teams.
+                    .task(id: store.prefs.uniqueFollowedTeams.map(\.id)) { try? await Task.sleep(for: .milliseconds(600)); if !Task.isCancelled { PlayerSuggest.prefetch(store) } }
             } else {
                 let pool: [String] = searchLeagues
                 let hits: [TeamInfo] = searchHits(q, in: pool)
@@ -256,6 +277,13 @@ struct TeamPickStep: View {
     private func searchHits(_ q: String, in pool: [String]) -> [TeamInfo] {
         var all: [TeamInfo] = []
         for k in pool { all.append(contentsOf: store.teams[k] ?? []) }
+        // Build 41: one row per club — its domestic-league entry when the pool lists it twice.
+        all.sort { (a: TeamInfo, b: TeamInfo) -> Bool in
+            LeagueCatalog.isCupOrContinental(a.leagueKey) == LeagueCatalog.isCupOrContinental(b.leagueKey) ? false : !LeagueCatalog.isCupOrContinental(a.leagueKey)
+        }
+        var uniq: [TeamInfo] = []
+        for t in all where !uniq.contains(where: { UserPrefs.sameTeam($0.id, $0.leagueKey, $0.name, t.id, t.leagueKey, t.name) }) { uniq.append(t) }
+        all = uniq
         let found: [TeamInfo] = all.filter { (t: TeamInfo) -> Bool in
             if t.name.localizedCaseInsensitiveContains(q) { return true }
             if t.shortName.localizedCaseInsensitiveContains(q) { return true }
@@ -272,8 +300,8 @@ struct TeamPickStep: View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 7.5), count: 4), spacing: 9) {
             if loading { ForEach(0..<8, id: \.self) { _ in RoundedRectangle(cornerRadius: 16.5).fill(Color.white.opacity(0.05)).frame(height: 82.5) } }
             ForEach(teams) { t in
-                let on = store.prefs.isFollowing(teamId: t.id, leagueKey: t.leagueKey)
-                Button { withAnimation(Theme.spring) { store.toggleTeam(t) } } label: {
+                let on = store.isFollowingClub(t)
+                Button { withAnimation(Theme.spring) { store.toggleClub(t) } } label: {
                     VStack(spacing: 5.5) {
                         TeamLogo(url: t.logoURL, size: 36, fallbackText: t.abbreviation)
                         Text(t.shortName).font(.rounded(12, .bold)).lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.8)
@@ -295,8 +323,8 @@ struct TeamPickStep: View {
     }
 
     private func teamRow(_ t: TeamInfo) -> some View {
-        let on = store.prefs.isFollowing(teamId: t.id, leagueKey: t.leagueKey)
-        return Button { withAnimation(Theme.spring) { store.toggleTeam(t) } } label: {
+        let on = store.isFollowingClub(t)
+        return Button { withAnimation(Theme.spring) { store.toggleClub(t) } } label: {
             HStack(spacing: 12.5) {
                 TeamLogo(url: t.logoURL, size: 34.5, fallbackText: t.abbreviation)
                 VStack(alignment: .leading, spacing: 1) {
@@ -323,6 +351,7 @@ struct PlayerPickStep: View {
     @State private var hits: [FollowHit] = []
     @State private var suggested: [FollowHit] = []
     @State private var searching = false
+    @State private var tick = 0   // build 41: US league leaders landed (not observable on their own)
 
     // pop-order (2026-12-01): global follower order (Ronaldo ~670M, Messi ~510M, Neymar ~235M, Mbappé,
     // Salah, Yamal, Haaland; LeBron and Curry lead the NBA) — Neymar was missing from this list entirely.
@@ -338,9 +367,20 @@ struct PlayerPickStep: View {
                     OnboardSection(title: L.s("Your Players"))
                     ForEach(store.prefs.followedPlayers) { p in FollowHitRow(hit: FollowHit(player: p)) }
                 }
+                // Build 41 (owner IMG_9183): personal first — the picked teams' key players, then the starred leagues'
+                // top scorers / leaders, then the global Popular list; no player twice, real data only.
+                let personal = { _ = tick; return PlayerSuggest.sections(store.prefs) }()
+                if !personal.teams.isEmpty {
+                    OnboardSection(title: L.s("From your teams"))
+                    ForEach(personal.teams) { h in FollowHitRow(hit: h) }
+                }
+                if !personal.leagues.isEmpty {
+                    OnboardSection(title: L.s("From your leagues"))
+                    ForEach(personal.leagues) { h in FollowHitRow(hit: h) }
+                }
                 OnboardSection(title: L.s("Popular"))
                 if suggested.isEmpty { ForEach(0..<5, id: \.self) { _ in SkeletonRow() } }
-                ForEach(suggested.filter { s in !store.prefs.followedPlayers.contains { $0.id == s.id } }) { h in FollowHitRow(hit: h) }
+                ForEach(popular(excluding: personal)) { h in FollowHitRow(hit: h) }
             } else {
                 OnboardSection(title: L.s("Results"))
                 if hits.isEmpty {
@@ -371,6 +411,11 @@ struct PlayerPickStep: View {
             searching = false
         }
         .task {
+            // Build 41: the personal sections' data (usually already fetched during the teams step).
+            PlayerSuggest.prefetch(store)
+            for k in store.prefs.followedLeagues where PlayerSuggest.usLeagues.contains(k) { await PlayerSuggest.loadUS(k); tick += 1 }
+        }
+        .task {
             guard suggested.isEmpty else { return }
             var out: [FollowHit] = []
             for name in Self.suggestions {
@@ -383,6 +428,16 @@ struct PlayerPickStep: View {
         #if DEBUG
         .onAppear { if let s = UserDefaults.standard.string(forKey: "onbq") { query = s } }
         #endif
+    }
+}
+
+extension PlayerPickStep {
+    /// Build 41: the global list minus anyone followed or already shown in the personal sections (id or name).
+    func popular(excluding personal: PlayerSuggest.Sections) -> [FollowHit] {
+        let shown: [FollowHit] = personal.teams + personal.leagues
+        var ids = Set<String>(shown.map(\.id)), names = Set<String>(shown.map { PlayerSuggest.fold($0.player.name) })
+        for p in store.prefs.followedPlayers { ids.insert(p.id); names.insert(PlayerSuggest.fold(p.name)) }
+        return suggested.filter { (h: FollowHit) -> Bool in !ids.contains(h.id) && !names.contains(PlayerSuggest.fold(h.player.name)) }
     }
 }
 

@@ -6,6 +6,8 @@ extension L {
         "Open game": ["افتح المباراة", "Maçı aç", "Ouvrir le match", "Abrir partido"],
         "Mute this game": ["كتم هذه المباراة", "Bu maçı sessize al", "Couper ce match", "Silenciar este partido"],
         "Full story": ["القصة كاملة", "Haberin tamamı", "Article complet", "Noticia completa"],
+        "From your teams": ["من فرقك", "Takımlarından", "De tes équipes", "De tus equipos"],
+        "From your leagues": ["من دورياتك", "Liglerinden", "De tes ligues", "De tus ligas"],
         "Related news": ["أخبار ذات صلة", "İlgili haberler", "À lire aussi", "Noticias relacionadas"],
     ]
     static func b41(_ key: String) -> String? {

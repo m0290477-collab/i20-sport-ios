@@ -325,7 +325,65 @@ public enum LeagueCatalog {
     public static let resultsOnly: Set<String> = ["soccer/fra.coupe_de_france"]
     public static func isResultsOnly(_ key: String) -> Bool { resultsOnly.contains(key) }
 
-    public static let defaultFollowed = ["soccer/eng.1", "soccer/esp.1", "soccer/uefa.champions", "basketball/nba"]
+    /// Build 41 (owner): NFL joins the pre-starred set (new installs / Skip only; saved picks are never touched).
+    public static let defaultFollowed = ["soccer/eng.1", "soccer/esp.1", "soccer/uefa.champions", "basketball/nba", "football/nfl"]
+
+    /// Build 41 (owner): ONE shared popularity order for every league list (onboarding, leagues list / search
+    /// defaults, the tail of the user's own order). Most-followed first: the owner's top order, then the rest of
+    /// soccer by popularity, then other sports' top competitions, then smaller ones. A key not listed keeps
+    /// catalogue order after every listed key.
+    public static let popularity: [String] = [
+        "soccer/eng.1", "soccer/uefa.champions", "soccer/esp.1", "basketball/nba", "football/nfl",
+        "soccer/ita.1", "soccer/ger.1", "soccer/fra.1", "soccer/uefa.europa", "baseball/mlb", "hockey/nhl",
+        "soccer/ksa.1", "soccer/usa.1", "soccer/mex.1", "soccer/fifa.world", "soccer/ned.1", "soccer/por.1", "soccer/tur.1",
+        "soccer/afc.champions",
+        // rest of soccer
+        "soccer/conmebol.libertadores", "soccer/bra.1", "soccer/arg.1", "soccer/uefa.europa.conf", "soccer/uefa.nations",
+        "soccer/uefa.euro", "soccer/conmebol.america", "soccer/fifa.cwc", "soccer/eng.fa", "soccer/esp.copa_del_rey",
+        "soccer/eng.league_cup", "soccer/ita.coppa_italia", "soccer/ger.dfb_pokal", "soccer/fifa.worldq.uefa", "soccer/fifa.worldq.afc",
+        "soccer/afc.asian.cup", "soccer/caf.nations", "soccer/caf.champions", "soccer/sco.1", "soccer/bel.1", "soccer/eng.2",
+        "soccer/fm.519", "soccer/fm.530", "soccer/fm.538", "soccer/fm.535", "soccer/fm.524", "soccer/fm.516", "soccer/fm.544", "soccer/fm.529",
+        "soccer/ksa.kings.cup", "soccer/global.gulf_cup", "soccer/afc.cup", "soccer/concacaf.champions", "soccer/concacaf.gold",
+        "soccer/conmebol.sudamericana", "soccer/bra.copa_do_brazil", "soccer/uefa.super_cup", "soccer/fifa.friendly",
+        "soccer/jpn.1", "soccer/chn.1", "soccer/aus.1", "soccer/ind.1", "soccer/col.1", "soccer/chi.1", "soccer/gre.1", "soccer/aut.1",
+        "soccer/den.1", "soccer/nor.1", "soccer/swe.1", "soccer/rus.1", "soccer/rsa.1", "soccer/esp.2", "soccer/ita.2", "soccer/ger.2",
+        "soccer/fra.2", "soccer/eng.3", "soccer/mex.2", "soccer/uefa.wchampions", "soccer/eng.w.1", "soccer/usa.nwsl", "soccer/fifa.wwc",
+        "soccer/usa.open", "soccer/fra.coupe_de_france",
+        // other sports' top competitions
+        "racing/f1", "mma/ufc", "tennis/atp", "tennis/wta", "basketball/mens-college-basketball", "football/college-football",
+        "golf/pga", "cricket/8044", "rugby/164205", "rugby/180659", "basketball/wnba", "racing/nascar-premier", "basketball/fiba",
+        "cricket/20921", "rugby/244293", "rugby/267979", "rugby/270557", "rugby-league/3", "australian-football/afl", "golf/liv",
+        "golf/eur", "golf/lpga", "racing/irl", "mma/pfl", "basketball/nbl", "hockey/mens-college-hockey", "baseball/college-baseball",
+        "basketball/womens-college-basketball", "football/ufl", "rugby/242041", "rugby/289234", "cricket/21284", "golf/champions-tour",
+        "racing/nascar-secondary", "racing/nascar-truck", "lacrosse/pll", "lacrosse/nll", "volleyball/mens-college-volleyball",
+        "volleyball/womens-college-volleyball",
+    ]
+    private static let popIndex: [String: Int] = {
+        var m: [String: Int] = [:]
+        for (i, k) in popularity.enumerated() where m[k] == nil { m[k] = i }
+        let base = popularity.count
+        for (i, d) in all.enumerated() where m[d.key] == nil { m[d.key] = base + i }
+        return m
+    }()
+    /// Lower = more followed.
+    public static func popRank(_ key: String) -> Int { popIndex[key] ?? Int.max }
+    /// Every catalogue league, most-followed first.
+    public static let byPopularity: [LeagueDef] = all.sorted { popRank($0.key) < popRank($1.key) }
+    public static func sortedByPopularity(_ keys: [String]) -> [String] {
+        keys.enumerated().sorted { (a, b) in
+            let ra = popRank(a.element), rb = popRank(b.element)
+            return ra != rb ? ra < rb : a.offset < b.offset
+        }.map(\.element)
+    }
+    /// Build 41: cups, continental and international competitions (soccer) — the team picker lists their clubs only
+    /// when no domestic league above already showed them.
+    public static func isCupOrContinental(_ key: String) -> Bool {
+        guard key.hasPrefix("soccer/") else { return key == "basketball/fiba" }
+        let k = String(key.dropFirst("soccer/".count))
+        if k.hasPrefix("fm.") { return false }
+        if k.range(of: #"^(uefa|fifa|afc|caf|conmebol|concacaf|global)\."#, options: .regularExpression) != nil { return true }
+        return k.range(of: #"(cup|copa|coppa|coupe|pokal|\.fa$|\.open$)"#, options: .regularExpression) != nil
+    }
 }
 
 /// pop-order (owner, 2026-12-01): presentation order of clubs by GLOBAL popularity — the audits'
