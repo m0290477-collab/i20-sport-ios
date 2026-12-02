@@ -2761,7 +2761,7 @@ struct OnCourtDot: View {
 struct BreakInfoLines: View {
     let game: Game
     var body: some View {
-        VStack(spacing: 4) {
+        VStack(spacing: 6) {
             if let t = GameText.timeoutLabel(game) {
                 HStack(spacing: 4) {
                     Image(systemName: "pause.fill").font(.system(size: 9, weight: .bold))
@@ -2772,11 +2772,12 @@ struct BreakInfoLines: View {
                 .background(Capsule().fill(GameText.breakAmber))
             }
             if let l = game.leftSide?.timeoutsLeft, let r = game.rightSide?.timeoutsLeft, game.sport != .soccer {
-                Text(L.f("Timeouts left %d – %d", l, r)).font(.rounded(11.5, .semibold)).foregroundStyle(DS.mist).lineLimit(1).minimumScaleFactor(0.7)
+                Text(L.f("Timeouts left %d – %d", l, r)).font(.rounded(13.5, .semibold)).foregroundStyle(DS.mist).lineLimit(1).minimumScaleFactor(0.7)
+                    .padding(.top, 3)   // Build 34 (owner IMG_9129): bigger, and clear of the clock capsule
                 // nba-gaps: the same count as dots, the pattern the live rows use.
-                HStack(spacing: 14) {
-                    TimeoutDots(left: l, max: max(l, TimeoutDots.count(for: game.leagueKey)), leading: true)
-                    TimeoutDots(left: r, max: max(r, TimeoutDots.count(for: game.leagueKey)), leading: false)
+                HStack(spacing: 18) {
+                    TimeoutDots(left: l, max: max(l, TimeoutDots.count(for: game.leagueKey)), leading: true, dot: 5.5)
+                    TimeoutDots(left: r, max: max(r, TimeoutDots.count(for: game.leagueKey)), leading: false, dot: 5.5)
                 }
             }
             // nba-gaps: possession + BONUS on the game page (live extras when polling, else the
@@ -2802,7 +2803,7 @@ struct BreakInfoLines: View {
             }
             if GameText.breakState(game) != nil, let b = game.breakLeaders,
                let l = game.leftSide.flatMap({ b[$0.id] }), let r = game.rightSide.flatMap({ b[$0.id] }) {
-                Text(l + "  ·  " + r).font(.rounded(11.5, .semibold)).foregroundStyle(DS.mist).lineLimit(1).minimumScaleFactor(0.6)
+                Text(l + "  ·  " + r).font(.rounded(15, .bold)).foregroundStyle(DS.mist).lineLimit(1).minimumScaleFactor(0.6)
                     .accessibilityLabel(L.f("Top scorers so far: %@, %@", l, r))
             }
         }

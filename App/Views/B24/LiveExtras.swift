@@ -93,10 +93,12 @@ struct TimeoutDots: View {
     let left: Int
     let max: Int
     var leading: Bool
+    /// Build 34 (owner IMG_9129): the game header passes a bigger dot; list rows keep 3.5.
+    var dot: CGFloat = 3.5
     var body: some View {
-        HStack(spacing: 2.5) {
+        HStack(spacing: dot * 0.8) {
             ForEach(0..<max, id: \.self) { i in
-                Circle().fill(i < left ? DS.pearl.opacity(0.85) : Color.white.opacity(0.16)).frame(width: 3.5, height: 3.5)
+                Circle().fill(i < left ? DS.pearl.opacity(0.85) : Color.white.opacity(0.16)).frame(width: dot, height: dot)
             }
         }
         .environment(\.layoutDirection, .leftToRight)
