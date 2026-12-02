@@ -703,49 +703,31 @@ struct MatchInfoCard: View {
     /// Soccer gaps #8: the TV channel (parsed into Game.broadcast all along, never rendered until now).
     var broadcast: String? = nil
     var officials: [MCOfficial] = []
+    /// b37: the game, for the venue / referee pages (existing InfoRef routes).
+    var game: Game? = nil
+    var weatherHome: String? = nil
+    /// b37 (owner IMG_9167): the shared Match info card — venue line, chips for the fields the match centre gives,
+    /// the crew as a list (the referee opens his page when the match centre has his record).
     var body: some View {
-        VStack(alignment: .leading, spacing: 10.5) {
-            V2CardHeader(symbol: "info.circle.fill", tint: Theme.secondary, title: L.s("Match info"))
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 7.5), GridItem(.flexible(), spacing: 7.5)], spacing: 7.5) {
-                if let v = info.venue { tile(L.s("Venue"), v, [info.city, info.capacity.map { L.f("%@ seats", $0.formatted()) }].compactMap { $0 }.joined(separator: " · ")) }
-                if let a = info.attendance { tile(L.s("Attendance"), a.formatted(), info.capacity.map { L.f("%d%% full", Int(Double(a) / Double(max($0, 1)) * 100)) } ?? "") }
-                if let k = info.kickoff { tile(L.s("Kick-off"), k.formatted(date: .omitted, time: .shortened), k.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().locale(L.language.locale))) }
-                if let w = weather { tile(L.s("Weather"), "\(Int(w.temp.rounded()))°C" + (w.desc.map { " · " + L.s($0) } ?? ""),
-                                         [w.humidity.map { L.f("Humidity %d%%", $0) },
-                                          w.wind.map { L.f("wind %@ m/s", String(format: "%.0f", $0)) + (w.windDir.map { " " + $0 } ?? "") },
-                                          w.precip.map { L.f("rain %@ mm", String(format: "%.0f", $0)) },
-                                          w.cloud.map { L.f("cloud %d%%", $0) }].compactMap { $0 }.joined(separator: " · ")) }
-                if let r = info.round, !r.isEmpty { tile(L.s("Round"), r, "") }
-                if let b = broadcast, !b.isEmpty { tile(L.s("TV"), b, "") }
-            }
-            officialsBlock
+        var chips: [InfoChip] = []
+        if let k = info.kickoff { chips.append(InfoChip(icon: "clock", label: L.s("Kick-off"), value: k.formatted(.dateTime.weekday(.abbreviated).hour().minute().locale(L.language.locale)))) }
+        if let a = info.attendance {
+            chips.append(InfoChip(icon: "person.3.fill", label: L.s("Attendance"), value: a.formatted() + (info.capacity.map { " · " + L.f("%d%% full", Int(Double(a) / Double(max($0, 1)) * 100)) } ?? "")))
         }
-        .card()
-    }
-    /// Soccer gaps #7: the full crew under the info grid (Premier League matches; absent elsewhere).
-    @ViewBuilder private var officialsBlock: some View {
-        if !officials.isEmpty {
-            Rectangle().fill(Theme.hairline).frame(height: 1).padding(.top, 3.5)
-            Text(L.s("Match officials")).font(.rounded(13, .heavy)).foregroundStyle(Theme.tertiary)
-                .textCase(.uppercase).frame(maxWidth: .infinity, alignment: .leading)
-            ForEach(officials) { o in
-                HStack(spacing: 8) {
-                    Text(L.s(o.role)).font(.rounded(14, .medium)).foregroundStyle(Theme.secondary).lineLimit(1)
-                    Spacer(minLength: 6)
-                    Text(o.name).font(.rounded(14.5, .bold)).lineLimit(1)
-                }
-            }
+        if let c = info.capacity { chips.append(InfoChip(icon: "chair.fill", label: L.s("Capacity"), value: c.formatted())) }
+        if let w = weather { chips.append(InfoChip(icon: "cloud.sun.fill", label: L.s("Weather"), value: "\(Int(w.temp.rounded()))°C" + (w.desc.map { " · " + L.s($0) } ?? ""))) }
+        if let sf = info.surface?.trimmingCharacters(in: .whitespaces), !sf.isEmpty { chips.append(InfoChip(icon: "leaf.fill", label: L.s("Surface"), value: L.s(sf.capitalized))) }
+        if let r = info.round, !r.isEmpty { chips.append(InfoChip(icon: "number", label: L.s("Round"), value: r)) }
+        if let b = broadcast, !b.isEmpty { chips.append(InfoChip(icon: "tv.fill", label: L.s("TV"), value: b)) }
+        let refName = info.referee?.name
+        let offs = officials.map { o in
+            InfoOfficial(name: o.name, role: L.s(o.role),
+                         link: (game != nil && refName != nil && o.name == refName) ? info.referee.map { InfoRef.referee($0, league: game?.leagueKey ?? "") } : nil)
         }
-    }
-    private func tile(_ t: String, _ v: String, _ s: String) -> some View {
-        VStack(alignment: .leading, spacing: 3.0) {
-            Text(t).font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary)
-            Text(v).font(.rounded(17, .bold)).lineLimit(2).minimumScaleFactor(0.7)
-            if !s.isEmpty { Text(s).font(.rounded(12, .medium)).foregroundStyle(Theme.secondary).lineLimit(2) }
-        }
-        .frame(maxWidth: .infinity, minHeight: 66.5, alignment: .topLeading)
-        .padding(10.5)
-        .background(RoundedRectangle(cornerRadius: 14.5, style: .continuous).fill(Color.white.opacity(0.06)))
+        let city = [info.city, info.country].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
+        return MatchInfoV3(venue: info.venue, city: city.isEmpty ? nil : city,
+                           venueLink: (game != nil && info.venue != nil) ? InfoRef.venue(info, weather, home: weatherHome ?? game?.home?.name) : nil,
+                           chips: chips, officialsTitle: L.s("Match officials"), officials: offs)
     }
 }
 

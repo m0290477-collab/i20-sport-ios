@@ -385,6 +385,8 @@ public struct GameDetail: Codable, Hashable, Sendable {
     /// nba-gaps: venue photo + city from `gameInfo.venue` (the header game already carries the name).
     public var venueImage: URL? = nil
     public var venueCity: String? = nil
+    /// b37: the venue name from `gameInfo.venue.fullName` (the header game often has none for NBA).
+    public var venueName: String? = nil
     /// nba-gaps: the game's own post-game recap (summary `article`).
     public var recap: GameRecap? = nil
     /// nba-gaps odds: the feed's pickcenter line, when the summary carries one.
@@ -404,7 +406,7 @@ public struct GameDetail: Codable, Hashable, Sendable {
     /// nfl-gaps: venue surface from `gameInfo.venue.grass` (true = natural grass).
     public var venueGrass: Bool? = nil
     /// nba-gaps: anything for the game-info card (officials, attendance, venue photo).
-    public var hasGameInfo: Bool { officials?.isEmpty == false || attendance != nil || venueImage != nil }
+    public var hasGameInfo: Bool { officials?.isEmpty == false || attendance != nil || venueImage != nil || venueName != nil }
     /// cricket-gaps: player of the match (header status.featuredAthletes).
     public var potm: String? = nil
     /// cricket-gaps: the feed's match notes — the toss first, then powerplay / milestone / DRS notes.

@@ -966,6 +966,7 @@ public struct ESPNClient: Sendable {
             if !offs.isEmpty { detail.officials = offs }
             detail.attendance = gi["attendance"].int
             detail.venueImage = gi["venue"]["images"][0]["href"].url
+            detail.venueName = gi["venue"]["fullName"].string.flatMap { $0.isEmpty ? nil : $0 }
             let city = gi["venue"]["address"]["city"].string, st = gi["venue"]["address"]["state"].string
             let joined = [city, st].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
             detail.venueCity = joined.isEmpty ? nil : joined

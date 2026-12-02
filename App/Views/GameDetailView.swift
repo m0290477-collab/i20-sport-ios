@@ -1497,7 +1497,7 @@ struct GameDetailView: View {
                     }
                 }
                 })
-                if let i = mc?.info { MatchInfoCard(info: i, weather: mc?.weather, broadcast: g.broadcast, officials: mc?.officials ?? []) }
+                if let i = mc?.info { MatchInfoCard(info: i, weather: mc?.weather, broadcast: g.broadcast, officials: mc?.officials ?? [], game: g) }
                 // nba-gaps: the shot chart from the plays' own coordinates (basketball, once the game starts).
                 if g.sport == .basketball, g.state != .pre, !hidden, let d = detail {
                     BasketballShotChartCard(game: g, plays: d.plays, awayColor: awayColor, homeColor: homeColor)
@@ -2845,39 +2845,20 @@ struct GameInfoCard: View {
     /// nfl-gaps: venue-city weather for outdoor football, via the same Open-Meteo service the soccer
     /// match-info card uses (fetched by city; arenas in other sports never ask).
     @State private var wx: MatchWeather? = nil
+    /// b37 (owner IMG_9167): the shared Match info card. Surface only for (American) football, where ESPN's
+    /// `venue.grass` means something — arenas send grass = false, which read as "Artificial turf" on an NBA game.
     var body: some View {
-        VStack(alignment: .leading, spacing: 10.5) {
-            V2CardHeader(symbol: "info.circle.fill", tint: Theme.secondary, title: L.s("Match info"))
-            if let img = detail.venueImage {
-                CachedImage(urls: [img], contentMode: .fill) { Color.white.opacity(0.06) }
-                    .frame(maxWidth: .infinity).frame(height: 118)
-                    .clipShape(RoundedRectangle(cornerRadius: 14.5, style: .continuous))
-            }
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 7.5), GridItem(.flexible(), spacing: 7.5)], spacing: 7.5) {
-                if let v = game.venue { tile(L.s("Venue"), v, detail.venueCity ?? "") }
-                if let a = detail.attendance { tile(L.s("Attendance"), a.formatted(), "") }
-                if let tally { tile(L.s("Timeouts called"), tally, "") }
-                if let gr = detail.venueGrass { tile(L.s("Surface"), gr ? L.s("Natural grass") : L.s("Artificial turf"), "") }
-                if let w = wx, !w.indoor { tile(L.s("Weather"), w.text, w.temp ?? "") }
-            }
+        var chips: [InfoChip] = []
+        if let a = detail.attendance { chips.append(InfoChip(icon: "person.3.fill", label: L.s("Attendance"), value: a.formatted())) }
+        if let t = tally { chips.append(InfoChip(icon: "pause.fill", label: L.s("Timeouts called"), value: t)) }
+        if game.sport == .football, let gr = detail.venueGrass { chips.append(InfoChip(icon: "leaf.fill", label: L.s("Surface"), value: gr ? L.s("Natural grass") : L.s("Artificial turf"))) }
+        if let w = wx, !w.indoor { chips.append(InfoChip(icon: w.symbol, label: L.s("Weather"), value: [w.temp, w.text].compactMap { $0 }.joined(separator: " · "))) }
+        return MatchInfoV3(photo: detail.venueImage, venue: detail.venueName ?? game.venue, city: detail.venueCity, chips: chips,
+                           officials: (detail.officials ?? []).map { InfoOfficial(name: $0.name, role: $0.role) })
             .task(id: game.id) {
                 guard wx == nil, game.leagueKey.hasPrefix("football/"), let city = detail.venueCity, !city.isEmpty else { return }
                 wx = await WeatherService.shared.forecast(game, lat: nil, lon: nil, city: city)
             }
-            if let offs = detail.officials, !offs.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(L.s("Officials")).font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary)
-                    ForEach(offs) { o in
-                        HStack(spacing: 6) {
-                            Text(o.name).font(.rounded(14, .semibold)).lineLimit(1)
-                            if let r = o.role { Text(r).font(.rounded(12, .medium)).foregroundStyle(Theme.secondary).lineLimit(1) }
-                        }
-                    }
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card()
     }
 
     /// Timeouts called per side, counted from the typed plays ("HOU 5 · LAL 6" in header order).
@@ -2888,16 +2869,6 @@ struct GameInfoCard: View {
         return parts.joined(separator: " · ")
     }
 
-    private func tile(_ t: String, _ v: String, _ s: String) -> some View {
-        VStack(alignment: .leading, spacing: 3.0) {
-            Text(t).font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary)
-            Text(v).font(.rounded(17, .bold)).lineLimit(2).minimumScaleFactor(0.7)
-            if !s.isEmpty { Text(s).font(.rounded(12, .medium)).foregroundStyle(Theme.secondary).lineLimit(2) }
-        }
-        .frame(maxWidth: .infinity, minHeight: 66.5, alignment: .topLeading)
-        .padding(10.5)
-        .background(RoundedRectangle(cornerRadius: 14.5, style: .continuous).fill(Color.white.opacity(0.06)))
-    }
 }
 
 /// nba-gaps: the game's own post-game recap (the summary's article), leading the News tab.
