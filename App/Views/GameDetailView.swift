@@ -243,7 +243,9 @@ struct GameSheet: View {
     @ViewBuilder
     private func page(_ g: Game, bottom: CGFloat) -> some View {
         Group {
-            if opened, live.contains(g.id) {
+            // Build 34 (owner recording 19:07): the game you tapped is the full page from the first frame of the slide;
+            // the light peek only stands in for neighbours not yet alive, so opening never flips from a shell to the page.
+            if live.contains(g.id), opened || g.id == settled {
                 GameDetailView(game: g, isCurrent: g.id == settled, topInset: 0, bottomInset: bottom, card: true)
                     .environment(\.i20PageCurrent, g.id == settled)
             } else {
