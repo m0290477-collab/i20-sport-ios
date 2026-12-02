@@ -95,7 +95,8 @@ final class MediaStore {
             let key = tag + "|" + path + "?" + (c?.percentEncodedQuery ?? "")   // per screen key: a 304 always has our copy
             if let e = etags[key] { req.setValue(e, forHTTPHeaderField: "If-None-Match") }
             let t0 = PerfHooks.now()
-            guard let (d, r) = try? await URLSession.shared.data(for: req), let h = r as? HTTPURLResponse else {
+            // b36: a hard deadline per host (timeoutInterval only counts idle time; a stalled request held News).
+            guard let (d, r) = await Deadline.data(req, within: req.timeoutInterval + 0.5), let h = r as? HTTPURLResponse else {
                 PerfHooks.net(url, via: "media.fail", status: 0, bytes: 0, since: t0)
                 if Task.isCancelled { return .failed }
                 continue
@@ -428,10 +429,10 @@ struct NewsCard: View {
             if list.isEmpty, collapse {
                 if !media.hasAnswered(news: key) && !gaveUp && !expired {
                     SkeletonCard(lines: 3)
-                        .task(id: key) { try? await Task.sleep(for: .seconds(4)); if !Task.isCancelled { withAnimation(.easeOut(duration: 0.2)) { gaveUp = true } } }
                 }
             } else if list.isEmpty, let emptyText {
-                if media.hasAnswered(news: key) {
+                // b36: the quiet line also after ~6 s without any answer (a skeleton never stays longer).
+                if media.hasAnswered(news: key) || gaveUp {
                     VStack(alignment: .leading, spacing: 6) {
                         V2CardHeader(symbol: "newspaper.fill", tint: DS.mint, title: title)
                         Text(emptyText).font(.rounded(15, .semibold)).foregroundStyle(Theme.secondary)
@@ -452,6 +453,12 @@ struct NewsCard: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .card()
             }
+        }
+        // b36: one ~6 s window per card, on the card itself (not on the skeleton, which is removed mid-wait).
+        .task(id: key) {
+            gaveUp = false
+            try? await Task.sleep(for: .seconds(6))
+            if !Task.isCancelled { gaveUp = true }
         }
         .task(id: key) {
             var q = ["league": leagueKey]

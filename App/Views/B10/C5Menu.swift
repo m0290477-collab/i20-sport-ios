@@ -205,6 +205,7 @@ struct NewsScreen: View {
     @State private var media = MediaStore.shared
     /// b35: the screen's one ~6 s window; a league with nothing by then leaves the page (no stuck skeletons).
     @State private var expired = false
+    @State private var deadline = Date().addingTimeInterval(6)
 
     private var keys: [String] { Array(store.prefs.homeLeagues.filter { LeagueCatalog.league($0) != nil }.prefix(10)) }
 
@@ -220,38 +221,60 @@ struct NewsScreen: View {
         return ks.filter { !stale($0) } + ks.filter(stale)
     }
 
+    private static let path = "x/news/latest"
+    private func list(_ k: String) -> [MediaNews] { NewsCard.fresh(media.news[NewsCard.key(k, [], path: Self.path)] ?? []) }
+
     var body: some View {
         let ks = ordered
+        // b36 (owner IMG_9157: 4+ skeleton cards stayed for ever under the first section): the screen itself decides
+        // what is drawn. Only leagues that HAVE stories get a section; leagues still waiting share at most two
+        // skeleton cards at the bottom, and only inside the ~6 s window (a Date deadline read on every redraw plus a
+        // timer, so a lost task can't keep them). Nothing animates in or out of the lazy stack (b35's animated
+        // removal inside the no-animation shell left ghost skeleton rows behind).
+        let withNews = ks.filter { !list($0).isEmpty }
+        let waiting = ks.filter { list($0).isEmpty && !media.hasAnswered(news: NewsCard.key($0, [], path: Self.path)) }
+        let skeletons = (expired || Date() >= deadline) ? 0 : min(2, waiting.count)
         ScrollView {
             LazyVStack(spacing: 11) {
                 MainTitle(title: L.s("News"), glyph: "sf:newspaper.fill", tint: DS.mint)
                 if ks.isEmpty {
-                    NewsCard(leagueKey: "", names: [], title: L.s("Latest"), limit: 15, path: "x/news/latest", emptyText: L.s("No news right now"))
+                    NewsCard(leagueKey: "", names: [], title: L.s("Latest"), limit: 15, path: Self.path, emptyText: L.s("No news right now"))
                 }
-                ForEach(ks, id: \.self) { k in
+                ForEach(withNews, id: \.self) { k in
                     NewsCard(leagueKey: k, names: [], title: LeagueCatalog.league(k)?.name(L.language) ?? L.s("News"),
-                             limit: 6, path: "x/news/latest", collapse: true, expired: expired, freshOnly: true)
+                             limit: 6, path: Self.path, collapse: true, expired: true, freshOnly: true)
                 }
+                ForEach(0..<skeletons, id: \.self) { _ in SkeletonCard(lines: 3) }
                 Spacer(minLength: DS.S.tabBarClearance)
             }
             .padding(.horizontal, DS.S.margin)
+            .transaction { $0.animation = nil }
         }
         .scrollIndicators(.hidden)
         .modifier(DebugScrollY())
-        // Every league asked at once (in parallel, not only the rows on screen); answers kept per league by MediaStore.
+        // Every league asked at once (in parallel, not only the rows on screen), then again every ~30 s while open;
+        // each request has a hard deadline (MediaStore.fetch), answers kept per league by MediaStore.
         .task {
-            let ks = keys
-            await withTaskGroup(of: Void.self) { g in
-                for k in ks {
-                    g.addTask { @MainActor in
-                        await MediaStore.shared.loadNews(key: NewsCard.key(k, [], path: "x/news/latest"), query: ["league": k], path: "x/news/latest", ttl: 4.5)
+            while !Task.isCancelled {
+                let ks = keys
+                await withTaskGroup(of: Void.self) { g in
+                    for k in ks {
+                        g.addTask { @MainActor in
+                            await MediaStore.shared.loadNews(key: NewsCard.key(k, [], path: Self.path), query: ["league": k], path: Self.path, ttl: 25)
+                        }
                     }
                 }
+                try? await Task.sleep(for: .seconds(30))
             }
         }
         .task {
             try? await Task.sleep(for: .seconds(6))
-            if !Task.isCancelled { withAnimation(.easeOut(duration: 0.2)) { expired = true } }
+            expired = true
+        }
+        .onAppear {
+            deadline = Date().addingTimeInterval(6)
+            // A second, task-independent timer: the window closes even if the task above was cancelled.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 6.2) { expired = true }
         }
     }
 }
