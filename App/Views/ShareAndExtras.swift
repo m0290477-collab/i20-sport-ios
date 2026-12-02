@@ -167,38 +167,24 @@ struct HeadToHeadCard: View {
     let detail: GameDetail
     /// Build 19 (owner, IMG_8966): never an empty "Head to Head" card.
     static func hasContent(_ d: GameDetail) -> Bool {
-        d.seriesSummary?.isEmpty == false || d.previousMeetings.contains { $0.state == .post } || (d.form?.values.contains { !$0.isEmpty } ?? false)
+        d.seriesSummary?.isEmpty == false || d.previousMeetings.contains { $0.state == .post }
     }
     /// b37 (owner IMG_9166): the meetings are the shared Previous meetings card (past results only, same look as
-    /// football); this card keeps the series line and the form chips.
-    private var headContent: Bool { detail.seriesSummary?.isEmpty == false || (detail.form?.values.contains { !$0.isEmpty } ?? false) }
+    /// football). b38 (owner): the two W/L/D chip strips are gone — the form lives in the two-team "Form going in"
+    /// card; only a playoff series line keeps its own small card.
     var body: some View {
         let m = PreviousMeetings.fromGames(game: game, games: detail.previousMeetings)
         VStack(spacing: 12.5) {
-            if headContent { card }
+            if let s = detail.seriesSummary, !s.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(L.s("Head to Head")).font(.rounded(19, .heavy))
+                    Text(s).font(.rounded(15, .semibold)).foregroundStyle(Theme.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .card()
+            }
             if !m.rows.isEmpty { PreviousMeetingsCard(game: game, model: m) }
         }
-    }
-    private var card: some View {
-        VStack(alignment: .leading, spacing: 10.5) {
-            Text(L.s("Head to Head")).font(.rounded(19, .heavy))
-            if let s = detail.seriesSummary { Text(s).font(.rounded(15, .semibold)).foregroundStyle(Theme.secondary) }
-            if let form = detail.form {
-                ForEach([game.leftSide, game.rightSide].compactMap { $0 }) { c in
-                    if let f = form[c.id], !f.isEmpty {
-                        HStack(spacing: 7.5) {
-                            TeamLogo(url: c.logoURL, size: 19.5, fallbackText: c.abbreviation)
-                            Text(c.abbreviation).font(.rounded(14, .bold)).frame(width: 37.5, alignment: .leading)
-                            Spacer(minLength: 0)
-                            FormStrip(results: f.map { String($0) }, size: 21.5)   // b37: shared chips (source order)
-                        }
-                    }
-                }
-            }
-        }
-        .environment(\.layoutDirection, .leftToRight)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card()
     }
 }
 

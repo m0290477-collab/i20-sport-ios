@@ -746,7 +746,7 @@ struct GameDetailView: View {
     private var h2hEmpty: Bool {
         guard g.state != .pre else { return false }
         if let m = mc, (m.h2h?.reduce(0, +) ?? 0) > 0 || !m.h2hMatches.isEmpty || (m.form.count == 2 && !m.form[0].isEmpty) { return false }
-        if let d = detail { return !HeadToHeadCard.hasContent(d) }
+        if let d = detail { return !HeadToHeadCard.hasContent(d) && (d.formGames?.isEmpty ?? true) }   // b38: summary form keeps the tab
         return gaveUp
     }
 

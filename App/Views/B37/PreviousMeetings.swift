@@ -114,10 +114,11 @@ struct PreviousMeetingsCard: View {
     @State private var all = false
     private let firstCount = 6
 
-    private func hexColor(_ c: Competitor?) -> String { TeamColor.usable(c?.colorHex, c?.altColorHex) }
+    private static func hexColor(_ c: Competitor?) -> String { TeamColor.usable(c?.colorHex, c?.altColorHex) }
+    private var colors: (Color, Color) { Self.teamColors(game) }
     /// Team colours for the bar; two near-identical colours (Liverpool / Sunderland reds) fall back to the away
-    /// side's alternate, then to sky so the three parts always read apart.
-    private var colors: (Color, Color) {
+    /// side's alternate, then to sky so the three parts always read apart. b38: shared with the form card's bar.
+    static func teamColors(_ game: Game) -> (Color, Color) {
         let h = hexColor(game.home)
         var a = hexColor(game.away)
         if Self.close(h, a) {

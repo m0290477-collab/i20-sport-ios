@@ -275,18 +275,12 @@ struct TeamOverviewCards: View {
         let wins5 = last5.filter { $0.result == "W" }.count
         let unbeaten = c.last10.reversed().prefix { $0.result != "L" }.count
         return VStack(alignment: .leading, spacing: 10.5) {
-            V2CardHeader(symbol: "chart.line.uptrend.xyaxis", tint: Theme.brand, title: L.s("Form & trends"), trailing: L.s("Last 10"))
-            HStack(spacing: 4.5) {
-                // b37 (owner IMG_9170 rule): newest first like every form strip (last10 comes oldest first).
-                ForEach(Array(c.last10.reversed())) { f in
-                    Button { Links.game(date: f.date, team: teamName, opponent: f.opponent, leagueKey: leagueKey, store: store, router: router) } label: {
-                        FormChip(result: f.result, size: 27, fill: true)
-                    }
-                    .buttonStyle(PressableRowStyle())
-                    .accessibilityLabel(L.s(f.result) + " " + f.opponent)
-                }
+            V2CardHeader(symbol: "chart.line.uptrend.xyaxis", tint: Theme.brand, title: L.s("Form & trends"), trailing: L.s("newest → oldest"))
+            // b38 (owner style B): the club's last five as tiles, newest first, own score first; each opens its game.
+            FormTeamTiles(name: TeamNames.display(teamName), logo: teamLogo, lines: FormLines.make(team: c.last10), showPoints: true) { l in
+                let g = FormLines.newest(team: c.last10)
+                if l.id < g.count { Links.game(date: g[l.id].date, team: teamName, opponent: g[l.id].opponent, leagueKey: leagueKey, store: store, router: router) }
             }
-            .environment(\.layoutDirection, .leftToRight)
             HStack(spacing: 7.5) {
                 tile("\(c.goalsFor)", L.s("Goals for"))
                 tile("\(c.goalsAgainst)", L.s("Goals against"))

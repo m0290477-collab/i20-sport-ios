@@ -916,6 +916,22 @@ public struct ESPNClient: Sendable {
                               }
                               return f.isEmpty ? nil : f
                           }(),
+                          formGames: {
+                              // b38: the games behind the form letters (opponent, home / away, own score first, date).
+                              var f: [String: [FormResult]] = [:]
+                              for t in j["lastFiveGames"].array {
+                                  guard let id = t["team"]["id"].string else { continue }
+                                  let rows: [FormResult] = t["events"].array.compactMap { e in
+                                      guard let r = e["gameResult"].string, !r.isEmpty, let o = e["opponent"]["displayName"].string else { return nil }
+                                      let home = e["homeTeamId"].string.map { $0 == id } ?? (e["atVs"].string != "@")
+                                      let hs = e["homeTeamScore"].string, aS = e["awayTeamScore"].string
+                                      return FormResult(result: r.uppercased(), opponent: o, opponentAbbr: e["opponent"]["abbreviation"].string,
+                                                        home: home, own: home ? hs : aS, opp: home ? aS : hs, date: ESPNDate.parse(e["gameDate"].string))
+                                  }
+                                  if !rows.isEmpty { f[id] = rows }
+                              }
+                              return f.isEmpty ? nil : f
+                          }(),
                           goals: goals.isEmpty ? nil : goals,
                           leaders: {
                               var out: [String: [KeyLeader]] = [:]

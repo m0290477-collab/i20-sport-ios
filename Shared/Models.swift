@@ -353,6 +353,22 @@ public struct BoxScoreRow: Codable, Hashable, Sendable, Identifiable {
     public var dnpReason: String? = nil
 }
 
+/// b38: one recent game of a team (summary `lastFiveGames`): the result from that team's view, the opponent, home or
+/// away, the team's own score and the opponent's, and the date.
+public struct FormResult: Codable, Hashable, Sendable {
+    public var result: String
+    public var opponent: String
+    public var opponentAbbr: String?
+    public var home: Bool
+    public var own: String?
+    public var opp: String?
+    public var date: Date?
+    public init(result: String, opponent: String, opponentAbbr: String?, home: Bool, own: String?, opp: String?, date: Date?) {
+        self.result = result; self.opponent = opponent; self.opponentAbbr = opponentAbbr; self.home = home
+        self.own = own; self.opp = opp; self.date = date
+    }
+}
+
 public struct GameDetail: Codable, Hashable, Sendable {
     public var game: Game
     public var teamStats: [TeamStat]
@@ -372,6 +388,9 @@ public struct GameDetail: Codable, Hashable, Sendable {
     public var videos: [VideoClip]? = nil
     /// Recent form per team id, newest first: "WDLWW" (soccer `lastFiveGames`).
     public var form: [String: String]? = nil
+    /// b38: the games behind `form`, per team id, as the summary lists them (`lastFiveGames` events: opponent,
+    /// home / away, both scores, date). Every sport whose summary carries them.
+    public var formGames: [String: [FormResult]]? = nil
     /// Soccer goals in match order, from the basic event list (always there, even when the match centre isn't).
     public var goals: [GoalEvent]? = nil
     /// Build 12: season leaders per team id (US sports summaries, pre-game "key players"), best first.

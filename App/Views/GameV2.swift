@@ -824,8 +824,16 @@ struct H2HV2: View {
                 HeadToHeadCard(game: game, detail: d)
             }
             // b37 (owner IMG_9170): newest first in strip and rows alike, own score first, fixed columns.
-            if let f = mc?.form, f.count == 2, !f[0].isEmpty { FormGoingInCard(game: game, form: f) }
+            // b38 (owner style C): the two-team form view, every sport — match-centre form (football) first, else the
+            // summary's own last five games per team.
+            if let f = formLines, !f.0.isEmpty || !f.1.isEmpty { FormGoingInCard(game: game, home: f.0, away: f.1) }
         }
+    }
+    private var formLines: ([FormLine], [FormLine])? {
+        if let f = mc?.form, f.count == 2, !f[0].isEmpty { return (FormLines.make(f[0]), FormLines.make(f[1])) }
+        guard let fg = detail?.formGames, let h = game.home?.id, let a = game.away?.id else { return nil }
+        let hl = FormLines.make(espn: fg[h] ?? []), al = FormLines.make(espn: fg[a] ?? [])
+        return hl.isEmpty && al.isEmpty ? nil : (hl, al)
     }
     private var mcMeetings: MeetingsModel? {
         guard let ms = mc?.h2hMatches, !ms.isEmpty else { return nil }
