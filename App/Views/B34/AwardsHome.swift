@@ -262,9 +262,14 @@ struct AwardWinnerRow: View {
 
     var body: some View {
         if let ref = win.player.link(photo: photos.first, club: club) {
-            Button { Haptics.tap(); router.push(ref) } label: { content }
+            // b36: the read starts with the tap (the page joins it), and rows on screen read ahead lightly.
+            Button { Haptics.tap(); Task { await PlayerLoader.get(ref) }; router.push(ref) } label: { content }
                 .buttonStyle(.plain)
                 .accessibilityHint(L.s("Opens the player"))
+                .task(id: ref.id) {
+                    try? await Task.sleep(for: .milliseconds(700))
+                    if !Task.isCancelled { PlayerLoader.prefetch(ref) }
+                }
         } else {
             content
         }

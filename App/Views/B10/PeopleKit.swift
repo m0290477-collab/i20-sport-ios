@@ -370,6 +370,8 @@ struct PPSkeleton: View {
     /// Build 19 (P0: player pages stuck on placeholders): the skeleton never stays more than ~3 s. After that it
     /// gives way to a plain note (and a retry when the page passes one), while loading carries on behind.
     var retry: (() -> Void)? = nil
+    /// b36: how long the skeleton may stay (the player page passes a longer window that covers its automatic retry).
+    var seconds: Double = 3
     @State private var expired = false
     var body: some View {
         Group {
@@ -380,6 +382,6 @@ struct PPSkeleton: View {
                 VStack(spacing: 10.5) { SkeletonCard(lines: 3); SkeletonCard(lines: 4); SkeletonCard(lines: 3) }
             }
         }
-        .task { try? await Task.sleep(for: .seconds(3)); expired = true }
+        .task { try? await Task.sleep(for: .seconds(seconds)); expired = true }
     }
 }

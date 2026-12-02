@@ -81,6 +81,32 @@ struct PlayerPageEntry {
         stage1Tasks[ref.id] = nil
     }
 
+    /// b36 (owner recording 22:10, Awards → player: header + skeletons for seconds, sometimes "Details aren't
+    /// available"): a light stage-1 read ahead for rows on screen (Awards winners). No ESPN side-load (that waits for
+    /// a tap), never marks a player empty, one read at a time; a tap joins a read already running.
+    private static var prefetchQueue: [PlayerRef] = []
+    private static var prefetching = false
+    static func prefetch(_ ref: PlayerRef) {
+        guard !Heat.constrained, PlayerPageCache.items[ref.id] == nil, stage1Tasks[ref.id] == nil,
+              !prefetchQueue.contains(where: { $0.id == ref.id }) else { return }
+        prefetchQueue.append(ref)
+        guard !prefetching else { return }
+        prefetching = true
+        Task { @MainActor in
+            while !prefetchQueue.isEmpty {
+                let r = prefetchQueue.removeFirst()
+                if PlayerPageCache.items[r.id] != nil { continue }
+                if let t = stage1Tasks[r.id] { await t.value; continue }
+                let t = Task { @MainActor in await fetchStage1(r, light: true) }
+                stage1Tasks[r.id] = t
+                await t.value
+                stage1Tasks[r.id] = nil
+                try? await Task.sleep(for: .milliseconds(150))
+            }
+            prefetching = false
+        }
+    }
+
     /// Stage 2: completes a stage-1 entry in place. No-op when the entry is already complete or the
     /// read is known empty; a page (or a warmer) already finishing the same player is joined, not duplicated.
     static func finish(_ ref: PlayerRef) async {
@@ -116,10 +142,10 @@ struct PlayerPageEntry {
         return p
     }
 
-    private static func fetchStage1(_ ref: PlayerRef) async {
+    private static func fetchStage1(_ ref: PlayerRef, light: Bool = false) async {
         let isSoccer = ref.leagueKey.hasPrefix("soccer")
         if isSoccer {
-            if !ref.athleteId.hasPrefix("fm"), espnWork[ref.id] == nil {
+            if !light, !ref.athleteId.hasPrefix("fm"), espnWork[ref.id] == nil {
                 espnWork[ref.id] = Task { @MainActor in await PlayerService.load(ref) }
             }
             var f: J? = nil
@@ -142,6 +168,12 @@ struct PlayerPageEntry {
             }
             // No relay answer by id: the name attempt wants the feed's canonical name, so this rarer
             // path stays one-step (exactly the old fetch) and lands complete.
+            // b36: a light read-ahead stops here (the tap does the full read); a full read starts the side-load if
+            // the read-ahead skipped it.
+            if light { return }
+            if !ref.athleteId.hasPrefix("fm"), espnWork[ref.id] == nil {
+                espnWork[ref.id] = Task { @MainActor in await PlayerService.load(ref) }
+            }
             let espnP = await takeEspn(ref)
             if f == nil { f = await PP.get("pp/player", ["name": espnP?.name ?? ref.name, "team": espnP?.team ?? ref.team ?? ""]) }
             var fm: FMProfile? = nil
@@ -157,7 +189,7 @@ struct PlayerPageEntry {
         }
         // Other sports: stage 1 is the bio answer alone (every hero fact lives in it); the three detail
         // answers are stage 2. A failed bio read is the old load's failure too — the read is empty.
-        guard let core = await PlayerService.loadCore(ref) else { empty.insert(ref.id); return }
+        guard let core = await PlayerService.loadCore(ref) else { if !light { empty.insert(ref.id) }; return }
         var urls: [URL] = []
         if let h = core.headshot { urls.append(h) }
         if urls.isEmpty, let p = ref.photo { urls.append(p) }
@@ -167,6 +199,10 @@ struct PlayerPageEntry {
     private static func fetchStage2(_ ref: PlayerRef) async {
         guard var entry = PlayerPageCache.items[ref.id], !entry.complete else { return }
         if ref.leagueKey.hasPrefix("soccer") {
+            // b36: stage 1 may have been a light read-ahead (no side-load started) — start it now.
+            if !ref.athleteId.hasPrefix("fm"), espnWork[ref.id] == nil {
+                espnWork[ref.id] = Task { @MainActor in await PlayerService.load(ref) }
+            }
             let espnP = await takeEspn(ref)
             if let espnP { entry.espn = espnP }
             // Photos follow: the resolved list (index / FotMob / the feed's headshot) replaces the
@@ -254,7 +290,7 @@ struct PlayerPageView: View {
                     injury
                     // Profile split: while stage 2 fetches the detail answers, the sections area keeps
                     // the page's loading shape; the details replace it as one fade when they land.
-                    if !complete { PPSkeleton() }
+                    if !complete { PPSkeleton(seconds: 9) }
                     ESPNStoryCard(p: espn)
                     if let g = espn.gamelog, !g.rows.isEmpty { ESPNGamesCard(t: g, leagueKey: leagueKey ?? ref.leagueKey, team: espn.team) }
                     if let s = espn.seasons, !s.rows.isEmpty { ESPNTableCard(title: L.s("Seasons"), symbol: "calendar", t: s) }
@@ -271,7 +307,7 @@ struct PlayerPageView: View {
                 } else if loaded {
                     EmptyCard(title: L.s("No stats yet")).card()
                 } else {
-                    PPSkeleton(retry: { Task { await load() } })
+                    PPSkeleton(retry: { Task { await load() } }, seconds: 9)
                 }
             }
             .padding(.horizontal, 10.5).padding(.top, 50.5).padding(.bottom, 36)
@@ -299,6 +335,13 @@ struct PlayerPageView: View {
     private func load() async {
         PlayerLoader.empty.remove(ref.id)   // a retry reads again
         await PlayerLoader.get(ref)
+        // b36 (owner: "Details aren't available" on Julián Quiñones, fine on Try again): one automatic second read
+        // before the page ever shows the note.
+        if PlayerPageCache.items[ref.id] == nil {
+            PlayerLoader.empty.remove(ref.id)
+            try? await Task.sleep(for: .milliseconds(400))
+            await PlayerLoader.get(ref)
+        }
         // Profile split: stage 1 (identity + core facts) paints first; stage 2 then completes the page
         // as one fade. Each paint keeps item 32's rule — content that lands while the page is still
         // sliding in waits for the slide to finish, never swapped mid-push.
