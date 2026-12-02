@@ -5,7 +5,7 @@ import SwiftUI
 // ASSIST = red chip with "A", OWN GOAL = white chip with a red ball + "OG". A count shows beside the mark when > 1.
 // They sit on the face's trailing edge (never over the name) and say what they are to VoiceOver.
 
-enum LineupChip {
+enum LineupChipColors {
     static let goal = Color(red: 0.12, green: 0.72, blue: 0.33)     // green
     static let assist = Color(red: 0.90, green: 0.20, blue: 0.20)   // red
     static let size: CGFloat = 17
@@ -18,9 +18,9 @@ struct GoalAssistChips: View {
 
     var body: some View {
         HStack(spacing: 2.5) {
-            if goals > 0 { chip(count: goals) { MatchEventIcon(kind: .goal, size: LineupChip.size) } }
-            if assists > 0 { chip(count: assists) { MatchEventIcon(kind: .assist, size: LineupChip.size) } }
-            if ownGoals > 0 { chip(count: ownGoals) { MatchEventIcon(kind: .ownGoal, size: LineupChip.size - 2).padding(.trailing, 5) } }
+            if goals > 0 { chip(count: goals) { MatchEventIcon(kind: .goal, size: LineupChipColors.size) } }
+            if assists > 0 { chip(count: assists) { MatchEventIcon(kind: .assist, size: LineupChipColors.size) } }
+            if ownGoals > 0 { chip(count: ownGoals) { MatchEventIcon(kind: .ownGoal, size: LineupChipColors.size - 2).padding(.trailing, 5) } }
         }
         .fixedSize()
         .accessibilityElement(children: .ignore)

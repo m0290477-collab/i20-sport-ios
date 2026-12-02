@@ -20,29 +20,29 @@ struct MatchEventIcon: View {
         Group {
             switch kind {
             case .goal:
-                Circle().fill(LineupChip.goal)
+                Circle().fill(LineupChipColors.goal)
                     .overlay(FootballGlyph().padding(size * 0.14))
             case .assist:
-                Circle().fill(LineupChip.assist)
+                Circle().fill(LineupChipColors.assist)
                     .overlay(BootShape().fill(.white).padding(.horizontal, size * 0.15).padding(.vertical, size * 0.2))
             case .ownGoal:
                 FootballGlyph()
                     .overlay(alignment: .bottomTrailing) {
                         Text("OG").font(.system(size: size * 0.42, weight: .black)).foregroundStyle(.white)
                             .padding(.horizontal, size * 0.06)
-                            .background(RoundedRectangle(cornerRadius: size * 0.1).fill(LineupChip.assist))
+                            .background(RoundedRectangle(cornerRadius: size * 0.1).fill(LineupChipColors.assist))
                             .offset(x: size * 0.28, y: size * 0.12)
                     }
             case .missedPenalty:
                 FootballGlyph()
-                    .overlay(XMark().stroke(LineupChip.assist, style: StrokeStyle(lineWidth: max(1.4, size * 0.14), lineCap: .round)).padding(size * 0.08))
+                    .overlay(XMark().stroke(LineupChipColors.assist, style: StrokeStyle(lineWidth: max(1.4, size * 0.14), lineCap: .round)).padding(size * 0.08))
             case .savedPenalty:
                 GloveShape().fill(Color(red: 0.30, green: 0.62, blue: 0.98))
                     .overlay(GloveShape().stroke(Color.white.opacity(0.85), lineWidth: max(0.6, size * 0.05)))
             case .sub:
                 HStack(spacing: size * 0.04) {
-                    ArrowShape(up: true).fill(LineupChip.goal)
-                    ArrowShape(up: false).fill(LineupChip.assist)
+                    ArrowShape(up: true).fill(LineupChipColors.goal)
+                    ArrowShape(up: false).fill(LineupChipColors.assist)
                 }
             case .yellow: CardGlyph(color: .yellow)
             case .red: CardGlyph(color: Color(red: 0.92, green: 0.16, blue: 0.16))
@@ -52,7 +52,7 @@ struct MatchEventIcon: View {
                     CardGlyph(color: Color(red: 0.92, green: 0.16, blue: 0.16)).offset(x: size * 0.12, y: size * 0.04)
                 }
             case .injured:
-                RoundedRectangle(cornerRadius: size * 0.22).fill(LineupChip.assist)
+                RoundedRectangle(cornerRadius: size * 0.22).fill(LineupChipColors.assist)
                     .overlay(CrossShape().fill(.white).padding(size * 0.2))
             }
         }
