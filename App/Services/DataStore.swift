@@ -109,7 +109,11 @@ final class DataStore {
     /// Build 15: only written when it changes (an @Observable write always notifies, even with the same value).
     private(set) var isOffline = false
     private func setOffline(_ v: Bool) { if isOffline != v { isOffline = v } }
-    private func setBoard(_ key: String, _ sb: ESPNClient.Scoreboard) {
+    private func setBoard(_ key: String, _ incoming: ESPNClient.Scoreboard) {
+        // b35 (owner: league lists re-laid out on every refresh): every fetch stamps each game with a new read time, so
+        // a refetched board never compared equal and every row was rewritten. A game that is not live and has not
+        // changed apart from that stamp keeps the value already on show; a board with nothing new is then not written.
+        let sb = Self.keepingUnchanged(latestBoard(key), incoming)
         // Narrowing step A: a value-identical board is not written at all — the box posts on every assignment,
         // so skipping the write stops every reader (Home, the kept-alive covered pages) re-evaluating on a
         // no-change poll. The index derives from the games alone, so it is identical too. Any held copy is
@@ -127,6 +131,21 @@ final class DataStore {
         for (i, g) in sb.games.enumerated() where ix[g.id] == nil { ix[g.id] = i }
         boardIndex[key] = ix
         scoreboards[key] = sb
+    }
+
+    /// Games of `fresh` that are not live and equal to the copy on show apart from `fetchedAt` stay the old value.
+    private static func keepingUnchanged(_ old: ESPNClient.Scoreboard?, _ fresh: ESPNClient.Scoreboard) -> ESPNClient.Scoreboard {
+        guard let old, !old.games.isEmpty else { return fresh }
+        var byId: [String: Game] = [:]
+        for g in old.games where byId[g.id] == nil { byId[g.id] = g }
+        var out = fresh
+        out.games = fresh.games.map { g in
+            guard !g.isLive, let o = byId[g.id], !o.isLive else { return g }
+            var a = g, b = o
+            a.fetchedAt = nil; b.fetchedAt = nil
+            return a == b ? o : g
+        }
+        return out
     }
 
     // MARK: Transition hold (item 4)

@@ -15,8 +15,9 @@ struct ScoreboardPage: View {
     let kind: BoardKind
     @State private var day: DayTab = .today
     @State private var didTop = false
-    @State private var pullY: CGFloat = 0
-    @State private var refreshing = false
+    /// b35 (owner: league pages stutter near the top): the pull distance, scroll phase and refresh flag live in their
+    /// own observed box read only by the small ball overlay, so overscrolling never re-renders this whole page per frame.
+    @State private var pull = PullState()
     /// Build 11: games of the day picked in the header calendar (Home only).
     @State private var dated: [(String, [Game])] = []
     @State private var datedLoading = false
@@ -195,15 +196,21 @@ struct ScoreboardPage: View {
             if pickedDay == nil, day != .today { day = .today }
             withAnimation(nil) { proxy.scrollTo("top", anchor: .top) }
         }
-        .onScrollGeometryChange(for: CGFloat.self) { g in max(0, -(g.contentOffset.y + g.contentInsets.top)).rounded() } action: { _, v in pullY = v }
-        .overlay(alignment: .top) {
-            if pullY > 4 || refreshing { RefreshBall(pull: pullY, refreshing: refreshing).padding(.top, 2).allowsHitTesting(false) }
-        }
+        .onScrollGeometryChange(for: CGFloat.self) { g in max(0, -(g.contentOffset.y + g.contentInsets.top)).rounded() } action: { _, v in pull.set(v) }
+        .onScrollPhaseChange { _, phase in pull.setInteracting(phase == .interacting) }
+        .overlay(alignment: .top) { PullBallOverlay(pull: pull) }
         .refreshable {
             HeaderWordmark.wakeUp()   // b29: the wordmark plays its shimmer once on pull
-            refreshing = true
-            await store.loadViews(leagues: leagues, day: day, force: true)
-            refreshing = false
+            // b35 (owner recording: the list jumped down and snapped back): the reload runs behind, so the pull
+            // returns at once (no held refresh inset), the ball spins in the overlay, and the list stays as it is —
+            // only rows whose game changed are rewritten (DataStore.setBoard keeps unchanged games as they were).
+            guard !pull.refreshing else { return }
+            pull.setRefreshing(true)
+            let ls = leagues, d = day, box = pull
+            Task { @MainActor in
+                await store.loadViews(leagues: ls, day: d, force: true)
+                box.setRefreshing(false)
+            }
         }
         .task(id: "\(leagues.sorted())|\(day.rawValue)|\(onScreen)") {
             await store.loadViews(leagues: leagues, day: day)
@@ -965,6 +972,29 @@ struct RowStaggerIn: ViewModifier {
                 Self.done.insert(key)
                 withAnimation(.easeOut(duration: 0.28).delay(Double(index) * 0.035)) { shown = true }
             }
+    }
+}
+
+/// b35: pull-to-refresh state, observed only by `PullBallOverlay`. Writes are skipped when the value is unchanged.
+@MainActor @Observable
+final class PullState {
+    private(set) var y: CGFloat = 0
+    private(set) var interacting = false
+    private(set) var refreshing = false
+    func set(_ v: CGFloat) { if y != v { y = v } }
+    func setInteracting(_ v: Bool) { if interacting != v { interacting = v } }
+    func setRefreshing(_ v: Bool) { if refreshing != v { refreshing = v } }
+}
+
+/// The football ball under the top edge: while the finger pulls down at the top, and while a refresh runs. A fling
+/// that bounces off the top (no finger) shows nothing.
+private struct PullBallOverlay: View {
+    let pull: PullState
+    var body: some View {
+        let y = pull.interacting ? pull.y : 0
+        if y > 4 || pull.refreshing {
+            RefreshBall(pull: y, refreshing: pull.refreshing).padding(.top, 2).allowsHitTesting(false)
+        }
     }
 }
 
