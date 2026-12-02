@@ -1710,6 +1710,9 @@ const b24cal = require('./b24cal').make({ log });
 // Build 26: seasonal / occasion theme for the app (date + language + region), ?theme= preview for QA.
 const b26theme = require('./b26theme').make({ log });
 Object.assign(routes, b26theme.routes);
+// Build 34: football awards by year and by player (Wikipedia winners tables + Wikidata ids / names / photos), rebuilt daily.
+const b34awards = require('./b34awards').make({ log, dataDir: DATA, UA: 'i20Sport/1.0 (https://i20i.com; m0290477@gmail.com) relay', UA_WEB: UA_MC });
+Object.assign(routes, b34awards.routes);
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
