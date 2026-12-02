@@ -16,6 +16,7 @@ public enum L {
     /// One table per language (Shared/StringsAr.swift, Shared/Strings24.swift). English is the key itself; a key a
     /// table lacks falls back to English.
     public static func s(_ key: String) -> String {
+        if let v = b40(key) { return v }
         if let v = b37(key) { return v }
         if let v = b34(key) { return v }
         if let v = b30(key) { return v }
