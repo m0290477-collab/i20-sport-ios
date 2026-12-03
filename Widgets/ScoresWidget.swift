@@ -213,7 +213,7 @@ struct SmallGame: View {
 struct ScoresWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "i20.scores", intent: ScoresConfigIntent.self, provider: ScoresProvider()) { entry in
-            ScoresWidgetView(entry: entry)
+            ProWidgetGate(families: [.systemLarge]) { ScoresWidgetView(entry: entry) }   // b44: large size is Pro
         }
         .configurationDisplayName("i24 Sports")
         .description("Live scores for your teams or a league.")

@@ -105,7 +105,7 @@ struct CountdownView: View {
 
 struct StandByScoreWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "i20.standby", provider: NextGameProvider()) { e in StandByView(entry: e) }
+        StaticConfiguration(kind: "i20.standby", provider: NextGameProvider()) { e in ProWidgetGate(families: [.systemSmall]) { StandByView(entry: e) } }   // b44: StandBy is Pro
             .configurationDisplayName("Live score (big)")
             .description("Big, readable live score for StandBy and the Lock Screen.")
             .supportedFamilies([.systemSmall, .accessoryCircular])

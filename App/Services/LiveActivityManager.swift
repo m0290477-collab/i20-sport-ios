@@ -85,8 +85,14 @@ final class LiveActivityManager {
         return (g.fetchedAt ?? Date()).addingTimeInterval(-secs)
     }
 
-    func start(_ g: Game, store: DataStore) async {
+    func start(_ g: Game, store: DataStore, userTap: Bool = false) async {
         guard enabled, activity(for: g.id) == nil, !starting.contains(g.id), let home = g.home, let away = g.away else { return }
+        // Build 44: one pinned game is free; more than one at a time (Lock Screen + Dynamic Island) is Pro.
+        // An automatic start never opens the paywall; a tap does.
+        if !ProStore.shared.isPro, Activity<GameActivityAttributes>.activities.contains(where: { $0.attributes.gameId != g.id && $0.activityState == .active }) {
+            if userTap { ProStore.shared.showPaywall(.liveActivity) }
+            return
+        }
         starting.insert(g.id)
         defer { starting.remove(g.id) }
         async let al = LogoStore.ensure(away.logoURL)

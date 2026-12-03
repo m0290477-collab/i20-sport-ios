@@ -35,6 +35,7 @@ struct SettingsView: View {
                     if isMain {
                         MainTitle(title: L.s("Settings"), glyph: "settings", tint: DS.mist).padding(.horizontal, 2)
                     }
+                    GroupCard { ProSettingsRow() }   // build 44: i24 Sports Pro
                     GroupCard {
                         Button { Haptics.select(); showFavourites = true } label: {
                             HStack(spacing: 10.5) {
@@ -339,6 +340,12 @@ struct IconPickerSheet: View {
                 ForEach(AppIcons.all) { o in
                     Button {
                         guard UIApplication.shared.supportsAlternateIcons else { return }
+                        // Build 44: alternate icons are Pro (the default icon, and the one already on the phone, stay).
+                        if o.id != nil, o.id != current, !ProStore.shared.isPro {
+                            dismiss()
+                            ProStore.shared.showPaywall(.icons)
+                            return
+                        }
                         UIApplication.shared.setAlternateIconName(o.id) { err in
                             if err == nil { Task { @MainActor in current = o.id; Haptics.select() } }
                         }
@@ -347,6 +354,9 @@ struct IconPickerSheet: View {
                             Image(o.preview).resizable().frame(width: 57.5, height: 57.5)
                                 .clipShape(RoundedRectangle(cornerRadius: 13.5, style: .continuous))
                                 .overlay(RoundedRectangle(cornerRadius: 13.5, style: .continuous).strokeBorder(current == o.id ? Theme.brand : Color.white.opacity(0.1), lineWidth: current == o.id ? 3 : 1))
+                                .overlay(alignment: .topTrailing) {
+                                    if o.id != nil, o.id != current, !ProStore.shared.isPro { ProMiniLock().offset(x: 5, y: -5) }   // build 44
+                                }
                             Text(o.title).font(.rounded(12, .bold)).lineLimit(1).minimumScaleFactor(0.7)
                         }
                     }

@@ -1766,7 +1766,7 @@ struct LiveActivityButton: View {
             Button {
                 Task {
                     if running { await LiveActivityManager.shared.end(game.id) }
-                    else { LiveActivityManager.userStartedOnce = true; await LiveActivityManager.shared.start(game, store: store) }
+                    else { LiveActivityManager.userStartedOnce = true; await LiveActivityManager.shared.start(game, store: store, userTap: true) }
                     running = LiveActivityManager.shared.isRunning(game.id)
                     Haptics.select()
                 }

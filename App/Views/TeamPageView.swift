@@ -437,6 +437,8 @@ struct TeamPageView: View {
                 }
                 // Build 24 (owner): a subscribed calendar (webcal) that keeps itself up to date; no permission.
                 if !ref.leagueKey.contains("/fm.") { Button {
+                    // Build 44: the self-updating fixtures calendar is Pro (the button stays, with a small lock).
+                    guard ProStore.shared.isPro else { ProStore.shared.showPaywall(.calendar); return }
                     guard let u = FixtureCalendar.subscribeURL(leagueKey: ref.leagueKey, teamId: ref.teamId) else { return }
                     Haptics.select()
                     openURL(u)
@@ -444,6 +446,7 @@ struct TeamPageView: View {
                 } label: {
                     I20Icon("calendar.badge.plus", size: 14.5, weight: .bold).frame(width: 36, height: 36)
                         .background(Circle().fill(Color.white.opacity(0.15)))
+                        .overlay(alignment: .topTrailing) { if !ProStore.shared.isPro { ProMiniLock().scaleEffect(0.8).offset(x: 4, y: -4) } }
                 }
                 .accessibilityLabel(L.s("Add fixtures to Calendar")) }
             }

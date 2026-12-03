@@ -105,6 +105,7 @@ struct NotificationsView: View {
                 if isMain {
                     SheetHeader(title: L.s("Alerts")).padding(.horizontal, -2)
                 }
+                ProAlertsBanner()   // build 44: what free alerts include, and what Pro adds
                 MatchAlertsMasterCard()
                 TestPushRow()
                 GroupLabel(text: L.s("General"))

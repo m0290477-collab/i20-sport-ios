@@ -68,7 +68,7 @@ struct MyTeamWidgetView: View {
 
 struct MyTeamWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "i20.myteam", provider: MyTeamProvider()) { MyTeamWidgetView(entry: $0) }
+        StaticConfiguration(kind: "i20.myteam", provider: MyTeamProvider()) { e in ProWidgetGate(families: [.systemSmall]) { MyTeamWidgetView(entry: e) } }   // b44: home-screen team widget is Pro
             .configurationDisplayName("My Team")
             .description("Your favourite team's next game with a countdown, or the live score.")
             .supportedFamilies([.systemSmall, .accessoryCircular, .accessoryRectangular, .accessoryInline])
@@ -175,10 +175,12 @@ struct TableProvider: AppIntentTimelineProvider {
 struct TableWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "i20.table", intent: TableConfigIntent.self, provider: TableProvider()) { e in
-            WTableView(leagueKey: e.leagueKey, table: e.table, mine: e.mine)
-                .widgetURL(URL(string: "i20sport://league?key=" + e.leagueKey))
-                .containerBackground(for: .widget) { widgetBackground }
-                .environment(\.layoutDirection, L.isArabic ? .rightToLeft : .leftToRight)
+            ProWidgetGate(families: nil) {   // b44: large widget is Pro
+                WTableView(leagueKey: e.leagueKey, table: e.table, mine: e.mine)
+                    .widgetURL(URL(string: "i20sport://league?key=" + e.leagueKey))
+                    .containerBackground(for: .widget) { widgetBackground }
+                    .environment(\.layoutDirection, L.isArabic ? .rightToLeft : .leftToRight)
+            }
         }
         .configurationDisplayName("League table")
         .description("A table from the leagues you follow, with your team highlighted.")

@@ -183,7 +183,7 @@ struct HeadToHeadCard: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .card()
             }
-            if !m.rows.isEmpty { PreviousMeetingsCard(game: game, model: m) }
+            if !m.rows.isEmpty { PreviousMeetingsCard(game: game, model: m).proLock(.stats) }   // build 44
         }
     }
 }

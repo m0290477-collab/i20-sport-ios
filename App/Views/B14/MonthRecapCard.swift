@@ -80,6 +80,7 @@ struct MonthRecapCard: View {
                             .opacity(recaps[b] == nil ? 0.45 : 1)
                         }
                         Spacer(minLength: 6)
+                        if ProStore.shared.isPro {
                         ShareLink(item: RecapImage(recap: r, color: color),
                                   preview: SharePreview(L.f("%@ · %@", r.teamName, r.monthTitle), image: Image("BrandMark"))) {
                             HStack(spacing: 4.5) {
@@ -89,6 +90,19 @@ struct MonthRecapCard: View {
                             .foregroundStyle(DS.night)
                             .padding(.horizontal, 10.5).frame(height: 27)
                             .background(Capsule().fill(DS.mint))
+                        }
+                        } else {
+                            // Build 44: the recap share card is Pro; the recap itself stays free.
+                            Button { ProStore.shared.showPaywall(.share) } label: {
+                                HStack(spacing: 4.5) {
+                                    I20Icon("lock.fill", size: 11.0, weight: .bold)
+                                    Text(L.s("Share")).font(.system(size: TypeScale.snap(12.0), weight: .bold))
+                                }
+                                .foregroundStyle(DS.night)
+                                .padding(.horizontal, 10.5).frame(height: 27)
+                                .background(Capsule().fill(DS.mint))
+                            }
+                            .buttonStyle(.plain)
                         }
                     }
                 }

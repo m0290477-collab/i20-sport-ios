@@ -41,6 +41,9 @@ struct I20SportApp: App {
                 .onChange(of: store.prefs.followedPlayers) { _, _ in MatchAlerts.scheduleSync() }
                 .onChange(of: store.prefs.language) { _, _ in NotifActions.register() }   // build 41: action titles
                 .task {
+                    // Build 44: i24 Sports Pro — entitlements + transaction listener (StoreKit 2).
+                    ProStore.shared.router = router
+                    ProStore.shared.start()
                     Task.detached(priority: .utility) { await TeamNamesLoader.refresh() }
                     AppIcons.resetRemoved()
                     #if DEBUG
@@ -119,6 +122,8 @@ struct I20SportApp: App {
         case "league":
             if let k = q["key"] { router.page = store.prefs.followedLeagues.contains(k) ? .league(k) : .home }
         case "myteams": router.page = .myTeams
+        // Build 44: a locked Pro widget opens the paywall.
+        case "pro": router.push(ProRoute(feature: .widgets))
         // Build 24: Control Center control / Action button / Siri — "Open my team's live game": the first followed
         // team that is live now, else one that plays today, else My Teams.
         case "myteamlive":

@@ -353,6 +353,7 @@ extension View {
             .navigationDestination(for: ArticleRef.self) { ArticlePage(ref: $0).detailScreen() }   // build 41
             .navigationDestination(for: GameLeadersRoute.self) { GameLeadersPage(route: $0).detailScreen() }   // build 42: no sheet
             .navigationDestination(for: TrophyCabinetRoute.self) { TrophyCabinetPage(route: $0).detailScreen() }   // build 43: no sheet
+            .navigationDestination(for: ProRoute.self) { ProPaywallPage(route: $0).detailScreen() }   // build 44: Pro paywall, no sheet
             .navigationDestination(for: DetailRoute.self) { r in
                 Group {
                     switch r {

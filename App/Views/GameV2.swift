@@ -904,9 +904,9 @@ struct H2HV2: View {
             // b37 (owner IMG_9166): one Previous meetings card for every sport — past results only, summary strip,
             // fixed columns. Match-centre rows (football) first, else the source's own previous games.
             if let m = mcMeetings, !m.rows.isEmpty {
-                PreviousMeetingsCard(game: game, model: m)
+                PreviousMeetingsCard(game: game, model: m).proLock(.stats)   // build 44: head-to-head is Pro
             } else if let d = detail {
-                HeadToHeadCard(game: game, detail: d)
+                HeadToHeadCard(game: game, detail: d).proLock(.stats)
             }
             // b37 (owner IMG_9170): newest first in strip and rows alike, own score first, fixed columns.
             // b38 (owner style C): the two-team form view, every sport — match-centre form (football) first, else the

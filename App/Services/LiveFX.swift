@@ -250,6 +250,21 @@ enum MatchAlerts {
         if p.quietHours {
             body["quiet"] = ["start": p.quietStart, "end": p.quietEnd, "tz": TimeZone.current.secondsFromGMT() / 60]
         }
+        // Build 44: free = the final-score alert of one team (the first followed, not muted). Instant alerts (goal,
+        // card, sub, VAR, line-ups), more teams, players and league-wide alerts are Pro. The user's own choices stay
+        // saved on the phone and come back the moment Pro is active.
+        if ProStore.shared.isPro {
+            body["pro"] = true
+        } else {
+            body["pro"] = false
+            body["teams"] = ProRules.freeTeamKey(p).map { [$0] } ?? [String]()
+            body["onlyTeams"] = true
+            body["events"] = Array(p.alertKinds).filter { ProRules.isFinalKind($0) }
+            body["players"] = [[String: String]]()
+            body["playerKinds"] = [String]()
+            body["lineups"] = false
+            body["mutedLeagues"] = p.followedLeagues
+        }
         _ = await RelayClient.shared.post("register/device", body)
         await AlertSubs.syncAll(token: token)
     }

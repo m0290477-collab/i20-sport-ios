@@ -93,6 +93,7 @@ struct NotifySheet: View {
             ScrollView {
                 VStack(spacing: 10.5) {
                     head
+                    if !ended { ProAlertsBanner(onOpen: { dismiss() }) }   // build 44
                     if ended {
                         Text(L.s("This game has ended. No more alerts for it."))
                             .font(.rounded(15, .semibold)).foregroundStyle(Theme.secondary).multilineTextAlignment(.center)
@@ -108,6 +109,7 @@ struct NotifySheet: View {
                                     Text(ev.subtitle).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary).lineLimit(1)
                                 }
                                 Spacer(minLength: 6)
+                                if !ProStore.shared.isPro && !ProRules.isFinalKind(ev.key) { ProMiniLock() }   // build 44
                                 Toggle("", isOn: Binding(get: { kinds.contains(ev.key) }, set: { v in
                                     if v { kinds.insert(ev.key) } else { kinds.remove(ev.key) }
                                     Haptics.select()
@@ -225,7 +227,7 @@ struct NotifySheet: View {
         if case .game(let g) = target, liveActivity, g.sport.isTeamSport, !LiveActivityManager.shared.isRunning(g.id),
            g.state == .live || (g.state == .pre && g.date.timeIntervalSinceNow < 60 * 60) {
             LiveActivityManager.userStartedOnce = true
-            await LiveActivityManager.shared.start(g, store: store)
+            await LiveActivityManager.shared.start(g, store: store, userTap: true)
         } else if liveActivity { LiveActivityManager.userStartedOnce = true }
         Haptics.select()
         dismiss()

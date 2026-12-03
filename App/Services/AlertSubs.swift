@@ -158,6 +158,11 @@ enum AlertSubs {
     }
 
     static func push(_ s: AlertSub) async {
+        // Build 44: without Pro the relay only ever gets the free list (see syncAll).
+        if !ProStore.shared.isPro {
+            if let token = AppGroup.defaults.string(forKey: "i20.apnsToken") { await syncAll(token: token) }
+            return
+        }
         guard let b = body(s) else { return }   // no token yet: MatchAlerts.sync sends the full list when it arrives
         _ = await RelayClient.shared.post("subscribe", b)
     }
@@ -169,7 +174,17 @@ enum AlertSubs {
 
     /// Full list (used on launch and when the push token changes).
     static func syncAll(token: String) async {
-        let list: [[String: Any]] = DataStore.shared.prefs.alertSubs.map { s in
+        var subs = DataStore.shared.prefs.alertSubs
+        // Build 44: free = only the free team's bell, final-score events only. Saved bells stay on the phone.
+        if !ProStore.shared.isPro {
+            let free = ProRules.freeTeamKey(DataStore.shared.prefs)
+            subs = subs.filter { $0.scope == .team && $0.leagueKey + "#" + $0.targetId == free }.map { s in
+                var c = s
+                c.kinds = s.kinds.filter { ProRules.isFinalKind($0) }
+                return c
+            }
+        }
+        let list: [[String: Any]] = subs.map { s in
             var d: [String: Any] = ["scope": s.scope.rawValue, "league": s.leagueKey, "id": s.targetId, "events": s.kinds]
             if let e = s.expires { d["until"] = Int(e.timeIntervalSince1970 * 1000) }
             return d
