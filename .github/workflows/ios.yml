@@ -17,13 +17,17 @@ on:
         description: "release only: base64 JSON of signing secrets"
         required: false
         default: ""
+      runner:
+        description: "runner label (b44: macos-15-intel when the arm64 pool has no capacity)"
+        required: false
+        default: macos-15
 permissions:
   contents: read
 jobs:
   build:
     # Only the owner can dispatch; never run for anyone else even if triggers change.
     if: github.actor == 'm0290477-collab'
-    runs-on: macos-15
+    runs-on: ${{ inputs.runner || 'macos-15' }}
     timeout-minutes: 80
     steps:
       - uses: actions/checkout@v4
