@@ -283,7 +283,7 @@ struct ESPNClipsCard: View {
         guard var top = scenes.flatMap(\.windows).first(where: \.isKeyWindow)?.rootViewController else { return }
         while let p = top.presentedViewController { top = p }
         AudioSessionForVideo.activate()
-        let vc = AVPlayerViewController()
+        let vc = RotatingPlayerController()   // b42: turns to landscape while open, back to portrait after
         vc.player = AVPlayer(url: url)
         vc.allowsPictureInPicturePlayback = false
         vc.entersFullScreenWhenPlaybackBegins = true

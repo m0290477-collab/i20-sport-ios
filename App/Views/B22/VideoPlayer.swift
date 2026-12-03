@@ -153,6 +153,7 @@ final class YTShared {
     private var idle: Task<Void, Never>?
     /// WebKit's delegate callbacks (a plain object, as in build 22), forwarded here on the main actor.
     private let delegate = YTDelegate()
+    private var fsObservation: NSKeyValueObservation?
 
     private func make() -> WKWebView {
         if let web { return web }
@@ -169,6 +170,11 @@ final class YTShared {
         w.scrollView.contentInsetAdjustmentBehavior = .never
         w.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         w.navigationDelegate = delegate; w.uiDelegate = delegate
+        // b42 (owner IMG_9211): the web player's full screen turns to landscape too, and back to portrait after.
+        fsObservation = w.observe(\.fullscreenState, options: [.new]) { wv, _ in
+            let on = wv.fullscreenState == .inFullscreen || wv.fullscreenState == .enteringFullscreen
+            Task { @MainActor in if OrientationGate.videoFullScreen != on { OrientationGate.update(fullScreen: on) } }
+        }
         web = w
         return w
     }

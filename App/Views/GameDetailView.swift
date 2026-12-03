@@ -872,6 +872,16 @@ struct GameDetailView: View {
         return (f * 20).rounded() / 20
     }
 
+    /// b42 (owner IMG_9211: the big header showed empty — no crests, score or names — with the page at rest): the
+    /// header / compact-bar fades are re-derived from the real scroll offset whenever the page appears, becomes the
+    /// current page, its header is re-measured, or a full-screen video closes, so a stale fade can never hide both.
+    private func resyncHeader() {
+        let y = scrollMem.y
+        let c = collapseValue(y), f = fadeValue(y)
+        if hs.collapse != c { hs.collapse = c }
+        if hs.headerFade != f { hs.headerFade = f }
+    }
+
     private func fadeValue(_ y: CGFloat) -> CGFloat {
         let end: CGFloat = collapseRange.lowerBound
         let start: CGFloat = end - 90
@@ -929,6 +939,10 @@ struct GameDetailView: View {
         .onScrollGeometryChange(for: CGFloat.self) { $0.contentInsets.top.rounded() } action: { _, v in
             if abs(v - contentInsetTop) >= 1 { contentInsetTop = v }
         }
+        .onAppear { resyncHeader() }
+        .onChange(of: isCurrent) { _, _ in resyncHeader() }
+        .onChange(of: headerH) { _, _ in resyncHeader() }
+        .onReceive(NotificationCenter.default.publisher(for: .i24VideoFullScreenEnded)) { _ in resyncHeader() }
         }
     }
 

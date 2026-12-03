@@ -171,7 +171,7 @@ struct InlineClipSlot: View {
     var body: some View {
         ZStack {
             if playback.currentId == clip.id, let p = playback.player {
-                VideoPlayer(player: p)
+                InlineSystemPlayer(player: p)   // b42: system controls incl. full screen (owner IMG_9211)
             } else {
                 Button {
                     Haptics.select()
@@ -236,7 +236,9 @@ struct GameClipsCard: View {
                             PendingGoalClipRow(goal: pair.0, team: game.competitors.first { $0.id == pair.0.teamId })
                         }
                     }
-                    ForEach(rest.prefix(12)) { c in clipButton(c) }
+                    // b42 (owner IMG_9211: an interview tagged "Goal video · 71'"): only clips matched to a real goal of
+                    // the game carry the goal tag; the rest are plain clips.
+                    ForEach(rest.prefix(12)) { c in clipButton(c, goalTag: goals.isEmpty) }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -244,12 +246,12 @@ struct GameClipsCard: View {
         }
     }
 
-    private func clipButton(_ c: GameClip) -> some View {
+    private func clipButton(_ c: GameClip, goalTag: Bool = true) -> some View {
         Button {
             Haptics.select()
             selected = c.id
             ClipPlayback.shared.play(c)
-        } label: { ClipRow(clip: c) }
+        } label: { ClipRow(clip: c, goalTag: goalTag) }
         .buttonStyle(PressableRowStyle())
     }
 
@@ -288,6 +290,7 @@ struct PendingGoalClipRow: View {
 
 struct ClipRow: View {
     let clip: GameClip
+    var goalTag: Bool = true
     var body: some View {
         HStack(spacing: 9) {
             CachedImage(urls: [clip.thumb].compactMap { $0 }, contentMode: .fill, maxPixel: VideoThumbs.px(86.5)) { Rectangle().fill(Color.white.opacity(0.06)) }
@@ -300,7 +303,7 @@ struct ClipRow: View {
                     }
                 }
             VStack(alignment: .leading, spacing: 2) {
-                if clip.kind == .goal, let m = clip.minute {
+                if goalTag, clip.kind == .goal, let m = clip.minute {
                     Text(L.s("Goal video") + " · \(m)'").font(.rounded(12, .bold)).foregroundStyle(DS.mint)
                 }
                 Text(clip.title).font(.rounded(14, .medium)).foregroundStyle(DS.pearl).lineLimit(2).multilineTextAlignment(.leading)
