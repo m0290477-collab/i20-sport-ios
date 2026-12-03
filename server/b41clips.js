@@ -175,7 +175,11 @@ function make({ log = () => {}, dataDir = null, tokens = null, apnsPush = null, 
     return null;
   }
   /// For /x/videos (builds <= 40): the game's clips as video items.
+  // b43 (owner 18:40, App Store 5.2.2/5.2.3): the scores feed's own video files are not an official embed. They are
+  // switched off behind B43_EV_CLIPS (default off — set B43_EV_CLIPS=on to bring them back); the code stays.
+  const evOn = () => process.env.B43_EV_CLIPS === 'on';
   async function gameClips(lg, home, away, kickoff, cc) {
+    if (!evOn()) return [];
     if (!okLeague(lg) || !home || !away) return [];
     const ev = await memo(`fe:${lg}:${fold(home)}:${fold(away)}:${String(kickoff).slice(0, 13)}`, 10 * 60000, () => findEvent(lg, home, away, kickoff));
     if (!ev || ev.state === 'pre') return [];
@@ -184,6 +188,7 @@ function make({ log = () => {}, dataDir = null, tokens = null, apnsPush = null, 
       dur: c.dur, mp4: c.mp4, hls: c.hls, kind: c.kind, goal: c.goal, event: ev.id }));
   }
   async function teamClips(lg, team, cc) {
+    if (!evOn()) return [];
     const sc = await memo(`ts:${lg}:${team}`, 10 * 60000, () => getJSON(`${SITE}${lg}/teams/${encodeURIComponent(team)}/schedule`));
     const evs = (sc.events || []).filter((e) => ['in', 'post'].includes(stateOf(e))).sort((a, b) => Date.parse(b.date) - Date.parse(a.date)).slice(0, 3);
     const out = [];
@@ -330,6 +335,7 @@ setTimeout(function(){if(!ready)post('error:load')},15000);
   const pub = (c) => { const { geo, ...x } = c; return x; };
   const routes = {
     'GET /x/clips': async (req, res, url) => {
+      if (!evOn()) { json(res, 200, { event: url.searchParams.get('event') || undefined, team: url.searchParams.get('team') || undefined, state: null, clips: [], off: true }, 'public, max-age=60'); return; }
       // b42: "league=esp.1" (no sport) answered clips:[] state:null — a bare league key is a football league.
       let lg = q(url, 'league', 40); if (lg && !lg.includes('/') && /^[a-z0-9.\-]+$/.test(lg)) lg = 'soccer/' + lg;
       const ev = q(url, 'event', 14), team = q(url, 'team', 14), cc = ccOf(url);

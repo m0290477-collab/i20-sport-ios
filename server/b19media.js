@@ -212,7 +212,7 @@ function pageImage(html, base) {
   return null;
 }
 
-function make({ log = () => {}, broadcast = () => {}, dataDir = null, onThumb = () => {} } = {}) {
+function make({ log = () => {}, broadcast = () => {}, dataDir = null, onThumb = () => {}, clips = null } = {}) {
   const cache = new Map(); const inflight = new Map();
   let isUnpRef = () => false;   // set once the unplayable list exists (Build 25d)
   /// Cached with in-flight sharing; a failure is remembered for `negTtl` (no hammering a 403) and an old value is served instead.
@@ -771,7 +771,9 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null, onThumb = 
     const women = WOMEN_LG.test(league) || WOMEN_TXT.test(lname || '');
     for (const v of [...feeds.flat(), ...res]) {
       if (seen.has(v.videoId)) continue;
-      const bc = (v.verified && BROADCAST.test(String(v.channel || '').trim())) || SA.isBroadcastCh(v.channelId);
+      // b43 (owner 18:40): only official league / club / competition channels. Broadcaster uploads stay behind
+      // B43_BROADCAST (default off).
+      const bc = process.env.B43_BROADCAST === 'on' && ((v.verified && BROADCAST.test(String(v.channel || '').trim())) || SA.isBroadcastCh(v.channelId));
       if (!(official.has(v.channelId) || clubIds.has(v.channelId) || v.club || bc)) continue;
       // Build 25: a women's league only gets women's videos, a men's league never gets them (same club names).
       const wTxt = WOMEN_TXT.test(v.title + ' ' + (v.channel || ''));
@@ -905,7 +907,7 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null, onThumb = 
   /// Build 25: a team's last finished games (ESPN team schedule, every competition it plays in this league's sport).
   const recentGames = (league, teamId) => cached('rg:' + league + ':' + teamId, 30 * 60000, async () => {
     if (!/^\d{1,8}$/.test(String(teamId || ''))) return [];
-    const r = await fetch(`https://site.api.espn.com/apis/site/v2/sports/${league}/teams/${teamId}/schedule`, { signal: AbortSignal.timeout(6000), headers: { 'user-agent': 'Mozilla/5.0 i24-relay' } });
+    const r = await fetch(`https://site.web.api.espn.com/apis/site/v2/sports/${league}/teams/${teamId}/schedule`, { signal: AbortSignal.timeout(6000), headers: { 'user-agent': 'Mozilla/5.0 i24-relay' } });
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const j = await r.json();
     return (j.events || []).filter((e) => e.competitions?.[0]?.status?.type?.state === 'post' && Date.now() - Date.parse(e.date) < 21 * 864e5)
@@ -976,7 +978,7 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null, onThumb = 
     if (!ESPN_NEWS.test(league || '')) return Promise.resolve([]);
     const c = espnMem.get(league); if (c && Date.now() - c.at < 90000) return c.p;
     const p = (async () => {
-      const r = await fetch(`https://site.api.espn.com/apis/site/v2/sports/${league}/news?limit=40`, { signal: AbortSignal.timeout(6000), headers: { 'user-agent': 'Mozilla/5.0 i24-relay' } });
+      const r = await fetch(`https://site.web.api.espn.com/apis/site/v2/sports/${league}/news?limit=40`, { signal: AbortSignal.timeout(6000), headers: { 'user-agent': 'Mozilla/5.0 i24-relay' } });
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const j = await r.json();
       return (j.articles || []).filter((a) => a.type !== 'Media' && a.headline && a.links?.web?.href)
@@ -1124,6 +1126,7 @@ function make({ log = () => {}, broadcast = () => {}, dataDir = null, onThumb = 
 <meta name="referrer" content="strict-origin-when-cross-origin"><style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#p{position:absolute;inset:0;width:100%;height:100%}</style></head>
 <body><div id="p"></div><script>
 function post(m){try{window.webkit.messageHandlers.i20.postMessage(m)}catch(e){}}
+(function(){var f=null;try{Object.defineProperty(window,'__i24load',{configurable:false,get:function(){return function(id){if(/^ev\\d+$/.test(id)){location.replace(location.pathname+'?v='+encodeURIComponent(id))}else if(f){f(id)}}},set:function(x){f=x}})}catch(e){}})();
 var tag=document.createElement('script');tag.src='https://www.youtube.com/iframe_api';document.head.appendChild(tag);
 function onYouTubeIframeAPIReady(){new YT.Player('p',{host:'https://www.youtube-nocookie.com',videoId:'${id}',
 playerVars:{playsinline:1,rel:0,modestbranding:1,origin:location.origin},
@@ -1206,9 +1209,20 @@ setTimeout(function(){if(!window.YT||!YT.Player)post('error:load')},8000);
         const lname = q(url, 'lname', 60), teamId = q(url, 'teamId', 10);
         // b25c: a game's cold lookup waits at most ~7.5 s too (it keeps running and is cached for the next poll)
         const pend = () => Object.assign([], { pending: true });
-        const v = home && away ? await Promise.race([videosCached(lg, home, away, q(url, 'kickoff', 30), '', lname).catch(() => []), new Promise((r) => setTimeout(() => r(pend()), 7500))])
+        // Build 41 (owner: the game's own clips were never shown): the game summary's clips (full highlight + goal
+        // clips, played by the system player through /embed?v=ev…) lead the list, the YouTube uploads follow.
+        const cc = String(url.searchParams.get('cc') || '').toUpperCase().slice(0, 2) || null;
+        const evP = clips && home && away ? within(clips.gameClips(lg, q(url, 'home'), q(url, 'away'), q(url, 'kickoff', 30), cc), 4500)
+          : clips && team && /^\d{1,10}$/.test(teamId) ? within(clips.teamClips(lg, teamId, cc).then((l) => l.map((c) => ({ videoId: c.id, title: c.title, published: c.published, channel: q(url, 'team'), thumb: c.thumb, embeddable: true, dur: c.dur, mp4: c.mp4, hls: c.hls, kind: c.kind, goal: c.goal, event: c.event }))), 4500)
+          : Promise.resolve([]);
+        let v = home && away ? await Promise.race([videosCached(lg, home, away, q(url, 'kickoff', 30), '', lname).catch(() => []), new Promise((r) => setTimeout(() => r(pend()), 7500))])
           : team ? await teamVideos(lg, team, teamId, lname)
           : (await cached('vl:' + lg, 60000, () => latestVideos(lg, 20), 30000, gen.yt)).map(({ videoId, title, published, channel, thumb, embeddable }) => ({ videoId, title, published, channel, thumb, embeddable: embeddable ?? null }));
+        const ev = await evP.catch(() => []);
+        if (Array.isArray(ev) && ev.length) {
+          const yt = decorate(Array.isArray(v) ? v : [], true);
+          return json(res, 200, { videos: [...ev, ...yt] }, 'public, max-age=5');
+        }
         const pending = !!(v && v.pending && !v.length);
         json(res, 200, pending ? { videos: [], pending: true } : { videos: decorate(v, !!((home && away) || team)) }, pending ? 'no-store' : 'public, max-age=15');
       } catch (e) { log('b20m videos', e.message); json(res, 200, { videos: [] }, 'no-store'); }
@@ -1315,6 +1329,13 @@ setTimeout(function(){if(!window.YT||!YT.Player)post('error:load')},8000);
     },
     'GET /embed': (req, res, url) => {
       const id = String(url.searchParams.get('v') || ''); if (!/^[\w-]{6,20}$/.test(id)) { res.writeHead(400); return res.end('bad'); }
+      // Build 41: a game clip (ev<id>) plays in the system's HTML5 player on our own page (same messages as YouTube's).
+      if (/^ev\d{4,14}$/.test(id) && clips && process.env.B43_EV_CLIPS === 'on') {   // b43: off by default
+        return clips.clipFile(id).then((k) => {
+          if (!k) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('gone'); }
+          res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=3600' }); res.end(clips.embedPage(k));
+        }).catch(() => { res.writeHead(502); res.end(); });
+      }
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=86400' }); res.end(EMBED(id));
     },
   };

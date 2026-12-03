@@ -203,6 +203,12 @@ struct InlineClipSlot: View {
     }
 }
 
+/// b43 item 7 (owner 18:40): the scores feed's own video files are not an official embed (App Store 5.2.2/5.2.3), so
+/// they are switched off; videos come only from official channels in the embedded player. Flip to bring them back.
+enum ClipsPolicy {
+    static let feedVideos = false
+}
+
 /// The game page's clips card (every sport): hero slot + the other clips; nothing at all while there are none.
 struct GameClipsCard: View {
     let game: Game
@@ -219,10 +225,12 @@ struct GameClipsCard: View {
     @State private var ytCurrent: String?
 
     var body: some View {
-        let list = store.forGame(game, fallback: fallback)
+        // b43 item 7 (owner 18:40, App Store 5.2.2/5.2.3): only official league / club / competition uploads, played in
+        // the official embedded player. The scores feed's own video files are off (ClipsPolicy); code kept.
+        let list = ClipsPolicy.feedVideos ? store.forGame(game, fallback: fallback) : []
         // Recap uploads that play here (curated: one copy per clip, naming one of the two teams; refused embeds out).
         let ytAll = VideoListCard.playable(GameHighlightsCard.list(game, media), media)
-        if !list.isEmpty || !ytAll.isEmpty {
+        if !list.isEmpty || !ytAll.isEmpty || (game.state == .post && Self.stillExpected(game)) {
             // b43 (owner IMG_9215 / IMG_9216): after full time only a real match highlight leads — the game's own full
             // highlight (system player, its length known) first, else the official recap upload. A pundit / interview
             // clip never does. With none yet, the slot shows the greyed "Video soon" state (for a day after the game).
@@ -249,7 +257,7 @@ struct GameClipsCard: View {
                     PendingHighlightSlot(game: game)
                 }
                 let matched: [(GoalEvent, GameClip?)] = goals.map { g in
-                    (g, store.goalClip(game, minute: Int(g.clock.prefix { $0.isNumber }), scorer: g.scorer, fallback: fallback))
+                    (g, ClipsPolicy.feedVideos ? store.goalClip(game, minute: Int(g.clock.prefix { $0.isNumber }), scorer: g.scorer, fallback: fallback) : nil)
                 }.filter { $0.1 != nil || game.isLive || Self.stillExpected(game) }
                 let used = Set(matched.compactMap { $0.1?.id })
                 let rest = list.filter { $0.id != current?.id && !used.contains($0.id) }
@@ -434,7 +442,7 @@ struct GoalClipButton: View {
     var fallback: [VideoClip]? = nil
     @State private var store = ClipStore.shared
     var body: some View {
-        if let c = store.goalClip(game, minute: minute, scorer: scorer, fallback: fallback) {
+        if ClipsPolicy.feedVideos, let c = store.goalClip(game, minute: minute, scorer: scorer, fallback: fallback) {
             Button {
                 Haptics.select()
                 DrawerCenter.shared.present(height: 0.46, onClose: { ClipPlayback.shared.stop(c.id) }) { ClipDrawer(clip: c) }
