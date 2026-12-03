@@ -266,22 +266,41 @@ struct BadgePitch: View {
         // b43 (owner IMG_9212): rows sit on fixed slots spaced from the slot height (LineupKit.slot), the source's y
         // only decides which line a player is on; the pitch grows with the lines.
         let li = LineupKit.lineIndex(side.starters)
-        LineupPitchSurface(height: LineupKit.pitchHeight(lines: max(lines, li.count)), teamRow: teamRow) {
+        let height: CGFloat = LineupKit.pitchHeight(lines: max(lines, li.count))
+        LineupPitchSurface(height: height, teamRow: teamRow) {
             GeometryReader { geo in
-                let nameW = LineupKit.nameWidth(total: geo.size.width, widest: widest)
-                let usable = geo.size.height - 2 * LineupKit.edge
-                let xs = Self.xPositions(side.starters, li.index, minGap: Double((nameW + 4) / max(geo.size.width, 1)))
+                let nameW: CGFloat = LineupKit.nameWidth(total: geo.size.width, widest: widest)
+                let spots: [String: CGPoint] = Self.spots(side.starters, li, size: geo.size, nameW: nameW)
                 ForEach(side.starters) { p in
-                    let i = li.index[p.id]
-                    let y: CGFloat = {
-                        guard let i, li.count > 1 else { return i == nil ? (1 - CGFloat(p.y ?? 0.5)) * usable + LineupKit.edge : geo.size.height / 2 }
-                        return LineupKit.edge + usable * CGFloat(li.count - 1 - i) / CGFloat(li.count - 1)
-                    }()
                     PlayerLink(ref: playerRef(p)) { face(p, nameW: nameW) }
-                        .position(x: min(max((xs[p.id] ?? p.x ?? 0.5) * geo.size.width, nameW / 2 + 2), geo.size.width - nameW / 2 - 2), y: y)
+                        .position(spots[p.id] ?? CGPoint(x: geo.size.width / 2, y: geo.size.height / 2))
                 }
             }
         }
+    }
+
+    /// b43: every starter's centre on the pitch — line by line from the slot spacing, x spread so names never touch.
+    static func spots(_ players: [MCPlayer], _ li: (index: [String: Int], count: Int), size: CGSize, nameW: CGFloat) -> [String: CGPoint] {
+        let usable: CGFloat = size.height - 2 * LineupKit.edge
+        let minGap = Double((nameW + 4) / max(size.width, 1))
+        let xs = xPositions(players, li.index, minGap: minGap)
+        var out: [String: CGPoint] = [:]
+        for p in players {
+            let y: CGFloat
+            if let i = li.index[p.id] {
+                if li.count > 1 {
+                    y = LineupKit.edge + usable * CGFloat(li.count - 1 - i) / CGFloat(li.count - 1)
+                } else {
+                    y = size.height / 2
+                }
+            } else {
+                y = (1 - CGFloat(p.y ?? 0.5)) * usable + LineupKit.edge
+            }
+            let rawX: CGFloat = CGFloat(xs[p.id] ?? p.x ?? 0.5) * size.width
+            let x: CGFloat = min(max(rawX, nameW / 2 + 2), size.width - nameW / 2 - 2)
+            out[p.id] = CGPoint(x: x, y: y)
+        }
+        return out
     }
 
     /// Build 19 (owner): event badges on the face, our own dark style. Goal ball bottom-right (count), assist boot

@@ -215,23 +215,32 @@ struct GameClipsCard: View {
     var body: some View {
         let list = store.forGame(game, fallback: fallback)
         if let hero = Self.hero(list, game: game) {
-            let current = list.first { $0.id == selected } ?? hero
+            // b43 (owner IMG_9215: a pundit clip sat in the "Full highlights" slot): after full time only a real match
+            // highlight / recap may lead. Without one, the slot shows the greyed "Video soon" state (for a day after the
+            // game; later the card simply lists its clips), and every clip is a plain row under More clips.
+            let fullMissing = !game.isLive && hero.kind != .full
+            let pendingHero = fullMissing && Self.stillExpected(game)
+            let current: GameClip? = list.first { $0.id == selected } ?? (fullMissing ? nil : hero)
             VStack(alignment: .leading, spacing: 10.5) {
                 V2CardHeader(symbol: "play.rectangle.fill", tint: DS.coral,
-                             title: game.isLive ? L.s("Latest clip") : (hero.kind == .full ? L.s("Full highlights") : L.s("Highlights")))
-                InlineClipSlot(clip: current).id(current.id)
-                Text(current.title).font(.rounded(14.5, .semibold)).foregroundStyle(DS.pearl).lineLimit(2)
+                             title: game.isLive ? L.s("Latest clip") : (hero.kind == .full || pendingHero ? L.s("Full highlights") : L.s("Highlights")))
+                if let current {
+                    InlineClipSlot(clip: current).id(current.id)
+                    Text(current.title).font(.rounded(14.5, .semibold)).foregroundStyle(DS.pearl).lineLimit(2)
+                } else if pendingHero {
+                    PendingHighlightSlot(game: game)
+                }
                 let matched: [(GoalEvent, GameClip?)] = goals.map { g in
                     (g, store.goalClip(game, minute: Int(g.clock.prefix { $0.isNumber }), scorer: g.scorer, fallback: fallback))
-                }
+                }.filter { $0.1 != nil || game.isLive || Self.stillExpected(game) }
                 let used = Set(matched.compactMap { $0.1?.id })
-                let rest = list.filter { $0.id != current.id && !used.contains($0.id) }
+                let rest = list.filter { $0.id != current?.id && !used.contains($0.id) }
                 if !rest.isEmpty || !matched.isEmpty {
                     Text(L.s("More clips")).font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary).padding(.top, 2)
                     // Every goal in match order first.
                     ForEach(Array(matched.enumerated()), id: \.offset) { _, pair in
                         if let c = pair.1 {
-                            if c.id != current.id { clipButton(c) }
+                            if c.id != current?.id { clipButton(c) }
                         } else {
                             PendingGoalClipRow(goal: pair.0, team: game.competitors.first { $0.id == pair.0.teamId })
                         }
@@ -255,6 +264,11 @@ struct GameClipsCard: View {
         .buttonStyle(PressableRowStyle())
     }
 
+    /// b43: clips still worth waiting for — a game that ended less than a day ago (kick-off + 26 h).
+    static func stillExpected(_ game: Game) -> Bool {
+        game.state != .pre && Date().timeIntervalSince(game.date) < 26 * 3600
+    }
+
     /// After full time the full highlight leads; during play the newest clip; else the first.
     static func hero(_ list: [GameClip], game: Game) -> GameClip? {
         guard !list.isEmpty else { return nil }
@@ -264,14 +278,14 @@ struct GameClipsCard: View {
 }
 
 /// b42: a goal whose clip the source hasn't posted yet — greyed, "Video soon"; it turns into a playable row on its own.
+/// b43 (owner IMG_9215: the empty grey boxes looked broken): the thumbnail is the scorer's photo (else the team crest)
+/// on the team colour, dimmed, with a small clock badge — the same size as a real clip thumbnail.
 struct PendingGoalClipRow: View {
     let goal: GoalEvent
     let team: Competitor?
     var body: some View {
         HStack(spacing: 9) {
-            RoundedRectangle(cornerRadius: 7.5, style: .continuous).fill(Color.white.opacity(0.05))
-                .frame(width: 86.5, height: 48.5)
-                .overlay(I20Icon("clock", size: 13, weight: .bold).foregroundStyle(DS.slate))
+            PendingThumb(name: goal.scorer, photo: goal.photoURL, team: team, width: 86.5, height: 48.5, radius: 7.5, badge: 15)
             VStack(alignment: .leading, spacing: 2) {
                 Text(L.s("Goal video") + " · " + goal.clock).font(.rounded(12, .bold)).foregroundStyle(DS.slate)
                 HStack(spacing: 5) {
@@ -283,7 +297,72 @@ struct PendingGoalClipRow: View {
             Spacer(minLength: 0)
         }
         .frame(minHeight: 52)
-        .opacity(0.75)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// b43: the thumbnail of a clip that is not posted yet — team colour, the player's face (or the crest), dimmed, clock badge.
+struct PendingThumb: View {
+    let name: String?
+    let photo: URL?
+    let team: Competitor?
+    let width: CGFloat
+    let height: CGFloat
+    var radius: CGFloat = 7.5
+    var badge: CGFloat = 15
+    var body: some View {
+        let tint = Color(hex: team?.colorHex ?? "2A3036")
+        ZStack {
+            LinearGradient(colors: [tint.opacity(0.55), tint.opacity(0.2)], startPoint: .topLeading, endPoint: .bottomTrailing)
+            if let name, !name.isEmpty {
+                PlayerFaceAsync(name: name, number: "", color: tint, size: height * 0.82, espn: photo)
+            } else if let team {
+                TeamLogo(url: team.logoURL, size: height * 0.6, fallbackText: team.abbreviation)
+            }
+        }
+        .frame(width: width, height: height)
+        .saturation(0.35)
+        .opacity(0.7)
+        .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+        .overlay(alignment: .bottomTrailing) {
+            I20Icon("clock.fill", size: badge * 0.62, weight: .bold).foregroundStyle(DS.pearl)
+                .frame(width: badge + 4, height: badge + 4)
+                .background(Circle().fill(Color.black.opacity(0.7)))
+                .padding(4)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// b43: the Full highlights slot before the match highlight is posted — both crests on the game's colours, dimmed,
+/// clock badge and "Video soon"; it turns into the player by itself when the clip lands.
+struct PendingHighlightSlot: View {
+    let game: Game
+    var body: some View {
+        let l = game.leftSide, r = game.rightSide
+        ZStack {
+            LinearGradient(colors: [Color(hex: l?.colorHex ?? "2A3036").opacity(0.5), Color(hex: r?.colorHex ?? "2A3036").opacity(0.5)],
+                           startPoint: .leading, endPoint: .trailing)
+            HStack(spacing: 26) {
+                TeamLogo(url: l?.logoURL, size: 54, fallbackText: l?.abbreviation ?? "")
+                TeamLogo(url: r?.logoURL, size: 54, fallbackText: r?.abbreviation ?? "")
+            }
+            .environment(\.layoutDirection, .leftToRight)
+            .saturation(0.4).opacity(0.75)
+        }
+        .aspectRatio(16 / 9, contentMode: .fit)
+        .frame(maxWidth: .infinity)
+        .clipShape(RoundedRectangle(cornerRadius: 12.5, style: .continuous))
+        .overlay(alignment: .bottomLeading) {
+            HStack(spacing: 6) {
+                I20Icon("clock.fill", size: 12, weight: .bold)
+                Text(L.s("Video soon")).font(.rounded(13, .bold))
+            }
+            .foregroundStyle(DS.pearl)
+            .padding(.horizontal, 9).padding(.vertical, 5)
+            .background(Capsule().fill(Color.black.opacity(0.65)))
+            .padding(9)
+        }
         .accessibilityElement(children: .combine)
     }
 }
