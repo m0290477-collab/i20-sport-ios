@@ -28,6 +28,8 @@ struct PlayerProfile {
     var height: String?; var weight: String?; var hand: String?; var experience: String?; var draft: String?; var debut: String?
     var headshot: URL?; var teamColor: String?; var status: String?; var injury: String?; var injuryReturn: String?
     var seasons: StatTable?; var gamelog: StatTable?; var splits: StatTable?; var awards: [(String, String)] = []
+    /// b43: each award's seasons (same order as `awards`), for the shared Trophy cabinet.
+    var awardSeasons: [[String]] = []
 }
 
 enum PlayerService {
@@ -105,6 +107,7 @@ enum PlayerService {
             p.seasons = StatTable(labels: s["labels"].array.compactMap(\.string),
                                   rows: s["splits"].array.map { ($0["displayName"].string ?? "", $0["stats"].array.compactMap(\.string)) })
             p.awards = ov["awards"].array.map { ($0["name"].string ?? "", $0["displayCount"].string ?? "") }
+            p.awardSeasons = ov["awards"].array.map { $0["seasons"].array.compactMap { $0.string ?? $0.int.map(String.init) } }
         }
         if let gl = await glJ {
             let labels = gl["labels"].array.compactMap(\.string)

@@ -263,14 +263,22 @@ struct BadgePitch: View {
 
     var body: some View {
         let widest = LineupKit.shape(side.starters).widest
-        LineupPitchSurface(height: LineupKit.pitchHeight(lines: lines), teamRow: teamRow) {
+        // b43 (owner IMG_9212): rows sit on fixed slots spaced from the slot height (LineupKit.slot), the source's y
+        // only decides which line a player is on; the pitch grows with the lines.
+        let li = LineupKit.lineIndex(side.starters)
+        LineupPitchSurface(height: LineupKit.pitchHeight(lines: max(lines, li.count)), teamRow: teamRow) {
             GeometryReader { geo in
                 let nameW = LineupKit.nameWidth(total: geo.size.width, widest: widest)
                 let usable = geo.size.height - 2 * LineupKit.edge
+                let xs = Self.xPositions(side.starters, li.index, minGap: Double((nameW + 4) / max(geo.size.width, 1)))
                 ForEach(side.starters) { p in
+                    let i = li.index[p.id]
+                    let y: CGFloat = {
+                        guard let i, li.count > 1 else { return i == nil ? (1 - CGFloat(p.y ?? 0.5)) * usable + LineupKit.edge : geo.size.height / 2 }
+                        return LineupKit.edge + usable * CGFloat(li.count - 1 - i) / CGFloat(li.count - 1)
+                    }()
                     PlayerLink(ref: playerRef(p)) { face(p, nameW: nameW) }
-                        .position(x: min(max((p.x ?? 0.5) * geo.size.width, nameW / 2 + 2), geo.size.width - nameW / 2 - 2),
-                                  y: (1 - (p.y ?? 0.5)) * usable + LineupKit.edge)
+                        .position(x: min(max((xs[p.id] ?? p.x ?? 0.5) * geo.size.width, nameW / 2 + 2), geo.size.width - nameW / 2 - 2), y: y)
                 }
             }
         }
@@ -290,7 +298,7 @@ struct BadgePitch: View {
         // Build 42 (owner IMG_9190): fixed slots that never overlap — rating top-right, card top-left, goals / assists
         // / own goals in one row under the face, the sub-off minute beside the name (LineupFace42.swift).
         return VStack(spacing: 1.5) {
-            Color.clear.frame(height: 4.5)
+            Color.clear.frame(height: 5.5)
             PlayerFaceAsync(name: p.name, number: p.number, color: color, size: LineupKit.face, photoId: p.id)
                 .lineupCornerChip { badge(p) }
                 .lineupCard(card)
@@ -310,8 +318,20 @@ struct BadgePitch: View {
                     .font(.system(size: 12, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.65).allowsTightening(true)
                 if let m = p.subOut { SubOffTag(minute: "\(m)") }
             }
-            .frame(width: nameW)
+            .frame(width: nameW, height: 15)
         }
+        .frame(height: LineupKit.slot, alignment: .top)   // b43: every slot is the same height
+    }
+
+    /// b43: each line's x positions, spread evenly when two names would touch.
+    static func xPositions(_ players: [MCPlayer], _ index: [String: Int], minGap: Double) -> [String: Double] {
+        var out: [String: Double] = [:]
+        let byLine = Dictionary(grouping: players.filter { index[$0.id] != nil }, by: { index[$0.id]! })
+        for (_, line) in byLine {
+            let xs = LineupKit.spread(line.map { $0.x ?? 0.5 }, minGap: minGap)
+            for (p, x) in zip(line, xs) { out[p.id] = x }
+        }
+        return out
     }
 
     @ViewBuilder private func badge(_ p: MCPlayer) -> some View {

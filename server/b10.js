@@ -71,8 +71,26 @@ function make({ fetchJSON, UA, FM, cached, send, readBody, clean, allow, store, 
     const recent = (Array.isArray(d.recentMatches) ? d.recentMatches : []).slice(0, 10).map((m) => ({ id: String(m.id), date: iso(m.matchDate?.utcTime), opponent: m.opponentTeamName, opponentId: String(m.opponentTeamId || ''),
       opponentCrest: crest(m.opponentTeamId), home: !!m.isHomeTeam, gf: m.isHomeTeam ? m.homeScore : m.awayScore, ga: m.isHomeTeam ? m.awayScore : m.homeScore, league: m.leagueName,
       rating: num(m.ratingProps?.rating), goals: m.goals || 0, assists: m.assists || 0, minutes: m.minutesPlayed ?? null, yellow: m.yellowCards || 0, red: m.redCards || 0, motm: !!m.playerOfTheMatch, bench: !!m.onBench }));
-    const trophies = [];
-    for (const t of [...(d.trophies?.playerTrophies || []), ...(d.trophies?.coachTrophies || [])]) for (const tr of (t.tournaments || [])) if ((tr.seasonsWon || []).length) trophies.push({ name: tr.leagueName, team: t.teamName, teamId: String(t.teamId || ''), won: tr.seasonsWon.length, seasons: tr.seasonsWon });
+    // b43 (owner IMG_9214): one row per competition across every club / national-team stint (Ronaldo's 2008
+    // Champions League with Manchester United joins his four with Real Madrid → ×5). `team` = the first stint the source lists,
+    // `teams` = every club it was won with; `seasons` newest first, de-duplicated; coach titles stay separate.
+    const byComp = new Map();
+    const addT = (t, tr, coach) => {
+      const won = (tr.seasonsWon || []).map(String); if (!won.length) return;
+      const k = (coach ? 'c|' : 'p|') + String(tr.leagueId || tr.leagueName || '').toLowerCase() + '|' + String(tr.leagueName || '').toLowerCase();
+      let x = byComp.get(k);
+      if (!x) { x = { name: tr.leagueName, team: t.teamName, teamId: String(t.teamId || ''), teams: [], seasons: [], coach: coach || undefined, leagueId: tr.leagueId ? String(tr.leagueId) : undefined }; byComp.set(k, x); }
+      if (t.teamName && !x.teams.some((y) => y.name === t.teamName)) x.teams.push({ name: t.teamName, id: String(t.teamId || '') });
+      for (const s of won) if (!x.seasons.includes(s)) x.seasons.push(s);
+    };
+    for (const t of (d.trophies?.playerTrophies || [])) for (const tr of (t.tournaments || [])) addT(t, tr, false);
+    for (const t of (d.trophies?.coachTrophies || [])) for (const tr of (t.tournaments || [])) addT(t, tr, true);
+    const endY = (s) => { const m = String(s).match(/(18|19|20)\d{2}/g); return m ? +m[m.length - 1] : 0; };
+    const trophies = [...byComp.values()].map((x) => {
+      x.seasons.sort((a, b) => endY(b) - endY(a) || String(b).localeCompare(String(a)));
+      x.won = x.seasons.length;
+      return x;
+    });
     trophies.sort((a, b) => b.won - a.won);
     const values = (d.marketValues?.values || []).map((v) => ({ date: day(v.date), value: v.value, team: v.teamName })).filter((v) => v.date && v.value);
     const traits = d.traits ? { title: d.traits.title, items: (d.traits.items || []).map((x) => ({ key: x.key, title: x.title, pct: Math.round((x.value || 0) * 100) })) } : null;
@@ -87,7 +105,7 @@ function make({ fetchJSON, UA, FM, cached, send, readBody, clean, allow, store, 
       position: pos.primaryPosition ? { label: pos.primaryPosition.label, key: pos.primaryPosition.key, short: (pos.positions || []).find((p) => p.isMainPosition)?.strPosShort?.label || null } : null,
       keeper, shirt: num(infoVal(d, 'shirt')), height: infoVal(d, 'height_sentencecase'), foot: infoVal(d, 'preferred_foot'), country: infoCountry(d),
       injury: inj ? { text: inj.name || inj.injuryName || null, back: day(inj.expectedReturn) } : null,
-      top, season: items, traits, recent, trophies: trophies.slice(0, 16), career: careerOf(d, 'senior'), national: nat, values,
+      top, season: items, traits, recent, trophies: trophies.slice(0, 60), career: careerOf(d, 'senior'), national: nat, values,
       shotsFaced: keeper ? shots : [], next: d.nextMatch ? { id: String(d.nextMatch.matchId), home: d.nextMatch.homeName, away: d.nextMatch.awayName, date: iso(d.nextMatch.matchDate), league: d.nextMatch.leagueName } : null,
     };
   }

@@ -238,7 +238,7 @@ struct AwardEntry: View {
                     .font(.system(size: TypeScale.snap(11.5), weight: .semibold)).tracking(L.isArabic ? 0 : 1.1)
                     .foregroundStyle(AwardsLook.gold).lineLimit(1).minimumScaleFactor(0.8)
                 Spacer(minLength: 4)
-                if let s = group.wins.first?.season { Text(s).font(.num(12, .medium)).foregroundStyle(DS.slate) }
+                if let s = LeagueSeason.display(group.wins.first?.season) { Text(s).font(.num(12, .medium)).foregroundStyle(DS.slate) }
             }
             ForEach(group.wins, id: \.id) { AwardWinnerRow(win: $0) }
         }

@@ -96,7 +96,7 @@ struct PitchView: View {
     var body: some View {
         let ls = rowsByLine
         let widest = ls.map(\.count).max() ?? 4
-        LineupPitchSurface(height: LineupKit.pitchHeight(lines: self.lines), teamRow: teamRow) {
+        LineupPitchSurface(height: LineupKit.pitchHeight(lines: max(self.lines, ls.count)), teamRow: teamRow) {
             GeometryReader { geo in
                 let nameW = LineupKit.nameWidth(total: geo.size.width, widest: widest)
                 let usable = geo.size.height - 2 * LineupKit.edge
@@ -138,8 +138,10 @@ struct PlayerOnPitch: View {
                     .font(.system(size: 12, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.65).allowsTightening(true)
                 if player.subbedOut { SubOffTag(minute: player.subMinute ?? "") }
             }
-            .frame(width: nameWidth)
+            .frame(width: nameWidth, height: 15)
         }
+        .padding(.top, 5.5)
+        .frame(height: LineupKit.slot, alignment: .top)   // b43: the same fixed slot as the match-centre pitch
         .task(id: player.id) { urls = await PlayerPhotos.shared.urls(name: player.name, espn: player.headshotURL) }
     }
 }

@@ -11,25 +11,58 @@ enum LineupKit {
     /// The game page's horizontal content inset (GameDetailView `content.padding(.horizontal, 10.5)`); the pitch
     /// block uses the negative of it to reach the sheet's edges.
     static let bleed: CGFloat = 10.5
-    /// Vertical distance between two formation lines.
-    static let lineGap: CGFloat = 92   // b42: + the event row under each face
-    /// Room above the top line / below the bottom line (chip above the face, name below it).
-    static let edge: CGFloat = 50
+    /// b43 (owner IMG_9212: names ran into the next line's rating badges and faces): the fixed height every player
+    /// slot reserves on the pitch — chip overhang above the face, the face, the goals / assists row, the name line.
+    /// Rows are spaced from this, never from the source's raw y, so two lines can never touch.
+    static var slot: CGFloat { 7 + face + 3 + LineupFaceKit.eventRow + 17 }
+    /// Vertical distance between two formation lines (slot + air).
+    static var lineGap: CGFloat { slot + 14 }
+    /// Room above the top line / below the bottom line (half a slot + a margin).
+    static var edge: CGFloat { slot / 2 + 10 }
     /// Height of the team row band on top of the pitch.
     static let teamRow: CGFloat = 46
 
-    /// Pitch height for a formation with `lines` lines (keeper included). Never under 470 pt.
+    /// Pitch height for a formation with `lines` lines (keeper included): grows with the lines. Never under 500 pt.
     static func pitchHeight(lines: Int) -> CGFloat {
-        max(500, CGFloat(max(lines, 1) - 1) * lineGap + 2 * edge + 40)
+        max(500, CGFloat(max(lines, 1) - 1) * lineGap + 2 * edge + 24)
     }
 
-    /// Lines and the widest line of a match-centre XI, from its normalised y (players of one line share a y).
+    /// b43: formation lines from the source's normalised y — players within 0.06 of each other share a line.
+    /// Returns each player's line index (0 = the keeper's end) and the number of lines.
+    static func lineIndex(_ players: [MCPlayer]) -> (index: [String: Int], count: Int) {
+        let sorted = players.filter { $0.y != nil }.sorted { ($0.y ?? 0) < ($1.y ?? 0) }
+        var idx: [String: Int] = [:]
+        var line = -1
+        var last: Double = -1
+        for p in sorted {
+            let y = p.y ?? 0
+            if line < 0 || y - last > 0.06 { line += 1 }
+            last = y
+            idx[p.id] = line
+        }
+        return (idx, line + 1)
+    }
+
+    /// Lines and the widest line of a match-centre XI (the same cut the pitch draws).
     static func shape(_ players: [MCPlayer]) -> (lines: Int, widest: Int) {
-        let ys = players.compactMap(\.y)
-        guard !ys.isEmpty else { return (5, 4) }
-        var buckets: [Int: Int] = [:]
-        for y in ys { buckets[Int((y * 25).rounded()), default: 0] += 1 }
-        return (buckets.count, buckets.values.max() ?? 4)
+        let li = lineIndex(players)
+        guard li.count > 0 else { return (5, 4) }
+        var counts: [Int: Int] = [:]
+        for (_, i) in li.index { counts[i, default: 0] += 1 }
+        return (li.count, counts.values.max() ?? 4)
+    }
+
+    /// b43: x positions (0…1) of one line, kept in the source's order but spread evenly when two would be closer
+    /// than one name width — so neighbouring names never overlap either.
+    static func spread(_ xs: [Double], minGap: Double) -> [Double] {
+        guard xs.count > 1 else { return xs }
+        let order = xs.indices.sorted { xs[$0] < xs[$1] }
+        let sortedX = order.map { xs[$0] }
+        let tight = zip(sortedX, sortedX.dropFirst()).contains { $1 - $0 < minGap }
+        guard tight else { return xs }
+        var out = xs
+        for (rank, i) in order.enumerated() { out[i] = (Double(rank) + 0.5) / Double(xs.count) }
+        return out
     }
 
     /// Width of one name under a face, so the widest line never overlaps (64…104 pt).

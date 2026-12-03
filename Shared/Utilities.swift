@@ -59,7 +59,7 @@ public enum ESPNDate {
     /// "20261128" for the scoreboard `dates=` parameter, in the user's current time zone.
     public static func dayKey(_ date: Date, calendar: Calendar = .current) -> String {
         let c = calendar.dateComponents([.year, .month, .day], from: date)
-        return String(format: "%04d%02d%02d", c.year ?? 2026, c.month ?? 1, c.day ?? 1)
+        return String(format: "%04d%02d%02d", c.year ?? Calendar(identifier: .gregorian).component(.year, from: Date()), c.month ?? 1, c.day ?? 1)
     }
 }
 

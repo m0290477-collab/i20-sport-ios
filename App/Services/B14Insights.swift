@@ -35,7 +35,7 @@ enum B14 {
 
     static func monthKey(_ d: Date) -> String {
         let c = Calendar.current.dateComponents([.year, .month], from: d)
-        return String(format: "%04d%02d", c.year ?? 2026, c.month ?? 1)
+        return String(format: "%04d%02d", c.year ?? Calendar(identifier: .gregorian).component(.year, from: Date()), c.month ?? 1)
     }
 }
 

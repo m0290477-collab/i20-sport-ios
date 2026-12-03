@@ -214,7 +214,7 @@ struct RefereePage: View {
         PeopleHero(photo: [j?["photo"].url].compactMap { $0 }, name: ref.name, line: [L.s("Referee"), leagueName].compactMap { $0 }.joined(separator: " · "), tint: Theme.gold,
                    chips: [ref.country.map { (L.s($0), nil) }].compactMap { $0 }) { EmptyView() }
         if let s, (s["games"].int ?? 0) > 0 {
-            PPCard(symbol: "chart.bar.fill", title: L.s("This season"), trailing: [leagueName, s["season"].string].compactMap { $0 }.joined(separator: " ")) {
+            PPCard(symbol: "chart.bar.fill", title: L.s("This season"), trailing: [leagueName, LeagueSeason.display(s["season"].string) ?? LeagueSeason.label(league)].compactMap { $0 }.joined(separator: " ")) {
                 HStack(spacing: 7.5) {
                     PPTile(value: "\(s["games"].int ?? 0)", label: L.s("Games"))
                     PPTile(value: "\(s["yellows"].int ?? 0)", label: L.s("Yellow cards"))

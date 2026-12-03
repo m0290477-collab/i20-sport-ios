@@ -18,6 +18,8 @@ struct TeamHub: Codable, Hashable {
     var leaders: [Leader]
     var injuries: [Injury]
     var transactions: [Move]
+    /// b43: the same transactions cut into cards (MoveCard43); nil from an older relay → the plain lines.
+    var moves: [Move43]?
 
     static func supports(_ leagueKey: String) -> Bool { ["basketball/nba", "football/nfl", "hockey/nhl", "baseball/mlb"].contains(leagueKey) }
 }
@@ -40,7 +42,8 @@ final class TeamHubStore {
     func load(_ leagueKey: String, _ teamId: String) async {
         let k = leagueKey + "#" + teamId, dk = "th|" + k
         if hubs[k] == nil, let disk = await DiskCache.shared.read(TeamHub.self, key: dk) { hubs[k] = disk.value; fetchedAt[k] = disk.savedAt }
-        guard Date().timeIntervalSince(fetchedAt[k] ?? .distantPast) > 1800, !inFlight.contains(k) else { return }
+        // b43: a saved hub from before the move cards (no `moves`) is refreshed at once.
+        guard Date().timeIntervalSince(fetchedAt[k] ?? .distantPast) > 1800 || (hubs[k] != nil && hubs[k]?.moves == nil), !inFlight.contains(k) else { return }
         inFlight.insert(k); defer { inFlight.remove(k) }
         guard let j = await RelayClient.shared.get("x/teamhub", ["league": leagueKey, "team": teamId], timeout: 20) else { return }
         // Decoded straight into the model (same field names as the relay answer), off the main thread.
@@ -236,7 +239,22 @@ struct TeamHubSection: View {
         .card()
     }
 
-    private func moves(_ h: TeamHub) -> some View {
+    @ViewBuilder private func moves(_ h: TeamHub) -> some View {
+        let cards = h.recentMoves
+        if !cards.isEmpty {
+            // b43 (owner IMG_9213): cards with date, type chip, player faces and the other team's crest.
+            VStack(alignment: .leading, spacing: 7.5) {
+                header(L.s("Transactions"), "arrow.left.arrow.right")
+                MovesList43(moves: cards, leagueKey: leagueKey, color: color, first: 6)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .card()
+        } else {
+            movesPlain(h)
+        }
+    }
+
+    private func movesPlain(_ h: TeamHub) -> some View {
         VStack(alignment: .leading, spacing: 7.5) {
             header(L.s("Transactions"), "arrow.left.arrow.right")
             ForEach(h.transactions.prefix(8)) { m in
@@ -378,7 +396,18 @@ struct TeamMovesTab: View {
 
     var body: some View {
         Group {
-            if let h = hub, !h.transactions.isEmpty {
+            if let h = hub, !h.recentMoves.isEmpty {
+                // b43 (owner IMG_9213): the shared move cards, last 6 months, newest first.
+                VStack(alignment: .leading, spacing: 7.5) {
+                    HStack(spacing: 7.5) {
+                        I20Icon("arrow.left.arrow.right", size: 13.5, weight: .bold).foregroundStyle(color)
+                        Text(L.s("Transactions")).font(.rounded(17, .bold))
+                    }
+                    MovesList43(moves: h.recentMoves, leagueKey: leagueKey, color: color, first: 15)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .card()
+            } else if let h = hub, !h.transactions.isEmpty {
                 VStack(alignment: .leading, spacing: 7.5) {
                     HStack(spacing: 7.5) {
                         I20Icon("arrow.left.arrow.right", size: 13.5, weight: .bold).foregroundStyle(color)

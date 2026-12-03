@@ -1725,7 +1725,9 @@ public struct ESPNClient: Sendable {
         // pair: it was handed back its own game (and meetings played after it) as "previous meetings".
         let key = leagueKey + "|" + [home, away].sorted().joined(separator: "-") + "|" + ESPNDate.dayKey(before)
         if let hit = Self.meetingCache.get(key) { return hit }
-        let y = Calendar(identifier: .gregorian).component(.year, from: before)
+        // b43: the feed's season id for the season this game is in (NBA/NHL name it by the end year), never the
+        // calendar year — a December NBA game is in season 2027, not 2026.
+        let y = LeagueSeason.feedYear(leagueKey, at: before)
         var out: [Game] = []
         await withTaskGroup(of: [Game].self) { group in
             for season in [y, y - 1, y - 2] {

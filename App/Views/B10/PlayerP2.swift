@@ -163,7 +163,7 @@ struct PlayerPageEntry {
             Task { @MainActor in
                 guard let core = await PlayerService.refreshCore(ref), var e = PlayerPageCache.items[ref.id] else { return }
                 if e.complete, let old = e.espn {
-                    var c = core; c.seasons = old.seasons; c.gamelog = old.gamelog; c.splits = old.splits; c.awards = old.awards
+                    var c = core; c.seasons = old.seasons; c.gamelog = old.gamelog; c.splits = old.splits; c.awards = old.awards; c.awardSeasons = old.awardSeasons
                     e.espn = c
                 } else { e.espn = core }
                 if let h = core.headshot, !e.urls.contains(h) { e.urls.insert(h, at: 0) }
@@ -341,7 +341,7 @@ struct PlayerPageView: View {
                     RadarCard(fm: fm, tint: tint)
                     if fm.keeper, !fm.j["shotsFaced"].array.isEmpty { ShotsFacedCard(shots: fm.j["shotsFaced"].array) }
                     LastGamesCard(fm: fm, leagueKey: leagueKey)
-                    TrophyCard(items: fm.j["trophies"].array).id("trophies")
+                    TrophyCard(items: fm.j["trophies"].array, player: fm.name).id("trophies")
                     PlayerAwardsCard(espn: espnId, name: fm.name).id("awards")
                     CareerCard(fm: fm, leagueKey: leagueKey)
                     ValueCard(values: fm.j["values"].array, tint: tint)
@@ -358,11 +358,10 @@ struct PlayerPageView: View {
                     NewsCard(leagueKey: leagueKey ?? ref.leagueKey, names: [espn.name], title: L.s("News"))
                     if isSoccer { PlayerAwardsCard(espn: espnId, name: espn.name).id("awards") }
                     if !espn.awards.isEmpty {
-                        PPCard(symbol: "trophy.fill", title: L.s("Trophy cabinet"), trailing: L.f("%d titles", espn.awards.count), tint: Theme.gold) {
-                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 7.5), count: 3), spacing: 7.5) {
-                                ForEach(espn.awards.prefix(12), id: \.0) { a in PPTrophy(name: a.0, years: a.1) }
-                            }
-                        }
+                        // b43: the shared cabinet (grouped, full season chips, top 6 + Show all page).
+                        let sport = TrophySport.of(leagueKey ?? ref.leagueKey)
+                        TrophyCabinetCard(rows: TrophyCabinetData.rows(us: espn.awards.enumerated().map { i, a in
+                            (a.0, i < espn.awardSeasons.count ? espn.awardSeasons[i] : [], a.1) }, sport: sport), sport: sport, player: espn.name)
                     }
                 } else if loaded {
                     EmptyCard(title: L.s("No stats yet")).card()
@@ -567,7 +566,7 @@ struct SeasonStoryCard: View {
         let l = fm.j["league"]
         guard let n = l["name"].string else { return nil }
         let m = l["stats"].array.first { $0["key"].string == "matches_uppercase" }?["value"].string
-        return [L.s(n), l["season"].string?.replacingOccurrences(of: "/20", with: "/"), m.map { L.f("%@ games", $0) }].compactMap { $0 }.joined(separator: " · ")
+        return [L.s(n), LeagueSeason.display(l["season"].string), m.map { L.f("%@ games", $0) }].compactMap { $0 }.joined(separator: " · ")
     }
 
     static func lines(_ fm: FMProfile) -> [(String, String, Color)] {
@@ -865,17 +864,11 @@ struct LastGamesCard: View {
 
 struct TrophyCard: View {
     let items: [J]
+    var player: String = ""
     var body: some View {
-        if !items.isEmpty {
-            let total = items.compactMap { $0["won"].int }.reduce(0, +)
-            PPCard(symbol: "trophy.fill", title: L.s("Trophy cabinet"), trailing: total == 1 ? L.s("1 title") : L.f("%d titles", total), tint: Theme.gold) {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 7.5), count: 3), spacing: 7.5) {
-                    ForEach(Array(items.prefix(12).enumerated()), id: \.offset) { _, t in
-                        PPTrophy(name: t["name"].string ?? "", years: PPTrophy.years(t["seasons"].array.compactMap(\.string)), count: t["won"].int ?? 1)
-                    }
-                }
-            }
-        }
+        // b43 (owner IMG_9214): the shared Trophy cabinet (TrophyCabinet43.swift) — no trophy photos, grouped, full
+        // season chips, top 6 + "Show all" page.
+        TrophyCabinetCard(rows: TrophyCabinetData.rows(football: items), sport: .football, player: player)
     }
 }
 
