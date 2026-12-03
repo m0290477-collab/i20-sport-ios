@@ -144,6 +144,21 @@ final class CentreStore {
         if leagues[key] == nil, let disk = await DiskCache.shared.read(LeagueCentre.self, key: k) { leagues[key] = disk.value; fetchedAt[k] = disk.savedAt }
         guard Date().timeIntervalSince(fetchedAt[k] ?? .distantPast) > 1800, !inFlight.contains(k) else { return }
         inFlight.insert(k); defer { inFlight.remove(k) }
+        if LegalData.on {
+            // Build 45: the season's top scorers from the legal layer (goals; assists from the same rows).
+            guard LegalData.soccer.contains(key), let j = await RelayClient.shared.get("x/legal/" + key + "/scorers", timeout: 25) else { return }
+            let rows = j["leaders"][0]["leaders"].array.compactMap { (p: J) -> (CentrePlayer, Int)? in
+                guard let n = p["athlete"]["displayName"].string, let g = p["value"].double else { return nil }
+                return (CentrePlayer(id: p["athlete"]["id"].string ?? n, name: n, team: p["team"]["displayName"].string, teamId: p["team"]["id"].string,
+                                     value: g, matches: p["playedMatches"].int), p["assists"].int ?? 0)
+            }
+            let assists = rows.filter { $0.1 > 0 }.sorted { $0.1 > $1.1 }.map { r in var c = r.0; c.value = Double(r.1); return c }
+            let c = LeagueCentre(scorers: rows.map { $0.0 }, assists: assists)
+            fetchedAt[k] = Date()
+            if leagues[key] != c { leagues[key] = c }
+            await DiskCache.shared.write(c, key: k)
+            return
+        }
         guard let j = await RelayClient.shared.get("mc/league", ["key": key]) else { return }
         func list(_ a: J) -> [CentrePlayer] {
             a.array.compactMap { (p: J) -> CentrePlayer? in

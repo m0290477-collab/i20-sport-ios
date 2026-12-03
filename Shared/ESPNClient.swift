@@ -176,7 +176,19 @@ public struct ESPNClient: Sendable {
             guard LegalData.covered(leagueKey), let (from, to) = Self.legalDays(param("dates") ?? ESPNDate.dayKey(Date())) else { throw ClientError.http(501) }
             var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
             let f = DateFormatter(); f.calendar = cal; f.timeZone = cal.timeZone; f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyyMMdd"
-            guard var a = f.date(from: from), let end = f.date(from: to) else { throw ClientError.http(400) }
+            guard var a = f.date(from: from), var end = f.date(from: to) else { throw ClientError.http(400) }
+            // Football kick-offs are UTC dates at the source; the app's days are local. Ask one day either side and keep
+            // the games whose local day is in the window (US leagues already list by their local game day).
+            let soccer = LegalData.soccer.contains(leagueKey)
+            if soccer { a = cal.date(byAdding: .day, value: -1, to: a) ?? a; end = cal.date(byAdding: .day, value: 1, to: end) ?? end }
+            func keep(_ j: J) -> J {
+                guard soccer, var root = j.raw as? [String: Any] else { return j }
+                root["events"] = j["events"].array.filter { e in
+                    guard let d = ESPNDate.parse(e["date"].string) else { return true }
+                    let k = ESPNDate.dayKey(d); return k >= from && k <= to
+                }.compactMap { $0.raw }
+                return J(root)
+            }
             var chunks: [String] = []
             let step = LegalData.maxDays(leagueKey)
             while a <= end && chunks.count < 12 {
@@ -185,13 +197,13 @@ public struct ESPNClient: Sendable {
                 a = cal.date(byAdding: .day, value: 1, to: b) ?? end.addingTimeInterval(86_400)
             }
             if chunks.count == 1 {
-                return try await legalJSON(LegalData.path(leagueKey, "scoreboard?dates=" + chunks[0], v2: false), onlyIfChanged: onlyIfChanged)
+                return keep(try await legalJSON(LegalData.path(leagueKey, "scoreboard?dates=" + chunks[0], v2: false), onlyIfChanged: onlyIfChanged))
             }
             var parts: [J] = []
             for c in chunks { parts.append(try await legalJSON(LegalData.path(leagueKey, "scoreboard?dates=" + c, v2: false), onlyIfChanged: false)) }
             guard var root = parts.first?.raw as? [String: Any] else { throw ClientError.http(0) }
             root["events"] = parts.flatMap { ($0["events"].raw as? [Any]) ?? [] }
-            return J(root)
+            return keep(J(root))
         case "summary":
             guard LegalData.covered(leagueKey), let ev = param("event") else { throw ClientError.http(501) }
             return try await legalJSON(LegalData.path(leagueKey, "summary?event=" + ev, v2: false), onlyIfChanged: onlyIfChanged)
