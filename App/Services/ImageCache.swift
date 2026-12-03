@@ -269,6 +269,9 @@ actor ImageCache {
 
     /// `maxPixel` = the largest side it will be drawn at, in pixels (points × screen scale): decoded once at that size.
     func image(_ url: URL, maxPixel: Int) async -> UIImage? {
+        // Build 45: official crests / headshots / logos from feeds we no longer use are not drawn (not even a disk copy
+        // saved by an older build); the view's own fallback (initials crest / initials avatar) shows instead.
+        if LegalData.blocked(url) { return nil }
         let mkey = ImageCache.key(url, maxPixel)
         if let m = cached(url, maxPixel: maxPixel) { return m }
         if let t = inFlight[mkey] { return await t.value }

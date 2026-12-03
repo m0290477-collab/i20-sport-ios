@@ -341,6 +341,10 @@ actor MonthBoards {
         if let c = cache[k], Date().timeIntervalSince(c.0) < maxAge { return c.1 }
         if let t = inFlight[k] { return await t.value }
         let t = Task.detached(priority: .utility) { () -> [BoardGame] in
+            if LegalData.on {   // build 45: the legal layer, same JSON shape (uncovered leagues: none)
+                guard LegalData.covered(league), let j = try? await ESPNClient.shared.getLegal(league, "scoreboard?dates=\(month)", onlyIfChanged: false, v2: false) else { return [] }
+                return MonthBoards.parse(j, league: league)
+            }
             let host = ESPNClient.isRelayLeague(league) ? RelayHost.base + "sb/site" : "https://site.api.espn.com/apis/site/v2/sports"
             guard let j = try? await ESPNClient.shared.get("\(host)/\(league)/scoreboard?dates=\(month)&limit=500") else { return [] }
             return MonthBoards.parse(j, league: league)

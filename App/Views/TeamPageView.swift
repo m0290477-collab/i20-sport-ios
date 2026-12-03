@@ -100,6 +100,13 @@ struct TeamPageView: View {
     /// b35 (owner: Transfers said "no signings" while Overview listed transactions): a US team's Transfers tab draws
     /// the same transactions as its Stats hub, and leaves the bar when the hub has none.
     private var sections: [TeamSection] {
+        // Build 45: every section stays; the ones without a legal data source say "Not available yet".
+        if LegalData.on {
+            var all: [TeamSection] = ref.leagueKey.hasPrefix("soccer") ? [.overview, .results, .schedule, .roster, .transfers, .trophies, .videos, .news]
+                                                                        : [.stats, .results, .schedule, .roster, .transfers, .videos, .news]
+            if !hasVideos { all.removeAll { $0 == .videos } }
+            return all
+        }
         var all = Self.sections(ref.leagueKey)
         if TeamHub.supports(ref.leagueKey), let h = TeamHubStore.shared.hub(ref.leagueKey, ref.teamId), h.transactions.isEmpty {
             all.removeAll { $0 == .transfers }
@@ -171,6 +178,22 @@ struct TeamPageView: View {
                 Section {
                 Group {
                     switch section {
+                    case .overview where LegalData.on:
+                        VStack(spacing: 12.5) {
+                            nextMatchCard
+                            StandingsSection(leagueKey: ref.leagueKey, highlight: [ref.teamId], pushTeams: true)
+                            stadiumCard
+                        }
+                    case .schedule where LegalData.on && !LegalData.covered(ref.leagueKey), .results where LegalData.on && !LegalData.covered(ref.leagueKey):
+                        NotAvailableCard(title: L.legal("Games"))
+                    case .stats where LegalData.on:
+                        NotAvailableCard(title: L.legal("Team stats"))
+                    case .transfers where LegalData.on:
+                        NotAvailableCard(title: L.s("Transfers"))
+                    case .roster where LegalData.on && page != nil && (page?.roster.isEmpty ?? true):
+                        NotAvailableCard(title: L.legal("Squad"))
+                    case .trophies where LegalData.on:
+                        if let n = page?.team.name ?? seed?.name { LegalTeamTrophies(teamName: n, color: color) } else { pendingCard }
                     case .overview:
                         if let n = page?.team.name ?? seed?.name {
                             VStack(spacing: 12.5) {

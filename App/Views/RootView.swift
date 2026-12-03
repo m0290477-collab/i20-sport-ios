@@ -354,6 +354,7 @@ extension View {
             .navigationDestination(for: GameLeadersRoute.self) { GameLeadersPage(route: $0).detailScreen() }   // build 42: no sheet
             .navigationDestination(for: TrophyCabinetRoute.self) { TrophyCabinetPage(route: $0).detailScreen() }   // build 43: no sheet
             .navigationDestination(for: ProRoute.self) { ProPaywallPage(route: $0).detailScreen() }   // build 44: Pro paywall, no sheet
+            .navigationDestination(for: LegalCreditsRoute.self) { _ in LegalCreditsPage().detailScreen() }   // build 45: data + photo credits
             .navigationDestination(for: DetailRoute.self) { r in
                 Group {
                     switch r {

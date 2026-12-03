@@ -98,6 +98,7 @@ public struct ESPNClient: Sendable {
 
     /// `tail` is "scoreboard?dates=…" or "summary?event=…".
     func getFast(_ leagueKey: String, _ tail: String, onlyIfChanged: Bool = false, v2: Bool = false) async throws -> J {
+        if LegalData.on { return try await getLegal(leagueKey, tail, onlyIfChanged: onlyIfChanged, v2: v2) }
         let direct = "\(v2 ? siteV2For(leagueKey) : siteFor(leagueKey))/\(leagueKey)/\(tail)"
         guard !Self.isRelayLeague(leagueKey), Self.fastEnabled, await Self.gate.usable(),
               let url = URL(string: "\(v2 ? Self.fastV2 : Self.fastSite)/\(leagueKey)/\(tail)") else { return try await get(direct, onlyIfChanged: onlyIfChanged) }
@@ -126,6 +127,124 @@ public struct ESPNClient: Sendable {
         return try await get(direct, onlyIfChanged: onlyIfChanged)
     }
 
+    // MARK: - Build 45: legal data layer (relay /x/legal/*, same JSON shapes; no other source, no direct fallback)
+
+    /// One relay answer from the legal layer. The relay may be slow on a cold cache (the free sources allow 5-10 calls a
+    /// minute for everybody), so this waits up to 30 s; the screen shows its saved copy meanwhile.
+    func legalJSON(_ path: String, onlyIfChanged: Bool) async throws -> J {
+        guard let url = URL(string: RelayHost.base + path) else { throw ClientError.badURL }
+        var req = URLRequest(url: url)
+        req.timeoutInterval = 30
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
+        let t0 = PerfHooks.now()
+        var res = try? await session.data(for: req)
+        if res == nil || ((res?.1 as? HTTPURLResponse)?.statusCode ?? 0) >= 502, let fb = RelayHost.onFallback(url) {
+            RelayHost.failed(url)
+            var r2 = req; r2.url = fb
+            res = try? await session.data(for: r2)
+        }
+        PerfHooks.net(url, via: "legal", status: (res?.1 as? HTTPURLResponse)?.statusCode ?? -1, bytes: res?.0.count ?? 0, since: t0)
+        guard let (data, resp) = res, let h = resp as? HTTPURLResponse else { throw ClientError.http(0) }
+        guard h.statusCode == 200 else { throw ClientError.http(h.statusCode) }
+        if onlyIfChanged, await Self.memo.same(path, data) { throw ClientError.notModified }
+        return try J(data: data)
+    }
+
+    /// Day keys "YYYYMMDD" for a dates parameter ("YYYYMMDD", "YYYYMM", "YYYYMMDD-YYYYMMDD").
+    static func legalDays(_ dates: String) -> (String, String)? {
+        let p = dates.split(separator: "-").map(String.init)
+        if p.count == 2, p[0].count == 8, p[1].count == 8 { return (p[0], p[1]) }
+        if p.count == 1, p[0].count == 8 { return (p[0], p[0]) }
+        if p.count == 1, p[0].count == 6, let y = Int(p[0].prefix(4)), let m = Int(p[0].suffix(2)) {
+            var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
+            guard let d = cal.date(from: DateComponents(year: y, month: m, day: 1)), let n = cal.range(of: .day, in: .month, for: d)?.count else { return nil }
+            return (p[0] + "01", p[0] + String(format: "%02d", n))
+        }
+        return nil
+    }
+
+    /// The legal layer's answer for `<league>/<tail>`; leagues / parts it does not cover throw http(501) (the screen
+    /// then shows "Not available yet"). Long scoreboard windows are asked in pieces and joined.
+    func getLegal(_ leagueKey: String, _ tail: String, onlyIfChanged: Bool, v2: Bool) async throws -> J {
+        let kind = String(tail.split(separator: "?", maxSplits: 1).first ?? "")
+        let query = tail.contains("?") ? String(tail.split(separator: "?", maxSplits: 1)[1]) : ""
+        func param(_ k: String) -> String? {
+            query.split(separator: "&").first { $0.hasPrefix(k + "=") }.map { String($0.dropFirst(k.count + 1)) }
+        }
+        switch kind {
+        case "scoreboard":
+            guard LegalData.covered(leagueKey), let (from, to) = Self.legalDays(param("dates") ?? ESPNDate.dayKey(Date())) else { throw ClientError.http(501) }
+            var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
+            let f = DateFormatter(); f.calendar = cal; f.timeZone = cal.timeZone; f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyyMMdd"
+            guard var a = f.date(from: from), let end = f.date(from: to) else { throw ClientError.http(400) }
+            var chunks: [String] = []
+            let step = LegalData.maxDays(leagueKey)
+            while a <= end && chunks.count < 12 {
+                let b = min(cal.date(byAdding: .day, value: step - 1, to: a) ?? end, end)
+                chunks.append(f.string(from: a) + "-" + f.string(from: b))
+                a = cal.date(byAdding: .day, value: 1, to: b) ?? end.addingTimeInterval(86_400)
+            }
+            if chunks.count == 1 {
+                return try await legalJSON(LegalData.path(leagueKey, "scoreboard?dates=" + chunks[0], v2: false), onlyIfChanged: onlyIfChanged)
+            }
+            var parts: [J] = []
+            for c in chunks { parts.append(try await legalJSON(LegalData.path(leagueKey, "scoreboard?dates=" + c, v2: false), onlyIfChanged: false)) }
+            guard var root = parts.first?.raw as? [String: Any] else { throw ClientError.http(0) }
+            root["events"] = parts.flatMap { ($0["events"].raw as? [Any]) ?? [] }
+            return J(root)
+        case "summary":
+            guard LegalData.covered(leagueKey), let ev = param("event") else { throw ClientError.http(501) }
+            return try await legalJSON(LegalData.path(leagueKey, "summary?event=" + ev, v2: false), onlyIfChanged: onlyIfChanged)
+        case "standings":
+            guard LegalData.covered(leagueKey) else { throw ClientError.http(501) }
+            return try await legalJSON(LegalData.path(leagueKey, "standings", v2: true), onlyIfChanged: onlyIfChanged)
+        case "teams":
+            guard LegalData.teamsCovered(leagueKey) else { throw ClientError.http(501) }
+            return try await legalJSON(LegalData.path(leagueKey, "teams", v2: false), onlyIfChanged: onlyIfChanged)
+        default:
+            // "teams/<id>/roster": current squad (football) / roster (NHL); every other team path has no legal source.
+            let parts = kind.split(separator: "/")
+            if parts.count == 3, parts[0] == "teams", parts[2] == "roster", LegalData.teamsCovered(leagueKey), LegalData.isLegalId(String(parts[1])) {
+                return try await legalJSON(LegalData.path(leagueKey, kind, v2: false), onlyIfChanged: onlyIfChanged)
+            }
+            throw ClientError.http(501)
+        }
+    }
+
+    /// Build 45: a team's page from the legal layer — its entry in the league's team list, its games in that league
+    /// (results and fixtures around today), and the current squad where the free source has one.
+    func teamPageLegal(_ leagueKey: String, teamId: String) async throws -> TeamPage {
+        guard LegalData.teamsCovered(leagueKey) else { throw ClientError.http(501) }
+        let list = try await getLegal(leagueKey, "teams", onlyIfChanged: false, v2: false)
+        guard let tj = list["sports"][0]["leagues"][0]["teams"].array.map({ $0["team"] }).first(where: { $0["id"].string == teamId }) else { throw ClientError.http(404) }
+        let info = Self.team(tj, leagueKey: leagueKey)
+        var sched: [Game] = []
+        if LegalData.covered(leagueKey) {
+            let back = LegalData.soccer.contains(leagueKey) ? 30 : 13, ahead = LegalData.soccer.contains(leagueKey) ? 30 : 13
+            let from = ESPNDate.dayKey(Date().addingTimeInterval(Double(-back) * 86_400)), to = ESPNDate.dayKey(Date().addingTimeInterval(Double(ahead) * 86_400))
+            if let j = try? await getLegal(leagueKey, "scoreboard?dates=\(from)-\(to)", onlyIfChanged: false, v2: false) {
+                sched = j["events"].array.flatMap { Self.games(fromEvent: $0, leagueKey: leagueKey) }.filter { g in g.competitors.contains { $0.id == teamId } }
+            }
+        }
+        var roster: [RosterPlayer] = []
+        if let r = try? await getLegal(leagueKey, "teams/\(teamId)/roster", onlyIfChanged: false, v2: false) {
+            let cal = Calendar(identifier: .gregorian)
+            roster = r["athletes"].array.map { a in
+                let dob = a["dateOfBirth"].string.flatMap { s -> Date? in
+                    let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"; return f.date(from: String(s.prefix(10)))
+                }
+                return RosterPlayer(id: a["id"].string ?? UUID().uuidString,
+                                    name: a["displayName"].string ?? a["fullName"].string ?? "",
+                                    jersey: a["jersey"].string,
+                                    position: (a["position"]["abbreviation"].string ?? a["position"].string).map { ["Offence": "Forward", "Defence": "Defender", "Midfield": "Midfielder"][$0] ?? $0 },
+                                    age: dob.flatMap { cal.dateComponents([.year], from: $0, to: Date()).year },
+                                    headshotURL: nil,
+                                    nationality: a["nationality"].string ?? a["birthPlace"].string.flatMap { $0.split(separator: ",").last.map { $0.trimmingCharacters(in: .whitespaces) } })
+            }
+        }
+        return TeamPage(team: info, schedule: sched.sorted { $0.date < $1.date }, roster: roster)
+    }
+
     /// "45'+2'" → 4502, "90'" → 9000; nil when there is no minute.
     static func minuteKey(_ clock: String) -> Int? {
         let parts = clock.replacingOccurrences(of: "'", with: "").split(separator: "+").map { $0.trimmingCharacters(in: .whitespaces) }
@@ -144,6 +263,7 @@ public struct ESPNClient: Sendable {
 
     /// `dates` is "YYYYMMDD" or a range "YYYYMMDD-YYYYMMDD".
     public func scoreboard(_ leagueKey: String, dates: String, onlyIfChanged: Bool = false) async throws -> Scoreboard {
+        if LegalData.on { return try await scoreboardOne(leagueKey, dates: dates, onlyIfChanged: onlyIfChanged) }
         let parts = dates.split(separator: "-").map(String.init)
         guard parts.count == 2, parts[0].count == 8, parts[1].count == 8,
               let fy = Int(parts[0].prefix(4)), let fm = Int(parts[0].dropFirst(4).prefix(2)),
@@ -1190,6 +1310,7 @@ public struct ESPNClient: Sendable {
     /// classification lands in each driver's `record` line ("Grid 5 · +12.594 · 18 pts", parts omitted
     /// when a source lacks them); qualifying becomes a box table. Nil when neither source answers.
     public func racingDetail(_ game: Game) async -> GameDetail? {
+        if LegalData.on { return nil }   // build 45: both F1 sources are non-commercial
         let df = DateFormatter()
         df.calendar = Calendar(identifier: .gregorian); df.locale = Locale(identifier: "en_US_POSIX")
         df.timeZone = TimeZone(identifier: "UTC"); df.dateFormat = "yyyy-MM-dd"
@@ -1235,6 +1356,7 @@ public struct ESPNClient: Sendable {
     /// /x/pll/box join — start time + team code) carries the real box score and team stats.
     /// Starts from the ordinary summary and fills what it lacks; any failure keeps the summary.
     public func lacrosseDetail(_ game: Game) async -> GameDetail? {
+        if LegalData.on { return nil }
         guard var detail = try? await summary(game.leagueKey, eventId: game.eventId, base: game) else { return nil }
         let iso = ISO8601DateFormatter()
         let q = "x/pll/box?date=\(iso.string(from: game.date))&home=\(game.home?.abbreviation ?? "")&away=\(game.away?.abbreviation ?? "")"
@@ -1561,7 +1683,7 @@ public struct ESPNClient: Sendable {
 
     public func standings(_ leagueKey: String) async throws -> [StandingsTable] {
         // Build 15: tables parsed and sorted on the relay, decoded straight into the model.
-        if Self.fastEnabled, await Self.gate.usable(), let t = await relayTables(leagueKey) { return t }
+        if !LegalData.on, Self.fastEnabled, await Self.gate.usable(), let t = await relayTables(leagueKey) { return t }
         let j = try await getFast(leagueKey, "standings", v2: true)
         var groups: [J] = []
         func collect(_ n: J) {
@@ -1691,6 +1813,7 @@ public struct ESPNClient: Sendable {
     /// Build 9: clubs the scoreboard publishes without a crest (rugby, cricket, …) get one through the relay,
     /// which looks the badge up in a free team directory and redirects to the image (404 when there is none).
     static func badgeFallback(name: String?, leagueKey: String) -> URL? {
+        guard !LegalData.on else { return nil }
         guard let name, !name.isEmpty else { return nil }
         let sport = String(leagueKey.split(separator: "/").first ?? "")
         guard ["rugby", "rugby-league", "cricket", "australian-football", "lacrosse", "volleyball"].contains(sport) else { return nil }
@@ -1723,6 +1846,7 @@ public struct ESPNClient: Sendable {
         // Bughunt6: the cached answer is specific to `before`/`exclude` (meetings before THIS game, without it).
         // The old key was pair-only, so opening a later meeting first poisoned an earlier meeting of the same
         // pair: it was handed back its own game (and meetings played after it) as "previous meetings".
+        if LegalData.on { return [] }   // build 45: no free source for team schedules by season
         let key = leagueKey + "|" + [home, away].sorted().joined(separator: "-") + "|" + ESPNDate.dayKey(before)
         if let hit = Self.meetingCache.get(key) { return hit }
         // b43: the feed's season id for the season this game is in (NBA/NHL name it by the end year), never the
@@ -1746,6 +1870,7 @@ public struct ESPNClient: Sendable {
     }
 
     public func teamPage(_ leagueKey: String, teamId: String) async throws -> TeamPage {
+        if LegalData.on { return try await teamPageLegal(leagueKey, teamId: teamId) }
         async let infoJ = getFast(leagueKey, "teams/\(teamId)")
         async let schedJ = getFast(leagueKey, "teams/\(teamId)/schedule")
         async let rosterJ = getFast(leagueKey, "teams/\(teamId)/roster")

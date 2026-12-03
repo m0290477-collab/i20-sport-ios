@@ -635,7 +635,10 @@ private struct BoardStateView: View {
 
     var body: some View {
         Group {
-            if leagues.contains(where: { store.isLoading($0, day) }) {
+            if LegalData.on, !leagues.isEmpty, leagues.allSatisfy({ !LegalData.covered($0) }) {
+                // Build 45: no free source with a commercial licence carries this league's games (NHL and others).
+                EmptyCard(title: L.legal("Not available yet"), subtitle: L.legal("This section will return when its data is available."))
+            } else if leagues.contains(where: { store.isLoading($0, day) }) {
                 skeletonRows
             } else if !leagues.isEmpty, leagues.allSatisfy({ store.hasFailed($0, day) }) {
                 OfflineCard { Task { await store.loadViews(leagues: leagues, day: day, force: true) } }

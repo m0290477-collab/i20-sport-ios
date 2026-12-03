@@ -38,6 +38,7 @@ final class Derived {
     }
 
     nonisolated static func fetch<T: Decodable>(_ path: String, _ type: T.Type, timeout: TimeInterval = 3) async -> T? {
+        if LegalData.relayBlocked(path) { return nil }   // build 45
         guard let url = URL(string: base + path) else { return nil }
         var req = URLRequest(url: url); req.timeoutInterval = timeout
         req.setValue("application/json", forHTTPHeaderField: "Accept")

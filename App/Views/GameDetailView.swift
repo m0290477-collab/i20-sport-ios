@@ -777,7 +777,7 @@ struct GameDetailView: View {
 
     private var tabs: [DetailTab] {
         var t = tabsAll
-        if h2hEmpty { t = t.filter { $0 != .h2h } }
+        if h2hEmpty, !LegalData.on { t = t.filter { $0 != .h2h } }   // b45: sections stay ("Not available yet")
         // rugby-gaps: union + league get a Lineups tab (23 / 19-man rosters) once a lineup has arrived —
         // no other non-soccer sport has one.
         if (g.sport == .rugby || g.sport == .rugbyLeague), detail?.lineups.isEmpty == false, !t.contains(.lineup) {
@@ -1444,7 +1444,7 @@ struct GameDetailView: View {
         HStack(spacing: 7.5) {
             teamLink(g.leftSide) {
                 HStack(spacing: 5.5) {
-                    TeamLogo(url: g.leftSide?.logoURL, size: 23.5)
+                    TeamLogo(url: g.leftSide?.logoURL, size: 23.5, fallbackText: g.leftSide?.abbreviation ?? "")
                     Text(g.leftSide?.displayShort ?? "").font(.rounded(14, .bold)).lineLimit(1).minimumScaleFactor(0.7)
                         .opacity(hidden ? 1 : GameText.tone(g.leftSide, in: g).opacity)
                 }
@@ -1463,7 +1463,7 @@ struct GameDetailView: View {
                 HStack(spacing: 5.5) {
                     Text(g.rightSide?.displayShort ?? "").font(.rounded(14, .bold)).lineLimit(1).minimumScaleFactor(0.7)
                         .opacity(hidden ? 1 : GameText.tone(g.rightSide, in: g).opacity)
-                    TeamLogo(url: g.rightSide?.logoURL, size: 23.5)
+                    TeamLogo(url: g.rightSide?.logoURL, size: 23.5, fallbackText: g.rightSide?.abbreviation ?? "")
                 }
             }
         }
@@ -1505,8 +1505,10 @@ struct GameDetailView: View {
         switch tab {
         case .preview: AnyView(Group {
             PreviewTab(game: g, mc: mc, detail: detail, gaveUp: gaveUp, homeColor: homeColor, awayColor: awayColor, offline: store.isOffline).equatable()
+            if LegalData.on, (detail?.injuries ?? []).isEmpty { NotAvailableCard(title: L.legal("Injuries")).padding(.top, 12.5) }
             })
         case .facts: AnyView(factsTab)
+        case .h2h where LegalData.on && mc == nil && !(detail.map { HeadToHeadCard.hasContent($0) } ?? false): AnyView(NotAvailableCard(title: L.legal("Head-to-head")))
         case .h2h: AnyView(Group {
             LazyVStack(spacing: 12.5) {   // build 17: cards build as they scroll in (tab switch)
                 if g.state == .pre { KeyAngleCard(game: g, mc: mc, detail: detail) }
@@ -1597,8 +1599,14 @@ struct GameDetailView: View {
             }
             .highlightsPoll(g)   // b25: videos asked for even while no card shows
             .clipsPoll(g)        // b41: the game's own clips (every 30 s while live and 3 h after full time)
+            if LegalData.on, g.state != .pre, mc == nil, (detail?.leaders?.isEmpty ?? true), (detail?.boxScore ?? []).isEmpty {
+                NotAvailableCard(title: L.legal("Player stats")).padding(.top, 12.5)
+            }
             })
+        case .plays where LegalData.on && (detail?.plays ?? []).isEmpty: AnyView(NotAvailableCard(title: L.legal("Plays and commentary")))
         case .plays: AnyView(PlaysTab(game: g, plays: detail?.plays ?? [], detail: detail, awayColor: awayColor, homeColor: homeColor, hidden: hidden, names: detail?.athleteNames))
+        case .lineup where LegalData.on && mc == nil && (detail?.lineups ?? []).isEmpty && (detail?.battingOrders ?? []).isEmpty:
+            AnyView(NotAvailableCard(title: L.legal("Line-ups")))
         case .lineup: AnyView(Group {
             if g.sport == .baseball {
                 BattingOrderView(game: g, orders: detail?.battingOrders ?? [])
@@ -1610,6 +1618,7 @@ struct GameDetailView: View {
                 LineupTab(game: g, lineups: detail?.lineups ?? [], awayColor: awayColor, homeColor: homeColor)
             }
             })
+        case .box where LegalData.on && (detail?.boxScore ?? []).isEmpty: AnyView(NotAvailableCard(title: L.legal("Box score")))
         case .box: AnyView(Group {
             if g.leagueKey == "racing/f1", let t = detail?.boxScore.first {
                 QualifyingCard(table: t)
@@ -1689,6 +1698,8 @@ extension GameDetailView {
             // Build 15: never placeholders when the list already knows the game (goals, minute, venue).
             else if detail == nil { BoardFactsCard(game: g, hidden: hiddenNow) }
             if let m = mc, !hiddenNow { FanRatingsCard(game: g, mc: m, homeColor: homeColor, awayColor: awayColor) }
+            // Build 45: cards, substitutions and the minute-by-minute need a licensed feed (not in the free sources).
+            if LegalData.on, mc == nil, g.state != .pre { NotAvailableCard(title: L.legal("Cards and substitutions")) }
             // Build 34 (owner IMG_9123): injuries live in Lineups and headlines in the News tab (after the game),
             // so Summary no longer repeats them.
             if g.state != .post { NewsCard(leagueKey: g.leagueKey, names: [g.home?.name, g.away?.name].compactMap { $0 }) }
@@ -1817,6 +1828,8 @@ struct StatsTab: View {
                     ForEach(stats) { s in StatBar(stat: s, awayColor: awayColor, homeColor: homeColor, flip: game.homeFirst) }
                 }
                 .card()
+            } else if detail != nil, LegalData.on, game.state != .pre {
+                NotAvailableCard(title: L.legal("Team stats"))
             } else if detail != nil {
                 EmptyCard(title: L.s("No stats yet"), subtitle: game.state == .pre ? L.s("Stats appear once the game starts.") : nil).card()
             } else if offline {

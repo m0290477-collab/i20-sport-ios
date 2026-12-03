@@ -194,7 +194,9 @@ struct TeamLogo: View {
     }
     var fallbackColor: Color? = nil
     private var fallbackFill: AnyShapeStyle {
-        guard let c = fallbackColor else { return AnyShapeStyle(Color.white.opacity(0.12)) }
+        // Build 45: the initials crest (no licensed logo) is a team-colour disc; without a known colour, one steady
+        // colour picked from the team's initials so the same club always looks the same.
+        guard let c = fallbackColor ?? (LegalData.on && !fallbackText.isEmpty ? InitialsCrest.color(fallbackText) : nil) else { return AnyShapeStyle(Color.white.opacity(0.12)) }
         return AnyShapeStyle(LinearGradient(colors: [c, c.opacity(0.7)], startPoint: .top, endPoint: .bottom))
     }
 
@@ -208,6 +210,18 @@ struct TeamLogo: View {
             return [dark, url]
         }
         return [url]
+    }
+}
+
+/// Build 45: the shared initials crest colour (team colour circle + initials) for clubs without a licensed logo.
+enum InitialsCrest {
+    static let palette: [Color] = [Color(red: 0.78, green: 0.12, blue: 0.18), Color(red: 0.06, green: 0.27, blue: 0.62), Color(red: 0.0, green: 0.48, blue: 0.30),
+                                   Color(red: 0.45, green: 0.18, blue: 0.62), Color(red: 0.85, green: 0.45, blue: 0.05), Color(red: 0.0, green: 0.50, blue: 0.62),
+                                   Color(red: 0.55, green: 0.10, blue: 0.25), Color(red: 0.20, green: 0.25, blue: 0.35), Color(red: 0.70, green: 0.55, blue: 0.05),
+                                   Color(red: 0.10, green: 0.40, blue: 0.20)]
+    static func color(_ key: String) -> Color {
+        let h = key.uppercased().unicodeScalars.reduce(UInt32(5381)) { ($0 &* 33) &+ $1.value }
+        return palette[Int(h % UInt32(palette.count))]
     }
 }
 

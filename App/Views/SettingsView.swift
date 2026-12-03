@@ -124,7 +124,14 @@ struct SettingsView: View {
                         RowDivider()
                         siteRow("doc.text.fill", DS.sky, L.s("Terms of Use"), "terms")
                         RowDivider()
-                        siteRow("camera.fill", Theme.gold, L.s("Photo credits"), "credits")
+                        if LegalData.on {
+                            // Build 45: the credits the licences need (football-data line, each Commons photo's author +
+                            // licence), in the app.
+                            Button { Haptics.select(); router.push(LegalCreditsRoute()) } label: { row("camera.fill", Theme.gold, L.s("Photo credits"), nil, chevron: true) }
+                                .buttonStyle(PressableRowStyle())
+                        } else {
+                            siteRow("camera.fill", Theme.gold, L.s("Photo credits"), "credits")
+                        }
                         RowDivider()
                         siteRow("questionmark.circle.fill", DS.mint, L.s("Support"), "support")
                         RowDivider()

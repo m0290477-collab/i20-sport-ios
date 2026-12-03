@@ -55,7 +55,45 @@ actor PlayerPhotos {
         return out
     }
 
+    // MARK: Build 45 — Wikimedia Commons only (free licences, author + licence noted for Settings → Credits)
+
+    private var legal: [String: (String, Date)] = [:]      // normalised name → photo URL ("" = none) + when asked
+    private var legalPending: [String: Task<String, Never>] = [:]
+    private let legalKey = "b45.wikiPhotos"
+
+    private func legalURLs(name: String, team: String?) async -> [URL] {
+        let k = norm(name)
+        guard !k.isEmpty else { return [] }
+        if legal.isEmpty, let d = store.dictionary(forKey: legalKey) as? [String: [Any]] {
+            for (n, v) in d { if let u = v.first as? String, let t = v.last as? Double { legal[n] = (u, Date(timeIntervalSince1970: t)) } }
+        }
+        if let (u, at) = legal[k], !u.isEmpty || Date().timeIntervalSince(at) < 3 * 86_400 { return URL(string: u).map { [$0] } ?? [] }
+        if let t = legalPending[k] { return URL(string: await t.value).map { [$0] } ?? [] }
+        let t = Task<String, Never> {
+            var c = URLComponents(string: RelayHost.base + "x/legal/wiki/player")!
+            c.queryItems = [URLQueryItem(name: "name", value: name)] + (team.map { [URLQueryItem(name: "team", value: $0)] } ?? [])
+            guard let url = c.url else { return "" }
+            var req = URLRequest(url: url); req.timeoutInterval = 25
+            guard let (d, r) = try? await URLSession.shared.data(for: req), (r as? HTTPURLResponse)?.statusCode == 200, let j = try? J(data: d) else { return "~" }
+            guard let photo = j["photo"].string, !photo.isEmpty else { return "" }
+            let cr = j["photoCredit"]
+            LegalData.noteCredit(LegalData.PhotoCredit(file: cr["file"].string ?? photo, author: cr["author"].string ?? "",
+                                                       licence: cr["licence"].string ?? "", subject: j["name"].string ?? name))
+            return photo
+        }
+        legalPending[k] = t
+        let v = await t.value
+        legalPending[k] = nil
+        if v != "~" {   // "~" = the request failed: ask again next time
+            legal[k] = (v, Date())
+            if legal.count > 3000 { legal = legal.filter { !$0.value.0.isEmpty } }
+            store.set(legal.mapValues { [$0.0, $0.1.timeIntervalSince1970] as [Any] }, forKey: legalKey)
+        }
+        return v == "~" ? [] : (URL(string: v).map { [$0] } ?? [])
+    }
+
     private func resolve(name: String, espn: URL?, team: String?) async -> [URL] {
+        if LegalData.on { return await legalURLs(name: name, team: team) }
         var out: [URL] = []
         // Build 9: the on-device player index (name + club) answers first, without any request.
         if let p = await MainActor.run(body: { SearchIndex.shared.player(named: name, team: team) }), let u = p.photoURL { out.append(u) }

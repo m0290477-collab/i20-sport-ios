@@ -11,7 +11,7 @@ public enum Upstream {
     static var proxy: String { RelayHost.base + "x/u?url=" }
     static let hosts: Set<String> = ["a.espncdn.com", "site.api.espn.com", "site.web.api.espn.com", "sports.core.api.espn.com",
                                      "images.fotmob.com", "apigw.fotmob.com", "thumb.wikimedia.org", "upload.wikimedia.org",
-                                     "commons.wikimedia.org", "en.wikipedia.org", "ar.wikipedia.org", "www.wikidata.org",
+                                     "commons.wikimedia.org", "en.wikipedia.org", "ar.wikipedia.org", "www.wikidata.org", "crests.football-data.org",
                                      "statsapi.mlb.com", "api-web.nhle.com", "api.nhle.com", "api.open-meteo.com", "geocoding-api.open-meteo.com"]
     /// Debug / perf A/B: `-norelayfast YES` goes to the original hosts.
     static let enabled: Bool = !UserDefaults.standard.bool(forKey: "norelayfast")
@@ -39,6 +39,8 @@ public enum Upstream {
 
     /// `hedge`: pictures — the relay and, after `hedgeAfter`, the original host race; the first good answer wins.
     public static func data(for req: URLRequest, session: URLSession = .shared, hedge: Bool = false) async throws -> (Data, URLResponse) {
+        // Build 45: feeds whose terms forbid commercial use are never contacted (no relay pass-through, no direct call).
+        if LegalData.blocked(req.url) { throw URLError(.cannotConnectToHost) }
         if hedge, let u = req.url, let r = relayed(u), await gate.usable() {
             if let res = await raced(req, relay: r, session: session) { return res }
             throw URLError(.cannotLoadFromNetwork)   // both were asked already

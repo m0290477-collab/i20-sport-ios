@@ -151,6 +151,7 @@ final class RelayClient {
 
     /// `timeout` < 8 s (pickers): one attempt bounded by it, no 503 retries, so a spinner never outlives it.
     func get(_ path: String, _ query: [String: String] = [:], timeout: TimeInterval = 8) async -> J? {
+        if LegalData.relayBlocked(path) { return nil }   // build 45: answers built from feeds we no longer use
         var c = URLComponents(url: base.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
         if !query.isEmpty { c.queryItems = query.map { URLQueryItem(name: $0.key, value: $0.value) } }
         guard let url = c.url else { return nil }

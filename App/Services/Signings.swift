@@ -106,6 +106,7 @@ final class Signings {
         }
         guard !loading, force || Date().timeIntervalSince(loadedAt ?? .distantPast) > 900 else { return }
         loading = true; defer { loading = false }
+        if LegalData.on { return }   // build 45: transfers have no legal free source
         var req = URLRequest(url: RelayClient.shared.base.appendingPathComponent("x/signings")); req.timeoutInterval = 15
         guard let (d, r) = try? await URLSession.shared.data(for: req), (r as? HTTPURLResponse)?.statusCode == 200,
               let a = try? JSONDecoder().decode(Answer.self, from: d) else { return }
@@ -175,6 +176,7 @@ final class Signings {
     }
 
     private func fetchTeam(_ leagueKey: String, teamId: String, name: String) async -> [Signing]? {
+        if LegalData.on { return nil }
         var c = URLComponents(url: RelayClient.shared.base.appendingPathComponent("x/signings/team"), resolvingAgainstBaseURL: false)!
         c.queryItems = [URLQueryItem(name: "league", value: leagueKey), URLQueryItem(name: "team", value: teamId), URLQueryItem(name: "name", value: name)]
         guard let url = c.url else { return nil }

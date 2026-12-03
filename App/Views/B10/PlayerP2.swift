@@ -322,7 +322,10 @@ struct PlayerPageView: View {
         return fm.flatMap { PP.fmLeagues[$0.j["league"]["id"].string ?? ""] ?? PP.leagueKey(named: $0.j["league"]["name"].string) }
     }
 
-    var body: some View { PerfHooks.body("player") { bodyCore } }
+    @ViewBuilder var body: some View {
+        // Build 45: Wikidata facts + a Commons photo with its credit; stats say "Not available yet".
+        if LegalData.on { LegalPlayerPage(ref: ref) } else { PerfHooks.body("player") { bodyCore } }
+    }
 
     @ViewBuilder private var bodyCore: some View {
         ScrollViewReader { proxy in

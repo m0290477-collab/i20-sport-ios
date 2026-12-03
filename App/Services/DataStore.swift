@@ -229,6 +229,7 @@ final class DataStore {
     @ObservationIgnored private var failures = 0
 
     init() {
+        LegalMigration.purgeOnce()   // build 45: before any saved copy from the old feeds is read
         prefs = UserPrefs.load()
         L.language = prefs.language.resolved
     }
@@ -326,6 +327,13 @@ final class DataStore {
         // always lands under the dates it was fetched for — for a single day, its games' own day.
         let dates = day.dates
         let key = sbKey(league, dates: dates)
+        // Build 45: a league the legal sources don't cover has no games (its list says "Not available yet") — never an
+        // offline state, never a request.
+        if LegalData.on, !LegalData.covered(league) {
+            if scoreboards[key] == nil || !(scoreboards[key]?.games.isEmpty ?? true) { setBoard(key, ESPNClient.Scoreboard(games: [], seasonEnd: nil, seasonStart: nil, logo: nil)) }
+            fetchedAt[key] = Date(); failed.remove(key)
+            return
+        }
         #if DEBUG
         // Screenshot harness: first launch with no network and no cache.
         if UserDefaults.standard.bool(forKey: "offline") { failed.insert(key); setOffline(true); return }

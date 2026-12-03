@@ -271,7 +271,7 @@ struct KeyPlayersCard: View {
     private func column(_ c: Competitor?, _ ps: [Pick], _ color: Color) -> some View {
         VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 5.5) {
-                TeamLogo(url: c?.logoURL, size: 18, sport: game.sport)
+                TeamLogo(url: c?.logoURL, size: 18, fallbackText: c?.abbreviation ?? "", sport: game.sport)
                 Text(c?.displayShort ?? "").font(.rounded(13, .bold)).foregroundStyle(Theme.secondary).lineLimit(1).minimumScaleFactor(0.7)
             }
             ForEach(ps) { p in
@@ -454,7 +454,7 @@ private struct LeadersTeamCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 7) {
-                TeamLogo(url: team.logoURL, size: 21, sport: game.sport)
+                TeamLogo(url: team.logoURL, size: 21, fallbackText: team.abbreviation, sport: game.sport)
                 Text(team.displayName).font(.rounded(16.5, .heavy)).lineLimit(1)
             }
             ForEach(cats, id: \.self) { cat in

@@ -50,6 +50,7 @@ final class SearchIndex {
     }
 
     private func refresh() async {
+        if LegalData.on { return }   // build 45: the player index is built from feeds we no longer use
         guard var req = URL(string: RelayHost.base + "players/index").map({ URLRequest(url: $0) }) else { return }
         req.timeoutInterval = 20
         if !players.isEmpty, let e = UserDefaults.standard.string(forKey: etagKey) { req.setValue(e, forHTTPHeaderField: "If-None-Match") }

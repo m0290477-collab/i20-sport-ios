@@ -47,6 +47,7 @@ enum PP {
 
     /// The last saved answer (any age), synchronous: memory first, then the disk copy (read once per session).
     @MainActor static func peek(_ path: String, _ q: [String: String]) -> J? {
+        if LegalData.relayBlocked(path) { return nil }   // build 45
         let k = diskKey(path, q)
         if let j = memo[k] { return j }
         if memoMiss.contains(k) { return nil }

@@ -21,6 +21,7 @@ struct StandingsSection: View {
         VStack(spacing: 12.5) {
             let extra = liveExtra.filter { $0.isLive && $0.leagueKey == leagueKey }
             let live = store.games(leagueKey, .today).filter { g in g.isLive && !extra.contains { $0.id == g.id } } + extra
+            if LegalData.on, list.isEmpty, !LegalData.covered(leagueKey) { NotAvailableCard(title: L.legal("Standings")) }   // build 45
             ForEach(list) { t in
                 StandingsCard(table: Self.memoTable(t, live: live, leagueKey: leagueKey, single: list.count == 1), leagueKey: leagueKey, highlight: highlight,
                               pushTeams: pushTeams, isLive: !live.isEmpty && leagueKey.hasPrefix("soccer"), teamColors: teamColors, lazyRows: lazy)
