@@ -138,12 +138,44 @@ struct BenchEntry: Identifiable {
     let onNow: Bool
     let team: String?
     let ref: PlayerRef?
+    /// b42 (owner IMG_9210): the chosen lineup chip's value for this bench player (market value, age, flag, distance,
+    /// top speed, rating) — the same badge the pitch shows; nil = nothing (never a made-up 0).
+    var badge: LineupValueBadge? = nil
+    /// b42: true when a lineup chip is chosen (then `badge` replaces the default rating badge, even when nil).
+    var modeChosen: Bool = false
 
     /// "Matthijs de Ligt" → "M. de Ligt".
     static func short(_ n: String) -> String {
         let parts = n.split(separator: " ")
         guard parts.count > 1, let f = parts.first?.first else { return n }
         return "\(f). " + parts.dropFirst().joined(separator: " ")
+    }
+}
+
+/// b42: one player's value for the chosen lineup chip, drawn the same on the pitch and on the bench.
+enum LineupValueBadge {
+    case chip(String, Color)
+    case flag(String)
+    case rating(Double, star: Bool)
+
+    @MainActor static func of(_ p: MCPlayer, mode: LineupBadge?, potm: String? = nil) -> LineupValueBadge? {
+        switch mode {
+        case .rating: return p.rating.map { .rating($0, star: p.name == potm) }
+        case .value: return p.value.map { .chip(MoneyShort.s($0), LineupKit.chipColor(.value)) }
+        case .age: return p.age.map { .chip("\($0)", LineupKit.chipColor(.age)) }
+        case .country: return p.flag.map { .flag($0) }
+        case .distance: return p.dist.map { .chip(String(format: "%.1fkm", $0 / 1000), LineupKit.chipColor(.distance)) }
+        case .speed: return p.speed.map { .chip(String(format: "%.0fkm/h", $0), LineupKit.chipColor(.speed)) }
+        case nil: return nil
+        }
+    }
+
+    @ViewBuilder var view: some View {
+        switch self {
+        case .chip(let t, let c): LineupChip(text: t, color: c, size: 10)
+        case .flag(let f): Text(f).font(.system(size: TypeScale.snap(15))).shadow(color: .black.opacity(0.4), radius: 1)
+        case .rating(let r, let star): RatingBadge(rating: r, star: star)
+        }
     }
 }
 
@@ -171,9 +203,11 @@ struct BenchCard: View {
         HStack(spacing: 8) {
             PlayerFaceAsync(name: e.name, number: e.number, color: color, size: 36, espn: e.espn, photoId: e.photoId)
                 .overlay(alignment: .topTrailing) {
-                    if let r = e.rating { RatingBadge(rating: r).offset(x: 10, y: -4) }
+                    if e.modeChosen {
+                        if let b = e.badge { b.view.offset(x: 12, y: -5) }
+                    } else if let r = e.rating { RatingBadge(rating: r).offset(x: 10, y: -4) }
                 }
-                .padding(.trailing, e.rating == nil ? 0 : 6)
+                .padding(.trailing, (e.modeChosen ? e.badge != nil : e.rating != nil) ? 8 : 0)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 4) {
                     if e.onNow { OnCourtDot(size: 7.5) }

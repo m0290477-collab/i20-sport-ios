@@ -78,18 +78,20 @@ struct LineupTabV3: View, Equatable {
                 Label(L.s("Predicted lineup"), systemImage: "sparkles").font(.rounded(13, .heavy)).foregroundStyle(Theme.gold)
             }
             if modes.count > 1 {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 5.5) {
-                        ForEach(modes) { m in
-                            Button { withAnimation(Theme.ease) { badge = m }; Haptics.select() } label: {
-                                Text(m.title).font(.rounded(13, .heavy)).padding(.horizontal, 10.5).frame(height: 28.5)
-                                    .foregroundStyle(mode == m ? Color.black : .white)
-                                    .background(Capsule().fill(mode == m ? Color.white : Color.white.opacity(0.10)))
-                            }
-                            .buttonStyle(.plain)
+                // b42 (owner IMG_9210: first chip cut to "value"): the chips wrap onto a second line instead of
+                // scrolling sideways, so every label shows in full from a proper leading edge.
+                FlowRow(spacing: 6) {
+                    ForEach(modes) { m in
+                        Button { withAnimation(Theme.ease) { badge = m }; Haptics.select() } label: {
+                            Text(m.title).font(.rounded(13, .heavy)).lineLimit(1).fixedSize().padding(.horizontal, 10.5).frame(height: 28.5)
+                                .foregroundStyle(mode == m ? Color.black : .white)
+                                .background(Capsule().fill(mode == m ? Color.white : Color.white.opacity(0.10)))
                         }
+                        .buttonStyle(.plain)
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 2)
             }
             // Build 38 (owner FotMob reference): edge-to-edge pitch, team row on its top band, one height for both
             // teams (the tallest formation) so switching team never jumps.
@@ -98,7 +100,7 @@ struct LineupTabV3: View, Equatable {
                        teamRow: teamStrip(side, mode: mode)) { p in ref(p, teamId: teamId, side: side, color: color) }
             coachCard
             // Build 19 (owner): one Bench card, two columns — players who came on first (arrow + minute + rating).
-            bench(side, color: color, teamId: teamId)
+            bench(side, color: color, teamId: teamId, mode: mode)
             if !side.unavailable.isEmpty { UnavailableGrid(title: L.s("Injured and suspended"), players: side.unavailable, color: color, leagueKey: game.leagueKey) }
             // b42 (owner IMG_9209): the icon key goes to the very bottom of the Lineups page, after every other section.
             EventLegend()
@@ -110,7 +112,10 @@ struct LineupTabV3: View, Equatable {
     private func teamStrip(_ side: MCSide, mode: LineupBadge?) -> LineupTeamRow {
         let team = showHome ? game.home : game.away
         let squad = showHome ? mc?.homeSquad : mc?.awaySquad
-        let rated = side.starters.compactMap(\.rating)
+        // b42 (owner IMG_9210): match stats (rating, distance, top speed) count every player who played — starters and
+        // the subs who came on, with their real values; profile values (market value, age, nations) are the XI's.
+        let played = side.starters + side.subs.filter { $0.subIn != nil }
+        let rated = played.compactMap(\.rating)
         let values = side.starters.compactMap(\.value)
         let ages = side.starters.compactMap(\.age)
         let agg: (String, String, Color)? = {
@@ -129,10 +134,10 @@ struct LineupTabV3: View, Equatable {
                 let n = Set(side.starters.compactMap(\.flag)).count
                 return n > 0 ? ("\(n)", L.s("Nations"), LineupKit.chipColor(.country)) : nil
             case .distance:
-                let ds = side.starters.compactMap(\.dist)
+                let ds = played.compactMap(\.dist)
                 return ds.isEmpty ? nil : (String(format: "%.1f km", ds.reduce(0, +) / 1000), L.s("Team distance"), LineupKit.chipColor(.distance))
             case .speed:
-                let ss = side.starters.compactMap(\.speed)
+                let ss = played.compactMap(\.speed)
                 return ss.isEmpty ? nil : (String(format: "%.1f km/h", ss.max() ?? 0), L.s("Top speed"), LineupKit.chipColor(.speed))
             case nil: return nil
             }
@@ -185,14 +190,17 @@ struct LineupTabV3: View, Equatable {
     // MARK: bench (came on first, then unused)
 
     /// Build 38: the shared two-line bench (number + name, then position and the minute he came on).
-    @ViewBuilder private func bench(_ side: MCSide, color: Color, teamId: String?) -> some View {
+    @ViewBuilder private func bench(_ side: MCSide, color: Color, teamId: String?, mode: LineupBadge?) -> some View {
         let came = side.subs.filter { $0.subIn != nil }.sorted { ($0.subIn ?? 0) < ($1.subIn ?? 0) }
         let all = came + side.subs.filter { $0.subIn == nil }
         let onNow = OnPitch.ids(side, live: game.isLive)
         BenchCard(entries: all.map { p in
             BenchEntry(id: p.id, name: p.name, number: p.number, photoId: p.id, espn: nil, rating: p.rating,
                        position: p.pos.map(PositionName.text), subIn: p.subIn.map { "\($0)'" },
-                       onNow: onNow?.contains(p.id) == true, team: side.name, ref: ref(p, teamId: teamId, side: side, color: color))
+                       onNow: onNow?.contains(p.id) == true, team: side.name, ref: ref(p, teamId: teamId, side: side, color: color),
+                       // b42 (owner IMG_9210): the chosen chip's value on every bench row; unused subs show only what
+                       // exists for them (age, country, value) — match stats they don't have stay empty.
+                       badge: LineupValueBadge.of(p, mode: mode, potm: potm), modeChosen: mode != nil)
         }, color: color)
     }
 
