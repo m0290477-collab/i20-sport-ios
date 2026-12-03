@@ -812,41 +812,26 @@ public struct ESPNClient: Sendable {
                     return r
                 }
                 func rows(_ list: [J]) -> [BoxScoreRow] { list.map(row).filter { !$0.values.isEmpty } }
-                // b42 (owner IMG_9207): every bench player is listed — one who hasn't entered yet gets dashes.
-                func benchRows(_ list: [J]) -> [BoxScoreRow] {
-                    list.map { a -> BoxScoreRow in
-                        var r = row(a)
-                        if r.values.isEmpty { r.values = labels.map { _ in "–" } }
-                        r.dnpReason = nil
-                        return r
-                    }
-                }
                 // nba-gaps: the feed's own totals line for the group, aligned with the labels.
                 let totals = group["totals"].array.compactMap(\.string)
                 let title = group["name"].string?.capitalized ?? ""
                 if leagueKey.hasPrefix("basketball") {
-                    // b42 (owner IMG_9207): "Did Not Play" only for a real reason — at / after the final, or a player
-                    // listed inactive / injured / suspended / away. During play, a bench player who simply hasn't
-                    // entered yet stays in Bench (dashes). The team line is its own "Totals" table at the bottom.
+                    // b42 (owner 16:30, official NBA app layout — replaces the 16:19 spec): STARTERS = the five
+                    // starters; BENCH = every other player on the game roster, played or not (00:00 and zeros), with
+                    // no "Did Not Play" split during the game (after the final a DNP player keeps his reason on his
+                    // row); the team line is its own TOTALS table at the bottom.
                     let post = j["header"]["competitions"][0]["status"]["type"]["state"].string == "post"
-                    let realReason: (J) -> Bool = { a in
-                        let r = (a["reason"].string ?? "").lowercased()
-                        return ["inactive", "injur", "suspend", "not with team", "illness", "personal", "g league", "two-way", "rest"].contains { r.contains($0) }
-                    }
-                    let isDNP: (J) -> Bool = { a in a["didNotPlay"].bool == true && (post || realReason(a)) && a["stats"].array.isEmpty }
                     let st = athletes.filter { $0["starter"].bool == true }
-                    let bn = athletes.filter { $0["starter"].bool != true && !isDNP($0) }
+                    let bn = athletes.filter { $0["starter"].bool != true }
                     box.append(BoxScoreTable(teamId: tid, title: "Starters", labels: labels, rows: rows(st)))
-                    box.append(BoxScoreTable(teamId: tid, title: "Bench", labels: labels, rows: benchRows(bn)))
+                    box.append(BoxScoreTable(teamId: tid, title: "Bench", labels: labels, rows: bn.map { a -> BoxScoreRow in
+                        var r = row(a)
+                        if !(post && a["didNotPlay"].bool == true && r.values.isEmpty) { r.dnpReason = nil }
+                        return r
+                    }))
                     if !totals.isEmpty {
                         var t = BoxScoreTable(teamId: tid, title: "Totals", labels: labels, rows: [])
                         t.totals = totals
-                        box.append(t)
-                    }
-                    let dnp = athletes.filter(isDNP).map(row)
-                    if !dnp.isEmpty {
-                        var t = BoxScoreTable(teamId: tid, title: "Did Not Play", labels: labels, rows: dnp)
-                        t.isDNP = true
                         box.append(t)
                     }
                 } else {

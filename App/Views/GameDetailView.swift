@@ -1613,6 +1613,8 @@ struct GameDetailView: View {
         case .box: AnyView(Group {
             if g.leagueKey == "racing/f1", let t = detail?.boxScore.first {
                 QualifyingCard(table: t)
+            } else if g.sport == .basketball {
+                BasketballBoxScore(game: g, tables: detail?.boxScore ?? [])   // b42: official NBA app layout, every basketball league
             } else {
                 BoxScoreTab(game: g, tables: detail?.boxScore ?? [])
             }
