@@ -46,6 +46,8 @@ enum PlayerSearch {
     /// same club when the club is known). Cached per player for the session.
     private static var refCache: [String: PlayerRef] = [:]
     static func profileRef(for p: FollowedPlayer) async -> PlayerRef? {
+        // Build 45: the player page reads Wikidata by name; no directory lookup (that feed is not asked any more).
+        if LegalData.on { return PlayerRef(leagueKey: p.leagueKey ?? "soccer/eng.1", athleteId: p.playerId, name: p.name) }
         // Build 10: free-data players open the P2 profile straight from their id (no directory lookup).
         if p.source == "fm", !p.playerId.isEmpty {
             return PlayerRef(leagueKey: p.leagueKey ?? "soccer/fm", athleteId: "fm" + p.playerId, name: p.name, fmId: p.playerId)

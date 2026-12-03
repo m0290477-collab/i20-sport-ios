@@ -151,6 +151,9 @@ final class MediaStore {
 
     func loadNews(key: String, query: [String: String], path: String = "x/news", ttl: TimeInterval = 900) async {
         let k = "n" + key
+        // Build 45: the headline feed is built from sources we no longer use (ESPN and others): never asked; every
+        // News section says "Not available yet" until an official-only source exists.
+        if LegalData.on { if !answered.contains(k) { answered.insert(k) }; if news[key] != nil { news[key] = nil }; return }
         guard Date().timeIntervalSince(fetched[k] ?? .distantPast) > ttl, !inFlight.contains(k) else { return }
         inFlight.insert(k); defer { inFlight.remove(k) }
         let res = await fetch(path, query, tag: k)
@@ -439,7 +442,11 @@ struct NewsCard: View {
         let all = freshOnly ? Self.fresh(media.news[key] ?? []) : (media.news[key] ?? [])
         let list = exclude.map { ex in all.filter { $0.id != ex } } ?? all
         VStack(spacing: 0) {   // b25: a real view, so .task runs even while empty
-            if list.isEmpty, collapse {
+            if LegalData.on {
+                // Build 45: no news source yet — a full News section (player page) keeps its place with the shared
+                // "Not available yet" card; small add-on news rows (league / game / article pages) are left out.
+                if !collapse { NotAvailableCard(title: title) }
+            } else if list.isEmpty, collapse {
                 if !media.hasAnswered(news: key) && !gaveUp && !expired {
                     SkeletonCard(lines: 3)
                 }
@@ -474,6 +481,7 @@ struct NewsCard: View {
             if !Task.isCancelled { gaveUp = true }
         }
         .task(id: key) {
+            if LegalData.on { return }   // build 45
             var q = ["league": leagueKey]
             for (i, n) in names.prefix(3).enumerated() { q[i == 0 ? "team" : i == 1 ? "team2" : "player"] = n }
             while !Task.isCancelled {

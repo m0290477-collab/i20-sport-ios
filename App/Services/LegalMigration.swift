@@ -10,6 +10,7 @@ import Foundation
 enum LegalMigration {
     private static let purgedKey = "b45.legal.purged.v1"
     private static let mappedKey = "b45.legal.favMapped.v1"
+    private static let playersKey = "b45.legal.playersMapped.v1"
 
     /// Synchronous, first thing at launch (DataStore.init).
     static func purgeOnce() {
@@ -72,5 +73,54 @@ enum LegalMigration {
             store.prefs = p
         }
         if complete { UserDefaults.standard.set(true, forKey: mappedKey) }
+    }
+
+    /// Followed players move to the legal layer's ids ("fd:…" football squads, "bdl:…" NHL rosters) by name: the
+    /// player's club is found by name in its league's legal team list (football players without a league: the
+    /// leagues of the followed teams, then the big leagues), then the player by name in that club's current squad.
+    /// A player with no match (NBA / NFL / MLB have no free rosters, or he left the club) keeps his saved entry; alerts
+    /// for him still match by name on the relay. Retries on later launches until every league answered once.
+    static func migratePlayers(_ store: DataStore) async {
+        guard LegalData.on, !UserDefaults.standard.bool(forKey: playersKey) else { return }
+        let old = store.prefs.followedPlayers.filter { !LegalData.isLegalId($0.playerId) }
+        var map: [String: FollowedPlayer] = [:]   // old FollowedPlayer.id -> new
+        var complete = true
+        let big = ["soccer/eng.1", "soccer/esp.1", "soccer/ita.1", "soccer/ger.1", "soccer/fra.1", "soccer/ned.1", "soccer/por.1", "soccer/bra.1", "soccer/eng.2"]
+        let followedSoccer = store.prefs.followedTeams.map(\.leagueKey).filter { LegalData.soccer.contains($0) }
+        var teamLists: [String: [TeamInfo]] = [:]
+        for p in old {
+            guard let club = p.team, !club.isEmpty else { continue }
+            var leagues: [String] = []
+            if let lk = p.leagueKey, LegalData.teamsCovered(lk) { leagues = [lk] }
+            else if p.leagueKey == nil || p.leagueKey?.hasPrefix("soccer") == true || p.source == "fm" {
+                var seen = Set<String>(); leagues = (followedSoccer + big).filter { seen.insert($0).inserted }
+            }
+            for lg in leagues {
+                if teamLists[lg] == nil {
+                    guard let list = try? await ESPNClient.shared.teams(lg), !list.isEmpty else { complete = false; continue }
+                    teamLists[lg] = list
+                }
+                let list = teamLists[lg] ?? []
+                guard let t = list.first(where: { LegalData.norm($0.name) == LegalData.norm(club) })
+                        ?? list.first(where: { LegalData.sameName($0.name, club) || LegalData.sameName($0.shortName, club) }) else { continue }
+                let roster = await ESPNClient.shared.legalRoster(lg, teamId: t.id)
+                let want = LegalData.norm(p.name)
+                let exact = roster.filter { LegalData.norm($0.name) == want }
+                let loose = roster.filter { LegalData.sameName($0.name, p.name) }
+                guard let r = exact.first ?? (loose.count == 1 ? loose.first : nil) else { continue }
+                map[p.id] = FollowedPlayer(playerId: r.id, source: "legal", name: p.name, team: p.team, teamId: t.id, leagueKey: lg,
+                                           photoURL: nil, flag: p.flag, position: p.position ?? r.position)
+                break
+            }
+        }
+        if !map.isEmpty {
+            var pr = store.prefs
+            let oldIds = Dictionary(old.compactMap { o in map[o.id].map { (o.playerId, $0.playerId) } }, uniquingKeysWith: { a, _ in a })
+            var seen = Set<String>()
+            pr.followedPlayers = pr.followedPlayers.map { map[$0.id] ?? $0 }.filter { seen.insert($0.id).inserted }
+            pr.mutedPlayers = Set(pr.mutedPlayers.map { oldIds[$0] ?? $0 })
+            store.prefs = pr
+        }
+        if complete { UserDefaults.standard.set(true, forKey: playersKey) }
     }
 }

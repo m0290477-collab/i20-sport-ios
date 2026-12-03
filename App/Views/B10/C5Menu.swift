@@ -233,11 +233,13 @@ struct NewsScreen: View {
         // removal inside the no-animation shell left ghost skeleton rows behind).
         let withNews = ks.filter { !list($0).isEmpty }
         let waiting = ks.filter { list($0).isEmpty && !media.hasAnswered(news: NewsCard.key($0, [], path: Self.path)) }
-        let skeletons = (expired || Date() >= deadline) ? 0 : min(2, waiting.count)
+        let skeletons = (LegalData.on || expired || Date() >= deadline) ? 0 : min(2, waiting.count)
         ScrollView {
             LazyVStack(spacing: 11) {
                 MainTitle(title: L.s("News"), glyph: "sf:newspaper.fill", tint: DS.mint)
-                if ks.isEmpty {
+                if LegalData.on {
+                    NotAvailableCard(title: L.s("News"))   // build 45: no official-only news source yet
+                } else if ks.isEmpty {
                     NewsCard(leagueKey: "", names: [], title: L.s("Latest"), limit: 15, path: Self.path, emptyText: L.s("No news right now"))
                 }
                 ForEach(withNews, id: \.self) { k in
@@ -255,6 +257,7 @@ struct NewsScreen: View {
         // Every league asked at once (in parallel, not only the rows on screen), then again every ~30 s while open;
         // each request has a hard deadline (MediaStore.fetch), answers kept per league by MediaStore.
         .task {
+            if LegalData.on { return }   // build 45: nothing is asked
             while !Task.isCancelled {
                 let ks = keys
                 await withTaskGroup(of: Void.self) { g in

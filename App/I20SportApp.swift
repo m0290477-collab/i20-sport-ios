@@ -45,7 +45,10 @@ struct I20SportApp: App {
                     ProStore.shared.router = router
                     ProStore.shared.start()
                     Task.detached(priority: .utility) { await TeamNamesLoader.refresh() }
-                    Task { @MainActor in await LegalMigration.migrateFavourites(store) }   // build 45: favourites → legal ids
+                    Task { @MainActor in
+                        await LegalMigration.migrateFavourites(store)   // build 45: favourites → legal ids
+                        await LegalMigration.migratePlayers(store)      // build 45: followed players → legal ids (by name)
+                    }
                     AppIcons.resetRemoved()
                     #if DEBUG
                     BreakSelfTest.run()

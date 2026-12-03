@@ -52,11 +52,12 @@ public enum LegalData {
     }
 
     /// Relay paths (relative to the base) whose answers are built from those feeds: not asked while `on`.
-    /// Kept: news / videos (official channels, unchanged in b45), theme, calendar, names, awards (Wikipedia/Wikidata),
+    /// Kept: videos (official channels, unchanged in b45), theme, calendar, names, awards (Wikipedia/Wikidata),
     /// device registration and alerts.
     public static let blockedRelayPrefixes: [String] = ["mc/", "pp/", "x/teamhub", "x/signings", "x/clips", "x/f1/", "x/pll/", "x/live",
                                                         "x/table", "x/stakes", "x/facts", "x/hot", "players/search", "players/index",
-                                                        "teams/", "sb/", "x/site", "x/v2", "ratings", "x/teams/resolve"]
+                                                        "teams/", "sb/", "x/site", "x/v2", "ratings", "x/teams/resolve",
+                                                        "x/news", "x/article"]
     public static func relayBlocked(_ path: String) -> Bool {
         guard on else { return false }
         let p = path.hasPrefix("/") ? String(path.dropFirst()) : path

@@ -223,6 +223,17 @@ public struct ESPNClient: Sendable {
         }
     }
 
+    /// Build 45: a team's current squad from the legal layer (football squads, NHL rosters; empty where the free
+    /// source has none). Ids are the layer's own ("fd:…", "bdl:…").
+    public func legalRoster(_ leagueKey: String, teamId: String) async -> [(id: String, name: String, position: String?)] {
+        guard LegalData.teamsCovered(leagueKey), LegalData.isLegalId(teamId),
+              let r = try? await getLegal(leagueKey, "teams/\(teamId)/roster", onlyIfChanged: false, v2: false) else { return [] }
+        return r["athletes"].array.compactMap { a in
+            guard let id = a["id"].string, let n = a["displayName"].string ?? a["fullName"].string, !n.isEmpty else { return nil }
+            return (id, n, a["position"]["abbreviation"].string ?? a["position"].string)
+        }
+    }
+
     /// Build 45: a team's page from the legal layer — its entry in the league's team list, its games in that league
     /// (results and fixtures around today), and the current squad where the free source has one.
     func teamPageLegal(_ leagueKey: String, teamId: String) async throws -> TeamPage {

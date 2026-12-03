@@ -1595,7 +1595,7 @@ struct GameDetailView: View {
                 // itself is the basketball round's RecapCard in the News tab).
                 if g.sport != .soccer, !hidden, let bs = detail?.broadcastNames, !bs.isEmpty { BroadcastCard(names: bs) }
                 // Build 34 (owner IMG_9123): after the game the News tab carries the headlines; no second copy here.
-                if g.sport != .soccer, g.state != .post { NewsCard(leagueKey: g.leagueKey, names: [g.home?.name, g.away?.name].compactMap { $0 }) }
+                if !LegalData.on, g.sport != .soccer, g.state != .post { NewsCard(leagueKey: g.leagueKey, names: [g.home?.name, g.away?.name].compactMap { $0 }) }
             }
             .highlightsPoll(g)   // b25: videos asked for even while no card shows
             .clipsPoll(g)        // b41: the game's own clips (every 30 s while live and 3 h after full time)
@@ -1702,7 +1702,7 @@ extension GameDetailView {
             if LegalData.on, mc == nil, g.state != .pre { NotAvailableCard(title: L.legal("Cards and substitutions")) }
             // Build 34 (owner IMG_9123): injuries live in Lineups and headlines in the News tab (after the game),
             // so Summary no longer repeats them.
-            if g.state != .post { NewsCard(leagueKey: g.leagueKey, names: [g.home?.name, g.away?.name].compactMap { $0 }) }
+            if !LegalData.on, g.state != .post { NewsCard(leagueKey: g.leagueKey, names: [g.home?.name, g.away?.name].compactMap { $0 }) }
         }
         .highlightsPoll(g)   // b25: videos asked for even while no card shows
         .clipsPoll(g)        // b41
