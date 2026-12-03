@@ -144,6 +144,15 @@ struct H3LeagueHeader: View {
 
 /// One H3 game row (two-team sports). Build 13: Equatable — a list re-render skips rows whose game didn't change
 /// (the row still updates itself from what it observes: spoiler setting, follows).
+/// b42: the fixed sizes of the Home / league game row (one template for every team and sport).
+enum H3Row {
+    static let crest: CGFloat = 33
+    static let crestBox: CGFloat = 36
+    static let name: CGFloat = 13
+    static let center: CGFloat = 92
+    static let pill: CGFloat = 70
+}
+
 struct H3GameRow: View, Equatable {
     nonisolated static func == (a: H3GameRow, b: H3GameRow) -> Bool {
         MainActor.assumeIsolated { a.game == b.game && a.showDay == b.showDay && a.showLeague == b.showLeague }
@@ -162,15 +171,16 @@ struct H3GameRow: View, Equatable {
                 Text(n).font(.system(size: TypeScale.snap(12), weight: .semibold)).foregroundStyle(DS.slate)
                     .frame(maxWidth: .infinity, alignment: .center)
             }
+            // b42 (owner IMG_9197–9202 "a bit smaller, ALL teams the same"): one fixed template, ~20% smaller.
             HStack(alignment: .center, spacing: 5.5) {
                 side(game.leftSide, leading: true)
-                center.frame(width: 106.5)
+                center.frame(width: H3Row.center)
                 side(game.rightSide, leading: false)
             }
             if !hidden, game.state != .pre, let goals = game.goals, !goals.isEmpty { scorers(goals) }
         }
         .environment(\.layoutDirection, .leftToRight)   // home · score · away, same in Arabic
-        .padding(.horizontal, 16.5).padding(.vertical, 12.5)
+        .padding(.horizontal, 14).padding(.vertical, 10)
         .background {
             if game.isLive {
                 Rectangle().fill(LinearGradient(colors: [DS.coral.opacity(0.10), DS.coral.opacity(0.04)], startPoint: .leading, endPoint: .trailing))
@@ -183,6 +193,13 @@ struct H3GameRow: View, Equatable {
         }
         .modifier(RowGoalFlash(game: game))
         .contentShape(Rectangle())
+        // b42 (owner 14:53: games open fast or slow): a followed team's game that stays on screen reads its game
+        // page ahead (disk first, one network read, at most 12 kept), so the tap usually opens a filled page.
+        .task(id: game.id + game.state.rawValue) {
+            guard followedSide != nil, game.state != .postponed else { return }
+            try? await Task.sleep(for: .milliseconds(1200))
+            if !Task.isCancelled { await DataStore.shared.prefetchDetail(game) }
+        }
     }
 
     private func displayName(_ c: Competitor) -> String {
@@ -198,8 +215,8 @@ struct H3GameRow: View, Equatable {
         if let c {
             let tone = hidden ? ResultTone.plain : GameText.tone(c, in: game)
             let mine = store.prefs.isFollowing(teamId: c.id, leagueKey: game.leagueKey)
-            let crest = TeamLogo(url: c.logoURL, size: 41.5, fallbackText: c.abbreviation)
-                .frame(width: 45, height: 45)
+            let crest = TeamLogo(url: c.logoURL, size: H3Row.crest, fallbackText: c.abbreviation)
+                .frame(width: H3Row.crestBox, height: H3Row.crestBox)
                 .contentShape(Circle())
                 .crestMenu(c, leagueKey: game.leagueKey, sport: game.sport)
                 .overlay(alignment: leading ? .topTrailing : .topLeading) {
@@ -219,10 +236,11 @@ struct H3GameRow: View, Equatable {
                     if leading, let record { recordText(record) }
                     if leading, let m = mark(c) { WinnerMark(outcome: m) }
                 }
+                // b42: one name size for every team (no auto-shrink); a long name is cut with "…".
                 Text(displayName(c))
-                    .font(.system(size: TypeScale.snap(14.5), weight: tone.weight(.semibold)))
+                    .font(.system(size: TypeScale.snap(H3Row.name), weight: tone.weight(.semibold)))
                     .foregroundStyle(DS.pearl).opacity(tone.opacity)
-                    .lineLimit(1).minimumScaleFactor(0.72)
+                    .lineLimit(1).truncationMode(.tail)
             }
             .frame(maxWidth: .infinity, alignment: leading ? .leading : .trailing)
         } else {
@@ -241,7 +259,7 @@ struct H3GameRow: View, Equatable {
     }
 
     private func recordText(_ r: String) -> some View {
-        Text(r).font(.num(14, .semibold)).foregroundStyle(DS.pearl.opacity(0.55)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+        Text(r).font(.num(12, .semibold)).foregroundStyle(DS.pearl.opacity(0.55)).monospacedDigit().lineLimit(1).fixedSize()
     }
 
     @ViewBuilder
@@ -249,28 +267,27 @@ struct H3GameRow: View, Equatable {
         VStack(spacing: 3.5) {
             switch game.state {
             case .pre:
-                Text(GameText.time(game.date)).font(.num(22, .bold)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.6)
+                Text(GameText.time(game.date)).font(.num(18, .bold)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.6)
                 // Build 27 (owner): the game's date stands out under the kick-off time — bigger, semibold, red (#FF453A),
                 // so days never run together in one list. "in 12 min" / "Starting" keep the small grey line.
                 if let sub = preSub {
-                    if preSubIsDate {
-                        Text(sub).font(.system(size: TypeScale.snap(17.5), weight: .semibold)).foregroundStyle(Color(hex: "FF453A")).lineLimit(1).minimumScaleFactor(0.6)
-                    } else {
-                        Text(sub).font(.system(size: TypeScale.snap(12), weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1).minimumScaleFactor(0.7)
-                    }
+                    Text(sub).font(.system(size: TypeScale.snap(14), weight: .semibold)).foregroundStyle(Color(hex: "FF453A")).lineLimit(1).minimumScaleFactor(0.6)
+                }
+                if let soon = preSoon {
+                    Text(soon).font(.system(size: TypeScale.snap(11.5), weight: .semibold)).foregroundStyle(DS.mist).lineLimit(1).minimumScaleFactor(0.7)
                 }
             case .postponed, .unknown:
                 Text(GameText.status(game)).font(.num(16, .bold)).foregroundStyle(DS.mist).lineLimit(1).minimumScaleFactor(0.6)
             case .live, .post:
                 let len = (game.leftSide?.score ?? "0").count + (game.rightSide?.score ?? "0").count
-                let size: CGFloat = len >= 5 ? 24 : (len == 4 ? 28 : 32)
+                let size: CGFloat = len >= 5 ? 20 : (len == 4 ? 23 : 26)
                 if game.state == .post, !hidden, let f = followedSide {
                     // Build 27: a followed team's final — the score in its result square (green / red / grey).
                     let o = TeamResultRow.outcome(game, teamId: f.id)
                     Text("\(game.leftSide?.score ?? "0") – \(game.rightSide?.score ?? "0")")
                         .font(.num(size * 0.72, .heavy)).monospacedDigit().foregroundStyle(ResultBox.digits(o))
                         .lineLimit(1).minimumScaleFactor(0.6)
-                        .padding(.horizontal, 10).frame(minWidth: 78, minHeight: size * 1.12)
+                        .frame(width: H3Row.pill, height: size * 1.12)
                         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(ResultBox.fill(o)))
                         .overlay(alignment: .topLeading) { RedCardMark(count: game.reds(game.leftSide)).offset(x: 6, y: -10) }
                         .overlay(alignment: .topTrailing) { RedCardMark(count: game.reds(game.rightSide)).offset(x: -6, y: -10) }
@@ -280,7 +297,7 @@ struct H3GameRow: View, Equatable {
                     SpoilerScore(text: game.leftSide?.score ?? "0", hidden: hidden, size: size,
                                  tone: GameText.tone(game.leftSide, in: game), animated: true) { store.revealed.insert(game.id) }
                         .overlay(alignment: .top) { if !hidden { RedCardMark(count: game.reds(game.leftSide)).offset(y: -10) } }
-                    Text("–").font(.num(20, .medium)).foregroundStyle(DS.slate)
+                    Text("–").font(.num(17, .medium)).foregroundStyle(DS.slate)
                     SpoilerScore(text: game.rightSide?.score ?? "0", hidden: hidden, size: size,
                                  tone: GameText.tone(game.rightSide, in: game), animated: true) { store.revealed.insert(game.id) }
                         .overlay(alignment: .top) { if !hidden { RedCardMark(count: game.reds(game.rightSide)).offset(y: -10) } }
@@ -306,11 +323,16 @@ struct H3GameRow: View, Equatable {
         let mins = Int(game.date.timeIntervalSinceNow / 60)
         return !(mins >= 0 && mins < 60)
     }
+    /// b42 (owner IMG_9197–9202: NBA upcoming rows had no date): every upcoming row shows its time AND its date on the
+    /// same two lines — "Today" for today's games; "in 12 min" / "Starting" go on a small third line in the last hour.
     private var preSub: String? {
+        if Calendar.current.isDateInToday(game.date) { return showDay ? L.s("Today") : nil }
+        return GameText.shortDate(game.date)
+    }
+    private var preSoon: String? {
         let mins = Int(game.date.timeIntervalSinceNow / 60)
-        if mins >= 0, mins < 60 { return mins <= 1 ? L.s("Starting") : L.f("in %d min", mins) }
-        if showDay || !Calendar.current.isDateInToday(game.date) { return GameText.shortDate(game.date) }
-        return nil
+        guard mins >= 0, mins < 60 else { return nil }
+        return mins <= 1 ? L.s("Starting") : L.f("in %d min", mins)
     }
 
     /// b41 (owner IMG_9188): each side's scorers on its own half (never across the centre or over the names), short
@@ -320,7 +342,7 @@ struct H3GameRow: View, Equatable {
         return HStack(alignment: .top, spacing: 12) {
             HStack(alignment: .top, spacing: 5.5) {
                 if !a.isEmpty {
-                    FootballMark(size: 12.5).padding(.top, 1)
+                    FootballMark(size: 11).padding(.top, 1)
                     Text(a).lineLimit(2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -328,13 +350,13 @@ struct H3GameRow: View, Equatable {
             HStack(alignment: .top, spacing: 5.5) {
                 if !b.isEmpty {
                     Text(b).lineLimit(2).multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true)
-                    FootballMark(size: 12.5).padding(.top, 1)
+                    FootballMark(size: 11).padding(.top, 1)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
         }
-        .font(.system(size: TypeScale.snap(12.5), weight: .medium)).foregroundStyle(DS.pearl.opacity(0.75))
-        .padding(.top, 3.5)
+        .font(.system(size: TypeScale.snap(11.5), weight: .medium)).foregroundStyle(DS.pearl.opacity(0.75))
+        .padding(.top, 2.5)
     }
 }
 

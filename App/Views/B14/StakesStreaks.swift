@@ -111,13 +111,24 @@ struct StakesCard: View {
 
     var body: some View {
         let sides = [game.leftSide, game.rightSide].compactMap { $0 }
-        let stakes = sides.compactMap { c in stakesFor(c).map { (c, $0) } }
+        // Build 42 (owner IMG_9193b): a side whose place can't change ("stays 5th whatever the result") says nothing —
+        // only real scenarios are shown, and the card hides when no side has one (and no runs to show).
+        let stakes: [(Competitor, Stakes)] = sides.compactMap { c -> (Competitor, Stakes)? in
+            guard let st = stakesFor(c), !st.settled else { return nil }
+            return (c, st)
+        }
         let facts = sides.map { c in (c, store.teamPage(game.leagueKey, c.id).map { StreakFacts.facts(teamId: c.id, schedule: $0.schedule, sport: game.sport, max: 3) } ?? []) }
         Group {
             if !stakes.isEmpty || facts.contains(where: { !$0.1.isEmpty }) {
                 VStack(alignment: .leading, spacing: 12.5) {
-                    V2CardHeader(symbol: "scalemass.fill", tint: DS.champagne, title: L.s("What's at stake"),
-                                 trailing: stakes.isEmpty ? nil : L.s("If other results stay the same"))
+                    VStack(alignment: .leading, spacing: 3) {
+                        V2CardHeader(symbol: "scalemass.fill", tint: DS.champagne, title: L.s("What's at stake"))
+                        // b42: the condition on its own line, in full (it was cut to "If other results stay the...").
+                        if !stakes.isEmpty {
+                            Text(L.s("If other results stay the same")).font(.system(size: TypeScale.snap(12), weight: .medium)).foregroundStyle(DS.slate)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
                     ForEach(sides) { c in
                         let st = stakes.first { $0.0.id == c.id }?.1
                         let fs = facts.first { $0.0.id == c.id }?.1 ?? []

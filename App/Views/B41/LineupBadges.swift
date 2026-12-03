@@ -15,12 +15,14 @@ struct GoalAssistChips: View {
     let goals: Int
     let assists: Int
     var ownGoals: Int = 0
+    /// b42: the mark size follows the face (fixed slot under the face on every pitch).
+    var size: CGFloat = LineupChipColors.size
 
     var body: some View {
         HStack(spacing: 2.5) {
-            if goals > 0 { chip(count: goals) { MatchEventIcon(kind: .goal, size: LineupChipColors.size) } }
-            if assists > 0 { chip(count: assists) { MatchEventIcon(kind: .assist, size: LineupChipColors.size) } }
-            if ownGoals > 0 { chip(count: ownGoals) { MatchEventIcon(kind: .ownGoal, size: LineupChipColors.size - 2).padding(.trailing, 5) } }
+            if goals > 0 { chip(count: goals) { MatchEventIcon(kind: .goal, size: size) } }
+            if assists > 0 { chip(count: assists) { MatchEventIcon(kind: .assist, size: size) } }
+            if ownGoals > 0 { chip(count: ownGoals) { MatchEventIcon(kind: .ownGoal, size: size - 2).padding(.trailing, 5) } }
         }
         .fixedSize()
         .accessibilityElement(children: .ignore)
@@ -30,7 +32,7 @@ struct GoalAssistChips: View {
     private func chip<C: View>(count: Int, @ViewBuilder mark: () -> C) -> some View {
         HStack(spacing: 1.5) {
             mark()
-            if count > 1 { Text("\(count)").font(.system(size: 11, weight: .heavy)).monospacedDigit().foregroundStyle(.white).padding(.trailing, 3) }
+            if count > 1 { Text("\(count)").font(.system(size: max(9, size * 0.66), weight: .heavy)).monospacedDigit().foregroundStyle(.white).padding(.trailing, 3) }
         }
         .padding(count > 1 ? 1.5 : 1)
         .background(Capsule().fill(Color.black.opacity(0.72)))

@@ -31,9 +31,17 @@ struct StandingsSection: View {
     }
 
     /// One-table leagues get our own title ("LaLiga Table") instead of the feed's long name.
+    /// b42 (owner recording 14:49: PL table had no title, LaLiga "LaLiga Table"): the title is always "<League> Table";
+    /// a league split into groups / conferences adds the group's name after it.
     @MainActor private static func titled(_ t: StandingsTable, leagueKey: String, single: Bool) -> StandingsTable {
-        guard single, let n = LeagueCatalog.league(leagueKey)?.name(L.language) else { return t }
-        var c = t; c.name = L.f("%@ Table", n); return c
+        guard let n = LeagueCatalog.league(leagueKey)?.name(L.language) else { return t }
+        var c = t
+        if single { c.name = L.f("%@ Table", n) }
+        else {
+            let g = t.name.replacingOccurrences(of: " Standings", with: "").trimmingCharacters(in: .whitespaces)
+            c.name = g.isEmpty ? L.f("%@ Table", n) : L.f("%@ Table", n) + " · " + g
+        }
+        return c
     }
 
     /// Build 29 (hang hunt #2 item 10): the live-adjusted, titled table is built once per (table, live scores,
@@ -70,13 +78,33 @@ struct StandingsCard: View, Equatable {
 
     private var zones: [ZonePalette.Zone] { ZonePalette.zones(table, leagueKey: leagueKey) }
 
+    // MARK: b42 — ONE standings table for every league and sport (owner recording 14:49)
+    //
+    // Sticky rank · crest · name column; fixed-width, right-aligned, monospaced number columns sized from their widest
+    // value (NHL "L10" / "STRK" never run together); horizontal scroll when the sport has more than seven columns
+    // (NHL / MLB); short headers translated; one position badge style; zone colours with a legend that wraps.
+
+    private static let rowH: CGFloat = 30
+    private static let headH: CGFloat = 20
+    private var scrolls: Bool { table.columns.count > 7 }
+
+    /// Column width from its widest formatted value or header, never under the old minimum.
+    private var widths: [CGFloat] {
+        table.columns.enumerated().map { i, c in
+            let longest = table.rows.map { Self.format($0.values[safe: i] ?? "", column: c).count }.max() ?? 0
+            let head = Self.header(c).count
+            return max(Self.width(c), CGFloat(max(longest, head)) * 7.8 + 10)
+        }
+    }
+
     var body: some View {
         let zs = zones
+        let ws = widths
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 9) {
                 LeagueLogo(league: LeagueCatalog.league(leagueKey), size: 21.5)
                     .frame(width: 27, height: 27).background(Circle().fill(Color.white.opacity(0.08)))
-                Text(table.name).font(.rounded(18, .heavy)).lineLimit(1).minimumScaleFactor(0.8)
+                Text(table.name).font(.rounded(18, .heavy)).lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 if isLive {
                     Text(L.s("LIVE")).font(.rounded(11, .heavy)).padding(.horizontal, 5.5).padding(.vertical, 2)
@@ -84,18 +112,29 @@ struct StandingsCard: View, Equatable {
                 }
             }
             .padding(.bottom, 10.5)
-            header
-            if lazyRows { LazyVStack(spacing: 0) { tableRows(zs) } } else { tableRows(zs) }
+            HStack(alignment: .top, spacing: 0) {
+                stickyColumn(zs)
+                    .frame(width: scrolls ? 158 : nil)
+                    .frame(maxWidth: scrolls ? nil : .infinity, alignment: .leading)
+                if scrolls {
+                    ScrollView(.horizontal) { numbers(zs, ws) }.scrollIndicators(.hidden)
+                } else {
+                    numbers(zs, ws)
+                }
+            }
+            .background(alignment: .top) { rowBackgrounds(zs) }
+            .environment(\.layoutDirection, .leftToRight)
             if !zs.isEmpty {
-                LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)], alignment: .leading, spacing: 7.5) {
+                FlowRow(spacing: 6) {
                     ForEach(zs, id: \.name) { z in
                         HStack(spacing: 5.5) {
-                            RoundedRectangle(cornerRadius: 2).fill(z.color).frame(width: 10.5, height: 10.5)
-                            VStack(alignment: .leading, spacing: 0) {
-                                Text(z.label).font(.rounded(12, .semibold)).foregroundStyle(.white.opacity(0.85)).lineLimit(2)
-                                Text(z.rangeText).font(.num(11, .medium)).foregroundStyle(Theme.tertiary).monospacedDigit()
-                            }
+                            RoundedRectangle(cornerRadius: 2).fill(z.color).frame(width: 10, height: 10)
+                            Text(z.label).font(.rounded(12, .semibold)).foregroundStyle(.white.opacity(0.85))
+                                .fixedSize(horizontal: false, vertical: true)
+                            Text(z.rangeText).font(.num(11, .medium)).foregroundStyle(Theme.tertiary).monospacedDigit().fixedSize()
                         }
+                        .padding(.horizontal, 8).padding(.vertical, 4)
+                        .background(Capsule().fill(z.color.opacity(0.10)))
                     }
                 }
                 .padding(.top, 12.5)
@@ -104,61 +143,49 @@ struct StandingsCard: View, Equatable {
         .card()
     }
 
-    @ViewBuilder
-    private func tableRows(_ zs: [ZonePalette.Zone]) -> some View {
+    private func zoneBreak(_ i: Int, _ zs: [ZonePalette.Zone]) -> Bool {
+        i > 0 && ZonePalette.zone(for: table.rows[i - 1], in: zs)?.name != ZonePalette.zone(for: table.rows[i], in: zs)?.name
+    }
+
+    private func tap<C: View>(_ r: StandingsRow, @ViewBuilder _ content: () -> C) -> some View {
+        Group {
+            if pushTeams {
+                NavigationLink(value: TeamRef(leagueKey: leagueKey, teamId: r.teamId)) { content() }.buttonStyle(PressableRowStyle())
+            } else {
+                Button { router.teamSheet = TeamRef(leagueKey: leagueKey, teamId: r.teamId) } label: { content() }.buttonStyle(PressableRowStyle())
+            }
+        }
+    }
+
+    private func dashed(_ on: Bool) -> some View {
+        Line().stroke(style: StrokeStyle(lineWidth: 1, dash: [3, 3])).foregroundStyle(Color.white.opacity(on ? 0.16 : 0)).frame(height: 1)
+    }
+
+    /// # · crest · team name (the part that never scrolls).
+    private func stickyColumn(_ zs: [ZonePalette.Zone]) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 0) {
+                Text("#").frame(width: 30.5, alignment: .center)
+                if isLive { Color.clear.frame(width: 10.5) }
+                Text(L.s("Teams")).padding(.leading, 23.5)
+                Spacer(minLength: 0)
+            }
+            .font(.rounded(11, .semibold)).foregroundStyle(Theme.tertiary)
+            .frame(height: Self.headH)
             ForEach(Array(table.rows.enumerated()), id: \.element.id) { i, r in
                 let z = ZonePalette.zone(for: r, in: zs)
-                // Dashed divider where the zone changes (e.g. after 4th: Champions League).
-                if i > 0, ZonePalette.zone(for: table.rows[i - 1], in: zs)?.name != z?.name {
-                    Line().stroke(style: StrokeStyle(lineWidth: 1, dash: [3, 3])).foregroundStyle(Color.white.opacity(0.16)).frame(height: 1)
-                }
-                if pushTeams {
-                    NavigationLink(value: TeamRef(leagueKey: leagueKey, teamId: r.teamId)) { row(r, zone: z) }.buttonStyle(PressableRowStyle())
-                } else {
-                    Button { router.teamSheet = TeamRef(leagueKey: leagueKey, teamId: r.teamId) } label: { row(r, zone: z) }
-                        .buttonStyle(PressableRowStyle())
-                }
-            }
-    }
-
-    /// Narrow numeric columns so the team name gets the room; PCT/GD/GB a little wider. Never wraps.
-    static func width(_ column: String) -> CGFloat {
-        switch column {
-        case "PCT": return 42
-        case "FORM": return 54
-        case "%": return 46
-        case "NRR": return 40
-        case "PD", "DIFF": return 38
-        case "F", "A", "PF", "PA": return 32
-        case "GD", "GB": return 34
-        case "GP", "MP", "PL": return 36   // build 9: "GP" and 2-3 digit counts were clipped at 28 pt
-        case "PTS", "P": return 32
-        default: return 28
-        }
-    }
-
-    private var header: some View {
-        HStack(spacing: 0) {
-            Text("#").frame(width: 30.5, alignment: .center)
-            if isLive { Color.clear.frame(width: 10.5) }
-            Text(L.s("Teams")).frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 23.5)
-            ForEach(table.columns, id: \.self) { c in
-                Text(c).lineLimit(1).fixedSize().frame(width: Self.width(c))
+                tap(r) { leftCell(r, zone: z) }
+                    .overlay(alignment: .top) { dashed(zoneBreak(i, zs)) }
             }
         }
-        .font(.rounded(11, .semibold)).foregroundStyle(Theme.tertiary)
-        .frame(height: 16.5)
-        .padding(.bottom, 3.5)
-        .environment(\.layoutDirection, .leftToRight)
     }
 
-    private func row(_ r: StandingsRow, zone: ZonePalette.Zone?) -> some View {
+    private func leftCell(_ r: StandingsRow, zone: ZonePalette.Zone?) -> some View {
         let club = teamColors[r.teamId]
         let hl = highlight.contains(r.teamId)
-        let accent: Color? = club ?? zone?.color
         let leader = r.rank == 1
         return HStack(spacing: 0) {
-            // Position pill: fixed width, monospaced, never wraps.
+            // One position badge everywhere: fixed width, monospaced, zone colour when the rank is in a zone.
             Text("\(r.rank)")
                 .font(.system(size: TypeScale.snap(12.0), weight: .heavy, design: .rounded)).monospacedDigit()
                 .lineLimit(1).fixedSize()
@@ -166,7 +193,6 @@ struct StandingsCard: View, Equatable {
                 .frame(width: 23.5, height: 19.5)
                 .background(RoundedRectangle(cornerRadius: 6.0, style: .continuous).fill(zone?.color.opacity(0.85) ?? (leader ? Theme.gold.opacity(0.18) : Color.clear)))
                 .frame(width: 30.5)
-            // Build 13 (owner addition 2): live table arrows — places gained/lost since kick-off.
             if isLive {
                 Group {
                     if let m = r.liveMove, m != 0 {
@@ -183,34 +209,88 @@ struct StandingsCard: View, Equatable {
             HStack(spacing: 7.5) {
                 TeamLogo(url: r.logoURL, size: 16.5, fallbackText: r.abbreviation)
                     .shadow(color: (club ?? .clear).opacity(0.9), radius: club == nil ? 0 : 6)
-                Text(r.name).lineLimit(1).minimumScaleFactor(0.75).truncationMode(.tail)
+                Text(r.name).font(.rounded(14, hl || club != nil ? .bold : .medium)).lineLimit(1).truncationMode(.tail)
                 if hl { I20Icon("star.fill", size: 7.5).foregroundStyle(Theme.gold) }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            ForEach(Array(r.values.enumerated()), id: \.offset) { i, v in
-                let col = table.columns[safe: i] ?? ""
-                Text(Self.format(v, column: col)).lineLimit(1).fixedSize()
-                    .frame(width: Self.width(col))
-                    .fontWeight(i == r.values.count - 1 ? .bold : .regular)
-            }
+            Spacer(minLength: 4)
         }
-        .font(.num(14, hl || club != nil ? .bold : .regular)).monospacedDigit()
-        .environment(\.layoutDirection, .leftToRight)
-        .padding(.vertical, 6.0)
-        .background {
-            ZStack(alignment: .leading) {
-                if let club {
-                    RoundedRectangle(cornerRadius: 9, style: .continuous).fill(LinearGradient(colors: [club.opacity(0.45), club.opacity(0.12)], startPoint: .leading, endPoint: .trailing))
-                } else if let z = zone {
-                    RoundedRectangle(cornerRadius: 9, style: .continuous).fill(z.color.opacity(0.08))
-                } else if leader {
-                    RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Theme.gold.opacity(0.06))
-                }
-                if let accent { RoundedRectangle(cornerRadius: 2).fill(accent).frame(width: 3.5).padding(.vertical, 3.0) }
-            }
-            .padding(.horizontal, -8)
-        }
+        .frame(height: Self.rowH)
         .contentShape(Rectangle())
+    }
+
+    /// The number columns (header + one line per row), fixed widths, right-aligned.
+    private func numbers(_ zs: [ZonePalette.Zone], _ ws: [CGFloat]) -> some View {
+        VStack(alignment: .trailing, spacing: 0) {
+            HStack(spacing: 0) {
+                ForEach(Array(table.columns.enumerated()), id: \.offset) { i, c in
+                    Text(Self.header(c)).lineLimit(1).fixedSize().frame(width: ws[i], alignment: .trailing)
+                }
+            }
+            .font(.rounded(11, .semibold)).foregroundStyle(Theme.tertiary)
+            .frame(height: Self.headH)
+            ForEach(Array(table.rows.enumerated()), id: \.element.id) { i, r in
+                let hl = highlight.contains(r.teamId) || teamColors[r.teamId] != nil
+                tap(r) {
+                    HStack(spacing: 0) {
+                        ForEach(Array(r.values.enumerated()), id: \.offset) { j, v in
+                            let col = table.columns[safe: j] ?? ""
+                            Text(Self.format(v, column: col)).lineLimit(1).fixedSize()
+                                .frame(width: ws[safe: j] ?? Self.width(col), alignment: .trailing)
+                                .fontWeight(j == r.values.count - 1 || hl ? .bold : .regular)
+                        }
+                    }
+                    .font(.num(13.5, .regular)).monospacedDigit()
+                    .frame(height: Self.rowH)
+                    .contentShape(Rectangle())
+                }
+                .overlay(alignment: .top) { dashed(zoneBreak(i, zs)) }
+            }
+        }
+        .padding(.trailing, 2)
+    }
+
+    /// Zone / club tint behind each full row (both columns), the accent bar on the reading start.
+    private func rowBackgrounds(_ zs: [ZonePalette.Zone]) -> some View {
+        VStack(spacing: 0) {
+            Color.clear.frame(height: Self.headH)
+            ForEach(table.rows) { r in
+                let club = teamColors[r.teamId]
+                let zone = ZonePalette.zone(for: r, in: zs)
+                let accent: Color? = club ?? zone?.color
+                ZStack(alignment: .leading) {
+                    if let club {
+                        RoundedRectangle(cornerRadius: 9, style: .continuous).fill(LinearGradient(colors: [club.opacity(0.45), club.opacity(0.12)], startPoint: .leading, endPoint: .trailing))
+                    } else if let z = zone {
+                        RoundedRectangle(cornerRadius: 9, style: .continuous).fill(z.color.opacity(0.08))
+                    } else if r.rank == 1 {
+                        RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Theme.gold.opacity(0.06))
+                    }
+                    if let accent { RoundedRectangle(cornerRadius: 2).fill(accent).frame(width: 3.5).padding(.vertical, 3.0) }
+                }
+                .frame(height: Self.rowH)
+                .padding(.horizontal, -8)
+            }
+        }
+        .allowsHitTesting(false)
+    }
+
+    /// Short column header in the app language ("PTS" → "نقاط", "Pts", "Pts" …).
+    static func header(_ c: String) -> String { L.prefixed("col.", c) }
+
+    /// Narrow numeric columns so the team name gets the room; PCT/GD/GB a little wider. Never wraps.
+    static func width(_ column: String) -> CGFloat {
+        switch column {
+        case "PCT": return 42
+        case "FORM": return 54
+        case "%": return 46
+        case "NRR": return 40
+        case "PD", "DIFF": return 38
+        case "F", "A", "PF", "PA": return 32
+        case "GD", "GB": return 34
+        case "GP", "MP", "PL": return 36   // build 9: "GP" and 2-3 digit counts were clipped at 28 pt
+        case "PTS", "P": return 32
+        default: return 28
+        }
     }
 }
 

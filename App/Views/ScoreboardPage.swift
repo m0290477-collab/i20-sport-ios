@@ -38,7 +38,7 @@ struct ScoreboardPage: View {
     /// Only the screen on show polls.
     private var onScreen: Bool {
         // Build 14 (audit): a list under the open game card is not on screen (no 5 s live refresh under the card).
-        guard router.gameSheet == nil else { return false }
+        guard router.gameSheet == nil || router.split else { return false }   // b42: beside the game page on wide windows
         switch kind {
         case .home: return router.main == .home
         case .myTeams: return router.main == .myTeams
@@ -65,12 +65,26 @@ struct ScoreboardPage: View {
 
     @ViewBuilder private var pinnedBar: some View {
         if showsDayBar {
-            Group {
-                if let d = pickedDay { HomeDayBar(date: d, tint: tint) }
-                else { GlassSegmented(items: DayTab.allCases, selection: $day, tint: tint) { $0.title } }
+            HStack(spacing: 8) {
+                Group {
+                    if let d = pickedDay { HomeDayBar(date: d, tint: tint) }
+                    else { GlassSegmented(items: DayTab.allCases, selection: $day, tint: tint) { $0.title } }
+                }
+                // b42 (owner recording 14:49: "Alerts for this league" card above the table on some leagues only): ONE
+                // league-page system — the league's alerts bell sits in the header bar on every league, never as a card.
+                if let k = leagueBellKey { NotifyBellButton(target: .league(k), size: 34).id("bell-" + k) }
             }
             .padding(.horizontal, 12.5).padding(.top, 2).padding(.bottom, 8)
+        } else if let k = leagueBellKey {
+            HStack { Spacer(); NotifyBellButton(target: .league(k), size: 34).id("bell-" + k) }
+                .padding(.horizontal, 12.5).padding(.top, 2).padding(.bottom, 4)
         }
+    }
+
+    /// The league whose alerts bell the header bar carries (league pages whose alerts are supported).
+    private var leagueBellKey: String? {
+        if case .league(let k) = kind, AlertSubs.supports(k) { return k }
+        return nil
     }
 
     /// Build 24 (owner IMG_9038): on a league page the day bar steps away while reading down, back on any scroll up.
@@ -105,11 +119,8 @@ struct ScoreboardPage: View {
                             .font(.system(size: TypeScale.snap(12.0), weight: .medium)).foregroundStyle(DS.mist)
                             .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 5.5).padding(.bottom, 7.5)
                     }
-                    // b35 (owner: "why last? should be first"): the compact leaders card opens the Today tab, before the
-                    // games. It holds its final height while loading (no jump of the list below).
-                    if case .league(let k) = kind, day == .today, pickedDay == nil, CentreStore.supports(k) {
-                        LeagueLeadersCard(leagueKey: k).id("leaders")
-                    }
+                    // b42 (owner recording 14:49: "ONE system for all leagues"): every league page follows one order —
+                    // games → table → leaders → videos → news (leaders moved under the table, see leagueExtrasLazy).
                     if case .league(let k) = kind, store.isOffseason(k) {
                         EmptyCard(title: L.f("%@ Returns Next Season", LeagueCatalog.league(k)?.name(L.language) ?? ""))
                             .frame(maxWidth: .infinity)
@@ -127,12 +138,6 @@ struct ScoreboardPage: View {
                                 .transaction(value: day) { if !B11Legacy.on { $0.animation = nil } }
                         }
                         Color.clear.frame(height: 18).h3Segment(.bottom)
-                        // Build 21 (b20 audit): the newest official highlights of the league, under the games.
-                        // b34 (owner): not on Home (it repeated on every day tab); league pages keep it.
-                        // b34 (owner: no repeats): on the Today tab only, not again under Yesterday.
-                        if day == .today, pickedDay == nil, case .league(let k) = kind {
-                            HomeHighlightsCard(leagues: [k], listed: store.games(k, .today))
-                        }
                     }
                     // b34 (owner: no repeats): the table, leaders and alerts row live under the Today tab only
                     // (they repeated identically under Yesterday / Today / Upcoming).
@@ -469,25 +474,32 @@ struct ScoreboardPage: View {
 
     /// Build 13: the same extras as separate lazy children; standings tables one child each, rows lazy inside.
     @ViewBuilder
+    /// b42 (owner recording 14:49): ONE league-home template for every league and sport, fixed order under the games:
+    /// bracket (knockout months) → table → leaders → videos → news. The alerts bell lives in the header bar.
     private func leagueExtrasLazy(_ k: String, _ def: LeagueDef) -> some View {
-        if AlertSubs.supports(k) { LeagueAlertsRow(leagueKey: k, tint: tint).padding(.top, 12.5) }
         if def.hasBracket && BracketSeason.isActive(k) { BracketLink(leagueKey: k, tint: tint).padding(.top, 12.5) }
         if def.hasStandings {
             StandingsSection(leagueKey: k, highlight: Set(store.prefs.followedTeams.filter { $0.leagueKey == k }.map(\.teamId)), lazy: false)  // no lazy stack nested in the page's lazy stack (it re-measured while scrolling)
                 .id("standings")
                 .padding(.top, 12.5)
         }
+        if CentreStore.supports(k) { LeagueLeadersCard(leagueKey: k).id("leaders").padding(.top, 12.5) }
+        // Videos before News (owner rule), Today tab only.
+        HomeHighlightsCard(leagues: [k], listed: store.games(k, .today)).padding(.top, 12.5)
+        NewsCard(leagueKey: k, names: [], path: "x/news/latest", collapse: true).padding(.top, 12.5)
     }
 
     @ViewBuilder
     private func leagueExtras(_ k: String, _ def: LeagueDef) -> some View {
         VStack(spacing: 12.5) {
-            if AlertSubs.supports(k) { LeagueAlertsRow(leagueKey: k, tint: tint) }
             if def.hasBracket && BracketSeason.isActive(k) { BracketLink(leagueKey: k, tint: tint) }
             if def.hasStandings {
                 StandingsSection(leagueKey: k, highlight: Set(store.prefs.followedTeams.filter { $0.leagueKey == k }.map(\.teamId)))
                     .id("standings")
             }
+            if CentreStore.supports(k) { LeagueLeadersCard(leagueKey: k).id("leaders") }
+            HomeHighlightsCard(leagues: [k], listed: store.games(k, .today))
+            NewsCard(leagueKey: k, names: [], path: "x/news/latest", collapse: true)
         }
         .padding(.top, 12.5)
     }

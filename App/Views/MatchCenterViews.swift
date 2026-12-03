@@ -128,24 +128,13 @@ struct UnavailableGrid: View {
         if !players.isEmpty {
             VStack(alignment: .leading, spacing: 9) {
                 Text(title).font(.rounded(18, .heavy))
-                LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)], spacing: 10.5) {
+                // Build 42 (owner 14:34): one tidy list on the shared injuries look (Injuries42.swift).
+                VStack(alignment: .leading, spacing: 0) {
                     ForEach(players) { p in
                         PlayerLink(ref: ref(p)) {
-                            HStack(spacing: 7.5) {
-                                PlayerFaceAsync(name: p.name, number: p.number ?? "", color: color, size: 30.5, photoId: p.id.hasPrefix("u|") ? nil : p.id)
-                                    .overlay(alignment: .bottomTrailing) {
-                                        Image(systemName: p.type.contains("susp") ? "rectangle.portrait.fill" : "cross.case.fill")
-                                            .font(.system(size: 8)).foregroundStyle(p.type.contains("susp") ? .red : .white)
-                                            .padding(2).background(Circle().fill(.black.opacity(0.6)))
-                                    }
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(p.name).font(.rounded(12, .semibold)).lineLimit(1)
-                                    Text(p.type.contains("susp") ? L.s("Suspended") : L.s("Injured")).font(.rounded(11, .regular)).foregroundStyle(Theme.secondary)
-                                    if let r = p.expectedReturn { Text(L.returnText(r)).font(.rounded(11, .regular)).foregroundStyle(Theme.tertiary).lineLimit(1) }
-                                }
-                                Spacer(minLength: 0)
+                            InjuryRow42(name: p.name, status: InjuryStatus.from(p.type, suspension: p.type.contains("susp")), back: InjuryText.back(p.expectedReturn)) {
+                                PlayerFaceAsync(name: p.name, number: p.number ?? "", color: color, size: 34, photoId: p.id.hasPrefix("u|") ? nil : p.id)
                             }
-                            .contentShape(Rectangle())
                         }
                     }
                 }

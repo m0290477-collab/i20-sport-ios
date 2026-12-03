@@ -656,10 +656,13 @@ struct GameDetailView: View {
 
     /// Closing the card: the slide-out starts with the player torn down and translucent surfaces static.
     private func closeCard() {
-        if card { motion?.closing = true }
         YTPlayerModel.releaseActive()
+        // b42: in the wide layout the page is a column, not a presented card — closing clears the column.
+        if splitDetail { router.gameSheet = nil; return }
+        if card { motion?.closing = true }
         dismiss()
     }
+    @Environment(\.i20SplitDetail) private var splitDetail
     /// Where the scroll content really starts on screen (frame top + automatic content inset), so the
     /// header buttons always sit just under the status bar whatever the container does with safe areas.
     @State private var scrollTop: CGFloat = 0
@@ -1512,7 +1515,7 @@ struct GameDetailView: View {
                 if g.sport != .soccer, g.state != .pre, !hidden { GameHighlightsCard(game: g, placeholder: false) }
                 // nba-gaps: the summary's own clips fill the highlights slot when YouTube has none.
                 // b41: the game's own clips (full highlight / latest clip + the rest, any length), played inline.
-                if g.sport != .soccer, g.state != .pre, !hidden { GameClipsCard(game: g, fallback: detail?.videos) }
+                if g.sport != .soccer, g.state != .pre, !hidden { GameClipsCard(game: g, fallback: detail?.videos, goals: hidden ? [] : (detail?.goals ?? [])) }
                 // Build 14: US sports open on Stats (no Summary tab): the result facts sit on top.
                 if g.sport != .soccer, g.state == .post, !hidden, g.sport.isTeamSport, g.competitors.count == 2 { ResultFactsCard(game: g, detail: detail, mc: mc) }
                 if g.sport == .cricket, !hidden, let d = detail, d.potm != nil || d.chaseLine != nil || !(d.infoNotes ?? []).isEmpty { CricketInfoCard(detail: d) }
@@ -1559,7 +1562,8 @@ struct GameDetailView: View {
                     }
                 }
                 })
-                if let i = mc?.info { MatchInfoCard(info: i, weather: mc?.weather, broadcast: g.broadcast, officials: mc?.officials ?? [], game: g) }
+                // b42 (owner IMG_9196): Match info + People & place merged into ONE card (venue once, tiles grid, people list).
+                if let i = mc?.info { MatchInfoCard(info: i, weather: mc?.weather, broadcast: g.broadcast, officials: mc?.officials ?? [], game: g, mc: mc) }
                 // nba-gaps: the shot chart from the plays' own coordinates (basketball, once the game starts).
                 if g.sport == .basketball, g.state != .pre, !hidden, let d = detail {
                     BasketballShotChartCard(game: g, plays: d.plays, awayColor: awayColor, homeColor: homeColor)
@@ -1570,7 +1574,7 @@ struct GameDetailView: View {
                 if g.sport != .soccer, g.state != .pre, !hidden, let d = detail, d.leaders?.isEmpty == false {
                     KeyPlayersCard(game: g, mc: nil, detail: d, homeColor: homeColor, awayColor: awayColor)
                 }
-                if let m = mc { MatchPeopleCard(game: g, mc: m) }
+                if let m = mc, m.info == nil { MatchPeopleCard(game: g, mc: m) }   // b42: only when there is no Match info card to hold them
                 // nfl-gaps: every broadcast outlet the summary lists leads the news surface (the recap
                 // itself is the basketball round's RecapCard in the News tab).
                 if g.sport != .soccer, !hidden, let bs = detail?.broadcastNames, !bs.isEmpty { BroadcastCard(names: bs) }
@@ -1613,7 +1617,7 @@ struct GameDetailView: View {
                 else {
                     GameHighlightsCard(game: g, inTab: true)
                     // nba-gaps: the summary's own clips when YouTube has none for this game.
-                    GameClipsCard(game: g, fallback: detail?.videos)
+                    GameClipsCard(game: g, fallback: detail?.videos, goals: hidden ? [] : (detail?.goals ?? []))
                 }
             }
             .clipsPoll(g)   // b41
@@ -1648,7 +1652,7 @@ extension GameDetailView {
                 LivePitchMini(game: g, mc: m, homeColor: homeColor, awayColor: awayColor) { tab = .tracker }
             }
             // b41 (owner): the game's own clips first — full highlight after full time, the latest clip while live.
-            if g.state != .pre, !hiddenNow { GameClipsCard(game: g, fallback: detail?.videos) }
+            if g.state != .pre, !hiddenNow { GameClipsCard(game: g, fallback: detail?.videos, goals: hidden ? [] : (detail?.goals ?? [])) }
             if g.state != .pre, !hiddenNow { GameHighlightsCard(game: g, placeholder: false) }
             // b35 (owner: heavy cards): the auto-written "The story" card is gone from Summary.
             // Build 14 (owner item 3): "First win vs X since 2019", the winner's run.

@@ -133,7 +133,7 @@ struct TablePositionsCard: View {
         let out: [Row] = game.competitors.compactMap { c in
             guard let r = t.rows.first(where: { $0.teamId == c.id }) else { return nil }
             let color = c.id == game.home?.id ? homeColor : awayColor
-            return Row(id: c.id, rank: r.rank, name: c.displayName, logo: c.logoURL,
+            return Row(id: c.id, rank: r.rank, name: c.displayShort, logo: c.logoURL,
                        played: gp.flatMap { $0 < r.values.count ? r.values[$0] : nil },
                        points: pts.flatMap { $0 < r.values.count ? r.values[$0] : nil }, color: color,
                        pointsLabel: pts.map { L.s(t.columns[$0].uppercased()) } ?? L.s("PTS"))
@@ -193,16 +193,32 @@ struct KeyPlayersCard: View {
     @State private var showAll = false
     struct Pick: Identifiable, Hashable { var id: String { name + line }; let name: String; let line: String; let photo: URL?; let team: String; var ref: PlayerRef? = nil }
 
+    /// Build 42 (owner IMG_9193a: 1 pick vs 2, different stats per side): US sports show the SAME categories for both
+    /// sides — the ones both teams list, in the left team's order (Points, Rebounds, Assists …), at most three.
+    private var sharedCategories: [String] {
+        guard game.sport != .soccer, let ls = detail?.leaders, let l = game.leftSide, let r = game.rightSide else { return [] }
+        let lt = (ls[l.id] ?? []).map(\.title), rt = Set((ls[r.id] ?? []).map(\.title))
+        var seen = Set<String>()
+        return Array(lt.filter { rt.contains($0) && seen.insert($0).inserted }.prefix(3))
+    }
+
     private func picks(_ c: Competitor?, side: MCSide?) -> [Pick] {
         guard let c else { return [] }
         var out: [Pick] = []
         if game.sport != .soccer, let ls = detail?.leaders?[c.id] {
-            for l in ls.prefix(2) { out.append(Pick(name: l.name, line: [L.s(l.title), l.value].filter { !$0.isEmpty }.joined(separator: " · "), photo: l.headshot, team: c.id,
-                                ref: l.athleteId.map { PlayerRef(leagueKey: game.leagueKey, athleteId: $0, name: l.name, photo: l.headshot) })) }
+            let cats = sharedCategories
+            let chosen: [KeyLeader] = cats.isEmpty ? Array(ls.prefix(2)) : cats.compactMap { t in ls.first { $0.title == t } }
+            for l in chosen {
+                let line = LeaderLine.parse(l.value, title: l.title)
+                let shown = [line.headline, line.unit].compactMap { $0 }.joined(separator: " ")
+                out.append(Pick(name: l.name, line: [L.s(l.title), shown].filter { !$0.isEmpty }.joined(separator: " · "), photo: l.headshot, team: c.id,
+                                ref: l.athleteId.map { PlayerRef(leagueKey: game.leagueKey, athleteId: $0, name: l.name, photo: l.headshot) }))
+            }
+            return out
         }
         if game.sport == .soccer {
             if let t = CentreStore.shared.team(game.leagueKey, c.name), let n = t.topScorerName, let g = t.topScorerGoals, g > 0 {
-                out.append(Pick(name: n, line: L.f("%d goals", g) + (t.topScorerAssists.map { $0 > 0 ? " · " + L.f("%d assists", $0) : "" } ?? ""),
+                out.append(Pick(name: n, line: Plural.goals(g) + (t.topScorerAssists.map { $0 > 0 ? " · " + Plural.assists($0) : "" } ?? ""),
                                 photo: CentrePhoto.url(t.topScorerId), team: c.id,
                                 ref: t.topScorerId.flatMap { $0.isEmpty ? nil : PlayerRef(leagueKey: game.leagueKey, athleteId: "fm" + $0, name: n, fmId: $0, photo: CentrePhoto.url($0)) }))
             }
@@ -217,21 +233,25 @@ struct KeyPlayersCard: View {
     }
 
     var body: some View {
-        let h = picks(game.home, side: mc?.home), a = picks(game.away, side: mc?.away)
+        // Build 42 (owner IMG_9193a): left / right follow the game header (home first in football, away first in US sports).
+        let leftIsHome = game.homeFirst
+        let h = picks(game.leftSide, side: leftIsHome ? mc?.home : mc?.away), a = picks(game.rightSide, side: leftIsHome ? mc?.away : mc?.home)
         if !h.isEmpty || !a.isEmpty {
             VStack(alignment: .leading, spacing: 10.5) {
                 V2CardHeader(symbol: "star.fill", tint: DS.champagne, title: L.s("Key players"))
                 HStack(alignment: .top, spacing: 9) {
-                    column(game.home, h, homeColor)
-                    column(game.away, a, awayColor)
+                    column(game.leftSide, h, leftIsHome ? homeColor : awayColor)
+                    column(game.rightSide, a, leftIsHome ? awayColor : homeColor)
                 }
+                .environment(\.layoutDirection, .leftToRight)
                 // nfl-gaps: the card stays a two-pick glance; every category and athlete the feed listed
                 // is one tap away in the full leaders sheet.
                 if game.sport != .soccer, let leaders = detail?.leaders, leaders.values.reduce(0, { $0 + $1.count }) > h.count + a.count {
-                    Button { showAll = true } label: {
+                    // Build 42 (standing rule: no sheets): the full leaders open as a pushed page.
+                    NavigationLink(value: GameLeadersRoute(game: game, leaders: leaders)) {
                         HStack(spacing: 5) {
                             Text(L.s("All leaders")).font(.rounded(13.5, .bold)).foregroundStyle(Theme.brand)
-                            I20Icon("chevron.right", size: 10, weight: .bold).foregroundStyle(Theme.brand)
+                            I20Icon("chevron.right", size: 10, weight: .bold).foregroundStyle(Theme.brand).flipsForRightToLeftLayoutDirection(true)
                         }
                     }
                     .buttonStyle(.plain)
@@ -239,7 +259,6 @@ struct KeyPlayersCard: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .card(tint: DS.champagne.opacity(0.25))
-            .sheet(isPresented: $showAll) { LeadersSheet(game: game, detail: detail) }
             .task {
                 guard game.sport == .soccer, let hn = game.home?.name, let an = game.away?.name else { return }
                 async let x: Void = CentreStore.shared.loadTeam(game.leagueKey, name: hn)
@@ -314,45 +333,37 @@ struct CountdownBlocks: View {
     }
 }
 
-/// nba-gaps: the summary's own injury lists (US sports), per team — status, what it is, expected
-/// return — in the unavailable-grid's card language.
+/// nba-gaps: the summary's own injury lists (US sports), per team.
+/// Build 42 (owner IMG_9191 / 14:34): redesigned on the shared injuries look (Injuries42.swift) — teams in header
+/// order, worst status first, translated severity pills, "Back ~Dec 14" when the source gives a date, a small legend.
 struct InjuryListCard: View {
     let game: Game
     let injuries: [TeamInjuries]
 
-    private static let isoDay: DateFormatter = { let f = DateFormatter(); f.calendar = Calendar(identifier: .gregorian); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"; return f }()
-
-    private func returns(_ s: String?) -> String? {
-        guard let s, let d = Self.isoDay.date(from: s) else { return nil }
-        return L.f("Returns %@", d.formatted(.dateTime.month(.abbreviated).day().locale(L.language.locale)))
-    }
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 10.5) {
+        let ordered = [game.leftSide, game.rightSide].compactMap { c in c.flatMap { t in injuries.first { $0.teamId == t.id } } }
+            + injuries.filter { t in !game.competitors.contains { $0.id == t.teamId } }
+        let all = ordered.flatMap { $0.entries.map { InjuryStatus.from($0.status) } }
+        VStack(alignment: .leading, spacing: 8) {
             V2CardHeader(symbol: "cross.case.fill", tint: Theme.live, title: L.s("Injuries"))
-            ForEach(injuries) { t in
+            ForEach(ordered) { t in
                 let team = game.competitors.first { $0.id == t.teamId }
-                VStack(alignment: .leading, spacing: 7.5) {
-                    HStack(spacing: 7.5) {
-                        if let team { TeamLogo(url: team.logoURL, size: 16.5, fallbackText: team.abbreviation) }
-                        Text(team?.displayName ?? "").font(.rounded(14.5, .heavy)).lineLimit(1)
-                    }
-                    ForEach(t.entries) { e in
-                        HStack(spacing: 9) {
-                            BoxHeadshot(url: e.headshot, jersey: nil, color: Color(hex: TeamColor.usable(team?.colorHex, team?.altColorHex)))
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(e.name).font(.rounded(14, .semibold)).lineLimit(1)
-                                Text([e.detail, returns(e.returnDate)].compactMap { $0 }.joined(separator: " · "))
-                                    .font(.rounded(12, .regular)).foregroundStyle(Theme.secondary).lineLimit(1)
-                            }
-                            Spacer(minLength: 4)
-                            if !e.status.isEmpty {
-                                LiveTag(text: e.status, tint: e.status.lowercased() == "out" ? Theme.live : DS.champagne)
-                            }
+                let color = Color(hex: TeamColor.usable(team?.colorHex, team?.altColorHex))
+                VStack(alignment: .leading, spacing: 2) {
+                    InjuryTeamHeader(logo: team?.logoURL, abbreviation: team?.abbreviation ?? "", name: team?.displayShort ?? "", count: t.entries.count)
+                    ForEach(t.entries.sorted { InjuryStatus.from($0.status).severity < InjuryStatus.from($1.status).severity }) { e in
+                        let row = InjuryRow42(name: e.name, status: InjuryStatus.from(e.status), what: InjuryText.what(e.detail), back: InjuryText.back(e.returnDate)) {
+                            BoxHeadshot(url: e.headshot, jersey: nil, color: color)
                         }
+                        // Owner rule: a player opens his page by source id; a row without one stays plain text.
+                        if e.id.allSatisfy(\.isNumber), !e.id.isEmpty {
+                            PlayerLink(ref: PlayerRef(leagueKey: game.leagueKey, athleteId: e.id, name: e.name, photo: e.headshot)) { row }
+                        } else { row }
                     }
                 }
+                if t.id != ordered.last?.id { Rectangle().fill(Theme.hairline).frame(height: 1).padding(.vertical, 2) }
             }
+            InjuryLegend(statuses: all)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()

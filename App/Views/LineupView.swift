@@ -121,34 +121,20 @@ struct PlayerOnPitch: View {
 
     var body: some View {
         VStack(spacing: 2) {
+            // Build 42 (owner IMG_9190): the shared face slots (LineupFace42.swift) — card top-left, goals / assists / own
+            // goals in one row under the face, the sub-off minute beside the name.
             PlayerDot(urls: urls.isEmpty ? PlayerPhotos.knownURLs(name: player.name, espn: player.headshotURL) : urls, number: player.jersey, color: color, size: LineupKit.face)   // b29: known photo in the first frame
-                .overlay(alignment: .topLeading) {
-                    if player.yellowCard || player.redCard {
-                        RoundedRectangle(cornerRadius: 1.5).fill(player.redCard ? Color.red : Color.yellow)
-                            .frame(width: 9, height: 12).overlay(RoundedRectangle(cornerRadius: 1.5).strokeBorder(Color.black.opacity(0.35), lineWidth: 0.6))
-                            .offset(x: -3, y: -2)
-                    }
-                }
-                .overlay(alignment: .bottomLeading) {
-                    if player.subbedOut {
-                        HStack(spacing: 1) {
-                            I20Icon("arrow.down", size: 6.5, weight: .heavy).foregroundStyle(DS.coral)
-                            if let m = player.subMinute { Text(m).font(.system(size: 9.5, weight: .heavy)).monospacedDigit().foregroundStyle(DS.pearl) }
-                        }
-                        .padding(.horizontal, 3.5).frame(height: 13).background(Capsule().fill(Color.black.opacity(0.7)))
-                        .offset(x: -12, y: 4)
-                    }
-                }
-                // Build 41: shared goal / assist / own-goal chips (green / red / OG), from the roster's own flags.
-                .lineupChips(goals: player.goals, assists: player.assists ?? 0, ownGoals: player.ownGoals ?? 0)
+                .lineupCard(player.redCard ? EventIcon?.some(.red) : (player.yellowCard ? EventIcon?.some(.yellow) : nil))
                 .overlay(alignment: .bottomTrailing) {
                     if player.goals + (player.assists ?? 0) + (player.ownGoals ?? 0) == 0 {
                         NewBadge(name: player.name, size: 6.0).offset(x: 14.5, y: 2)   // build 18
                     }
                 }
+            LineupEventRow(goals: player.goals, assists: player.assists ?? 0, ownGoals: player.ownGoals ?? 0)
             HStack(spacing: 2.5) {
                 Text(player.jersey.isEmpty ? LineupKit.surname(player.name) : "\(player.jersey) \(LineupKit.surname(player.name))")
                     .font(.system(size: 12, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.65).allowsTightening(true)
+                if player.subbedOut { SubOffTag(minute: player.subMinute ?? "") }
             }
             .frame(width: nameWidth)
         }

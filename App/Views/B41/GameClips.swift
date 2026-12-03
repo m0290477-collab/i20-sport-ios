@@ -104,15 +104,16 @@ final class ClipStore {
         s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).lowercased()
     }
 
-    /// One loop per open game page: every 30 s (foreground) while live and for 3 h after full time, else once.
+    /// One loop per open game page: every 10 s while live, 30 s for 3 h after full time, then (b42, owner IMG_9195:
+    /// late goal clips) every 5 min up to 24 h after kick-off; after that once.
     static func poll(_ g: Game) async {
         guard g.state == .live || g.state == .post else { return }
         while !Task.isCancelled {
-            await shared.load(g, maxAge: g.isLive ? 8 : 25)
-            // Kick-off + ~2.5 h of play + 3 h: after that a finished game's clip list no longer changes.
-            if g.state == .post, Date().timeIntervalSince(g.date) > 5.5 * 3600 { return }
-            // b41 (owner 13:56): ~10 s while live, 30 s after full time.
-            try? await Task.sleep(for: .seconds(g.isLive ? 10 : 30))
+            let age = Date().timeIntervalSince(g.date)
+            let late = g.state == .post && age > 5.5 * 3600
+            await shared.load(g, maxAge: g.isLive ? 8 : (late ? 280 : 25))
+            if g.state == .post, age > 24 * 3600 { return }
+            try? await Task.sleep(for: .seconds(g.isLive ? 10 : (late ? 300 : 30)))
             await DataStore.shared.waitForForeground()
         }
     }
@@ -206,6 +207,9 @@ struct InlineClipSlot: View {
 struct GameClipsCard: View {
     let game: Game
     var fallback: [VideoClip]? = nil
+    /// b42 (owner IMG_9195: J. David's 88' goal had no video): every goal of the game, in order, so "More clips" lists
+    /// each one — with its clip when the source has posted it, greyed "Video soon" until then (fills in by itself).
+    var goals: [GoalEvent] = []
     @State private var store = ClipStore.shared
     @State private var selected: String?
     var body: some View {
@@ -217,17 +221,22 @@ struct GameClipsCard: View {
                              title: game.isLive ? L.s("Latest clip") : (hero.kind == .full ? L.s("Full highlights") : L.s("Highlights")))
                 InlineClipSlot(clip: current).id(current.id)
                 Text(current.title).font(.rounded(14.5, .semibold)).foregroundStyle(DS.pearl).lineLimit(2)
-                let rest = list.filter { $0.id != current.id }
-                if !rest.isEmpty {
+                let matched: [(GoalEvent, GameClip?)] = goals.map { g in
+                    (g, store.goalClip(game, minute: Int(g.clock.prefix { $0.isNumber }), scorer: g.scorer, fallback: fallback))
+                }
+                let used = Set(matched.compactMap { $0.1?.id })
+                let rest = list.filter { $0.id != current.id && !used.contains($0.id) }
+                if !rest.isEmpty || !matched.isEmpty {
                     Text(L.s("More clips")).font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary).padding(.top, 2)
-                    ForEach(rest.prefix(12)) { c in
-                        Button {
-                            Haptics.select()
-                            selected = c.id
-                            ClipPlayback.shared.play(c)
-                        } label: { ClipRow(clip: c) }
-                        .buttonStyle(PressableRowStyle())
+                    // Every goal in match order first.
+                    ForEach(Array(matched.enumerated()), id: \.offset) { _, pair in
+                        if let c = pair.1 {
+                            if c.id != current.id { clipButton(c) }
+                        } else {
+                            PendingGoalClipRow(goal: pair.0, team: game.competitors.first { $0.id == pair.0.teamId })
+                        }
                     }
+                    ForEach(rest.prefix(12)) { c in clipButton(c) }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -235,11 +244,45 @@ struct GameClipsCard: View {
         }
     }
 
+    private func clipButton(_ c: GameClip) -> some View {
+        Button {
+            Haptics.select()
+            selected = c.id
+            ClipPlayback.shared.play(c)
+        } label: { ClipRow(clip: c) }
+        .buttonStyle(PressableRowStyle())
+    }
+
     /// After full time the full highlight leads; during play the newest clip; else the first.
     static func hero(_ list: [GameClip], game: Game) -> GameClip? {
         guard !list.isEmpty else { return nil }
         if game.isLive { return list.max { ($0.published ?? .distantPast) < ($1.published ?? .distantPast) } ?? list.last }
         return list.first { $0.kind == .full } ?? list.first
+    }
+}
+
+/// b42: a goal whose clip the source hasn't posted yet — greyed, "Video soon"; it turns into a playable row on its own.
+struct PendingGoalClipRow: View {
+    let goal: GoalEvent
+    let team: Competitor?
+    var body: some View {
+        HStack(spacing: 9) {
+            RoundedRectangle(cornerRadius: 7.5, style: .continuous).fill(Color.white.opacity(0.05))
+                .frame(width: 86.5, height: 48.5)
+                .overlay(I20Icon("clock", size: 13, weight: .bold).foregroundStyle(DS.slate))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(L.s("Goal video") + " · " + goal.clock).font(.rounded(12, .bold)).foregroundStyle(DS.slate)
+                HStack(spacing: 5) {
+                    if let team { TeamLogo(url: team.logoURL, size: 14, fallbackText: team.abbreviation) }
+                    Text(goal.scorer).font(.rounded(14, .medium)).foregroundStyle(DS.mist).lineLimit(1)
+                }
+                Text(L.s("Video soon")).font(.rounded(11.5, .semibold)).foregroundStyle(DS.slate)
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(minHeight: 52)
+        .opacity(0.75)
+        .accessibilityElement(children: .combine)
     }
 }
 

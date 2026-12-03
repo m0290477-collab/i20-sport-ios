@@ -12,9 +12,11 @@ struct V2CardHeader: View {
         HStack(spacing: 9) {
             RoundedRectangle(cornerRadius: 8, style: .continuous).fill(tint.opacity(0.2)).frame(width: 28.5, height: 28.5)
                 .overlay(I20Icon(symbol, size: 12.5, weight: .bold).foregroundStyle(tint))
-            Text(title).font(.rounded(20, .heavy)).lineLimit(1)
+            Text(title).font(.rounded(20, .heavy)).lineLimit(1).layoutPriority(1)
             Spacer(minLength: 6)
-            if let trailing { Text(trailing).font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary).lineLimit(1).minimumScaleFactor(0.75) }
+            // b42 (owner IMG_9193b: trailing text cut with "…"): up to two lines, never truncated mid-phrase.
+            if let trailing { Text(trailing).font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary).lineLimit(2).minimumScaleFactor(0.8)
+                .multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true) }
         }
     }
 }
@@ -222,78 +224,136 @@ struct AttackZonesCard: View {
 }
 
 /// Soccer gaps #11: ready-made stat facts about this match, each with its side's crest when it belongs to one.
+/// Build 42 (owner IMG_9205 "too big / long"): grouped under each team's crest in two columns (header order), smaller
+/// text, at most 3 per team then "More"; neutral facts under them. After full time they are labelled "Before the
+/// match" (the feed's facts are pre-match facts).
 struct InsightsCard: View {
     let game: Game
     let insights: [MCInsight]
+    @State private var expanded = false
+
     var body: some View {
+        let leftHome = game.homeFirst
+        let left = insights.filter { $0.home == leftHome }, right = insights.filter { $0.home == !leftHome }
+        let neutral = insights.filter { $0.home == nil }
+        let cap = expanded ? Int.max : 3
+        let more = max(0, left.count - 3) + max(0, right.count - 3) + max(0, neutral.count - 2)
         VStack(alignment: .leading, spacing: 9) {
-            V2CardHeader(symbol: "lightbulb.fill", tint: Theme.gold, title: L.s("Insights"))
-            ForEach(Array(insights.enumerated()), id: \.offset) { _, x in
-                HStack(alignment: .top, spacing: 8) {
-                    if let h = x.home, let team = h ? game.home : game.away {
-                        TeamLogo(url: team.logoURL, size: 17.5, fallbackText: team.abbreviation).padding(.top, 1)
-                    } else {
-                        Circle().fill(Theme.gold.opacity(0.7)).frame(width: 6, height: 6).padding(.top, 6).padding(.horizontal, 5.5)
-                    }
-                    Text(x.text).font(.rounded(14.5, .medium)).lineLimit(3).fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 0)
+            HStack(alignment: .firstTextBaseline) {
+                V2CardHeader(symbol: "lightbulb.fill", tint: Theme.gold, title: L.s("Insights"))
+            }
+            if game.state != .pre {
+                Text(L.s("Before the match")).font(.system(size: TypeScale.snap(11.5), weight: .semibold)).foregroundStyle(DS.slate)
+            }
+            if !left.isEmpty || !right.isEmpty {
+                HStack(alignment: .top, spacing: 10) {
+                    column(game.leftSide, Array(left.prefix(cap)))
+                    Rectangle().fill(Theme.hairline).frame(width: 1)
+                    column(game.rightSide, Array(right.prefix(cap)))
                 }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            ForEach(Array(neutral.prefix(expanded ? Int.max : 2).enumerated()), id: \.offset) { _, x in
+                HStack(alignment: .top, spacing: 7) {
+                    Circle().fill(Theme.gold.opacity(0.7)).frame(width: 5, height: 5).padding(.top, 5.5)
+                    Text(x.text).font(.system(size: TypeScale.snap(12.5), weight: .medium)).foregroundStyle(DS.pearl.opacity(0.9))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            if more > 0, !expanded {
+                ShowAllButton(more: more) { expanded = true }
             }
         }
         .environment(\.layoutDirection, .leftToRight)
         .card()
     }
+
+    private func column(_ team: Competitor?, _ xs: [MCInsight]) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 5) {
+                if let team { TeamLogo(url: team.logoURL, size: 16, fallbackText: team.abbreviation) }
+                Text(team?.displayShort ?? "").font(.system(size: TypeScale.snap(12.5), weight: .heavy)).foregroundStyle(DS.mist).lineLimit(1)
+            }
+            ForEach(Array(xs.enumerated()), id: \.offset) { _, x in
+                Text(x.text).font(.system(size: TypeScale.snap(12.5), weight: .medium)).foregroundStyle(DS.pearl.opacity(0.9))
+                    .lineLimit(4).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
 }
 
 /// Soccer gaps #20: the three best-rated players per side in this match, plus each club's season top scorer.
+/// Build 42 (owner IMG_9205): two side-by-side columns (header order, 3 each), smaller avatar and text with the rating
+/// pill, and the season top scorer as compact chips that fit (⚽ 3 · 🅰 2 · 12 apps) with correct plurals.
 struct TopPlayersCard: View {
     let game: Game
     let mc: MatchCenterData
     let homeColor: Color
     let awayColor: Color
     var body: some View {
-        VStack(alignment: .leading, spacing: 12.5) {
+        let lh = game.homeFirst
+        VStack(alignment: .leading, spacing: 10) {
             V2CardHeader(symbol: "star.fill", tint: Theme.gold, title: L.s("Top players"))
-            side(game.home, players: mc.topPlayersHome, scorer: mc.topScorerHome, color: homeColor)
-            Rectangle().fill(Theme.hairline).frame(height: 1)
-            side(game.away, players: mc.topPlayersAway, scorer: mc.topScorerAway, color: awayColor)
+            HStack(alignment: .top, spacing: 10) {
+                side(game.leftSide, players: lh ? mc.topPlayersHome : mc.topPlayersAway, scorer: lh ? mc.topScorerHome : mc.topScorerAway, color: lh ? homeColor : awayColor)
+                Rectangle().fill(Theme.hairline).frame(width: 1)
+                side(game.rightSide, players: lh ? mc.topPlayersAway : mc.topPlayersHome, scorer: lh ? mc.topScorerAway : mc.topScorerHome, color: lh ? awayColor : homeColor)
+            }
+            .fixedSize(horizontal: false, vertical: true)
         }
         .environment(\.layoutDirection, .leftToRight)
         .card()
     }
     @ViewBuilder private func side(_ team: Competitor?, players: [MCTopPlayer], scorer: MCTopScorer?, color: Color) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 7.5) {
-                if let team { TeamLogo(url: team.logoURL, size: 19.5, fallbackText: team.abbreviation) }
-                Text(team?.shortName ?? "").font(.rounded(15.5, .heavy)).lineLimit(1)
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 5.5) {
+                if let team { TeamLogo(url: team.logoURL, size: 16, fallbackText: team.abbreviation) }
+                Text(team?.displayShort ?? "").font(.system(size: TypeScale.snap(13), weight: .heavy)).lineLimit(1)
             }
-            ForEach(players) { p in
+            ForEach(players.prefix(3)) { p in
                 PlayerLink(ref: PlayerRef(leagueKey: game.leagueKey, athleteId: "fm" + p.id, name: p.name, fmId: p.id)) {
-                    HStack(spacing: 9) {
-                        PlayerFaceAsync(name: p.name, number: "", color: color, size: 30.5, photoId: p.id)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(p.name).font(.rounded(15, .bold)).lineLimit(1)
-                            if let pos = p.pos { Text(pos).font(.rounded(12, .semibold)).foregroundStyle(Theme.tertiary).lineLimit(1) }
+                    HStack(spacing: 6) {
+                        PlayerFaceAsync(name: p.name, number: "", color: color, size: 24, photoId: p.id)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(LineupKit.surname(p.name)).font(.system(size: TypeScale.snap(13), weight: .bold)).lineLimit(1).minimumScaleFactor(0.8)
+                            if let pos = p.pos { Text(pos).font(.system(size: TypeScale.snap(10.5), weight: .semibold)).foregroundStyle(Theme.tertiary).lineLimit(1) }
                         }
-                        Spacer(minLength: 6)
-                        if let r = p.rating { RatingBadge(rating: r).scaleEffect(1.3) }
+                        Spacer(minLength: 2)
+                        if let r = p.rating { RatingBadge(rating: r).scaleEffect(1.1) }
                     }
                     .contentShape(Rectangle())
                 }
             }
             if let sc = scorer {
                 PlayerLink(ref: sc.id.map { PlayerRef(leagueKey: game.leagueKey, athleteId: "fm" + $0, name: sc.name, fmId: $0) }) {
-                    HStack(spacing: 7.5) {
-                        I20Icon("target", size: 13.5, weight: .bold).foregroundStyle(Theme.brand)
-                        Text(L.s("Top scorer")).font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary)
-                        Text(sc.name).font(.rounded(14.5, .bold)).lineLimit(1)
-                        Spacer(minLength: 6)
-                        Text(L.f("%d goals · %d assists · %d apps", sc.goals, sc.assists, sc.apps)).font(.rounded(12.5, .semibold)).foregroundStyle(Theme.secondary).lineLimit(1).minimumScaleFactor(0.75)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(L.s("Top scorer")).font(.system(size: TypeScale.snap(10.5), weight: .semibold)).foregroundStyle(Theme.secondary)
+                        Text(LineupKit.surname(sc.name)).font(.system(size: TypeScale.snap(13), weight: .bold)).lineLimit(1)
+                        HStack(spacing: 4) {
+                            statChip("soccerball", "\(sc.goals)", Plural.goals(sc.goals))
+                            statChip("arrow.turn.up.right", "\(sc.assists)", Plural.assists(sc.assists))
+                            statChip(nil, Plural.apps(sc.apps), Plural.apps(sc.apps))
+                        }
+                        .fixedSize()
                     }
+                    .padding(.top, 2)
                     .contentShape(Rectangle())
                 }
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func statChip(_ icon: String?, _ text: String, _ spoken: String) -> some View {
+        HStack(spacing: 2.5) {
+            if let icon { I20Icon(icon, size: 9, weight: .bold).foregroundStyle(Theme.brand) }
+            Text(text).font(.system(size: TypeScale.snap(11), weight: .bold)).monospacedDigit().foregroundStyle(DS.pearl)
+        }
+        .padding(.horizontal, 5.5).frame(height: 18)
+        .background(Capsule().fill(Color.white.opacity(0.07)))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken)
     }
 }
 
@@ -708,13 +768,16 @@ struct MatchInfoCard: View {
     /// b37: the game, for the venue / referee pages (existing InfoRef routes).
     var game: Game? = nil
     var weatherHome: String? = nil
+    /// b42 (owner IMG_9196): the match centre, for the referee + coaches rows merged into this card.
+    var mc: MatchCenterData? = nil
     /// b37 (owner IMG_9167): the shared Match info card — venue line, chips for the fields the match centre gives,
     /// the crew as a list (the referee opens his page when the match centre has his record).
     var body: some View {
         var chips: [InfoChip] = []
-        if let k = info.kickoff { chips.append(InfoChip(icon: "clock", label: L.s("Kick-off"), value: k.formatted(.dateTime.weekday(.abbreviated).hour().minute().locale(L.language.locale)))) }
+        if let k = info.kickoff { chips.append(InfoChip(icon: "clock", label: L.s("Kick-off"), value: k.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute().locale(L.language.locale)))) }
         if let a = info.attendance {
-            chips.append(InfoChip(icon: "person.3.fill", label: L.s("Attendance"), value: a.formatted() + (info.capacity.map { " · " + L.f("%d%% full", Int(Double(a) / Double(max($0, 1)) * 100)) } ?? "")))
+            let full = info.capacity.map { Double(a) / Double(max($0, 1)) }
+            chips.append(InfoChip(icon: "person.3.fill", label: L.s("Attendance"), value: a.formatted() + (full.map { " · " + L.f("%d%% full", Int(($0 * 100).rounded())) } ?? ""), fraction: full))
         }
         if let c = info.capacity { chips.append(InfoChip(icon: "chair.fill", label: L.s("Capacity"), value: c.formatted())) }
         if let w = weather { chips.append(InfoChip(icon: "cloud.sun.fill", label: L.s("Weather"), value: "\(Int(w.temp.rounded()))°C" + (w.desc.map { " · " + L.s($0) } ?? ""))) }
@@ -729,7 +792,27 @@ struct MatchInfoCard: View {
         let city = [info.city, info.country].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
         return MatchInfoV3(venue: info.venue, city: city.isEmpty ? nil : city,
                            venueLink: (game != nil && info.venue != nil) ? InfoRef.venue(info, weather, home: weatherHome ?? game?.home?.name) : nil,
-                           chips: chips, officialsTitle: L.s("Match officials"), officials: offs)
+                           chips: chips, officialsTitle: L.s("Match officials"), officials: offs, people: people)
+    }
+
+    /// b42 (owner IMG_9196): referee, home coach, away coach — one compact list with photos / crests, each opening its
+    /// page (referee by his record, coaches by the match centre's coach record).
+    private var people: [InfoPerson] {
+        var out: [InfoPerson] = []
+        if let r = info.referee {
+            out.append(InfoPerson(role: L.s("Referee"), name: r.name, symbol: "flag.fill", tint: Theme.gold,
+                                  link: game.map { InfoRef.referee(r, league: $0.leagueKey) }))
+        }
+        guard let m = mc, let g = game else { return out }
+        let hc = m.homeCoachInfo ?? m.homeCoach.map { MCCoach(id: nil, name: $0, age: nil, country: nil) }
+        let ac = m.awayCoachInfo ?? m.awayCoach.map { MCCoach(id: nil, name: $0, age: nil, country: nil) }
+        for (c, t) in [(hc, g.home), (ac, g.away)] {
+            guard let c, let t else { continue }
+            out.append(InfoPerson(role: L.f("%@ coach", t.displayShort), name: c.name, photo: CentrePhoto.url(c.id), crest: t.logoURL, crestFallback: t.abbreviation,
+                                  symbol: "person.crop.square.fill", tint: Color(hex: TeamColor.usable(t.colorHex, t.altColorHex)),
+                                  link: .coach(c, team: t.name, teamLogo: t.logoURL, colorHex: t.colorHex)))
+        }
+        return out
     }
 }
 

@@ -29,6 +29,11 @@ struct LeagueLeadersCard: View {
             await CentreStore.shared.loadLeague(leagueKey); tried = true
             if let c = centre { Self.warmFaces(c) }
         }
+        // b42 (owner recording 14:49: MLS Today kept a grey skeleton): the placeholder never stays more than 6 s.
+        .task(id: leagueKey) {
+            try? await Task.sleep(for: .seconds(6))
+            if !Task.isCancelled { tried = true }
+        }
     }
 
     static func warmFaces(_ c: LeagueCentre) {
@@ -67,6 +72,8 @@ private struct LeadersCompactCard: View {
                 .frame(height: LeadersMetrics.toggle)
             rows
         }
+        // b42 (owner IMG_9203: "Serie A" label and the numbers touching the card's right edge): inner side padding.
+        .padding(.horizontal, 4)
         .card()
         .transaction { $0.animation = nil }
         .task { if store.teams[leagueKey] == nil { await store.loadTeams(leagueKey) } }
@@ -369,26 +376,12 @@ struct TeamOverviewCards: View {
         .card()
     }
 
+    /// Build 42 (owner 14:34): the shared injuries look (Injuries42.swift).
     private func injuredRow(_ p: TeamNewsPlayer, photo: URL?) -> some View {
-                HStack(spacing: 9) {
-                    CachedImage(urls: photo.map { [$0] } ?? [], contentMode: .fill, fillAlignment: .top, maxPixel: ImageCache.pixels(forSide: 32.5)) { Circle().fill(Color.white.opacity(0.08)) }
-                        .frame(width: 32.5, height: 32.5).clipShape(Circle())
-                        .overlay(alignment: .bottomTrailing) {
-                            Image(systemName: p.type == "suspension" ? "rectangle.portrait.fill" : "cross.fill")
-                                .font(.system(size: 6.0, weight: .black)).foregroundStyle(.white)
-                                .frame(width: 13.5, height: 13.5)
-                                .background(Circle().fill(p.type == "suspension" ? Theme.live : Color(red: 0.86, green: 0.3, blue: 0.27)))
-                                .overlay(Circle().stroke(Color.black.opacity(0.6), lineWidth: 1.5))
-                                .offset(x: 3.0, y: 3.0)
-                        }
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text((p.number.map { "\($0) " } ?? "") + p.name).font(.rounded(15, .bold)).lineLimit(1)
-                        Text(p.expectedReturn.map { L.returnText($0) } ?? (p.type == "suspension" ? L.s("Suspended") : L.s("Injured")))
-                            .font(.rounded(12, .medium)).foregroundStyle(Theme.secondary).lineLimit(1)
-                    }
-                    Spacer()
-                }
-                .contentShape(Rectangle())
+        InjuryRow42(name: (p.number.map { "\($0) " } ?? "") + p.name, status: InjuryStatus.from(p.type == "suspension" ? "suspended" : "injured", suspension: p.type == "suspension"),
+                    back: InjuryText.back(p.expectedReturn)) {
+            CachedImage(urls: photo.map { [$0] } ?? [], contentMode: .fill, fillAlignment: .top, maxPixel: ImageCache.pixels(forSide: 34)) { Circle().fill(Color.white.opacity(0.08)) }
+        }
     }
 
     /// Build 30: the top scorer opens his page by source id (plain card when the data has no id).

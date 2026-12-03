@@ -12,15 +12,15 @@ enum LineupKit {
     /// block uses the negative of it to reach the sheet's edges.
     static let bleed: CGFloat = 10.5
     /// Vertical distance between two formation lines.
-    static let lineGap: CGFloat = 84
+    static let lineGap: CGFloat = 92   // b42: + the event row under each face
     /// Room above the top line / below the bottom line (chip above the face, name below it).
-    static let edge: CGFloat = 46
+    static let edge: CGFloat = 50
     /// Height of the team row band on top of the pitch.
     static let teamRow: CGFloat = 46
 
     /// Pitch height for a formation with `lines` lines (keeper included). Never under 470 pt.
     static func pitchHeight(lines: Int) -> CGFloat {
-        max(470, CGFloat(max(lines, 1) - 1) * lineGap + 2 * edge + 40)
+        max(500, CGFloat(max(lines, 1) - 1) * lineGap + 2 * edge + 40)
     }
 
     /// Lines and the widest line of a match-centre XI, from its normalised y (players of one line share a y).

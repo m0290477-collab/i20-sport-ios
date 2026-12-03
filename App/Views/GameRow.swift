@@ -85,7 +85,7 @@ struct GameRow: View, Equatable {
             let name = Text((c.seed.map { $0 + " " } ?? "") + c.shortName)
                 .font(.system(size: TypeScale.snap(14.0), weight: tone.weight(.medium)))
                 .foregroundStyle(DS.pearl).opacity(tone.opacity)
-                .lineLimit(1).minimumScaleFactor(0.72)
+                .lineLimit(1).truncationMode(.tail)   // b42 (owner IMG_9194): one name size on every row, no auto-shrink
             let record = (game.state == .pre || game.state == .postponed) ? c.record : nil
             // Build 9: a followed team gets a small mint ★ on its crest's corner (never touches the name).
             let mine = store.prefs.isFollowing(teamId: c.id, leagueKey: game.leagueKey)

@@ -334,6 +334,7 @@ enum PerfNav {
     }
 
     static func content(_ route: String) {
+        OpenTiming.content(route)   // b42: always-on open timing
         #if DEBUG
         SpeedProbe.content(route)
         #endif

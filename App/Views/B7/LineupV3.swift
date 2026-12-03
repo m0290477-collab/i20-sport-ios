@@ -279,36 +279,19 @@ struct BadgePitch: View {
         let card: EventIcon? = ev.contains(.red) ? .red : ev.contains(.secondYellow) ? .secondYellow : ev.contains(.yellow) ? .yellow : nil
         // Build 20 (owner IMG_8994): every badge has its own corner, never two on one: rating top-right, card
         // top-left, goals / assists / own goal together bottom-right, sub-off minute bottom-left.
-        return VStack(spacing: 2) {
+        // Build 42 (owner IMG_9190): fixed slots that never overlap — rating top-right, card top-left, goals / assists
+        // / own goals in one row under the face, the sub-off minute beside the name (LineupFace42.swift).
+        return VStack(spacing: 1.5) {
             Color.clear.frame(height: 4.5)
             PlayerFaceAsync(name: p.name, number: p.number, color: color, size: LineupKit.face, photoId: p.id)
-                .overlay(alignment: .topTrailing) { badge(p).offset(x: mode == .country ? 5 : 14, y: mode == .country ? -1 : -6) }
-                .overlay(alignment: .topLeading) {
-                    if let card {
-                        RoundedRectangle(cornerRadius: 1.5).fill(card == .yellow ? Color.yellow : card == .secondYellow ? Color.orange : Color.red)
-                            .frame(width: 9, height: 12).overlay(RoundedRectangle(cornerRadius: 1.5).strokeBorder(Color.black.opacity(0.35), lineWidth: 0.6))
-                            .offset(x: -3.0, y: -2)
-                    }
-                }
-                // Build 41: shared chips (green goal / red assist / OG), never over the name.
-                .lineupChips(goals: goals, assists: assists, ownGoals: ownCount)
+                .lineupCornerChip { badge(p) }
+                .lineupCard(card)
                 .overlay(alignment: .bottomTrailing) {
-                    if goals > 0 || own || assists > 0 {
-                        EmptyView()
-                    } else {
+                    if goals == 0 && !own && assists == 0 {
                         NewBadge(name: p.name, team: side.name, size: 6.0).offset(x: 14.5, y: 2)
                     }
                 }
-                .overlay(alignment: .bottomLeading) {
-                    if let m = p.subOut {
-                        HStack(spacing: 1) {
-                            I20Icon("arrow.down", size: 6.0, weight: .heavy).foregroundStyle(DS.coral)
-                            Text("\(m)'").font(.system(size: 9.5, weight: .heavy)).monospacedDigit().foregroundStyle(DS.pearl)
-                        }
-                        .padding(.horizontal, 3.5).frame(height: 13).background(Capsule().fill(Color.black.opacity(0.7)))
-                        .offset(x: -12, y: 4)
-                    }
-                }
+            LineupEventRow(goals: goals, assists: assists, ownGoals: ownCount)
             HStack(spacing: 2.5) {
                 if onPitch?.contains(p.id) == true { OnCourtDot(size: 7) }
                 if p.captain {
@@ -317,6 +300,7 @@ struct BadgePitch: View {
                 }
                 Text(p.number.isEmpty ? LineupKit.surname(p.name) : "\(p.number) \(LineupKit.surname(p.name))")
                     .font(.system(size: 12, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.65).allowsTightening(true)
+                if let m = p.subOut { SubOffTag(minute: "\(m)") }
             }
             .frame(width: nameW)
         }
@@ -324,7 +308,7 @@ struct BadgePitch: View {
 
     @ViewBuilder private func badge(_ p: MCPlayer) -> some View {
         switch mode {
-        case .rating: if let r = p.rating { RatingBadge(rating: r, star: p.name == potm).scaleEffect(1.2) }
+        case .rating: if let r = p.rating { RatingBadge(rating: r, star: p.name == potm).scaleEffect(1.05 * LineupFaceKit.scale) }
         case .value: if let v = p.value { pill(MoneyShort.s(v), LineupKit.chipColor(.value)) }
         case .age: if let a = p.age { pill("\(a)", LineupKit.chipColor(.age)) }
         case .country: if let f = p.flag { Text(f).font(.system(size: TypeScale.snap(16))).shadow(color: .black.opacity(0.4), radius: 1) }

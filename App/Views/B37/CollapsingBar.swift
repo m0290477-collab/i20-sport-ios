@@ -52,10 +52,17 @@ struct CollapsingTopBar: View {
         .frame(height: Self.height)
         .frame(maxWidth: .infinity)
         .background {
-            DS.night.opacity(0.97 * p)
-                .overlay(alignment: .bottom) { Rectangle().fill(Color.white.opacity(0.08 * p)).frame(height: 0.5) }
-                .ignoresSafeArea(edges: .top)
-                .allowsHitTesting(false)
+            // b42 (owner IMG_9194: "Coby White 37 pts", "Last month", "Share" ghosted under the title bar): the bar's
+            // backdrop turns solid within the first 24 pt of scrolling (blurred material under a fully opaque night
+            // fill), so nothing scrolling beneath ever shows through it.
+            let solid = min(1, max(0, track.y / 24))
+            ZStack {
+                Rectangle().fill(.ultraThinMaterial).opacity(solid)
+                DS.night.opacity(solid)
+            }
+            .overlay(alignment: .bottom) { Rectangle().fill(Color.white.opacity(0.08 * p)).frame(height: 0.5) }
+            .ignoresSafeArea(edges: .top)
+            .allowsHitTesting(false)
         }
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY.rounded() } action: { track.barBottom = $0 }
     }

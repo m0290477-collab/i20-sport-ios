@@ -16,6 +16,7 @@ public enum L {
     /// One table per language (Shared/StringsAr.swift, Shared/Strings24.swift). English is the key itself; a key a
     /// table lacks falls back to English.
     public static func s(_ key: String) -> String {
+        if let v = b42(key) { return v }
         if let v = b41(key) { return v }
         if let v = b40(key) { return v }
         if let v = b37(key) { return v }
@@ -64,7 +65,7 @@ public enum L {
 extension L {
     /// Injury return text from the match data ("Back in training", "Late December 2026") in the app language.
     public static func returnText(_ raw: String) -> String {
-        guard isArabic else { return raw }
+        if !isArabic { return returnTextOther(raw) }
         let fixed: [String: String] = [
             "Back in training": "عاد إلى التدريبات", "Doubtful": "مشاركته مستبعدة", "Out for season": "غائب حتى نهاية الموسم",
             "Unknown": "غير معروف", "Out for the season": "غائب حتى نهاية الموسم", "Few weeks": "بضعة أسابيع",
@@ -79,6 +80,47 @@ extension L {
             return ([w, m] + parts.dropFirst(2)).joined(separator: " ")
         }
         if let m = months[parts.first ?? ""] { return ([m] + parts.dropFirst()).joined(separator: " ") }
+        return s(raw)
+    }
+}
+
+extension L {
+    /// b42: the injury return phrase in Turkish / French / Spanish ("Late December 2026" → "fin décembre 2026").
+    static func returnTextOther(_ raw: String) -> String {
+        let lang = language.resolved
+        guard lang == .turkish || lang == .french || lang == .spanish else { return raw }
+        let i = lang == .turkish ? 0 : (lang == .french ? 1 : 2)
+        let fixed: [String: [String]] = [
+            "Back in training": ["Antrenmanlara döndü", "De retour à l'entraînement", "Vuelve a entrenar"],
+            "Doubtful": ["Şüpheli", "Incertain", "Dudoso"],
+            "Out for season": ["Sezonu kapattı", "Forfait pour la saison", "Baja para la temporada"],
+            "Out for the season": ["Sezonu kapattı", "Forfait pour la saison", "Baja para la temporada"],
+            "Unknown": ["Bilinmiyor", "Inconnu", "Desconocido"],
+            "Few weeks": ["Birkaç hafta", "Quelques semaines", "Unas semanas"],
+            "Coming soon": ["Yakında", "Bientôt", "Pronto"],
+            "Late fitness test": ["Son dakika form testi", "Test de forme de dernière minute", "Prueba física de última hora"],
+            "Uncertain": ["Belirsiz", "Incertain", "Incierto"],
+        ]
+        if let f = fixed[raw] { return f[i] }
+        let when: [String: [String]] = ["Early": ["başı", "début", "principios de"], "Mid": ["ortası", "mi-", "mediados de"], "Late": ["sonu", "fin", "finales de"]]
+        let months: [String: [String]] = [
+            "January": ["Ocak", "janvier", "enero"], "February": ["Şubat", "février", "febrero"], "March": ["Mart", "mars", "marzo"],
+            "April": ["Nisan", "avril", "abril"], "May": ["Mayıs", "mai", "mayo"], "June": ["Haziran", "juin", "junio"],
+            "July": ["Temmuz", "juillet", "julio"], "August": ["Ağustos", "août", "agosto"], "September": ["Eylül", "septembre", "septiembre"],
+            "October": ["Ekim", "octobre", "octubre"], "November": ["Kasım", "novembre", "noviembre"], "December": ["Aralık", "décembre", "diciembre"],
+        ]
+        let parts = raw.split(separator: " ").map(String.init)
+        if parts.count >= 2, let w = when[parts[0]], let m = months[parts[1]] {
+            let rest = parts.dropFirst(2).joined(separator: " ")
+            let core: String
+            switch lang {
+            case .turkish: core = m[0] + " " + w[0]
+            case .french: core = parts[0] == "Mid" ? "mi-" + m[1] : w[1] + " " + m[1]
+            default: core = w[2] + " " + m[2]
+            }
+            return rest.isEmpty ? core : core + " " + rest
+        }
+        if let m = months[parts.first ?? ""] { return ([m[i]] + parts.dropFirst()).joined(separator: " ") }
         return s(raw)
     }
 }

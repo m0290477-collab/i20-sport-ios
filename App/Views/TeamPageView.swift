@@ -602,6 +602,12 @@ struct CompetitionChip: View {
 
 /// Build 20 (owner 11:02, FotMob reference): one result from THIS team's point of view — date and competition,
 /// home crest · score pill (green win, red loss, grey draw) · away crest.
+/// Build 42 (owner IMG_9194): the fixed columns every result / fixture row shares.
+enum ScoreGrid {
+    static let pill: CGFloat = 78
+    static let crest: CGFloat = 22.5
+}
+
 struct TeamResultRow: View {
     @Environment(DataStore.self) private var store
     let game: Game
@@ -635,7 +641,9 @@ struct TeamResultRow: View {
                 side(game.home, leading: true)
                 Text(hidden ? "– : –" : "\(game.home?.score ?? "0") – \(game.away?.score ?? "0")")
                     .font(.num(15, .heavy)).monospacedDigit().foregroundStyle(ResultBox.digits(o))
-                    .padding(.horizontal, 10).frame(minWidth: 65, minHeight: 29)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                    // b42 (owner IMG_9194 "same sizes"): one fixed pill width on every row (111-97 and 116-118 alike).
+                    .frame(width: ScoreGrid.pill, height: 29)
                     .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(fill))
                     .accessibilityLabel(o == .win ? L.s("Win") : o == .loss ? L.s("Loss") : o == .draw ? L.s("Draw") : "")
                 side(game.away, leading: false)
@@ -646,17 +654,23 @@ struct TeamResultRow: View {
         .contentShape(Rectangle())
     }
 
+    /// b42 (owner IMG_9194): fixed grid — name (right-aligned) | crest | pill | crest | name (left-aligned); the crest
+    /// sits in a fixed slot next to the pill on every row, names one size, cut with "…" when long.
     private func side(_ c: Competitor?, leading: Bool) -> some View {
         HStack(spacing: 7) {
-            if leading { Spacer(minLength: 0) }
-            if !leading, let c { TeamLogo(url: c.logoURL, size: 22.5, fallbackText: c.abbreviation) }
+            if !leading { crestSlot(c) }
             Text(c?.displayShort ?? "").font(.rounded(14, c?.id == teamId ? .bold : .medium)).foregroundStyle(DS.pearl)
-                .lineLimit(1).minimumScaleFactor(0.75)
-            if !store.scoreHidden(game) { RedCardMark(count: game.reds(c)) }
-            if leading, let c { TeamLogo(url: c.logoURL, size: 22.5, fallbackText: c.abbreviation) }
-            if !leading { Spacer(minLength: 0) }
+                .lineLimit(1).truncationMode(.tail)
+                .frame(maxWidth: .infinity, alignment: leading ? .trailing : .leading)
+            if leading { crestSlot(c) }
         }
         .frame(maxWidth: .infinity)
+    }
+
+    private func crestSlot(_ c: Competitor?) -> some View {
+        TeamLogo(url: c?.logoURL, size: ScoreGrid.crest, fallbackText: c?.abbreviation ?? "")
+            .frame(width: ScoreGrid.crest, height: ScoreGrid.crest)
+            .overlay(alignment: .top) { if !store.scoreHidden(game) { RedCardMark(count: game.reds(c)).offset(y: -8) } }
     }
 }
 

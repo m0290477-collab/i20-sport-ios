@@ -10,6 +10,22 @@ struct InfoChip: Identifiable {
     let icon: String
     let label: String
     let value: String
+    /// b42: a 0…1 bar under the value (attendance as % of capacity).
+    var fraction: Double? = nil
+}
+
+/// b42 (owner IMG_9196): one person row in the merged Match info card — referee and both coaches, with a photo or
+/// crest; opens the person's page when the source gave a record for them.
+struct InfoPerson: Identifiable {
+    var id: String { role + "|" + name }
+    let role: String
+    let name: String
+    var photo: URL? = nil
+    var crest: URL? = nil
+    var crestFallback: String = ""
+    var symbol: String = "person.fill"
+    var tint: Color = Theme.secondary
+    var link: InfoRef? = nil
 }
 
 struct InfoOfficial: Identifiable {
@@ -28,21 +44,41 @@ struct MatchInfoV3: View {
     let chips: [InfoChip]
     var officialsTitle: String = L.s("Officials")
     var officials: [InfoOfficial] = []
+    /// b42: referee + coaches (formerly the separate "People & place" card), shown once here.
+    var people: [InfoPerson] = []
+
+    /// Officials not already listed as a person (the referee shows once).
+    private var crew: [InfoOfficial] { officials.filter { o in !people.contains { $0.name == o.name } } }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10.5) {
             V2CardHeader(symbol: "info.circle.fill", tint: Theme.secondary, title: L.s("Match info"))
             venueBlock
+            // b42 (owner IMG_9196): an even two-column grid of same-size tiles instead of ragged pills.
             if !chips.isEmpty {
-                FlowRow(spacing: 6) {
-                    ForEach(chips) { chip($0) }
+                Grid(horizontalSpacing: 7, verticalSpacing: 7) {
+                    ForEach(Array(stride(from: 0, to: chips.count, by: 2)), id: \.self) { i in
+                        GridRow {
+                            tile(chips[i])
+                            if i + 1 < chips.count { tile(chips[i + 1]) } else { Color.clear.frame(height: 1).gridCellUnsizedAxes(.vertical) }
+                        }
+                    }
                 }
             }
-            if !officials.isEmpty {
+            if !people.isEmpty {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(people) { p in
+                        if let l = p.link {
+                            NavigationLink(value: l) { personRow(p, linked: true).contentShape(Rectangle()) }.buttonStyle(PressableRowStyle())
+                        } else { personRow(p, linked: false) }
+                    }
+                }
+            }
+            if !crew.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(officialsTitle).font(.rounded(12, .heavy)).foregroundStyle(Theme.tertiary).textCase(.uppercase)
                         .padding(.bottom, 4)
-                    ForEach(officials) { o in
+                    ForEach(crew) { o in
                         if let l = o.link {
                             NavigationLink(value: l) { officialRow(o, linked: true).contentShape(Rectangle()) }.buttonStyle(PressableRowStyle())
                         } else { officialRow(o, linked: false) }
@@ -109,6 +145,59 @@ struct MatchInfoV3: View {
         .fixedSize(horizontal: false, vertical: true)
         .background(Capsule().fill(Color.white.opacity(0.07)))
         .accessibilityElement(children: .combine)
+    }
+
+    /// One same-size tile: icon + label on top, the value under it (one line), an optional fill bar.
+    private func tile(_ c: InfoChip) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 5) {
+                I20Icon(c.icon, size: 10.5, weight: .bold).foregroundStyle(Theme.secondary)
+                Text(c.label).font(.system(size: TypeScale.snap(11.5), weight: .semibold)).foregroundStyle(Theme.tertiary).lineLimit(1)
+            }
+            Text(c.value).font(.system(size: TypeScale.snap(14), weight: .bold)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.75).monospacedDigit()
+            if let f = c.fraction {
+                GeometryReader { g in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Color.white.opacity(0.08))
+                        Capsule().fill(DS.mint).frame(width: g.size.width * min(1, max(0, f)))
+                    }
+                }
+                .frame(height: 4)
+                .environment(\.layoutDirection, .leftToRight)
+            } else {
+                Color.clear.frame(height: 4)
+            }
+        }
+        .padding(.horizontal, 10).padding(.vertical, 8)
+        .frame(maxWidth: .infinity, minHeight: 62, alignment: .topLeading)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white.opacity(0.06)))
+        .accessibilityElement(children: .combine)
+    }
+
+    private func personRow(_ p: InfoPerson, linked: Bool) -> some View {
+        HStack(spacing: 10) {
+            Group {
+                if let ph = p.photo {
+                    CachedImage(urls: [ph], contentMode: .fill, fillAlignment: .top, maxPixel: ImageCache.pixels(forSide: 32)) {
+                        Circle().fill(p.tint.opacity(0.18)).overlay(I20Icon(p.symbol, size: 12, weight: .bold).foregroundStyle(p.tint))
+                    }
+                    .clipShape(Circle())
+                } else if p.crest != nil || !p.crestFallback.isEmpty {
+                    TeamLogo(url: p.crest, size: 26, fallbackText: p.crestFallback).frame(width: 32, height: 32)
+                        .background(Circle().fill(Color.white.opacity(0.06)))
+                } else {
+                    Circle().fill(p.tint.opacity(0.18)).overlay(I20Icon(p.symbol, size: 12, weight: .bold).foregroundStyle(p.tint))
+                }
+            }
+            .frame(width: 32, height: 32)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(p.role).font(.system(size: TypeScale.snap(11.5), weight: .semibold)).foregroundStyle(Theme.tertiary).lineLimit(1)
+                Text(p.name).font(.system(size: TypeScale.snap(14.5), weight: .bold)).foregroundStyle(DS.pearl).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            Spacer(minLength: 6)
+            if linked { I20Icon("chevron.right", size: 10, weight: .bold).foregroundStyle(Theme.tertiary).flipsForRightToLeftLayoutDirection(true) }
+        }
+        .frame(minHeight: 44)
     }
 
     private func officialRow(_ o: InfoOfficial, linked: Bool) -> some View {

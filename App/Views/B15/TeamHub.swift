@@ -216,27 +216,22 @@ struct TeamHubSection: View {
         .card()
     }
 
+    /// Build 42 (owner 14:34): the shared injuries look (Injuries42.swift), worst status first, return date in words.
     private func injuries(_ h: TeamHub) -> some View {
-        VStack(alignment: .leading, spacing: 3.5) {
+        let list = h.injuries.sorted { InjuryStatus.from($0.status).severity < InjuryStatus.from($1.status).severity }
+        return VStack(alignment: .leading, spacing: 3.5) {
             header(L.s("Injuries"), "cross.case.fill")
-            ForEach(h.injuries) { i in
-                HStack(spacing: 10.5) {
+            ForEach(list) { i in
+                let row = InjuryRow42(name: i.name, position: i.pos, status: InjuryStatus.from(i.status),
+                                      what: InjuryText.what([i.part, i.detail].compactMap { $0 }.joined(separator: " · ")),
+                                      back: InjuryText.back(i.returnDate)) {
                     BoxHeadshot(url: i.photo, jersey: nil, color: color)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(i.name + (i.pos.map { " · " + $0 } ?? "")).font(.rounded(15, .semibold)).foregroundStyle(DS.pearl).lineLimit(1)
-                        let what = [i.part, i.detail].compactMap { $0 }.joined(separator: " · ")
-                        if !what.isEmpty { Text(what).font(.system(size: TypeScale.snap(12), weight: .medium)).foregroundStyle(DS.mist).lineLimit(1) }
-                    }
-                    Spacer(minLength: 6)
-                    VStack(alignment: .trailing, spacing: 2) {
-                        Text(i.status).font(.system(size: TypeScale.snap(12.0), weight: .bold)).foregroundStyle(i.status.lowercased().contains("out") ? DS.coral : Theme.gold)
-                        if let r = i.returnDate, let d = Self.day.date(from: r) {
-                            Text(L.f("Back %@", GameText.shortDate(d))).font(.system(size: TypeScale.snap(12), weight: .medium)).foregroundStyle(DS.slate)
-                        }
-                    }
                 }
-                .padding(.vertical, 4.5)
+                if let a = i.athleteId, !a.isEmpty {
+                    PlayerLink(ref: PlayerRef(leagueKey: leagueKey, athleteId: a, name: i.name, photo: i.photo)) { row }
+                } else { row }
             }
+            InjuryLegend(statuses: list.map { InjuryStatus.from($0.status) })
         }
         .card()
     }

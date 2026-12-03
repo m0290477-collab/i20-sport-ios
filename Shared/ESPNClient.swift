@@ -964,8 +964,17 @@ public struct ESPNClient: Sendable {
                     let a = e["athlete"]
                     guard let name = a["displayName"].string else { return nil }
                     let d = e["details"]
-                    let parts = [d["type"].string, d["side"].string, d["location"].string ?? d["detail"].string]
-                        .compactMap { $0 }.filter { !$0.isEmpty }
+                    // b42 (owner IMG_9191): "Hamstring · Not Specified · Leg" → part, then a real detail / side; the broad
+                    // region only when no part is named; "Not Specified" never shown.
+                    let ns: (String?) -> String? = { v in
+                        guard let v = v?.trimmingCharacters(in: .whitespaces), !v.isEmpty, v.lowercased() != "not specified" else { return nil }
+                        return v
+                    }
+                    let part = ns(d["type"].string)
+                    var parts = [part, ns(d["detail"].string), ns(d["side"].string)].compactMap { $0 }
+                    if part == nil, let loc = ns(d["location"].string) { parts.insert(loc, at: 0) }
+                    var seenPart = Set<String>()
+                    parts = parts.filter { seenPart.insert($0.lowercased()).inserted }
                     return InjuryEntry(id: a["id"].string ?? name, name: name,
                                        status: e["status"].string ?? e["type"]["description"].string ?? "",
                                        detail: parts.isEmpty ? nil : parts.joined(separator: " · "),

@@ -136,6 +136,8 @@ final class Router {
     var path = NavigationPath() { didSet { perfPush = Self.perfFit(perfPush, path.count); perfRouteChanged() } }
     /// The C5 popover under the header pill.
     var showMenu = false
+    /// b42: true while the window is wide enough for list | game page columns (iPad, Mac, Duo open).
+    var split = false
     var gameSheet: GameSheetContext? {
         didSet {
             if gameSheet == nil { sheetPath = NavigationPath(); GamePageMemory.clearAll() }
@@ -189,6 +191,7 @@ final class Router {
     }
     /// A navigation the user started: route timing + attribution.
     private func perfNav(from start: String? = nil) {
+        OpenTiming.start(perfRoute)   // b42: always-on open timing (tap → first content)
         guard PerfHooks.on else { return }
         let from = start ?? perfLast, r = perfRoute
         perfLast = r
@@ -348,6 +351,7 @@ extension View {
             .navigationDestination(for: InfoRef.self) { InfoPage(ref: $0).detailScreen() }
             .navigationDestination(for: FMTeamRef.self) { FMTeamPage(ref: $0).detailScreen() }
             .navigationDestination(for: ArticleRef.self) { ArticlePage(ref: $0).detailScreen() }   // build 41
+            .navigationDestination(for: GameLeadersRoute.self) { GameLeadersPage(route: $0).detailScreen() }   // build 42: no sheet
             .navigationDestination(for: DetailRoute.self) { r in
                 Group {
                     switch r {
@@ -368,21 +372,42 @@ struct RootView: View {
     @Environment(Router.self) private var router
     @Namespace private var gameNS
 
+    /// b42 (iPad / Mac "Designed for iPad" / iPhone Duo open): width-based layout, never by device model.
+    /// Compact width = the phone layout (game card full screen). Regular width (≥ 700 pt and a regular size class,
+    /// e.g. iPad full screen or the Duo's inner screen) = two columns: list | game page. The list keeps its identity
+    /// (first child in both layouts), so its scroll position and the open game survive a size change, rotation,
+    /// Split View resize or fold / unfold.
+    @Environment(\.horizontalSizeClass) private var hClass
+    @State private var width: CGFloat = 0
+    private var split: Bool { hClass == .regular && width >= 700 }
+
     var body: some View {
         @Bindable var router = router
-        ZStack(alignment: .top) {
-            NavigationStack(path: $router.path) {
-                MainShellScreen()
-                    // The section colour sits inside the stack's root (a container behind the stack would be
-                    // covered by the stack's own opaque background).
-                    .background(SectionBackdrop(palette: router.main.palette))
-                    .toolbar(.hidden, for: .navigationBar)
-                    .background(SwipeBackEnabler().frame(width: 0, height: 0))
-                    .i20Destinations()
-                    .environment(\.i20InStack, true)
+        HStack(spacing: 0) {
+            ZStack(alignment: .top) {
+                NavigationStack(path: $router.path) {
+                    MainShellScreen()
+                        // The section colour sits inside the stack's root (a container behind the stack would be
+                        // covered by the stack's own opaque background).
+                        .background(SectionBackdrop(palette: router.main.palette))
+                        .toolbar(.hidden, for: .navigationBar)
+                        .background(SwipeBackEnabler().frame(width: 0, height: 0))
+                        .i20Destinations()
+                        .environment(\.i20InStack, true)
+                }
+                .tint(DS.mint)
             }
-            .tint(DS.mint)
+            .frame(width: split ? min(440, max(340, width * 0.4)) : nil)
+            if split {
+                Rectangle().fill(Color.white.opacity(0.08)).frame(width: 0.5).ignoresSafeArea()
+                SplitDetailColumn()
+                    .frame(maxWidth: .infinity)
+            }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { w in
+            width = w
+        }
+        .onChange(of: split, initial: true) { _, v in if router.split != v { router.split = v } }
         .ignoresSafeArea(.keyboard)
         .drawerHost(level: 0)
         .overlay {
@@ -392,13 +417,20 @@ struct RootView: View {
         .featureIntroHost()
         .onAppear {
             LaunchGate.shared.coldLaunch(store: store)
+            // b42 (owner IMG_9203: Top scorers slow on a league's first open): the followed leagues' leaders are read
+            // ahead a few seconds after launch (disk first, then one quiet refresh), so the card draws filled.
+            let followed = store.prefs.followedLeagues.filter { CentreStore.supports($0) }
+            Task(priority: .utility) { @MainActor in
+                try? await Task.sleep(for: .seconds(4))
+                for k in followed.prefix(8) { await CentreStore.shared.loadLeague(k) }
+            }
             #if DEBUG
             PerfProbe.firstFrame()
             SpeedProbe.firstFrame()
             #endif
         }
         // Build 14 (audit): no extra haptic on every section switch (the tap that caused it already ticked).
-        .fullScreenCover(item: $router.gameSheet) { ctx in Group {
+        .fullScreenCover(item: Binding(get: { split ? nil : router.gameSheet }, set: { v in if !split || v != nil { router.gameSheet = v } })) { ctx in Group {
             GameSheet(context: ctx).drawerHost(level: 1)
         }.appDirection().featureIntroHost() }
         .environment(\.gameTransitionNS, gameNS)
@@ -728,5 +760,39 @@ extension View {
     /// Marks a game row as the source of the zoom into its game page (no-op without the namespace or with Reduce Motion).
     @ViewBuilder func gameTransitionSource(_ id: String, ns: Namespace.ID?) -> some View {
         if let ns, !UIAccessibility.isReduceMotionEnabled { self.matchedTransitionSource(id: id, in: ns) } else { self }
+    }
+}
+
+// MARK: - b42 split layout
+
+/// The right column on a wide window: the open game page (same pager as the phone's card), or a quiet placeholder.
+struct SplitDetailColumn: View {
+    @Environment(Router.self) private var router
+    var body: some View {
+        Group {
+            if let ctx = router.gameSheet {
+                GameSheet(context: ctx).drawerHost(level: 1)
+                    .id(ctx.id)
+                    .environment(\.i20SplitDetail, true)
+            } else {
+                VStack(spacing: 10) {
+                    I20Icon("sportscourt.fill", size: 30, weight: .semibold).foregroundStyle(DS.slate)
+                    Text(L.s("Pick a game to see it here")).font(.rounded(16, .semibold)).foregroundStyle(DS.mist)
+                        .multilineTextAlignment(.center)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(DS.ink.ignoresSafeArea())
+            }
+        }
+        .appDirection()
+    }
+}
+
+private struct SplitDetailKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues {
+    /// b42: the game page is drawn in the wide layout's right column (close = clear the column, not dismiss).
+    var i20SplitDetail: Bool {
+        get { self[SplitDetailKey.self] }
+        set { self[SplitDetailKey.self] = newValue }
     }
 }
