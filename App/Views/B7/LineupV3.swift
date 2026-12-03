@@ -96,12 +96,12 @@ struct LineupTabV3: View, Equatable {
             BadgePitch(side: side, color: color, potm: potm, mode: mode, onPitch: OnPitch.ids(side, live: game.isLive),
                        lines: max(LineupKit.shape(home.starters).lines, LineupKit.shape(away.starters).lines),
                        teamRow: teamStrip(side, mode: mode)) { p in ref(p, teamId: teamId, side: side, color: color) }
-            EventLegend()   // build 41 (owner): the key sits right under the pitch (was at the very bottom)
-
             coachCard
             // Build 19 (owner): one Bench card, two columns — players who came on first (arrow + minute + rating).
             bench(side, color: color, teamId: teamId)
             if !side.unavailable.isEmpty { UnavailableGrid(title: L.s("Injured and suspended"), players: side.unavailable, color: color, leagueKey: game.leagueKey) }
+            // b42 (owner IMG_9209): the icon key goes to the very bottom of the Lineups page, after every other section.
+            EventLegend()
         }
     }
 

@@ -29,6 +29,8 @@ struct LineupTab: View {
                               lines: lineups.map { PitchView.lineCount($0) }.max() ?? 5,
                               teamRow: LineupTeamRow(team: team, fallbackName: team?.name ?? "", formation: l.formation))
                     BenchList(lineup: l, color: color, leagueKey: game.leagueKey)
+                    // b42 (owner IMG_9209): the same icon key as the match-centre lineup, at the very bottom.
+                    EventLegend()
                 }
             }
         }
