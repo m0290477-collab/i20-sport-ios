@@ -39,6 +39,10 @@ struct LegalPlayerFacts {
     var awards: [(award: String, year: String?)]
     var photo: URL?
     var credit: LegalData.PhotoCredit?
+    /// Build 46: from the source row when the page was opened by its id (club, role, shirt).
+    var team: String?
+    var position: String?
+    var number: String?
 
     init?(_ j: J, fallbackName: String) {
         guard j.exists, j["error"].string == nil else { return nil }
@@ -52,6 +56,9 @@ struct LegalPlayerFacts {
         teams = j["teams"].array.compactMap { t in t["name"].string.map { ($0, t["from"].string, t["to"].string) } }
         awards = j["awards"].array.compactMap { a in a["award"].string.map { ($0, a["year"].string) } }
         photo = j["photo"].url
+        team = j["team"].string
+        position = j["position"].string
+        number = j["number"].string
         let c = j["photoCredit"]
         if let p = photo, c.exists {
             credit = LegalData.PhotoCredit(file: c["file"].string ?? p.lastPathComponent, author: c["author"].string ?? "",
@@ -101,9 +108,17 @@ struct LegalPlayerPage: View {
 
     private func load() async {
         guard facts == nil else { return }
-        var q = ["name": ref.name]
-        if let t = ref.team, !t.isEmpty { q["team"] = t }
-        let j = await RelayClient.shared.get("x/legal/wiki/player", q, timeout: 25)
+        var j: J?
+        // Build 46: a player from the legal index opens by his source id (squad / roster facts + Wikidata when found).
+        if LegalData.isLegalId(ref.athleteId) {
+            j = await RelayClient.shared.get("x/legal/player", ["id": ref.athleteId], timeout: 25)
+            if j?["error"].string != nil { j = nil }
+        }
+        if j == nil {
+            var q = ["name": ref.name]
+            if let t = ref.team, !t.isEmpty { q["team"] = t }
+            j = await RelayClient.shared.get("x/legal/wiki/player", q, timeout: 25)
+        }
         if let j, let f = LegalPlayerFacts(j, fallbackName: ref.name) {
             if let c = f.credit { LegalData.noteCredit(c) }
             LegalPlayerCache.items[ref.id] = f
@@ -114,9 +129,9 @@ struct LegalPlayerPage: View {
 
     private var hero: some View {
         VStack(spacing: 9) {
-            PlayerDot(urls: [facts?.photo].compactMap { $0 }, number: ref.shirt ?? "", color: tint, size: 104, name: name)
+            PlayerDot(urls: [facts?.photo].compactMap { $0 }, number: ref.shirt ?? facts?.number ?? "", color: tint, size: 104, name: name)
             Text(name).font(.rounded(24, .heavy)).multilineTextAlignment(.center)
-            if let t = ref.team, !t.isEmpty {
+            if let t = ref.team ?? facts?.team, !t.isEmpty {
                 HStack(spacing: 6) {
                     TeamLogo(url: ref.teamLogo, size: 18, fallbackText: String(t.prefix(3)).uppercased())
                     Text(t).font(.rounded(14, .semibold)).foregroundStyle(Theme.secondary)
@@ -139,7 +154,7 @@ struct LegalPlayerPage: View {
 
     private func factsCard(_ f: LegalPlayerFacts) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            if let p = ref.position ?? f.positions.first { row(L.legal("Position"), p.capitalized) }
+            if let p = ref.position ?? f.position ?? f.positions.first { row(L.legal("Position"), p.capitalized) }
             row(L.legal("Born"), [f.birthDate.map(Self.date), f.birthPlace].compactMap { $0 }.joined(separator: " · ").nilIfEmpty)
             if let h = f.heightM { row(L.legal("Height"), String(format: "%.2f m", h)) }
             if !f.citizenship.isEmpty { row(L.legal("Nationality"), f.citizenship.prefix(2).joined(separator: ", ")) }

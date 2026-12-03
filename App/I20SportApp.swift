@@ -48,6 +48,7 @@ struct I20SportApp: App {
                     Task { @MainActor in
                         await LegalMigration.migrateFavourites(store)   // build 45: favourites → legal ids
                         await LegalMigration.migratePlayers(store)      // build 45: followed players → legal ids (by name)
+                        await LegalMigration.migratePlayersByIndex(store)   // build 46: the rest (NBA / NFL / MLB …) through the legal player index
                     }
                     AppIcons.resetRemoved()
                     #if DEBUG

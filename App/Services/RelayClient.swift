@@ -63,6 +63,8 @@ final class RelayClient {
         var c = URLComponents(url: base.appendingPathComponent("events"), resolvingAgainstBaseURL: false)!
         c.queryItems = [URLQueryItem(name: "leagues", value: subscribedLeagues.joined(separator: ",")),
                         URLQueryItem(name: "device", value: deviceId)]
+        // Build 46: legal-data apps get live changes only from the relay's legal poller (same game ids as the boards).
+        if LegalData.on { c.queryItems?.append(URLQueryItem(name: "src", value: "legal")) }
         guard let url = c.url else { return }
         var req = URLRequest(url: url)
         req.timeoutInterval = 3600
@@ -185,12 +187,13 @@ final class RelayClient {
 
     /// Live Activity push-to-update token (used once APNs is enabled on the relay).
     func registerActivity(token: String, game: Game) async {
-        _ = await post("register/activity", ["token": token, "league": game.leagueKey, "eventId": game.eventId, "device": deviceId])
+        _ = await post("register/activity", ["token": token, "league": game.leagueKey, "eventId": game.eventId, "device": deviceId,
+                                             "data": LegalData.on ? "legal" : "old"])
     }
 
     /// Goal-alert subscriptions for "Fastest alerts" (relay sends APNs when enabled).
     func registerDevice(token: String, teams: [String]) async {
-        _ = await post("register/device", ["token": token, "teams": teams, "device": deviceId])
+        _ = await post("register/device", ["token": token, "teams": teams, "device": deviceId, "data": LegalData.on ? "legal" : "old"])
     }
 }
 

@@ -123,4 +123,41 @@ enum LegalMigration {
         }
         if complete { UserDefaults.standard.set(true, forKey: playersKey) }
     }
+
+    /// Build 46: followed players still on an old id (NBA / NFL / MLB had no free rosters in build 45, or a football
+    /// player whose club list did not match) move to the legal player index's id by name: an exact name in his league
+    /// (any league when unknown); with two or more such names, the one at his club. No match keeps the saved entry.
+    /// Retries on later launches while the relay's index is still being built.
+    private static let indexKey = "b46.legal.playersIndexed.v1"
+    static func migratePlayersByIndex(_ store: DataStore) async {
+        guard LegalData.on, !UserDefaults.standard.bool(forKey: indexKey) else { return }
+        let old = store.prefs.followedPlayers.filter { !LegalData.isLegalId($0.playerId) }
+        if old.isEmpty { UserDefaults.standard.set(true, forKey: indexKey); return }
+        var map: [String: FollowedPlayer] = [:]
+        var complete = true
+        for p in old {
+            var q = ["q": p.name, "limit": "40"]
+            if let lk = p.leagueKey, LegalData.teamsCovered(lk) { q["league"] = lk }
+            guard let j = await RelayClient.shared.get("x/legal/players/search", q, timeout: 12) else { complete = false; continue }
+            if j["partial"].bool == true { complete = false }
+            let want = LegalData.norm(p.name)
+            let exact = j["players"].array.filter { LegalData.norm($0["name"].string ?? "") == want }
+            let club = p.team ?? ""
+            let atClub = club.isEmpty ? [] : exact.filter { LegalData.sameName($0["team"].string ?? "", club) }
+            guard let r = atClub.count == 1 ? atClub.first : (exact.count == 1 ? exact.first : nil),
+                  let id = r["id"].string else { continue }
+            map[p.id] = FollowedPlayer(playerId: id, source: "legal", name: p.name, team: r["team"].string ?? p.team, teamId: r["teamId"].string,
+                                       leagueKey: r["league"].string ?? p.leagueKey, photoURL: nil, flag: p.flag, position: p.position ?? r["pos"].string)
+        }
+        if !map.isEmpty {
+            var pr = store.prefs
+            let oldIds = Dictionary(old.compactMap { o in map[o.id].map { (o.playerId, $0.playerId) } }, uniquingKeysWith: { a, _ in a })
+            var seen = Set<String>()
+            pr.followedPlayers = pr.followedPlayers.map { map[$0.id] ?? $0 }.filter { seen.insert($0.id).inserted }
+            pr.mutedPlayers = Set(pr.mutedPlayers.map { oldIds[$0] ?? $0 })
+            store.prefs = pr
+            MatchAlerts.scheduleSync()
+        }
+        if complete { UserDefaults.standard.set(true, forKey: indexKey) }
+    }
 }

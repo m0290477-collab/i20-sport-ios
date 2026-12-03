@@ -49,11 +49,13 @@ struct SmartAlertsGroup: View {
     var body: some View {
         GroupLabel(text: L.s("Smart alerts"))
         GroupCard {
-            toggle("person.3.fill", DS.sky, L.s("Lineups are out"), L.s("About an hour before your teams play"),
-                   Binding(get: { store.prefs.lineupAlerts }, set: { on in
+            toggle("person.3.fill", DS.sky, L.s("Lineups are out"),
+                   LegalData.lineupAlertsAvailable ? L.s("About an hour before your teams play") : L.legal("Not available yet"),
+                   Binding(get: { LegalData.lineupAlertsAvailable && store.prefs.lineupAlerts }, set: { on in
                        store.prefs.lineupAlerts = on
                        if on { Task { _ = await MatchAlerts.enable(); MatchAlerts.scheduleSync() } } else { MatchAlerts.scheduleSync() }
                    }))
+                .disabled(!LegalData.lineupAlertsAvailable).opacity(LegalData.lineupAlertsAvailable ? 1 : 0.55)   // build 46
             RowDivider()
             toggle("clock.fill", DS.amber, L.s("10 minutes before kick-off"), L.s("A reminder for each of your teams' games"),
                    Binding(get: { store.prefs.kickoffReminder }, set: { on in

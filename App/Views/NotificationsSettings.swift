@@ -159,15 +159,17 @@ struct NotificationsView: View {
                     ForEach(Array(sports.enumerated()), id: \.element.id) { i, sp in
                         if i > 0 { RowDivider() }
                         NavigationLink { SportNotifView(sport: sp).detailScreen() } label: {
+                            // Build 46: only alerts the data can send count; a sport with none says so.
+                            let usable = sp.events.filter { LegalData.alertAvailable($0.key) }
                             HStack(spacing: 10.5) {
                                 IconChip(symbol: sp.symbol ?? "", tint: sp.tint, text: sp.symbol == nil ? sp.badge : nil)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(sp.title).font(.rounded(16, .semibold))
-                                    Text(sp.events.filter { store.prefs.alertKinds.contains($0.key) }.map(\.title).prefix(3).joined(separator: " · "))
+                                    Text(usable.isEmpty ? L.legal("Not available yet") : usable.filter { store.prefs.alertKinds.contains($0.key) }.map(\.title).prefix(3).joined(separator: " · "))
                                         .font(.rounded(13, .medium)).foregroundStyle(Theme.secondary).lineLimit(1)
                                 }
                                 Spacer(minLength: 6)
-                                Text(L.f("%d of %d on", sp.events.filter { store.prefs.alertKinds.contains($0.key) }.count, sp.events.count))
+                                Text(L.f("%d of %d on", usable.filter { store.prefs.alertKinds.contains($0.key) }.count, usable.count))
                                     .font(.num(14, .medium)).foregroundStyle(Theme.secondary).monospacedDigit()
                                 I20Icon("chevron.forward", size: 12.0, weight: .bold).foregroundStyle(Theme.tertiary)
                             }
@@ -250,12 +252,13 @@ struct SportNotifView: View {
                 GroupCard {
                     ForEach(Array(sport.events.enumerated()), id: \.element.id) { i, ev in
                         if i > 0 { RowDivider() }
-                        let on = store.prefs.alertKinds.contains(ev.key)
+                        let usable = LegalData.alertAvailable(ev.key)   // build 46
+                        let on = usable && store.prefs.alertKinds.contains(ev.key)
                         HStack(alignment: .center, spacing: 10.5) {
                             IconChip(symbol: ev.symbol, tint: ev.tint)
                             VStack(alignment: .leading, spacing: 3.5) {
                                 Text(ev.title).font(.rounded(16, .semibold))
-                                Text(ev.subtitle).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary)
+                                Text(usable ? ev.subtitle : L.legal("Not available yet")).font(.rounded(13, .medium)).foregroundStyle(Theme.secondary)
 
                             }
                             Spacer(minLength: 6)
@@ -263,7 +266,9 @@ struct SportNotifView: View {
                                 if v { store.prefs.alertKinds.insert(ev.key) } else { store.prefs.alertKinds.remove(ev.key) }
                             }))
                             .labelsHidden()
+                            .disabled(!usable)
                         }
+                        .opacity(usable ? 1 : 0.55)
                         .padding(12.5)
                     }
                 }

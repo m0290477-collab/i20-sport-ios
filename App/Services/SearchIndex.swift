@@ -7,8 +7,10 @@ import SwiftUI
 struct IndexPlayer: Hashable, Sendable, Identifiable {
     let id: String, name: String, teamId: String?, team: String?, pos: String?, number: String?, flag: String?, rank: Int
     let fn: String, tok: [String]
+    /// Build 46: the league of the legal index row ("soccer/eng.1", "basketball/nba" …); nil in the old index.
+    var league: String? = nil
     var posName: String? { pos.map { ["k": "keeper", "d": "defender", "m": "midfielder", "f": "forward"][$0] ?? $0 } }
-    var photoURL: URL? { URL(string: "https://images.fotmob.com/image_resources/playerimages/\(id).png") }
+    var photoURL: URL? { LegalData.on ? nil : URL(string: "https://images.fotmob.com/image_resources/playerimages/\(id).png") }
 }
 
 struct IndexTeam: Hashable, Sendable, Identifiable {
@@ -29,10 +31,12 @@ final class SearchIndex {
     @ObservationIgnored private var task: Task<Void, Never>?
     var isReady: Bool { !players.isEmpty }
 
+    /// Build 46: the legal index (football-data squads, balldontlie rosters) has its own file and keys, so a saved copy
+    /// of the old index (old feed ids and photos) is never read in legal mode.
     nonisolated private static var file: URL {
-        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("players-index.json")
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent(LegalData.on ? "players-index-legal.json" : "players-index.json")
     }
-    private let etagKey = "i20.pindex.etag", fetchedKey = "i20.pindex.at"
+    private let etagKey = LegalData.on ? "b46.pindex.etag" : "i20.pindex.etag", fetchedKey = LegalData.on ? "b46.pindex.at" : "i20.pindex.at"
 
     /// Loads the disk copy (instant) and refreshes from the relay in the background. Safe to call many times.
     func warm() {
@@ -50,8 +54,8 @@ final class SearchIndex {
     }
 
     private func refresh() async {
-        if LegalData.on { return }   // build 45: the player index is built from feeds we no longer use
-        guard var req = URL(string: RelayHost.base + "players/index").map({ URLRequest(url: $0) }) else { return }
+        // Build 46: legal mode reads the relay's legal index (same compact format + league).
+        guard var req = URL(string: RelayHost.base + (LegalData.on ? "x/legal/players/index" : "players/index")).map({ URLRequest(url: $0) }) else { return }
         req.timeoutInterval = 20
         if !players.isEmpty, let e = UserDefaults.standard.string(forKey: etagKey) { req.setValue(e, forHTTPHeaderField: "If-None-Match") }
         guard let (d, r) = try? await URLSession.shared.data(for: req), let http = r as? HTTPURLResponse else { return }
@@ -81,7 +85,8 @@ final class SearchIndex {
             guard let id = str(a, 0), let n = str(a, 1) else { return nil }
             let fn = fold(n)
             return IndexPlayer(id: id, name: n, teamId: str(a, 2), team: str(a, 3), pos: str(a, 4), number: str(a, 5), flag: str(a, 6),
-                               rank: (a.count > 7 ? (a[7] as? NSNumber)?.intValue : nil) ?? 9999, fn: fn, tok: fn.split(separator: " ").map(String.init))
+                               rank: (a.count > 7 ? (a[7] as? NSNumber)?.intValue : nil) ?? 9999, fn: fn, tok: fn.split(separator: " ").map(String.init),
+                               league: str(a, 8))
         }
         let teams: [IndexTeam] = ((o["teams"] as? [[Any]]) ?? []).compactMap { a in
             guard let id = str(a, 0), let n = str(a, 1) else { return nil }
@@ -151,9 +156,14 @@ final class SearchIndex {
 final class PlayerQuery {
     struct Hit: Identifiable, Hashable {
         let id: String, name: String, teamId: String?, team: String?, pos: String?, number: String?, flag: String?
-        var photoURL: URL? { URL(string: "https://images.fotmob.com/image_resources/playerimages/\(id).png") }
+        /// Build 46: legal index rows carry their league (the player page and alerts need it).
+        var league: String? = nil
+        var photoURL: URL? { LegalData.on ? nil : URL(string: "https://images.fotmob.com/image_resources/playerimages/\(id).png") }
         var followed: FollowedPlayer {
-            FollowedPlayer(playerId: id, source: "fm", name: name, team: team, teamId: teamId, leagueKey: nil, photoURL: photoURL, flag: flag, position: pos)
+            if LegalData.isLegalId(id) {
+                return FollowedPlayer(playerId: id, source: "legal", name: name, team: team, teamId: teamId, leagueKey: league, photoURL: nil, flag: flag, position: pos)
+            }
+            return FollowedPlayer(playerId: id, source: "fm", name: name, team: team, teamId: teamId, leagueKey: nil, photoURL: photoURL, flag: flag, position: pos)
         }
     }
     private(set) var hits: [Hit] = []
@@ -161,7 +171,7 @@ final class PlayerQuery {
     /// The query the current `hits` answer completely (local + relay); "" while working.
     private(set) var settled = ""
 
-    static func hit(_ p: IndexPlayer) -> Hit { Hit(id: p.id, name: p.name, teamId: p.teamId, team: p.team, pos: p.posName, number: p.number, flag: p.flag) }
+    static func hit(_ p: IndexPlayer) -> Hit { Hit(id: p.id, name: p.name, teamId: p.teamId, team: p.team, pos: p.posName, number: p.number, flag: p.flag, league: p.league) }
 
     /// Call from `.task(id: query)`; SwiftUI cancels the previous run on every keystroke.
     func run(_ raw: String, timeout: TimeInterval = 3) async {
@@ -177,12 +187,13 @@ final class PlayerQuery {
         guard !Task.isCancelled else { return }
         var merged = local
         for attempt in 0..<2 {
-            guard let j = await RelayClient.shared.get("players/search", ["q": q], timeout: timeout) else { break }
+            guard let j = await RelayClient.shared.get(LegalData.on ? "x/legal/players/search" : "players/search", ["q": q], timeout: timeout) else { break }
             guard !Task.isCancelled else { return }
             let seen = Set(merged.map(\.id))
             merged += j["players"].array.compactMap { x -> Hit? in
                 guard let id = x["id"].string, let n = x["name"].string, !seen.contains(id) else { return nil }
-                return Hit(id: id, name: n, teamId: x["teamId"].string, team: x["team"].string, pos: x["pos"].string, number: x["number"].string, flag: x["flag"].string)
+                return Hit(id: id, name: n, teamId: x["teamId"].string, team: x["team"].string, pos: x["pos"].string, number: x["number"].string, flag: x["flag"].string,
+                           league: x["league"].string)
             }
             merged = PlayerRank.sort(merged, query: q, name: \.name, followed: { h in h.teamId.map(followedIds.contains) ?? false },
                                      rank: { h in SearchIndex.shared.player(id: h.id)?.rank ?? 9999 })

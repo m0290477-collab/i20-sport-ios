@@ -17,6 +17,7 @@ enum PlayerSearch {
     static func search(_ q: String) async -> [FollowHit] {
         let term = q.trimmingCharacters(in: .whitespacesAndNewlines)
         guard term.count >= 2 else { return [] }
+        if LegalData.on { return await legalHits(term) }   // build 46: one legal index for every sport
         async let soccer = soccerHits(term)
         async let others = otherHits(term)
         let a = await soccer, b = await others
@@ -26,6 +27,21 @@ enum PlayerSearch {
         return PlayerRank.sort((a + b).filter { seen.insert($0.id).inserted }, query: term, name: \.player.name,
                                followed: { h in h.player.teamId.map(followed.contains) ?? false },
                                rank: { h in h.player.source == "fm" ? (SearchIndex.shared.player(id: h.player.playerId)?.rank ?? 9999) : 300 })
+    }
+
+    /// Build 46: football squads + NHL / NFL / MLB / NBA players from the relay's legal index (ids "fd:…" / "bdl:…").
+    private static func legalHits(_ q: String) async -> [FollowHit] {
+        let followed = Set(DataStore.shared.prefs.followedTeams.map(\.teamId))
+        guard let j = await RelayClient.shared.get("x/legal/players/search", ["q": q, "limit": "30"], timeout: 5) else {
+            SearchIndex.shared.warm()
+            return SearchIndex.shared.searchPlayers(q, limit: 12, followedTeams: followed).map { FollowHit(player: PlayerQuery.hit($0).followed) }
+        }
+        let hits: [FollowHit] = j["players"].array.compactMap { p in
+            guard let id = p["id"].string, let name = p["name"].string else { return nil }
+            return FollowHit(player: FollowedPlayer(playerId: id, source: "legal", name: name, team: p["team"].string, teamId: p["teamId"].string,
+                                                    leagueKey: p["league"].string, photoURL: nil, flag: nil, position: p["pos"].string))
+        }
+        return Array(PlayerRank.sort(hits, query: q, name: \.player.name, followed: { h in h.player.teamId.map(followed.contains) ?? false }).prefix(12))
     }
 
     private static func soccerHits(_ q: String) async -> [FollowHit] {
@@ -47,7 +63,11 @@ enum PlayerSearch {
     private static var refCache: [String: PlayerRef] = [:]
     static func profileRef(for p: FollowedPlayer) async -> PlayerRef? {
         // Build 45: the player page reads Wikidata by name; no directory lookup (that feed is not asked any more).
-        if LegalData.on { return PlayerRef(leagueKey: p.leagueKey ?? "soccer/eng.1", athleteId: p.playerId, name: p.name) }
+        if LegalData.on {
+            var r = PlayerRef(leagueKey: p.leagueKey ?? "soccer/eng.1", athleteId: p.playerId, name: p.name)
+            r.team = p.team; r.position = p.position   // build 46: the row's club + role in the first frame
+            return r
+        }
         // Build 10: free-data players open the P2 profile straight from their id (no directory lookup).
         if p.source == "fm", !p.playerId.isEmpty {
             return PlayerRef(leagueKey: p.leagueKey ?? "soccer/fm", athleteId: "fm" + p.playerId, name: p.name, fmId: p.playerId)

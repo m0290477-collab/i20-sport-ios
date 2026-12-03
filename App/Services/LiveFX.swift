@@ -225,6 +225,8 @@ enum MatchAlerts {
             // This build bundles whistle.caf (App/Resources/Sounds): the relay may name it as the sound
             // of the two whistle moments (kick-off + second-half restart) for this device.
             "whistleSound": true,
+            // Build 46: the relay sends this device alerts only from the legal sources (same ids as the app's boards).
+            "data": LegalData.on ? "legal" : "old",
             "device": RelayClient.shared.deviceId, "lang": L.code,
             "muted": Array(p.mutedTeams),
             // Notif-fix B1: spoiler state — the relay must never push a score this device hides in the app

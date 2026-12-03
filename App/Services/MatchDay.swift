@@ -77,19 +77,21 @@ struct MatchDayPlayersGroup: View {
                 let icon = item.icon
                 let title = L.s(item.title)
                 RowDivider()
+                let usable = LegalData.playerAlertAvailable(k)   // build 46: cards / ratings have no legal source
                 HStack(spacing: 12) {
                     IconChip(symbol: icon, tint: Theme.gold)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(title).font(.rounded(16, .semibold))
-                        Text(store.prefs.followedPlayers.isEmpty ? L.s("Follow players in Customize") : L.f("%d players", store.prefs.followedPlayers.count))
+                        Text(!usable ? L.legal("Not available yet") : store.prefs.followedPlayers.isEmpty ? L.s("Follow players in Customize") : L.f("%d players", store.prefs.followedPlayers.count))
                             .font(.rounded(13, .medium)).foregroundStyle(Theme.secondary)
                     }
                     Spacer()
-                    Toggle("", isOn: Binding(get: { store.prefs.playerAlertKinds.contains(k) }, set: { on in
+                    Toggle("", isOn: Binding(get: { usable && store.prefs.playerAlertKinds.contains(k) }, set: { on in
                         if on { store.prefs.playerAlertKinds.insert(k) } else { store.prefs.playerAlertKinds.remove(k) }
                         MatchAlerts.scheduleSync()
-                    })).labelsHidden()
+                    })).labelsHidden().disabled(!usable)
                 }
+                .opacity(usable ? 1 : 0.55)
                 .padding(14)
             }
         }

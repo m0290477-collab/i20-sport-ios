@@ -78,6 +78,18 @@ public enum LegalData {
         guard x.count >= 3, y.count >= 3 else { return !x.isEmpty && x == y }
         return x == y || x.contains(y) || y.contains(x)
     }
+    /// Build 46: the alerts the relay can send from the legal sources (scores and game status only). Everything else
+    /// (cards, VAR, line-ups, player cards / ratings, NFL turnovers, NHL and the sports with no legal feed) stays in
+    /// Settings but says "Not available yet" and cannot be switched on.
+    public static let alertKinds: Set<String> = ["soccer.goal", "soccer.kickoff", "soccer.halftime", "soccer.secondhalf", "soccer.fulltime",
+                                                 "basketball.start", "basketball.lead", "basketball.close", "basketball.final",
+                                                 "football.td", "football.fg", "football.final", "baseball.hr", "baseball.close", "baseball.final"]
+    public static func alertAvailable(_ key: String) -> Bool { !on || alertKinds.contains(key) }
+    /// Followed-player alerts: goals only (named scorers come from the Bundesliga feed); cards and ratings have no source.
+    public static func playerAlertAvailable(_ kind: String) -> Bool { !on || kind == "goal" }
+    /// "Line-ups are out": no legal line-up source.
+    public static var lineupAlertsAvailable: Bool { !on }
+
     /// A team / event id from the legal layer ("fd:57", "bdl:14").
     public static func isLegalId(_ id: String) -> Bool { id.hasPrefix("fd:") || id.hasPrefix("bdl:") }
 
