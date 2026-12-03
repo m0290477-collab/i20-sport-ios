@@ -2374,7 +2374,7 @@ struct BoxScoreTab: View {
             ForEach(mine) { t in
                 VStack(alignment: .leading, spacing: 7.5) {
                     HStack(alignment: .firstTextBaseline) {
-                        Text(t.title == "Starters" ? L.s("Starters") : t.title == "Bench" ? L.s("Bench") : t.title).font(.rounded(18, .heavy))
+                        Text(L.s(t.title)).font(.rounded(18, .heavy))   // b42: every table title in the app language (incl. Did Not Play / Totals)
                         Spacer(minLength: 6)
                         // Build 25: the key for the red on-court dots (first table that has one).
                         if t.id == mine.first(where: { $0.rows.contains { $0.onCourt == true } })?.id {
@@ -2541,6 +2541,9 @@ struct BoxScoreGrid: View {
         .environment(\.layoutDirection, .leftToRight)
     }
 
+    /// b42: the points column is the bold one (minutes now lead the row).
+    private var ptsIndex: Int { table.labels.firstIndex { ["PTS", "G", "YDS", "H"].contains($0.uppercased()) } ?? 0 }
+
     /// Fixed column widths (shared with the team's other table of the same columns).
     private func fixedColumns(_ l: BoxLayout.Cols) -> some View {
         VStack(alignment: .trailing, spacing: 0) {
@@ -2553,7 +2556,7 @@ struct BoxScoreGrid: View {
             ForEach(table.rows) { r in
                 HStack(spacing: 9) {
                     ForEach(Array(r.values.enumerated()), id: \.offset) { i, v in
-                        Text(v).font(.num(16, i == 0 ? .bold : .medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.85)
+                        Text(v).font(.num(16, i == ptsIndex ? .bold : .medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.85)
                             .frame(width: l.cols[safe: i] ?? 34, height: rowH, alignment: .trailing)
                     }
                 }

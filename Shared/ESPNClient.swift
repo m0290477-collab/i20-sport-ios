@@ -812,17 +812,38 @@ public struct ESPNClient: Sendable {
                     return r
                 }
                 func rows(_ list: [J]) -> [BoxScoreRow] { list.map(row).filter { !$0.values.isEmpty } }
+                // b42 (owner IMG_9207): every bench player is listed — one who hasn't entered yet gets dashes.
+                func benchRows(_ list: [J]) -> [BoxScoreRow] {
+                    list.map { a -> BoxScoreRow in
+                        var r = row(a)
+                        if r.values.isEmpty { r.values = labels.map { _ in "–" } }
+                        r.dnpReason = nil
+                        return r
+                    }
+                }
                 // nba-gaps: the feed's own totals line for the group, aligned with the labels.
                 let totals = group["totals"].array.compactMap(\.string)
                 let title = group["name"].string?.capitalized ?? ""
                 if leagueKey.hasPrefix("basketball") {
+                    // b42 (owner IMG_9207): "Did Not Play" only for a real reason — at / after the final, or a player
+                    // listed inactive / injured / suspended / away. During play, a bench player who simply hasn't
+                    // entered yet stays in Bench (dashes). The team line is its own "Totals" table at the bottom.
+                    let post = j["header"]["competitions"][0]["status"]["type"]["state"].string == "post"
+                    let realReason: (J) -> Bool = { a in
+                        let r = (a["reason"].string ?? "").lowercased()
+                        return ["inactive", "injur", "suspend", "not with team", "illness", "personal", "g league", "two-way", "rest"].contains { r.contains($0) }
+                    }
+                    let isDNP: (J) -> Bool = { a in a["didNotPlay"].bool == true && (post || realReason(a)) && a["stats"].array.isEmpty }
                     let st = athletes.filter { $0["starter"].bool == true }
-                    let bn = athletes.filter { $0["starter"].bool != true }
-                    var bench = BoxScoreTable(teamId: tid, title: "Bench", labels: labels, rows: rows(bn))
-                    if !totals.isEmpty { bench.totals = totals }
+                    let bn = athletes.filter { $0["starter"].bool != true && !isDNP($0) }
                     box.append(BoxScoreTable(teamId: tid, title: "Starters", labels: labels, rows: rows(st)))
-                    box.append(bench)
-                    let dnp = athletes.filter { $0["didNotPlay"].bool == true }.map(row)
+                    box.append(BoxScoreTable(teamId: tid, title: "Bench", labels: labels, rows: benchRows(bn)))
+                    if !totals.isEmpty {
+                        var t = BoxScoreTable(teamId: tid, title: "Totals", labels: labels, rows: [])
+                        t.totals = totals
+                        box.append(t)
+                    }
+                    let dnp = athletes.filter(isDNP).map(row)
                     if !dnp.isEmpty {
                         var t = BoxScoreTable(teamId: tid, title: "Did Not Play", labels: labels, rows: dnp)
                         t.isDNP = true
@@ -1804,16 +1825,10 @@ public enum OnCourt {
         let ids = athletes.compactMap { $0["athlete"]["id"].string }
         let active = Set(athletes.filter { $0["active"].bool == true }.compactMap { $0["athlete"]["id"].string })
         if active.count == size { return active }
-        let starters = athletes.filter { $0["starter"].bool == true }.compactMap { $0["athlete"]["id"].string }
-        guard starters.count == size else { return nil }
-        var on = Set(starters)
-        for p in plays where p["team"]["id"].string == teamId && (p["type"]["text"].string ?? "").lowercased() == "substitution" {
-            let parts = p["participants"].array.compactMap { $0["athlete"]["id"].string }
-            guard parts.count == 2 else { return nil }
-            on.insert(parts[0]); on.remove(parts[1])
-        }
-        guard on.count == size, on.isSubset(of: Set(ids)) else { return nil }
-        return on
+        // b42 (owner IMG_9207: dots on all starters by default): only the source's own on-court flag counts — no
+        // guess from the starters and substitutions. No flag (or not exactly five) = no dots.
+        _ = ids; _ = plays
+        return nil
     }
 }
 

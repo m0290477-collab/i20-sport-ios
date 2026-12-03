@@ -70,6 +70,8 @@ extension L {
         "unit.sacks": ["إسقاط", "sack", "sacks", "capturas"],
         "unit.tkl": ["تدخل", "müdahale", "plaquages", "placajes"],
         "unit.min": ["د", "dk", "min", "min"],
+        // box score (b42, owner IMG_9207)
+        "Totals": ["المجموع", "Toplam", "Totaux", "Totales"],
         // insights / split / clips
         "Before the match": ["قبل المباراة", "Maç öncesi", "Avant le match", "Antes del partido"],
         "Pick a game to see it here": ["اختر مباراة لتظهر هنا", "Burada görmek için bir maç seç", "Choisis un match pour l'afficher ici", "Elige un partido para verlo aquí"],

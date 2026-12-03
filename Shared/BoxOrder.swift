@@ -4,11 +4,15 @@ import Foundation
 /// reordered key-first, once, when the game is parsed (off the main thread). Labels the list does not name keep
 /// their feed order after the key ones; playing time always goes last.
 public enum BoxOrder {
-    static let basketball = ["PTS", "REB", "AST", "FG", "3PT", "FT", "STL", "BLK", "TO", "+/-", "OREB", "DREB", "PF"]
+    /// b42 (owner IMG_9207): minutes first, right after the name, then the main stats, then the rest — every
+    /// basketball league, starters / bench / totals alike.
+    static let basketball = ["MIN", "PTS", "REB", "AST", "FG", "3PT", "FT", "OREB", "DREB", "STL", "BLK", "TO", "PF", "+/-"]
     static let football = ["YDS", "TD", "INT", "C/ATT", "REC", "CAR", "TGTS", "AVG", "LONG", "SACKS", "QBR", "RTG"]
-    static let hockey = ["G", "A", "PTS", "+/-", "S", "SOG", "GA", "SA", "SV", "SV%", "HT", "BS", "PIM", "FW", "FL", "FO%"]
+    /// b42: the same "minutes first, main stats next" idea for hockey (time on ice first).
+    static let hockey = ["TOI", "G", "A", "PTS", "+/-", "S", "SOG", "GA", "SA", "SV", "SV%", "HT", "BS", "PIM", "FW", "FL", "FO%"]
     static let baseball = ["H", "R", "RBI", "HR", "AB", "BB", "K", "AVG", "OBP", "SLG", "IP", "ER", "ERA", "PC-ST"]
-    static let timeLast: Set<String> = ["MIN", "TOI", "SHFT", "PPTOI", "SHTOI", "ESTOI"]
+    /// Other playing-time columns (shifts, power-play / short-handed time) still go last; MIN / TOI lead (b42).
+    static let timeLast: Set<String> = ["SHFT", "PPTOI", "SHTOI", "ESTOI"]
 
     public static func keyFirst(_ t: BoxScoreTable, leagueKey: String) -> BoxScoreTable {
         let sport = leagueKey.split(separator: "/").first.map(String.init) ?? ""
