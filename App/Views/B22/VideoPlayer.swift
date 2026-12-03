@@ -637,15 +637,7 @@ struct VideoListCard: View {
         VStack(alignment: .leading, spacing: 10.5) {
             V2CardHeader(symbol: "play.rectangle.fill", tint: DS.coral, title: title)
             VideoSlot(video: cur, model: model, onPlay: { model.play(cur.id) }, onFail: { _ in swap(from: cur, in: videos) })
-            if swapped {
-                Text(L.s("That clip only plays on YouTube, so another clip is playing here"))
-                    .font(.rounded(12, .medium)).foregroundStyle(Theme.secondary).lineLimit(2)
-                    .transition(.opacity)
-            } else if cur.fallback {
-                Text(L.s("Alternative clip — the official one only plays on YouTube"))
-                    .font(.rounded(12, .medium)).foregroundStyle(Theme.secondary).lineLimit(2)
-                    .transition(.opacity)
-            }
+            // b43 (owner IMG_9217): no note naming another service when a clip is swapped or an alternative copy plays.
             Text(cur.title).font(.rounded(15, .semibold)).foregroundStyle(DS.pearl)
                 .lineLimit(2, reservesSpace: true)
                 .animation(nil, value: cur.id)

@@ -1526,7 +1526,7 @@ struct GameDetailView: View {
             LazyVStack(spacing: 12.5) {   // build 17: cards build as they scroll in (tab switch)
                 // Build 19: US sports open on Stats — official highlights first for a finished game.
                 // Build 21: live too, with the "coming soon" slot until the upload is out.
-                if g.sport != .soccer, g.state != .pre, !hidden { GameHighlightsCard(game: g, placeholder: false) }
+                // b43 (owner IMG_9216/9217): no separate Highlights card — its recaps live in the clips card below.
                 // nba-gaps: the summary's own clips fill the highlights slot when YouTube has none.
                 // b41: the game's own clips (full highlight / latest clip + the rest, any length), played inline.
                 if g.sport != .soccer, g.state != .pre, !hidden { GameClipsCard(game: g, fallback: detail?.videos, goals: hidden ? [] : (detail?.goals ?? [])) }
@@ -1631,7 +1631,7 @@ struct GameDetailView: View {
             LazyVStack(spacing: 12.5) {
                 if hidden { EmptyCard(title: L.s("Scores are hidden"), subtitle: L.s("Tap the score to reveal it first.")).card() }
                 else {
-                    GameHighlightsCard(game: g, inTab: true)
+                    // b43: one clips card (official recaps merged in).
                     // nba-gaps: the summary's own clips when YouTube has none for this game.
                     GameClipsCard(game: g, fallback: detail?.videos, goals: hidden ? [] : (detail?.goals ?? []))
                 }
@@ -1669,7 +1669,7 @@ extension GameDetailView {
             }
             // b41 (owner): the game's own clips first — full highlight after full time, the latest clip while live.
             if g.state != .pre, !hiddenNow { GameClipsCard(game: g, fallback: detail?.videos, goals: hidden ? [] : (detail?.goals ?? [])) }
-            if g.state != .pre, !hiddenNow { GameHighlightsCard(game: g, placeholder: false) }
+            // b43 (owner IMG_9216/9217): the separate Highlights card is gone; its recaps are in the clips card above.
             // b35 (owner: heavy cards): the auto-written "The story" card is gone from Summary.
             // Build 14 (owner item 3): "First win vs X since 2019", the winner's run.
             if g.state == .post, !hiddenNow, g.sport.isTeamSport, g.competitors.count == 2 { ResultFactsCard(game: g, detail: detail, mc: mc) }

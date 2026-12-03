@@ -212,19 +212,37 @@ struct GameClipsCard: View {
     var goals: [GoalEvent] = []
     @State private var store = ClipStore.shared
     @State private var selected: String?
+    /// b43 (owner IMG_9216/9217): the official recap uploads that play in the app join this card (the separate
+    /// "Highlights" card is gone on every sport). One in the slot at a time; the id here when it is.
+    @State private var media = MediaStore.shared
+    @State private var yt = YTPlayerModel()
+    @State private var ytCurrent: String?
+
     var body: some View {
         let list = store.forGame(game, fallback: fallback)
-        if let hero = Self.hero(list, game: game) {
-            // b43 (owner IMG_9215: a pundit clip sat in the "Full highlights" slot): after full time only a real match
-            // highlight / recap may lead. Without one, the slot shows the greyed "Video soon" state (for a day after the
-            // game; later the card simply lists its clips), and every clip is a plain row under More clips.
-            let fullMissing = !game.isLive && hero.kind != .full
-            let pendingHero = fullMissing && Self.stillExpected(game)
-            let current: GameClip? = list.first { $0.id == selected } ?? (fullMissing ? nil : hero)
+        // Recap uploads that play here (curated: one copy per clip, naming one of the two teams; refused embeds out).
+        let ytAll = VideoListCard.playable(GameHighlightsCard.list(game, media), media)
+        if !list.isEmpty || !ytAll.isEmpty {
+            // b43 (owner IMG_9215 / IMG_9216): after full time only a real match highlight leads — the game's own full
+            // highlight (system player, its length known) first, else the official recap upload. A pundit / interview
+            // clip never does. With none yet, the slot shows the greyed "Video soon" state (for a day after the game).
+            let espnFull = list.first { $0.kind == .full }
+            let liveHero: GameClip? = game.isLive ? Self.hero(list, game: game) : nil
+            let ytHero: MediaVideo? = (espnFull == nil && liveHero == nil) ? ytAll.first : nil
+            let picked: GameClip? = list.first { $0.id == selected }
+            let ytSlot: MediaVideo? = ytCurrent.flatMap { id in ytAll.first { $0.id == id } } ?? (picked == nil ? ytHero : nil)
+            let current: GameClip? = ytSlot != nil ? nil : (picked ?? espnFull ?? liveHero)
+            let pendingHero: Bool = current == nil && ytSlot == nil && !game.isLive && Self.stillExpected(game)
+            let isFullSlot: Bool = (current?.kind == .full) || (ytSlot != nil && ytSlot?.id == ytHero?.id) || pendingHero
             VStack(alignment: .leading, spacing: 10.5) {
                 V2CardHeader(symbol: "play.rectangle.fill", tint: DS.coral,
-                             title: game.isLive ? L.s("Latest clip") : (hero.kind == .full || pendingHero ? L.s("Full highlights") : L.s("Highlights")))
-                if let current {
+                             title: game.isLive ? L.s("Latest clip") : (isFullSlot ? L.s("Full highlights") : L.s("Highlights")))
+                if let v = ytSlot {
+                    VideoSlot(video: v, model: yt, onPlay: { ClipPlayback.shared.stopAll(); yt.play(v.id) },
+                              onFail: { _ in media.markNoEmbed(v.id); ytCurrent = nil })
+                        .id("yt" + v.id)
+                    Text(v.title).font(.rounded(14.5, .semibold)).foregroundStyle(DS.pearl).lineLimit(2)
+                } else if let current {
                     InlineClipSlot(clip: current).id(current.id)
                     Text(current.title).font(.rounded(14.5, .semibold)).foregroundStyle(DS.pearl).lineLimit(2)
                 } else if pendingHero {
@@ -235,7 +253,8 @@ struct GameClipsCard: View {
                 }.filter { $0.1 != nil || game.isLive || Self.stillExpected(game) }
                 let used = Set(matched.compactMap { $0.1?.id })
                 let rest = list.filter { $0.id != current?.id && !used.contains($0.id) }
-                if !rest.isEmpty || !matched.isEmpty {
+                let ytRest = ytAll.filter { $0.id != ytSlot?.id }
+                if !rest.isEmpty || !matched.isEmpty || !ytRest.isEmpty {
                     Text(L.s("More clips")).font(.rounded(13, .semibold)).foregroundStyle(Theme.secondary).padding(.top, 2)
                     // Every goal in match order first.
                     ForEach(Array(matched.enumerated()), id: \.offset) { _, pair in
@@ -248,10 +267,22 @@ struct GameClipsCard: View {
                     // b42 (owner IMG_9211: an interview tagged "Goal video · 71'"): only clips matched to a real goal of
                     // the game carry the goal tag; the rest are plain clips.
                     ForEach(rest.prefix(12)) { c in clipButton(c, goalTag: goals.isEmpty) }
+                    // b43: the other recap uploads, plain rows; a tap plays it in the slot above.
+                    ForEach(ytRest.prefix(4)) { v in
+                        Button {
+                            Haptics.select()
+                            ClipPlayback.shared.stopAll()
+                            selected = nil; ytCurrent = v.id
+                            yt.play(v.id)
+                        } label: { VideoRow(video: v) }
+                        .buttonStyle(PressableRowStyle())
+                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .card()
+            .onDisappear { yt.release() }
+            .onChange(of: ytAll.prefix(4).map(\.id), initial: true) { _, _ in EmbedCheck.check(Array(ytAll.prefix(4))) }
         }
     }
 
@@ -259,6 +290,7 @@ struct GameClipsCard: View {
         Button {
             Haptics.select()
             selected = c.id
+            ytCurrent = nil; yt.release()   // b43: one player at a time
             ClipPlayback.shared.play(c)
         } label: { ClipRow(clip: c, goalTag: goalTag) }
         .buttonStyle(PressableRowStyle())
